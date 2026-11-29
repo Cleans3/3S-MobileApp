@@ -1,0 +1,495 @@
+package shelftap.desktop.api;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import shelftap.desktop.api.StubServer.Response;
+
+import javax.net.ssl.SSLContext;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.Base64;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class HttpLibraryApiTest {
+    private static final String STAFF_ID = "11111111-2222-4333-8444-555555555555";
+    private static final String MEMBER_ID = "5eed0000-0000-4000-8000-000000000001";
+    private static final String CARD_ID = "0123456789ABCDEF";
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    @TempDir
+    static Path tlsDir;
+    static TestTls trusted;
+    static TestTls untrusted;
+    static TestTls wrongHost;
+
+    private StubServer server;
+    private MutableClock clock;
+    private UUID deviceId;
+    private HttpLibraryApi api;
+
+    @BeforeAll
+    static void makeCertificates() throws Exception {
+        trusted = TestTls.generate(tlsDir, "trusted", "dns:localhost,ip:127.0.0.1");
+        untrusted = TestTls.generate(tlsDir, "untrusted", "dns:localhost,ip:127.0.0.1");
+        wrongHost = TestTls.generate(tlsDir, "wronghost", "dns:not-this-host.invalid");
+    }
+
+    @BeforeEach
+    void start() throws Exception {
+        server = new StubServer(trusted.serverContext());
+        clock = new MutableClock(Instant.parse("2026-11-29T08:00:00Z"));
+        deviceId = UUID.randomUUID();
+        api = new HttpLibraryApi(server.uri(), client(DevTrust.withExtraCertificate(trusted.certPem)), clock, deviceId);
+    }
+
+    @AfterEach
+    void stop() {
+        server.close();
+    }
+
+    // ---- login / tokens ----
+
+    @Test
+    void loginSendsTheContractJsonAndRemembersTheSession() throws Exception {
+        server.on("POST /api/staff/login", r -> tokens("A1", "R1", 900));
+        assertTrue(api.currentStaff().isEmpty());
+
+        api.login("  librarian ", "s3cret-pass");
+
+        StubServer.Request req = server.requests("POST /api/staff/login").get(0);
+        JsonNode body = JSON.readTree(req.body());
+        assertEquals("librarian", body.get("username").asText());
+        assertEquals("s3cret-pass", body.get("password").asText());
+        assertEquals(deviceId.toString(), body.get("deviceId").asText());
+        assertEquals(3, body.size());
+        assertTrue(req.header("Content-Type").startsWith("application/json"));
+        assertEquals(null, req.header("X-Device-Integrity"), "the desktop has no integrity checks to report");
+        assertEquals(new StaffSession("librarian", STAFF_ID, "LIBRARIAN"), api.currentStaff().orElseThrow());
+    }
+
+    @Test
+    void callsCarryTheBearerTokenAndTheQuery() {
+        loggedIn("A1", "R1", 900);
+        server.on("GET /api/members", r -> Response.json(200, """
+                {"items":[{"memberId":"%s","fullName":"Nguyễn Văn An","email":"an@x.test","memberType":"STUDENT",
+                 "status":"ACTIVE","cccdMasked":"********0101","extra":"ignored"}],"page":0,"size":20,"total":1}"""
+                .formatted(MEMBER_ID)));
+
+        List<MemberSummary> found = api.searchMembers("Văn An");
+
+        StubServer.Request req = server.requests("GET /api/members").get(0);
+        assertEquals("A1", marker(req));
+        assertTrue(req.header("Authorization").startsWith("Bearer ey"));
+        assertEquals("q=V%C4%83n+An&page=0&size=20", req.query());
+        assertEquals(List.of(new MemberSummary(MEMBER_ID, "Nguyễn Văn An", "an@x.test", "STUDENT", "ACTIVE", "********0101")), found);
+    }
+
+    @Test
+    void a401RefreshesOnceAndRetriesWithTheNewToken() throws Exception {
+        loggedIn("A1", "R1", 900);
+        server.on("POST /api/auth/refresh", r -> tokens("A2", "R2", 900));
+        server.on("GET /api/members/" + MEMBER_ID, r -> "A2".equals(marker(r))
+                ? Response.json(200, memberDetailJson())
+                : Response.problem(401, "TOKEN_INVALID"));
+
+        MemberDetail d = api.member(MEMBER_ID);
+
+        assertEquals("Nguyễn Văn An", d.fullName());
+        assertEquals(LocalDate.of(2004, 5, 17), d.dateOfBirth());
+        assertEquals(Instant.parse("2026-11-20T10:00:00Z"), d.createdAt());
+        assertEquals(new MemberCard(CARD_ID, "BLOCKED", Instant.parse("2026-11-21T09:30:00Z"), true), d.cards().get(0));
+        List<StubServer.Request> refreshes = server.requests("POST /api/auth/refresh");
+        assertEquals(1, refreshes.size());
+        JsonNode body = JSON.readTree(refreshes.get(0).body());
+        assertEquals("R1", body.get("refreshToken").asText());
+        assertEquals(deviceId.toString(), body.get("deviceId").asText());
+        assertEquals(2, server.requests("GET /api/members/" + MEMBER_ID).size());
+    }
+
+    @Test
+    void aSecond401IsSurfacedWithoutAnotherRefresh() {
+        loggedIn("A1", "R1", 900);
+        server.on("POST /api/auth/refresh", r -> tokens("A2", "R2", 900));
+        server.on("GET /api/members/" + MEMBER_ID, r -> Response.problem(401, "TOKEN_INVALID"));
+
+        ApiException e = assertThrows(ApiException.class, () -> api.member(MEMBER_ID));
+
+        assertEquals("TOKEN_INVALID", e.code());
+        assertEquals(401, e.status());
+        assertEquals(1, server.requests("POST /api/auth/refresh").size());
+        assertEquals(2, server.requests("GET /api/members/" + MEMBER_ID).size());
+    }
+
+    @Test
+    void aRefusedRefreshEndsTheSession() {
+        loggedIn("A1", "R1", 900);
+        server.on("POST /api/auth/refresh", r -> Response.problem(401, "TOKEN_REUSED"));
+        server.on("GET /api/members/" + MEMBER_ID, r -> Response.problem(401, "TOKEN_INVALID"));
+
+        ApiException e = assertThrows(ApiException.class, () -> api.member(MEMBER_ID));
+
+        assertEquals("TOKEN_REUSED", e.code());
+        assertTrue(api.currentStaff().isEmpty());
+        assertEquals(ApiException.NOT_LOGGED_IN, assertThrows(ApiException.class, () -> api.member(MEMBER_ID)).code());
+    }
+
+    @Test
+    void anAccessTokenAboutToExpireIsRefreshedBeforeTheCall() {
+        loggedIn("A1", "R1", 900);
+        server.on("POST /api/auth/refresh", r -> tokens("A2", "R2", 900));
+        server.on("GET /api/members/" + MEMBER_ID, r -> Response.json(200, memberDetailJson()));
+
+        clock.advance(Duration.ofSeconds(100));
+        api.member(MEMBER_ID);
+        assertEquals(0, server.requests("POST /api/auth/refresh").size());
+
+        clock.advance(Duration.ofSeconds(780)); // 880 s in, inside the 30 s margin
+        api.member(MEMBER_ID);
+        assertEquals(1, server.requests("POST /api/auth/refresh").size());
+        List<StubServer.Request> calls = server.requests("GET /api/members/" + MEMBER_ID);
+        assertEquals("A1", marker(calls.get(0)));
+        assertEquals("A2", marker(calls.get(1)));
+    }
+
+    @Test
+    void aFailedEarlyRefreshKeepsUsingTheStillValidToken() {
+        loggedIn("A1", "R1", 900);
+        server.on("POST /api/auth/refresh", r -> Response.problem(503, "INTERNAL_ERROR"));
+        server.on("GET /api/members/" + MEMBER_ID, r -> Response.json(200, memberDetailJson()));
+
+        clock.advance(Duration.ofSeconds(880)); // inside the margin, not yet expired
+        api.member(MEMBER_ID);
+        assertEquals("A1", marker(server.requests("GET /api/members/" + MEMBER_ID).get(0)));
+        assertTrue(api.currentStaff().isPresent());
+
+        clock.advance(Duration.ofSeconds(30)); // now expired: the refresh failure surfaces
+        assertEquals(ApiException.SERVER_ERROR, assertThrows(ApiException.class, () -> api.member(MEMBER_ID)).code());
+        assertTrue(api.currentStaff().isPresent(), "a server fault does not end the session");
+    }
+
+    @Test
+    void concurrent401sShareOneRefresh() throws Exception {
+        loggedIn("A1", "R1", 900);
+        AtomicInteger refreshes = new AtomicInteger();
+        server.on("POST /api/auth/refresh", r -> {
+            refreshes.incrementAndGet();
+            sleep(200); // let the other threads pile up on their 401
+            return tokens("A2", "R2", 900);
+        });
+        server.on("GET /api/members/" + MEMBER_ID, r -> "A2".equals(marker(r))
+                ? Response.json(200, memberDetailJson())
+                : Response.problem(401, "TOKEN_INVALID"));
+
+        int n = 6;
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(n);
+        try {
+            java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+            List<java.util.concurrent.Future<MemberDetail>> results = new java.util.ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                results.add(pool.submit(() -> {
+                    go.await();
+                    return api.member(MEMBER_ID);
+                }));
+            }
+            go.countDown();
+            for (java.util.concurrent.Future<MemberDetail> f : results) {
+                assertEquals(MEMBER_ID, f.get(30, java.util.concurrent.TimeUnit.SECONDS).memberId());
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertEquals(1, refreshes.get(), "a single-use refresh token must be spent exactly once");
+    }
+
+    @Test
+    void callsBeforeLoginFailLocally() {
+        assertEquals(ApiException.NOT_LOGGED_IN, assertThrows(ApiException.class, () -> api.searchMembers("")).code());
+        assertTrue(server.requests.isEmpty());
+    }
+
+    @Test
+    void logoutRevokesTheRefreshTokenAndForgetsTheSession() throws Exception {
+        loggedIn("A1", "R1", 900);
+        server.on("POST /api/auth/logout", r -> Response.empty(204));
+
+        api.logout();
+
+        JsonNode body = JSON.readTree(server.requests("POST /api/auth/logout").get(0).body());
+        assertEquals("R1", body.get("refreshToken").asText());
+        assertTrue(api.currentStaff().isEmpty());
+        assertEquals(ApiException.NOT_LOGGED_IN, assertThrows(ApiException.class, () -> api.searchMembers("")).code());
+    }
+
+    // ---- errors ----
+
+    @Test
+    void wrongCredentialsGiveTheGenericMessage() {
+        server.on("POST /api/staff/login", r -> Response.problem(401, "INVALID_CREDENTIALS"));
+
+        ApiException e = assertThrows(ApiException.class, () -> api.login("librarian", "wrong-pass"));
+
+        assertEquals("INVALID_CREDENTIALS", e.code());
+        assertEquals(401, e.status());
+        assertEquals("Tên đăng nhập hoặc mật khẩu không đúng.", e.getMessage());
+        assertFalse(e.getMessage().contains("server detail"));
+        assertEquals(0, server.requests("POST /api/auth/refresh").size());
+        assertTrue(api.currentStaff().isEmpty());
+    }
+
+    @Test
+    void rejectedLoginInputGivesTheSameGenericMessage() {
+        server.on("POST /api/staff/login", r -> Response.problem(400, "VALIDATION_FAILED"));
+        String generic = ApiException.messageFor("INVALID_CREDENTIALS");
+
+        assertEquals(generic, assertThrows(ApiException.class, () -> api.login("x".repeat(60), "pass-word-1")).getMessage());
+        assertEquals(1, server.requests("POST /api/staff/login").size());
+        assertEquals(generic, assertThrows(ApiException.class, () -> api.login(" ", "pass-word-1")).getMessage());
+        assertEquals(generic, assertThrows(ApiException.class, () -> api.login("librarian", "")).getMessage());
+        assertEquals(1, server.requests("POST /api/staff/login").size());
+    }
+
+    @Test
+    void problemJsonMapsToItsCode() {
+        loggedIn("A1", "R1", 900);
+        server.on("POST /api/members", r -> Response.problem(400, "VALIDATION_FAILED"));
+        server.on("POST /api/cards/" + CARD_ID + "/admin-key", r -> Response.problem(403, "CARD_NOT_ACTIVE"));
+        server.on("PUT /api/cards/" + CARD_ID + "/status", r -> Response.problem(429, "RATE_LIMITED"));
+        server.on("POST /api/cards", r -> new Response(500, "text/html", "<html>oops</html>"));
+        server.on("GET /api/members/" + MEMBER_ID, r -> Response.problem(500, "INTERNAL_ERROR"));
+
+        NewMember m = new NewMember("A", "a@x.test", LocalDate.of(2000, 1, 1), "079204000101", "0912000101", "STUDENT", "initial-pass-1");
+        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> api.createMember(m)).code());
+        ApiException blocked = assertThrows(ApiException.class, () -> api.adminKey(CARD_ID));
+        assertEquals("CARD_NOT_ACTIVE", blocked.code());
+        assertEquals(403, blocked.status());
+        assertEquals(ApiException.messageFor("CARD_NOT_ACTIVE"), blocked.getMessage());
+        assertEquals("RATE_LIMITED", assertThrows(ApiException.class, () -> api.setCardStatus(CARD_ID, "BLOCKED")).code());
+        ApiException crash = assertThrows(ApiException.class, () -> api.createCard(MEMBER_ID));
+        assertEquals(ApiException.SERVER_ERROR, crash.code());
+        assertEquals(500, crash.status());
+        ApiException internal = assertThrows(ApiException.class, () -> api.member(MEMBER_ID));
+        assertEquals(ApiException.SERVER_ERROR, internal.code(), "the real server's 500 body says INTERNAL_ERROR");
+        assertEquals(ApiException.messageFor(ApiException.SERVER_ERROR), internal.getMessage());
+    }
+
+    @Test
+    void malformedIdsNeverReachTheServer() {
+        loggedIn("A1", "R1", 900);
+        int before = server.requests.size();
+        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> api.member("../cards")).code());
+        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> api.adminKey("12/../34")).code());
+        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> api.setCardStatus(CARD_ID, "GONE")).code());
+        assertEquals(before, server.requests.size());
+    }
+
+    // ---- staff calls ----
+
+    @Test
+    void createMemberSendsTheContractFields() throws Exception {
+        loggedIn("A1", "R1", 900);
+        server.on("POST /api/members", r -> Response.json(201, "{\"memberId\":\"" + MEMBER_ID + "\"}"));
+
+        String id = api.createMember(new NewMember("Nguyễn Văn An", "an@x.test", LocalDate.of(2004, 5, 17),
+                "079204000101", "0912000101", "STUDENT", "initial-pass-1"));
+
+        assertEquals(MEMBER_ID, id);
+        JsonNode body = JSON.readTree(server.requests("POST /api/members").get(0).body());
+        assertEquals("2004-05-17", body.get("dateOfBirth").asText());
+        assertEquals("initial-pass-1", body.get("initialPassword").asText());
+        assertEquals("Nguyễn Văn An", body.get("fullName").asText());
+        assertEquals(7, body.size());
+    }
+
+    @Test
+    void cardKeysAreDecodedFromBase64() throws Exception {
+        loggedIn("A1", "R1", 900);
+        byte[] key = new byte[16];
+        for (int i = 0; i < 16; i++) {
+            key[i] = (byte) (0xF0 + i);
+        }
+        String b64 = Base64.getEncoder().encodeToString(key);
+        server.on("POST /api/cards", r -> Response.json(201, "{\"cardId\":\"" + CARD_ID + "\",\"adminKey\":\"" + b64 + "\"}"));
+        server.on("POST /api/cards/" + CARD_ID + "/admin-key", r -> Response.json(200, "{\"adminKey\":\"" + b64 + "\"}"));
+        server.on("PUT /api/cards/" + CARD_ID + "/status", r -> Response.empty(204));
+
+        IssuedCard issued = api.createCard(MEMBER_ID);
+        assertEquals(CARD_ID, issued.cardId());
+        assertArrayEquals(key, issued.adminKey());
+        assertFalse(issued.toString().contains(b64));
+        assertEquals(MEMBER_ID, JSON.readTree(server.requests("POST /api/cards").get(0).body()).get("memberId").asText());
+
+        assertArrayEquals(key, api.adminKey(CARD_ID.toLowerCase()));
+        api.setCardStatus(CARD_ID, LibraryApi.CARD_ACTIVE);
+        assertEquals("{\"status\":\"ACTIVE\"}", server.requests("PUT /api/cards/" + CARD_ID + "/status").get(0).body());
+    }
+
+    @Test
+    void anAdminKeyOfTheWrongLengthIsRejected() {
+        loggedIn("A1", "R1", 900);
+        server.on("POST /api/cards/" + CARD_ID + "/admin-key",
+                r -> Response.json(200, "{\"adminKey\":\"" + Base64.getEncoder().encodeToString(new byte[15]) + "\"}"));
+        assertEquals(ApiException.UNEXPECTED_RESPONSE, assertThrows(ApiException.class, () -> api.adminKey(CARD_ID)).code());
+    }
+
+    // ---- TLS ----
+
+    @Test
+    void aServerWithAnotherSelfSignedCertificateIsRejected() throws Exception {
+        try (StubServer impostor = new StubServer(untrusted.serverContext())) {
+            impostor.on("POST /api/staff/login", r -> tokens("A1", "R1", 900));
+            HttpLibraryApi client = new HttpLibraryApi(impostor.uri(), DevTrust.withExtraCertificate(trusted.certPem));
+            ApiException e = assertThrows(ApiException.class, () -> client.login("librarian", "pass-word-1"));
+            assertEquals(ApiException.TLS_ERROR, e.code());
+            assertTrue(impostor.requests.isEmpty());
+        }
+    }
+
+    @Test
+    void theTrustedCertificateOnTheWrongHostIsRejected() throws Exception {
+        try (StubServer misnamed = new StubServer(wrongHost.serverContext())) {
+            misnamed.on("POST /api/staff/login", r -> tokens("A1", "R1", 900));
+            HttpLibraryApi client = new HttpLibraryApi(misnamed.uri(), DevTrust.withExtraCertificate(wrongHost.certPem));
+            assertEquals(ApiException.TLS_ERROR,
+                    assertThrows(ApiException.class, () -> client.login("librarian", "pass-word-1")).code());
+            assertTrue(misnamed.requests.isEmpty());
+        }
+    }
+
+    @Test
+    void jdkDefaultsAloneRejectTheDevCertificate() {
+        server.on("POST /api/staff/login", r -> tokens("A1", "R1", 900));
+        HttpLibraryApi client = new HttpLibraryApi(server.uri(), DevTrust.defaultsOnly());
+        assertEquals(ApiException.TLS_ERROR, assertThrows(ApiException.class, () -> client.login("librarian", "pass-word-1")).code());
+    }
+
+    @Test
+    void theConfiguredCertificateIsTrustedThroughThePublicConstructor() throws Exception {
+        server.on("POST /api/staff/login", r -> tokens("A1", "R1", 900));
+        HttpLibraryApi client = new HttpLibraryApi(server.uri(), DevTrust.withExtraCertificate(trusted.certPem));
+        client.login("librarian", "pass-word-1");
+        assertTrue(client.currentStaff().isPresent());
+    }
+
+    @Test
+    void aCertificateFileWithTwoCertificatesIsRefused() throws Exception {
+        Path both = tlsDir.resolve("both.crt");
+        Files.writeString(both, Files.readString(trusted.certPem) + Files.readString(untrusted.certPem));
+        assertThrows(java.io.IOException.class, () -> DevTrust.withExtraCertificate(both));
+    }
+
+    @Test
+    void theRepoDevCertificateLoadsAsExactlyOneCertificate() throws Exception {
+        Path dev = Path.of("..", LibraryApis.DEFAULT_CERT);
+        org.junit.jupiter.api.Assumptions.assumeTrue(Files.isRegularFile(dev), "dev cert not generated on this machine");
+        assertTrue(DevTrust.readSingleCertificate(dev).getSubjectX500Principal().getName().contains("CN=localhost"));
+        DevTrust.withExtraCertificate(dev);
+    }
+
+    @Test
+    void plainHttpIsRefused() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new HttpLibraryApi(URI.create("http://localhost:8080"), DevTrust.defaultsOnly()));
+    }
+
+    // ---- helpers ----
+
+    private void loggedIn(String access, String refresh, long ttl) {
+        AtomicInteger logins = new AtomicInteger();
+        server.on("POST /api/staff/login", r -> {
+            logins.incrementAndGet();
+            return tokens(access, refresh, ttl);
+        });
+        api.login("librarian", "pass-word-1");
+        assertEquals(1, logins.get());
+    }
+
+    /** A TokenPair whose access token is a JWT-shaped string with the claims the client reads. */
+    private static Response tokens(String accessMarker, String refresh, long ttl) {
+        Base64.Encoder b64 = Base64.getUrlEncoder().withoutPadding();
+        String header = b64.encodeToString("{\"alg\":\"HS256\"}".getBytes(StandardCharsets.UTF_8));
+        String payload = b64.encodeToString(("{\"sub\":\"" + STAFF_ID + "\",\"role\":\"LIBRARIAN\",\"amr\":[\"pwd\"],\"m\":\""
+                + accessMarker + "\"}").getBytes(StandardCharsets.UTF_8));
+        String jwt = header + "." + payload + ".sig";
+        TOKEN_BY_MARKER.put(jwt, accessMarker);
+        return Response.json(200, "{\"accessToken\":\"" + jwt + "\",\"accessExpiresIn\":" + ttl
+                + ",\"refreshToken\":\"" + refresh + "\",\"mustChangePassword\":false}");
+    }
+
+    /** Which test token ("A1", "A2") a request's Bearer header carries, or null. */
+    private static String marker(StubServer.Request r) {
+        String h = r.header("Authorization");
+        return h == null || !h.startsWith("Bearer ") ? null : TOKEN_BY_MARKER.get(h.substring(7));
+    }
+
+    private static final java.util.Map<String, String> TOKEN_BY_MARKER = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static String memberDetailJson() {
+        return """
+                {"memberId":"%s","fullName":"Nguyễn Văn An","email":"an@x.test","dateOfBirth":"2004-05-17",
+                 "cccd":"079204000101","phone":"0912000101","memberType":"STUDENT","status":"ACTIVE",
+                 "mustChangePassword":true,"createdAt":"2026-11-20T10:00:00Z",
+                 "cards":[{"cardId":"%s","status":"BLOCKED","issuedAt":"2026-11-21T09:30:00Z","keyRegistered":true}]}"""
+                .formatted(MEMBER_ID, CARD_ID);
+    }
+
+    private static void sleep(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static HttpClient client(SSLContext tls) {
+        return HttpClient.newBuilder().sslContext(tls).connectTimeout(Duration.ofSeconds(5)).build();
+    }
+
+    static final class MutableClock extends Clock {
+        private Instant now;
+
+        MutableClock(Instant now) {
+            this.now = now;
+        }
+
+        void advance(Duration d) {
+            now = now.plus(d);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+    }
+}
