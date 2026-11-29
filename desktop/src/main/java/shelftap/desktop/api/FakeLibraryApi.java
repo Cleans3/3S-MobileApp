@@ -2,8 +2,10 @@ package shelftap.desktop.api;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.security.interfaces.RSAPublicKey;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -57,6 +59,8 @@ public final class FakeLibraryApi implements LibraryApi {
         String memberId;
         String status = CARD_ACTIVE;
         Instant issuedAt;
+        BigInteger modulus;
+        BigInteger exponent;
     }
 
     private final Clock clock;
@@ -190,7 +194,7 @@ public final class FakeLibraryApi implements LibraryApi {
         List<MemberCard> list = cards.values().stream()
                 .filter(c -> c.memberId.equals(m.id))
                 .sorted(Comparator.comparing((Card c) -> c.issuedAt).thenComparing(c -> c.cardId).reversed())
-                .map(c -> new MemberCard(c.cardId, c.status, c.issuedAt, false))
+                .map(c -> new MemberCard(c.cardId, c.status, c.issuedAt, c.modulus != null))
                 .toList();
         return new MemberDetail(m.id, m.fullName, m.email, m.dateOfBirth, m.cccd, m.phone, m.memberType, m.status,
                 m.mustChangePassword, m.createdAt, list);
@@ -230,6 +234,33 @@ public final class FakeLibraryApi implements LibraryApi {
         }
         audit.add("CARD_ADMIN_KEY " + id + " OK");
         return deriveAdminKey(id);
+    }
+
+    @Override
+    public synchronized void registerPublicKey(String cardId, RSAPublicKey key) {
+        requireLogin();
+        String id = cardId(cardId);
+        if (key == null || key.getModulus().bitLength() != 2048 || !key.getPublicExponent().equals(BigInteger.valueOf(65537))) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        Card c = cards.get(id);
+        if (c == null) {
+            throw new ApiException(404, "NOT_FOUND");
+        }
+        if (c.status.equals(CARD_REVOKED)) {
+            throw new ApiException(403, "CARD_NOT_ACTIVE");
+        }
+        if (c.modulus != null) {
+            boolean same = c.modulus.equals(key.getModulus()) && c.exponent.equals(key.getPublicExponent());
+            audit.add("CARD_KEY " + id + (same ? " UNCHANGED" : " REFUSED_OVERWRITE"));
+            if (!same) {
+                throw new ApiException(409, "KEY_ALREADY_REGISTERED");
+            }
+            return;
+        }
+        c.modulus = key.getModulus();
+        c.exponent = key.getPublicExponent();
+        audit.add("CARD_KEY " + id + " REGISTERED");
     }
 
     @Override

@@ -10,6 +10,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLException;
 import java.io.IOException;
+import java.math.BigInteger;
 import java.net.ConnectException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -19,6 +20,7 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.security.cert.CertificateException;
+import java.security.interfaces.RSAPublicKey;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -215,6 +217,30 @@ public final class HttpLibraryApi implements LibraryApi {
     public byte[] adminKey(String cardId) {
         AdminKey k = read(expect(authed("POST", "/api/cards/" + cardId(cardId) + "/admin-key", null), 200), AdminKey.class);
         return decodeKey(k.adminKey(), 200);
+    }
+
+    /** Modulus as exactly 256 unsigned big-endian bytes and exponent without leading zeros, both Base64: what CardService.registerKey parses. */
+    @Override
+    public void registerPublicKey(String cardId, RSAPublicKey key) {
+        String id = cardId(cardId);
+        if (key == null || key.getModulus().signum() <= 0 || key.getModulus().bitLength() != 2048) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("modulus", Base64.getEncoder().encodeToString(unsigned(key.getModulus(), 256)));
+        body.put("exponent", Base64.getEncoder().encodeToString(unsigned(key.getPublicExponent(), 0)));
+        expect(authed("PUT", "/api/cards/" + id + "/public-key", body), 204);
+    }
+
+    /** Big-endian unsigned bytes of {@code v}, left-padded to {@code length} (0: minimal length). */
+    static byte[] unsigned(BigInteger v, int length) {
+        byte[] b = v.toByteArray();
+        int skip = b.length > 1 && b[0] == 0 ? 1 : 0;
+        int n = b.length - skip;
+        int out = Math.max(length, n);
+        byte[] r = new byte[out];
+        System.arraycopy(b, skip, r, out - n, n);
+        return r;
     }
 
     @Override

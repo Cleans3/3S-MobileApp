@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="shelftap.desktop.ui.UnlockController" spacing="10">
+    <padding><Insets top="12" right="12" bottom="12" left="12"/></padding>
+    <Label text="Mở khóa / đặt lại PIN" styleClass="title"/>
+    <Label styleClass="hint" wrapText="true"
+           text="Dùng khi thẻ bị khóa (sai PIN 3 lần) hoặc thành viên quên PIN. Thủ thư kiểm tra CCCD của thành viên trước. Ứng dụng xin khóa quản trị của thẻ từ máy chủ (có ghi nhật ký), đăng nhập quản trị trên thẻ, đặt PIN mới, rồi đưa trạng thái thẻ trên máy chủ về Đang dùng."/>
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <Label text="Thẻ trong đầu đọc:"/>
+        <Label fx:id="cardInfo" wrapText="true"/>
+        <Button fx:id="readButton" text="Đọc lại thẻ" onAction="#onRead"/>
+    </HBox>
+    <Label text="Thành viên nhập PIN mới" styleClass="section"/>
+    <GridPane hgap="10" vgap="6">
+        <Label text="PIN mới" GridPane.rowIndex="0"/>
+        <PasswordField fx:id="pin1" prefColumnCount="8" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+        <Label text="Nhập lại PIN mới" GridPane.rowIndex="1"/>
+        <PasswordField fx:id="pin2" prefColumnCount="8" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+    </GridPane>
+    <Button fx:id="unlockButton" text="Mở khóa và đặt PIN mới" onAction="#onUnlock"/>
+    <Label fx:id="message" wrapText="true"/>
+</VBox>

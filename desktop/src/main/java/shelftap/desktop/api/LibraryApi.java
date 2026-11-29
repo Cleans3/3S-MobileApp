@@ -1,5 +1,6 @@
 package shelftap.desktop.api;
 
+import java.security.interfaces.RSAPublicKey;
 import java.util.List;
 import java.util.Optional;
 
@@ -53,6 +54,12 @@ public interface LibraryApi {
 
     /** {@code POST /api/cards/{cardId}/admin-key}: the 16-byte K_admin of an ACTIVE or BLOCKED card, for unlocking it. */
     byte[] adminKey(String cardId);
+
+    /**
+     * {@code PUT /api/cards/{cardId}/public-key}: stores the card's RSA-2048 public key (C7 GET PUBLIC KEY, card-spec
+     * §8 step 4). Write-once: the same key again succeeds, a different one fails with {@code KEY_ALREADY_REGISTERED}.
+     */
+    void registerPublicKey(String cardId, RSAPublicKey key);
 
     /** {@code PUT /api/cards/{cardId}/status}, one of {@link #CARD_STATUSES}. */
     void setCardStatus(String cardId, String status);

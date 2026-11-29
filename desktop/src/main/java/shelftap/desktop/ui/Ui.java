@@ -1,0 +1,141 @@
+package shelftap.desktop.ui;
+
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.control.TextFormatter;
+import javafx.scene.image.Image;
+import shelftap.desktop.api.ApiException;
+import shelftap.desktop.card.CardException;
+import shelftap.desktop.card.CardStatus;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.URL;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
+
+/** Small JavaFX helpers shared by the controllers. */
+public final class Ui {
+    public static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final System.Logger LOG = System.getLogger(Ui.class.getName());
+
+    private Ui() {
+    }
+
+    /**
+     * Loads {@code /shelftap/desktop/ui/<name>} with controllers built by {@link #controllerFactory}, so every
+     * controller (also those of {@code fx:include}d files) gets the {@link AppContext}.
+     */
+    public static Parent load(String name, AppContext ctx) {
+        URL url = Ui.class.getResource(name);
+        if (url == null) {
+            throw new IllegalStateException("Missing FXML " + name);
+        }
+        FXMLLoader loader = new FXMLLoader(url);
+        loader.setControllerFactory(type -> controllerFactory(type, ctx));
+        try {
+            return loader.load();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot load " + name, e);
+        }
+    }
+
+    private static Object controllerFactory(Class<?> type, AppContext ctx) {
+        try {
+            try {
+                return type.getConstructor(AppContext.class).newInstance(ctx);
+            } catch (NoSuchMethodException e) {
+                return type.getConstructor().newInstance();
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot create controller " + type.getName(), e);
+        }
+    }
+
+    /** The Vietnamese message to show for a failure; unexpected exceptions get a generic text (and are logged). */
+    public static String message(Throwable t) {
+        while ((t instanceof CompletionException || t instanceof ExecutionException) && t.getCause() != null) {
+            t = t.getCause();
+        }
+        if (t instanceof CardException || t instanceof ApiException || t instanceof IllegalArgumentException
+                || t instanceof IllegalStateException || t instanceof IOException) {
+            if (t.getMessage() != null && !t.getMessage().isBlank()) {
+                return t.getMessage();
+            }
+        }
+        // Exception messages of this app never carry a PIN or key, but log only the type and stack, to be safe.
+        LOG.log(System.Logger.Level.WARNING, "Unexpected error: " + t.getClass().getName());
+        return "Đã có lỗi xảy ra (" + t.getClass().getSimpleName() + "). Vui lòng thử lại.";
+    }
+
+    public static void showError(Throwable t) {
+        showError(message(t));
+    }
+
+    public static void showError(String text) {
+        Alert a = new Alert(Alert.AlertType.ERROR, text, ButtonType.OK);
+        a.setTitle("Lỗi");
+        a.setHeaderText(null);
+        a.showAndWait();
+    }
+
+    public static void showInfo(String text) {
+        Alert a = new Alert(Alert.AlertType.INFORMATION, text, ButtonType.OK);
+        a.setTitle("Thông báo");
+        a.setHeaderText(null);
+        a.showAndWait();
+    }
+
+    public static boolean confirm(String text) {
+        Alert a = new Alert(Alert.AlertType.CONFIRMATION, text, ButtonType.OK, ButtonType.CANCEL);
+        a.setTitle("Xác nhận");
+        a.setHeaderText(null);
+        return a.showAndWait().filter(b -> b == ButtonType.OK).isPresent();
+    }
+
+    /** Shows {@code text} in {@code label} styled as an error ({@code ok=false}) or a success. */
+    public static void status(Label label, String text, boolean ok) {
+        label.setText(text == null ? "" : text);
+        label.getStyleClass().removeAll("msg-ok", "msg-error");
+        label.getStyleClass().add(ok ? "msg-ok" : "msg-error");
+    }
+
+    /** Lets a text/password field take only ASCII digits, at most {@code max}. */
+    public static void digitsOnly(TextField field, int max) {
+        field.setTextFormatter(new TextFormatter<String>(change -> {
+            String next = change.getControlNewText();
+            return next.length() <= max && next.chars().allMatch(c -> c >= '0' && c <= '9') ? change : null;
+        }));
+    }
+
+    public static String date(LocalDate d) {
+        return d == null ? "" : DATE.format(d);
+    }
+
+    public static Image image(byte[] jpeg) {
+        if (jpeg == null || jpeg.length == 0) {
+            return null;
+        }
+        Image img = new Image(new ByteArrayInputStream(jpeg));
+        return img.isError() ? null : img;
+    }
+
+    /** One-line description of a card status for the status bar and the screens. */
+    public static String describe(CardStatus s) {
+        if (s == null) {
+            return "Không đọc được thẻ";
+        }
+        return switch (s.state()) {
+            case BLANK -> "Thẻ trắng (chưa phát hành)";
+            case ACTIVE -> "Số thẻ " + s.cardIdHex().toUpperCase() + " · Đang dùng · còn " + s.triesLeft() + " lần thử";
+            case BLOCKED -> "Số thẻ " + s.cardIdHex().toUpperCase() + " · BỊ KHÓA (hết lần thử)";
+        };
+    }
+}

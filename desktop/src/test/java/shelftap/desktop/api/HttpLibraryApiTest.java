@@ -10,11 +10,14 @@ import org.junit.jupiter.api.io.TempDir;
 import shelftap.desktop.api.StubServer.Response;
 
 import javax.net.ssl.SSLContext;
+import java.math.BigInteger;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyPairGenerator;
+import java.security.interfaces.RSAPublicKey;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -343,6 +346,44 @@ class HttpLibraryApiTest {
         assertArrayEquals(key, api.adminKey(CARD_ID.toLowerCase()));
         api.setCardStatus(CARD_ID, LibraryApi.CARD_ACTIVE);
         assertEquals("{\"status\":\"ACTIVE\"}", server.requests("PUT /api/cards/" + CARD_ID + "/status").get(0).body());
+    }
+
+    @Test
+    void publicKeyIsSentAsTheServerParsesIt() throws Exception {
+        loggedIn("A1", "R1", 900);
+        server.on("PUT /api/cards/" + CARD_ID + "/public-key", r -> Response.empty(204));
+        KeyPairGenerator g = KeyPairGenerator.getInstance("RSA");
+        g.initialize(2048);
+        RSAPublicKey key = (RSAPublicKey) g.generateKeyPair().getPublic();
+
+        api.registerPublicKey(CARD_ID.toLowerCase(), key);
+
+        JsonNode body = JSON.readTree(server.requests("PUT /api/cards/" + CARD_ID + "/public-key").get(0).body());
+        assertEquals(2, body.size());
+        byte[] modulus = Base64.getDecoder().decode(body.get("modulus").asText());
+        byte[] exponent = Base64.getDecoder().decode(body.get("exponent").asText());
+        // The server's CardService.registerKey: exactly 256 bytes, top bit set, odd, exponent 65537.
+        assertEquals(256, modulus.length);
+        assertTrue((modulus[0] & 0x80) != 0 && (modulus[255] & 1) == 1);
+        assertEquals(key.getModulus(), new BigInteger(1, modulus));
+        assertArrayEquals(new byte[] {1, 0, 1}, exponent);
+    }
+
+    @Test
+    void publicKeyErrorsMapToTheirCodes() throws Exception {
+        loggedIn("A1", "R1", 900);
+        server.on("PUT /api/cards/" + CARD_ID + "/public-key", r -> Response.problem(409, "KEY_ALREADY_REGISTERED"));
+        KeyPairGenerator g = KeyPairGenerator.getInstance("RSA");
+        g.initialize(2048);
+        RSAPublicKey key = (RSAPublicKey) g.generateKeyPair().getPublic();
+        assertEquals("KEY_ALREADY_REGISTERED",
+                assertThrows(ApiException.class, () -> api.registerPublicKey(CARD_ID, key)).code());
+
+        g.initialize(1024);
+        RSAPublicKey small = (RSAPublicKey) g.generateKeyPair().getPublic();
+        int before = server.requests.size();
+        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> api.registerPublicKey(CARD_ID, small)).code());
+        assertEquals(before, server.requests.size(), "a key the server would refuse is not sent");
     }
 
     @Test

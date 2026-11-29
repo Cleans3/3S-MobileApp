@@ -1,0 +1,74 @@
+.root {
+    -fx-font-size: 13px;
+    -fx-font-family: "Segoe UI", "Noto Sans", sans-serif;
+}
+
+.title {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+}
+
+.section {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.hint {
+    -fx-text-fill: #666;
+}
+
+.msg-ok {
+    -fx-text-fill: #1b7a2e;
+    -fx-font-weight: bold;
+}
+
+.msg-error {
+    -fx-text-fill: #b3261e;
+    -fx-font-weight: bold;
+}
+
+.top-bar {
+    -fx-background-color: #1f3a5f;
+    -fx-padding: 8 12 8 12;
+}
+
+.top-bar .label {
+    -fx-text-fill: white;
+}
+
+.status-bar {
+    -fx-background-color: #eef2f7;
+    -fx-border-color: #c9d3e0;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 6 12 6 12;
+}
+
+.status-blocked {
+    -fx-text-fill: #b3261e;
+    -fx-font-weight: bold;
+}
+
+.keypad .button {
+    -fx-min-width: 72px;
+    -fx-min-height: 56px;
+    -fx-font-size: 20px;
+}
+
+.kiosk-message {
+    -fx-font-size: 18px;
+}
+
+.diff-row {
+    -fx-background-color: #fde2e1;
+}
+
+.placeholder {
+    -fx-font-size: 16px;
+    -fx-text-fill: #666;
+}
+
+.photo-frame {
+    -fx-border-color: #c9d3e0;
+    -fx-border-width: 1;
+    -fx-padding: 4;
+}
