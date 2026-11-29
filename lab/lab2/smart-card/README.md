@@ -201,22 +201,22 @@ delete from audit_log where id = 1;   -- phải báo lỗi: audit_log is append-
 
 ## 7. Kết quả chạy thử
 
-*Điền sau buổi chạy thử với bản ghép.*
-
-- **Ngày chạy:**
-- **Người chạy:**
-- **Phiên bản (commit):**
+Lần chạy tự động ngày 29/11/2026 trên máy phát triển, commit `2fb140e` (nhánh `smartcard-lan1`).
+- **Cách chạy:** server profile `dev` trên một cụm PostgreSQL 18 tạm ở cổng 5433, vì role `shelftap` trên bản cài 5432 chưa khớp mật khẩu.
+- **Bước 1 đến 8:** một chương trình nhỏ gọi đúng `CardFlows`, `HttpLibraryApi` và `JcardsimCardService` mà giao diện dùng, qua HTTPS thật tới server.
+- **Giao diện:** `./gradlew :desktop:run` mở được với server thật, không có lỗi. Chưa bấm tay qua từng màn hình; việc này cần làm khi tập demo.
 
 | Bước | Kết quả | Ghi chú |
 |---|---|---|
-| 1. Đăng nhập thủ thư | | |
-| 2. Đăng ký thành viên | | |
-| 3. Phát hành thẻ | | |
-| 4. Kiosk: sai PIN 3 lần | | |
-| 5. Thủ thư mở khóa | | |
-| 6. Kiosk: PIN đúng | | |
-| 7. Đổi PIN | | |
-| 8. Rút thẻ, cắm lại | | |
-| 9. Xem cơ sở dữ liệu | | |
-| Kiểm tra không có cột PIN | | |
-| `./gradlew :card:test :desktop:test` | | |
+| 1. Đăng nhập thủ thư | Đạt | Sai mật khẩu và sai tên cho cùng thông báo "Tên đăng nhập hoặc mật khẩu không đúng." `audit_log` có `STAFF_LOGIN` FAILED và OK |
+| 2. Đăng ký thành viên | Đạt | Dòng mới trong `member`, `audit_log` có `MEMBER_REGISTER` |
+| 3. Phát hành thẻ | Đạt | `123456` bị từ chối ("dãy số liên tiếp"). `482913` phát hành được; ảnh 7043 byte. `card` có dòng `ACTIVE` kèm khóa công khai; `audit_log` có `CARD_ISSUE`, `CARD_KEY` |
+| 4. Kiosk: sai PIN 3 lần | Đạt | "Sai PIN, còn 2 lần", "Sai PIN, còn 1 lần", "Thẻ bị khóa...". `card` chuyển `BLOCKED`, `audit_log` có `CARD_STATUS` BLOCKED |
+| 5. Thủ thư mở khóa | Đạt | Số lần thử về 3, `card` về `ACTIVE`, `audit_log` có `CARD_ADMIN_KEY` và `CARD_STATUS` ACTIVE |
+| 6. Kiosk: PIN đúng | Đạt | Hồ sơ trên thẻ khớp cơ sở dữ liệu ở mọi trường; ảnh đọc lại giống hệt ảnh đã ghi |
+| 7. Đổi PIN | Đạt | PIN cũ bị từ chối ("còn 2 lần"), PIN mới được nhận |
+| 8. Rút thẻ, cắm lại | Đạt | `pinOk` về false; đọc hồ sơ khi chưa nhập PIN bị từ chối (6982) |
+| 9. Xem cơ sở dữ liệu | Đạt | Truy vấn `member`, `card`, `audit_log` bằng `psql` |
+| Kiểm tra không có cột PIN | Đạt | 0 dòng |
+| `./gradlew :card:test :desktop:test` | Đạt | card 17, desktop 117 test, không lỗi |
+| `./gradlew :server:test` | Chưa chạy | Máy không có Docker; test mới chỉ biên dịch được |
