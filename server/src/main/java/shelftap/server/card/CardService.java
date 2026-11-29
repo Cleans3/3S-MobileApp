@@ -104,6 +104,7 @@ public class CardService {
         Member member = members.findById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
         for (Card old : cards.findByMemberIdAndStatusIn(member.id, List.of(Card.Status.ACTIVE, Card.Status.BLOCKED))) {
             applyStatus(old.cardId, old, Card.Status.REVOKED);
+            audit.log(Actor.staff(staffId), null, "CARD_STATUS", old.cardId, "REVOKED_BY_REISSUE");
         }
         String cardId;
         do {
@@ -118,7 +119,31 @@ public class CardService {
         card.issuedAt = clock.instant();
         cards.save(card);
         audit.log(Actor.staff(staffId), null, "CARD_ISSUE", cardId, "OK");
-        return new CardIssue(cardId, Base64.getEncoder().encodeToString(crypto.adminKey(cardId)));
+        return new CardIssue(cardId, encodedAdminKey(cardId));
+    }
+
+    /**
+     * The admin key again, for unlocking a blocked card (C4). Derived from K_master exactly as at issue, never stored.
+     * Every request for a well-formed id is audited, denials included; a lost or revoked card gets no key.
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public String adminKey(UUID staffId, String cardId) {
+        checkFormat(cardId);
+        Card card = cards.findById(cardId).orElse(null);
+        if (card == null) {
+            audit.log(Actor.staff(staffId), null, "CARD_ADMIN_KEY", cardId, "NOT_FOUND");
+            throw new ApiException(ErrorCode.NOT_FOUND, "card not found");
+        }
+        if (card.status != Card.Status.ACTIVE && card.status != Card.Status.BLOCKED) {
+            audit.log(Actor.staff(staffId), null, "CARD_ADMIN_KEY", cardId, "CARD_" + card.status);
+            throw new ApiException(ErrorCode.CARD_NOT_ACTIVE, "card is " + card.status.name().toLowerCase());
+        }
+        audit.log(Actor.staff(staffId), null, "CARD_ADMIN_KEY", cardId, "OK");
+        return encodedAdminKey(cardId);
+    }
+
+    private String encodedAdminKey(String cardId) {
+        return Base64.getEncoder().encodeToString(crypto.adminKey(cardId));
     }
 
     /** Write-once. A second, different key would let a staff account forge card logins for any member. */

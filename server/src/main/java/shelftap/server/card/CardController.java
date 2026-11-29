@@ -37,6 +37,9 @@ class CardController {
     record StatusRequest(@NotNull Card.Status status) {
     }
 
+    record AdminKey(String adminKey) {
+    }
+
     private final CardService cards;
 
     CardController(CardService cards) {
@@ -69,5 +72,10 @@ class CardController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void setStatus(@AuthenticationPrincipal Jwt jwt, @PathVariable String cardId, @Valid @RequestBody StatusRequest request) {
         cards.setStatus(Caller.from(jwt).id(), cardId, request.status());
+    }
+
+    @PostMapping("/{cardId}/admin-key")
+    AdminKey adminKey(@AuthenticationPrincipal Jwt jwt, @PathVariable String cardId) {
+        return new AdminKey(cards.adminKey(Caller.from(jwt).id(), cardId));
     }
 }

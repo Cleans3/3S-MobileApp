@@ -50,7 +50,12 @@ Loan            { loanId, copyId, titleId, title, barcode, outAt, dueAt, returne
 HistoryItem     { titleId, title, outAt, returnedAt }
 Reservation     { reservationId, titleId, title, placedAt, readyAt (null), status: WAITING | READY | FULFILLED | CANCELLED | EXPIRED }
 Fine            { fineId, loanId, amountVnd, paidAt (null while unpaid) }
+MemberSummary   { memberId, fullName, email, memberType, status, cccdMasked }
+MemberDetail    { memberId, fullName, email, dateOfBirth (date), cccd, phone, memberType, status, mustChangePassword (bool), createdAt, cards [MemberCard] }
+MemberCard      { cardId, status, issuedAt, keyRegistered (bool) }
 ```
+
+Staff views of a member carry no password hash, no reading history and no loans. `MemberSummary` is what a search list shows, so its national ID is masked: `cccdMasked` is the last 4 digits behind 8 `*` (`********1234`). `MemberDetail` returns the full `cccd`, date of birth and phone because the desk writes exactly these into the card profile (`smart-card/card-spec.md` §6) and compares the card with the record. Every detail read is written to the audit log (`MEMBER_VIEW`), so access to the full record is traceable (Decree 13/2023). `cards` lists every card ever issued to the member, newest first.
 
 `memberType`: `STUDENT | STAFF | PUBLIC`. Member `status`: `ACTIVE | SUSPENDED`. Card status: `ACTIVE | BLOCKED | LOST | REVOKED`.
 
@@ -117,8 +122,13 @@ A card-login session proves possession of the card only, so `GET /api/me/history
 | `POST /api/cards` | `{ memberId }` | 201 `{ cardId, adminKey }` (`adminKey` = first 16 bytes of `HMAC-SHA256(K_master, "ShelfTap-admin" ‖ cardId)`) |
 | `PUT /api/cards/{cardId}/public-key` | `{ modulus, exponent }` | 204; write-once: the same key again is 204, a different key is 409 `KEY_ALREADY_REGISTERED` |
 | `PUT /api/cards/{cardId}/status` | `{ status }` | 204; leaving `ACTIVE` revokes every refresh token issued from that card's logins |
+| `GET /api/members?q=&page=0&size=20` | – | 200 `Page<MemberSummary>`; `q` matches part of the name, email or phone (case-insensitive), or a full 12-digit CCCD exactly; empty `q` lists everyone; ordered by name; `size` max 50 (larger is capped), `q` max 100 chars; a negative `page`, `size` below 1 or a longer `q` is 400 `VALIDATION_FAILED` |
+| `GET /api/members/{memberId}` | – | 200 `MemberDetail`; 404 `NOT_FOUND` for an unknown id; a `memberId` that is not a UUID is 400 `VALIDATION_FAILED` |
+| `POST /api/cards/{cardId}/admin-key` | – | 200 `{ adminKey }`, the same key and encoding `POST /api/cards` returned; for unlocking a blocked card (C4). Card must be `ACTIVE` or `BLOCKED`, otherwise 403 `CARD_NOT_ACTIVE`; unknown card 404 `NOT_FOUND`; malformed `cardId` 400 `VALIDATION_FAILED` |
 
-Issuing a new card (`POST /api/cards`) revokes the member's other `ACTIVE` and `BLOCKED` cards. Check-in (return) exists in the server's loan service, where it accrues fines and moves the next reservation to `READY`. Its HTTP route comes with `desktop/`.
+Issuing a new card (`POST /api/cards`) revokes the member's other `ACTIVE` and `BLOCKED` cards.
+
+The admin key is derived again on each request from `K_master` and is never stored. Every admin-key request for a well-formed `cardId` writes an audit row (`CARD_ADMIN_KEY`, outcome `OK`, `NOT_FOUND` or `CARD_<status>`), denials included. The audit log also records every card issue (`CARD_ISSUE`), every status change (`CARD_STATUS`, including the revocations a new issue causes), every public-key write (`CARD_KEY`) and every member registration and detail read (`MEMBER_REGISTER`, `MEMBER_VIEW`), each with the staff member's id as actor. No endpoint takes or stores a PIN: the PIN lives only on the card (`smart-card/card-spec.md` §3). Check-in (return) exists in the server's loan service, where it accrues fines and moves the next reservation to `READY`. Its HTTP route comes with `desktop/`.
 
 Desk circulation, catalog editing, fines and `POST /api/cards/{cardId}/admin-response` (C4) come with `desktop/`.
 
