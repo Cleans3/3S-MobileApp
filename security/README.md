@@ -73,3 +73,6 @@ One row per function, ready to copy into the group sheet. The two columns match 
 - A release build without `shelftap.apiPins` is not pinned (Gradle prints a warning). There is no production server yet.
 - The biometric lock has not been run on a phone with an enrolled fingerprint.
 - Lockout keys on the login name, so someone can lock a victim out for 15 minutes; the per-IP limit slows this down.
+- Two taps on one tag, a renewal and a desk return are safe under concurrency (tested in `LoanConcurrencyTest`). One known race remains: `Reservation` has no row lock or version, so a desk return that promotes a waiting reservation can be overwritten by that member borrowing another copy of the same title at the same moment (4 and 12 of 100 rounds in two runs). The next waiter is then never promoted and the freed copy can be taken by anyone. The two tests that show it are `@Disabled` until the fix is agreed.
+- The loser of a race for a copy gets the generic `COPY_NOT_AVAILABLE`, even when the book is already in that member's own loans (for example two phones of one account, or a request the app sent twice).
+- An account can be logged in on any number of devices (one refresh token per `deviceId`). There is no device list and no "log out everywhere".
