@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The `measure` build type (see ../xml/network_security_config.xml next to this folder) on Android 16 and later. The main source set
+  has an xml-v36 copy with Certificate Transparency and no user CAs, which would win over the plain xml/ file here on an API 36
+  device, so this one overrides it with the same content as the plain one. Never ship this build.
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools" tools:ignore="NetworkSecurityConfig">
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
