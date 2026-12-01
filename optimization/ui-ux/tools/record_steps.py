@@ -39,6 +39,9 @@ CLIP_S = 6.0          # target length of a clip: about 1 s still, the action, th
 PRE_S = 1.0
 LONG_EDGE = 960
 BITRATE = 4000000
+# The commit the recorded build was made from (the capture APK is a patched copy of it). Clips and numbers made before this was recorded
+# are of 82b6be2.
+COMMIT = os.environ.get('SHELFTAP_CAPTURE_COMMIT', '82b6be2')
 PKG = {'now': 'shelftap.android', 'base': 'shelftap.android.base'}
 ACTIVITY = 'shelftap.android.MainActivity'
 
@@ -945,7 +948,7 @@ def cmd_stats(a):
             num = gfx_numbers(g)
             open(os.path.join(sd, n + '.gfx.txt'), 'w', encoding='utf-8').write(g)
             open(os.path.join(sd, n + '.screen.txt'), 'w', encoding='utf-8').write(sc)
-            json.dump({'step': sp['name'], 'ok': not why, 'why': why, 'numbers': num, 'extra': d.extra},
+            json.dump({'step': sp['name'], 'ok': not why, 'why': why, 'numbers': num, 'extra': d.extra, 'commit': COMMIT},
                       open(os.path.join(sd, n + '.json'), 'w', encoding='utf-8'), indent=1)
             print('%-18s %s  %s %s %s' % (sp['name'], 'PASS' if not why else 'FAIL', fmt(num),
                                          ('start %s ms' % d.extra['start_ms']) if d.extra.get('start_ms') else '', '; '.join(why)), flush=True)
@@ -1018,13 +1021,109 @@ def cmd_step(a):
     open(os.path.join(sd, n + '.gfx.txt'), 'w', encoding='utf-8').write(g)
     open(os.path.join(sd, n + '.screen.txt'), 'w', encoding='utf-8').write(sc)
     d.extra['timing_s'] = {'start_to_action': round(t_act - t_rec, 2), 'action_to_stop': round(t_stop - t_act, 2)}
-    json.dump({'step': sp['name'], 'what': sp['what'], 'ok': not why, 'why': why, 'numbers_while_recording': num, 'extra': d.extra,
+    json.dump({'step': sp['name'], 'what': sp['what'], 'ok': not why, 'why': why, 'numbers_while_recording': num, 'extra': d.extra, 'commit': COMMIT,
                'clip': {'file': n + '.mp4', 'seconds': round(info[0], 2), 'frames': info[1], 'size': '%dx%d' % (info[2], info[3])} if info else None},
               open(os.path.join(sd, n + '.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     cleanup(d, sp)
     print('%s  %s/%s/%s' % ('PASS' if not why else 'FAIL', a.window, a.build, n))
     if info:
         print('  clip   %.1f s, %d frames, %dx%d, %d KB' % (info[0], info[1], info[2], info[3], os.path.getsize(clip) // 1024))
+    for w_ in why:
+        print('  WHY    ' + w_)
+    return 1 if why else 0
+
+
+# A fold or an unfold, recorded while the app is open: the window changes size in the middle of the clip, as the screen does when a
+# foldable phone is opened. (device: window before, window after, what is on screen when it happens)
+FOLDS = {
+    'flip8': ('flipcover', 'ultra219', 'scroll', 'Galaxy Z Flip8: màn ngoài 421 × 466 dp mở ra màn trong 411 × 960 dp, đang cuộn Danh mục'),
+    'fold8': ('widecover', 'foldopen', 'book', 'Galaxy Z Fold8: màn ngoài 416 × 657 dp mở ra 686 × 914 dp, đang xem một cuốn sách'),
+    'trifold': ('ultra219', 'trifold', 'book', 'Galaxy Z TriFold: gập (411 × 960 dp) mở hết ra 1080 × 792 dp, đang xem một cuốn sách'),
+}
+FOLD_VIDEO = '960x960'   # one square frame holds the window before and after; screenrecord letterboxes each
+
+
+def titles_on(screen):
+    """The book titles on a screen, to tell whether the same part of the catalog is still in view after the fold."""
+    return set(re.findall(r'(?:Khoa học|[A-ZĐ][^\n|,]{2,40}) tập \d+|^[A-Z][^\n]{3,60}$', screen, re.M))
+
+
+def cmd_fold(a):
+    frm, to, scene, what = FOLDS[a.device]
+    st = load(frm, a.build)
+    d = Dev(st); d.extra = {}
+    o = os.path.join(OUT, 'fold', a.build); os.makedirs(o, exist_ok=True)
+    n = '%02d-%s' % (list(FOLDS).index(a.device) + 1, a.device)
+    d.home(); d.to_top()
+    if scene == 'book':
+        d.tap(d.card()); time.sleep(2.5)
+    else:
+        sp_ = d.scroll_point()
+        for _ in range(2):
+            d.swipe(sp_[0], sp_[2], sp_[1], SWIPE_MS); time.sleep(1.2)
+    before = screen_text(d)
+    pid = d.sh('pidof %s' % d.pkg).strip()
+    d.sh('logcat -c')
+    size, dens, _ = WINDOWS[to]
+    remote = '/sdcard/clip.mp4'
+    d.sh('pkill -INT screenrecord'); d.sh('rm -f ' + remote); time.sleep(0.4)
+    rec = subprocess.Popen([ADB, '-s', d.s, 'shell', 'screenrecord --bit-rate %d --size %s --time-limit 30 %s' % (BITRATE, FOLD_VIDEO, remote)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
+    t_rec = time.time()
+    time.sleep(PRE_S)
+    d.sh('dumpsys gfxinfo %s reset' % d.pkg)
+    t_act = time.time()
+    d.sh('wm size %s; wm density %s' % (size, dens))
+    time.sleep(3.5)
+    g = d.sh('dumpsys gfxinfo %s framestats' % d.pkg)
+    time.sleep(max(0.6, CLIP_S - (time.time() - t_rec)))
+    t_stop = time.time()
+    d.sh('pkill -INT screenrecord')
+    try:
+        rec.wait(timeout=20)
+    except subprocess.TimeoutExpired:
+        d.sh('pkill -9 screenrecord'); rec.kill()
+    time.sleep(0.8)
+    clip = os.path.join(o, n + '.mp4')
+    if os.path.exists(clip):
+        os.remove(clip)
+    run(['-s', d.s, 'pull', remote, clip]); d.sh('rm -f ' + remote)
+    if os.path.isfile(clip):
+        times, _ = video_frame_times(clip)
+        v_act = next((t for t in times if t > 0.2), PRE_S)
+        pad_clip(clip, min(7.5, v_act + (t_stop - t_act)))
+    after = screen_text(d)
+    same_process = pid == d.sh('pidof %s' % d.pkg).strip()
+    # The window manager logs "finishDrawing of relaunch: Window{... <package>/...}" when the system destroyed the activity and made it
+    # again for the new size; an app that handles the size change itself is only drawn again (no such line).
+    relaunch = [l for l in run(['-s', d.s, 'logcat', '-d']).splitlines() if 'relaunch' in l and d.pkg + '/' in l]
+    recreated = bool(relaunch)
+    kept = {'book': bool(re.search(r'ISBN', before)) and bool(re.search(r'ISBN', after)) if scene == 'book' else None,
+            'titles_before': sorted(titles_on(before))[:12], 'titles_after': sorted(titles_on(after))[:12]}
+    if scene == 'scroll':
+        kept['scroll'] = bool(titles_on(before) & titles_on(after))
+    kept['menu'] = ('side' if re.search(r'Thu gọn menu|Mở rộng menu', after) else
+                    'tabs' if re.search(r'^(Catalog|Loans|Reserved|Account|Checkout)$', after, re.M) else
+                    '☰' if re.search(r'^Mở menu$', after, re.M) else 'none')
+    why = []
+    info = clip_info(clip) if os.path.isfile(clip) else None
+    if not info:
+        why.append('no clip')
+    elif not 4.5 <= info[0] <= 7.5:
+        why.append('clip lasts %.1f s (want 5-7)' % info[0])
+    elif info[1] < 4:
+        why.append('only %d frames in the clip' % info[1])
+    open(os.path.join(o, n + '.before.txt'), 'w', encoding='utf-8').write(before)
+    open(os.path.join(o, n + '.after.txt'), 'w', encoding='utf-8').write(after)
+    open(os.path.join(o, n + '.gfx.txt'), 'w', encoding='utf-8').write(g)
+    json.dump({'step': a.device, 'what': what, 'from': frm, 'to': to, 'scene': scene, 'ok': not why, 'why': why, 'same_process': same_process, 'recreated': recreated, 'relaunch_log': relaunch[:3],
+               'kept': kept, 'numbers_while_recording': gfx_numbers(g), 'commit': COMMIT,
+               'clip': {'file': n + '.mp4', 'seconds': round(info[0], 2), 'frames': info[1], 'size': '%dx%d' % (info[2], info[3])} if info else None},
+              open(os.path.join(o, n + '.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
+    fs, fd, _ = WINDOWS[frm]
+    d.sh('wm size %s; wm density %s' % (fs or 'reset', fd or 'reset')); time.sleep(2)
+    print('%s  fold/%s/%s  activity recreated %s, kept %s' % ('PASS' if not why else 'FAIL', a.build, n, recreated,
+                                                     {k: v for k, v in kept.items() if not k.startswith('titles')}))
     for w_ in why:
         print('  WHY    ' + w_)
     return 1 if why else 0
@@ -1049,10 +1148,11 @@ def main():
     p = sub.add_parser('list'); p.add_argument('window'); p.add_argument('build')
     p = sub.add_parser('stats'); p.add_argument('window'); p.add_argument('build'); p.add_argument('only', nargs='*')
     p = sub.add_parser('step'); p.add_argument('window'); p.add_argument('build'); p.add_argument('name')
+    p = sub.add_parser('fold'); p.add_argument('device', choices=list(FOLDS)); p.add_argument('build')
     p = sub.add_parser('restore'); p.add_argument('--serial', required=True)
     a = ap.parse_args()
     try:
-        return {'prepare': cmd_prepare, 'list': cmd_list, 'stats': cmd_stats, 'step': cmd_step, 'restore': cmd_restore}[a.cmd](a) or 0
+        return {'prepare': cmd_prepare, 'list': cmd_list, 'stats': cmd_stats, 'step': cmd_step, 'fold': cmd_fold, 'restore': cmd_restore}[a.cmd](a) or 0
     except SystemExit:
         raise
     except Exception as e:
