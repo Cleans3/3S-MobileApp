@@ -129,3 +129,12 @@
 - **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. AI chọn danh sách cục bộ làm tay thay vì tải kho mật khẩu bị lộ (không tải tệp ngoài khi chưa được cho phép, và dịch vụ kiểm tra bên ngoài làm lộ tiền tố băm). Con người chưa duyệt.
 - **Kiểm thử:** `./gradlew :server:cleanTest :server:test`; `cd android && ./gradlew assembleDebug testDebugUnitTest`.
 - **Ghi chú cho báo cáo:** danh sách chặn ngắn (khoảng 60 mục) chỉ chặn cái hiển nhiên, không phải kho mật khẩu bị lộ như NIST mô tả; có thể thay bằng danh sách lớn mà không đổi mã. Mật khẩu một lần do nhân viên cấp chưa bị kiểm. Màn đổi mật khẩu chưa chạy trên emulator.
+
+## 2026-12-01 15:00 · Bản release bắt buộc hai pin chứng chỉ, thêm test ghim thật (mục 4)
+
+- **Vấn đề:** bản release dựng không có `shelftap.apiPins` chỉ in cảnh báo nên có thể phát hành không ghim; không ép pin dự phòng (Android: không có pin dự phòng thì đổi khóa là khóa chết app cho tới khi cập nhật); không có test nào cho ghim (MASVS-NETWORK-2).
+- **Thay đổi:** `app/build.gradle.kts`: tác vụ có "release" trong tên mà có dưới hai pin khác nhau thì build dừng với thông báo nói rõ cách làm; lối thoát `-Pshelftap.allowUnpinnedRelease=true` (in cảnh báo) cho bản dựng cục bộ chưa có chứng chỉ máy chủ. `PinningTest` (3 test, bắt tay TLS thật với MockWebServer, chứng chỉ được tin cậy để chỉ còn pin quyết định): pin gồm khóa hiện tại và khóa dự phòng thì kết nối được; chỉ pin các khóa khác thì bị từ chối dù chứng chỉ được tin cậy và không có yêu cầu nào tới máy chủ; không pin thì không ghim. Thêm thư viện test `okhttp-tls`.
+- **Đo trước → sau:** trước: release không pin vẫn dựng được. Sau: `assembleRelease` không pin dừng với "A release build needs two different certificate pins ... found 0" (đã chạy); với hai pin hợp lệ `--dry-run` qua; `PinningTest` 3/3 qua; toàn bộ unit test Android 116, 0 lỗi.
+- **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. Lần đầu AI thử kiểm `client.certificatePinner.check` trực tiếp nhưng OkHttp làm sạch chuỗi chứng chỉ theo kho tin cậy nên không dùng được cho chứng chỉ tự ký; chuyển sang bắt tay TLS thật. Con người chưa duyệt.
+- **Kiểm thử:** `cd android && ./gradlew testDebugUnitTest`; `./gradlew assembleRelease` (kỳ vọng dừng); `--dry-run` với hai pin.
+- **Ghi chú cho báo cáo:** chưa dựng bản release có pin thật vì chưa có máy chủ sản xuất và chứng chỉ (README ghi trước đó). Các nhánh khác dựng release để đo (`assembleMeasure`) không bị ảnh hưởng vì tên tác vụ không chứa "release"; ai chạy `assembleRelease` không pin phải thêm cờ.
