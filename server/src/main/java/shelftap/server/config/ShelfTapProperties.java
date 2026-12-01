@@ -60,7 +60,9 @@ public record ShelfTapProperties(
     }
 
     public record Auth(@DefaultValue("5") int maxFailedLogins,
-                       @DefaultValue("PT15M") Duration lockoutWindow) {
+                       @DefaultValue("PT15M") Duration lockoutWindow,
+                       /** Signed-in sessions per member; a login beyond it ends the least recently used one. */
+                       @DefaultValue("5") int maxSessions) {
     }
 
     public record RateLimit(@DefaultValue("20") int maxRequests,

@@ -76,6 +76,8 @@ SessionItem     { sessionId, deviceName (string|null), method: PWD | CARD, creat
 
 The server verifies `signature` with `SHA256withRSA` over `cardId (8 raw bytes) ‖ nonce (32 bytes)` against the public key registered for `cardId`, and requires card status `ACTIVE`. A card login proves possession of the card only (no PIN over NFC), so its access token carries `amr: ["card"]`; password logins carry `amr: ["pwd"]`.
 
+A member has at most 5 signed-in sessions (`shelftap.auth.max-sessions`). A login that would make a sixth ends the one that was used least recently, so a forgotten device cannot pile up; that device's next request answers 401 `TOKEN_INVALID`.
+
 Every authenticated request is checked against the session of its access token: once a session is revoked (logout, session list, password change, card block, reuse of a rotated token) its access token answers 401 `TOKEN_INVALID` immediately, not after the 15 minutes the token would otherwise live.
 
 ### Catalog (public)
@@ -120,6 +122,8 @@ A card-login session proves possession of the card only, so `GET /api/me/history
 |---|---|---|
 | `POST /api/staff/login` | `{ username, password, deviceId }` | 200 `TokenPair` (refresh token bound to `deviceId` like a member's) |
 | `POST /api/members` | `{ fullName, email, dateOfBirth, cccd, phone, memberType, initialPassword }` | 201 `{ memberId }`; the account starts with `mustChangePassword = true` |
+| `GET /api/members/{memberId}/sessions` | – | 200 `[SessionItem]` (`current` is always false); 404 `NOT_FOUND` for an unknown member |
+| `DELETE /api/members/{memberId}/sessions` | – | 204; ends every session of the member (a lost phone, a shared device left signed in); the audit log records the staff account. 404 `NOT_FOUND` for an unknown member |
 | `POST /api/cards` | `{ memberId }` | 201 `{ cardId, adminKey }` (`adminKey` = first 16 bytes of `HMAC-SHA256(K_master, "ShelfTap-admin" ‖ cardId)`) |
 | `PUT /api/cards/{cardId}/public-key` | `{ modulus, exponent }` | 204; write-once: the same key again is 204, a different key is 409 `KEY_ALREADY_REGISTERED` |
 | `PUT /api/cards/{cardId}/status` | `{ status }` | 204; leaving `ACTIVE` revokes every refresh token issued from that card's logins |

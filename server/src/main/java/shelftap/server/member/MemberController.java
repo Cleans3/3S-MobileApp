@@ -8,13 +8,19 @@ import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import shelftap.server.auth.SessionService;
+
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 /** Staff-only (role check is in SecurityConfig). */
@@ -34,9 +40,22 @@ class MemberController {
     }
 
     private final MemberService members;
+    private final SessionService sessions;
 
-    MemberController(MemberService members) {
+    MemberController(MemberService members, SessionService sessions) {
         this.members = members;
+        this.sessions = sessions;
+    }
+
+    @GetMapping("/{memberId}/sessions")
+    List<SessionService.SessionItem> sessions(@PathVariable UUID memberId) {
+        return sessions.listFor(memberId);
+    }
+
+    @DeleteMapping("/{memberId}/sessions")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void endSessions(@PathVariable UUID memberId) {
+        sessions.revokeAllFor(memberId);
     }
 
     @PostMapping

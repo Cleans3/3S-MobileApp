@@ -24,12 +24,14 @@ public class TokenService {
     private final JwtService jwt;
     private final Clock clock;
     private final ShelfTapProperties props;
+    private final SessionService sessions;
 
-    TokenService(RefreshTokenRepository tokens, JwtService jwt, Clock clock, ShelfTapProperties props) {
+    TokenService(RefreshTokenRepository tokens, JwtService jwt, Clock clock, ShelfTapProperties props, SessionService sessions) {
         this.tokens = tokens;
         this.jwt = jwt;
         this.clock = clock;
         this.props = props;
+        this.sessions = sessions;
     }
 
     /**
@@ -40,6 +42,9 @@ public class TokenService {
                            Instant familyStartedAt, String deviceName) {
         Instant now = clock.instant();
         Instant started = familyId != null && familyStartedAt != null ? familyStartedAt : now;
+        if (familyId == null && subject.type() == RefreshToken.SubjectType.MEMBER) {
+            sessions.makeRoomFor(subject.id()); // a login, not a rotation: keep the member within the session limit
+        }
         byte[] raw = new byte[32];
         RANDOM.nextBytes(raw);
         String refresh = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
