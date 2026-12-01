@@ -219,3 +219,12 @@
 - **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. AI phát hiện lỗi lint và rủi ro ghi đè của bản v36 khi dựng measure. Con người chưa duyệt.
 - **Kiểm thử:** `cd android && ./gradlew assembleDebug assembleMeasure testDebugUnitTest`; kiểm APK bằng `aapt2`.
 - **Ghi chú cho báo cáo:** **các tệp GitHub Actions chưa chạy ở đâu cả** (không có runner ở đây, YAML chưa được kiểm cú pháp bằng công cụ vì máy này không có PyYAML; các tên đầu vào của `gradle/actions/dependency-submission` (`dependency-resolution-task`, `additional-arguments`) viết theo trí nhớ, chưa đối chiếu tài liệu). Certificate Transparency **chưa thử trên máy API 36** (không có CT khi tin CA người dùng nên cũng không thử được với server dev); chỉ kiểm được rằng tệp được đóng gói đúng. Bước chấp nhận giấy phép SDK trong CI có thể thừa hoặc thiếu tùy runner. Đồ thị phụ thuộc chỉ gồm server, chưa gồm Android.
+
+## 2026-12-01 21:40 · Cập nhật tài liệu bảo mật theo những gì đã làm trong ngày (chỉ tài liệu)
+
+- **Vấn đề:** `security/README.md` (Known limits) và `security/standards-check.md` còn mô tả trạng thái trước các thay đổi của ngày (nhiều dòng đã lỗi thời hoặc sai); `android/README.md` còn nói thiếu pin chỉ là cảnh báo.
+- **Thay đổi:** viết lại phần "Known limits" của `security/README.md` theo trạng thái hiện tại, kèm những gì chưa thử; thêm ghi chú đầu §2 và §10 (bảng "đã đổi gì, đã thử đến đâu, còn mở gì") vào `security/standards-check.md`; sửa dòng `shelftap.apiPins` ở `android/README.md`. Không sửa mã.
+- **Đo trước → sau:** không áp dụng. Chạy toàn bộ lần cuối: `:server:test` 147 test, `:card:test` 17 test, Android `assembleDebug testDebugUnitTest` 124 test, đều 0 lỗi, 0 bỏ qua.
+- **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. Con người chưa duyệt.
+- **Kiểm thử:** như trên.
+- **Ghi chú cho báo cáo:** các bảng §2 giữ nguyên làm bản ghi của đợt rà soát (không viết lại để không giả vờ đợt rà soát đã thấy mã mới).

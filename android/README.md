@@ -34,7 +34,7 @@ Set with `-P` or in `~/.gradle/gradle.properties`. They end up in `BuildConfig`.
 | Property | Default | Meaning |
 |---|---|---|
 | `shelftap.apiBaseUrl` | debug `https://10.0.2.2:8443/`, release a placeholder host | API base URL. Must be `https://` and end with `/`. A real release build must set it. |
-| `shelftap.apiPins` | empty | Comma list of `sha256/<base64>` SPKI pins for the API host. **Release only**; debug never pins. Empty means no pinning, and the build prints a warning. |
+| `shelftap.apiPins` | empty | Comma list of `sha256/<base64>` SPKI pins for the API host. **Release only**; debug never pins. A release build (`assembleRelease`) needs **two different pins** (current and backup) and stops otherwise; `-Pshelftap.allowUnpinnedRelease=true` builds an unpinned one with a warning. |
 | `shelftap.signingCertSha256` | empty | SHA-256 (hex) of the release signing certificate. Empty skips the tamper check. |
 | `shelftap.inactivityMinutes` | 5 | Idle minutes before auto-logout. The time of the last touch is saved on the phone, so killing and restarting the app does not give a new 5 minutes. |
 

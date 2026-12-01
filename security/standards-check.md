@@ -41,6 +41,9 @@
 
 ## 2. Bảng đối chiếu theo nhóm
 
+> **Cập nhật 2026-12-01 (cuối ngày):** các bảng §2 và các số dòng ở đây mô tả mã **tại thời điểm rà soát**. Nhiều dòng đã được sửa trong ngày; xem §10 để biết cái nào, và `git log -- security/standards-check.md` cho từng commit.
+
+
 Cột "Chống" là mối đe dọa mà biện pháp nhắm tới. Cột "Chuẩn" là mục tương ứng. "Test" là tên test hiện có (dòng đầu của test); "–" là không tìm thấy test.
 
 ### 2.1 Lưu trữ dữ liệu
@@ -348,3 +351,29 @@ Xếp theo **mức rủi ro giảm được so với công sức**. Công sức 
 9. Phần còn lại ở §6 theo thứ tự bảng.
 
 Tôi **không đổi mã** ở lần này. Mỗi đề xuất có đụng hợp đồng API (#3, #5, #8, #11, #14, #15) phải sửa `server/API.md` trước khi sửa server và app.
+
+## 10. Cập nhật cuối ngày 2026-12-01: cái gì đã đổi so với các bảng trên
+
+Mỗi dòng là một việc đã làm kèm test chạy thật (tên test trong `optimization/log/claude-strange-herschel-81f9b0.md`). "Chưa thử" nghĩa là chưa chạy trên máy thật hoặc môi trường thật.
+
+| Mục ở §6/§9 | Việc | Kết quả |
+|---|---|---|
+| Hạn không hoạt động qua tắt tiến trình | `ActivityStore`, `restore(idleExpired)`; đăng nhập và mở khóa vân tay tính là hoạt động | Đã làm; test JVM và emulator; chưa thử trên máy có vân tay thật |
+| Hạn tuyệt đối refresh token | 90 ngày từ lúc đăng nhập (do chủ dự án chọn, lệch so với 30 ngày của NIST) | Đã làm, có test |
+| Thu hồi: khóa thành viên, token bị thu hồi bị từ chối ngay | `PUT /api/members/{id}/status`, `SessionRevokedFilter` | Đã làm, có test |
+| `audit_log` | Xóa tên khi tắt lịch sử (kể cả lần mượn bị từ chối, đặt trước), hạn lưu giữ 365 ngày, ngoại lệ hẹp của trigger | Đã làm, có test; chưa chạy V5 trên bản sao DB có dữ liệu thật |
+| Mật khẩu | 15 ký tự, danh sách chặn, lý do trả về | Đã làm; danh sách ngắn làm tay, không phải kho mật khẩu bị lộ |
+| Ghim chứng chỉ | Release cần hai pin; test bắt tay TLS thật | Đã làm; chưa dựng release có pin thật |
+| Căn cứ pháp lý | Luật 91/2025/QH15 thay Nghị định 13/2023 trong tài liệu, chú thích, chuỗi | Đã làm; không phải tư vấn pháp lý |
+| Danh sách thiết bị, thu hồi, giới hạn 5 phiên, nhân viên thu hồi | Server và màn Android | Đã làm; màn đã chạy trên emulator |
+| Độ tươi của step-up | `auth_time`, 15 phút | Đã làm, có test |
+| Quyền xem và xóa dữ liệu, thông báo xử lý dữ liệu | `GET /api/me/export`, `POST /api/me/erasure`, màn "Dữ liệu của tôi" | Server có test; màn Android chỉ có test của ViewModel, **chưa chạy trên emulator** |
+| `ALREADY_BORROWED_BY_YOU`, khóa chống lặp | Server và Android | Đã làm; chưa thử với thẻ NFC thật |
+| Mất cập nhật đặt trước | Khóa dòng và giải phóng bản đang giữ | Đã làm; 4 lần chạy 100 vòng đua không lệch |
+| JWT `aud`, `typ` | `at+jwt`, `aud: shelftap-api` | Đã làm, có test |
+| Giới hạn tốc độ cho người đã đăng nhập | 120 yêu cầu mỗi phút theo `sub` | Đã làm; con số chưa đo với app thật |
+| Proxy tin cậy | Hướng dẫn trong `application.yml` và README | **Chỉ tài liệu, chưa thử** |
+| CI, quét phụ thuộc | `.github/workflows/ci.yml`, `.github/dependabot.yml` | **Chưa chạy ở đâu**; tên đầu vào một số action viết theo trí nhớ |
+| Certificate Transparency | `xml-v36` (có bản riêng cho build `measure`) | Đóng gói đã kiểm bằng `aapt2`; **chưa thử trên máy API 36** |
+
+**Vẫn mở:** MFA cho nhân viên (chờ app desktop); DPoP, Play Integrity, passkey (đã quyết chưa làm, §6); mã hóa cột CCCD, ngày sinh, điện thoại; nhật ký không có chuyển ra ngoài và `TRUNCATE` chưa bị chặn; danh sách mật khẩu bị lộ thật; quy trình ứng phó sự cố và hồ sơ đánh giá tác động (việc của tổ chức); chạy toàn bộ trên thiết bị thật (vân tay, NFC, màn "Dữ liệu của tôi", Certificate Transparency); hai con số do AI chọn chưa ai duyệt (5 phiên, 15 phút step-up, 120 yêu cầu mỗi phút, 365 ngày lưu nhật ký, 48 giờ khóa chống lặp).
