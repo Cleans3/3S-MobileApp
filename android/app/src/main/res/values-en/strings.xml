@@ -40,6 +40,7 @@
     <string name="err_card_auth_failed">The card could not be verified.</string>
     <string name="err_challenge_expired">Took too long. Hold the card on the phone and try again.</string>
     <string name="err_copy_not_available">This copy is already on loan or cannot be lent.</string>
+    <string name="err_already_yours">You already have this book on loan.</string>
     <string name="err_loan_limit">You have reached the maximum number of loans.</string>
     <string name="err_unpaid_fine">You have an unpaid fine. Pay it at the desk first.</string>
     <string name="err_renewal_not_allowed">This loan cannot be renewed (already renewed, overdue or reserved).</string>

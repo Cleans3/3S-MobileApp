@@ -77,6 +77,7 @@ fun Throwable.userMessage(): UiText = when (this) {
         ErrorCode.CARD_AUTH_FAILED -> uiText(R.string.err_card_auth_failed)
         ErrorCode.CHALLENGE_EXPIRED -> uiText(R.string.err_challenge_expired)
         ErrorCode.COPY_NOT_AVAILABLE -> uiText(R.string.err_copy_not_available)
+        ErrorCode.ALREADY_BORROWED_BY_YOU -> uiText(R.string.err_already_yours)
         ErrorCode.LOAN_LIMIT_REACHED -> uiText(R.string.err_loan_limit)
         ErrorCode.UNPAID_FINE -> uiText(R.string.err_unpaid_fine)
         ErrorCode.RENEWAL_NOT_ALLOWED -> uiText(R.string.err_renewal_not_allowed)

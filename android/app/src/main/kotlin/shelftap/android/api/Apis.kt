@@ -76,7 +76,7 @@ interface ShelfTapApi {
     suspend fun reservations(): List<Reservation>
 
     @POST("api/loans")
-    suspend fun checkout(@Body body: LoanRequest): Loan
+    suspend fun checkout(@Body body: LoanRequest, @Header("Idempotency-Key") idempotencyKey: String): Loan
 
     @POST("api/loans/{loanId}/renew")
     suspend fun renew(@Path("loanId") loanId: String): Loan

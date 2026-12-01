@@ -75,7 +75,8 @@ class Repository(private val api: ShelfTapApi, private val session: SessionManag
     suspend fun reservations(): List<Reservation> = call { api.reservations() }
 
     /** Self-checkout: the server decides whether this copy may leave; the answer (a loan or an error code) is shown as is. */
-    suspend fun checkout(tagId: String): Loan = call { api.checkout(LoanRequest(tagId)) }
+    suspend fun checkout(tagId: String, idempotencyKey: String = java.util.UUID.randomUUID().toString()): Loan =
+        call { api.checkout(LoanRequest(tagId), idempotencyKey) } // one key per tap, so a request the network repeated cannot become "already on loan"
 
     suspend fun renew(loanId: String): Loan = call { api.renew(loanId) }
 

@@ -192,3 +192,12 @@
 - **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. AI chọn thời hạn khóa 48 giờ. **Chưa ai duyệt.** Con người chưa duyệt.
 - **Kiểm thử:** `./gradlew :server:cleanTest :server:test`.
 - **Ghi chú cho báo cáo:** thay đổi hợp đồng cho client: mã lỗi mới (client cũ gặp mã lạ sẽ hiện thông báo chung). Android gửi khóa và xử lý mã mới ở commit sau. Chưa áp khóa chống lặp cho gia hạn và đặt trước (gia hạn đã tự an toàn nhờ khóa dòng và giới hạn một lần).
+
+## 2026-12-01 19:50 · Android: gửi `Idempotency-Key` mỗi lần chạm và xử lý `ALREADY_BORROWED_BY_YOU` (mục 9, phần Android)
+
+- **Vấn đề:** app chưa dùng khóa chống lặp, và khi máy thua cuộc đua mượn (hay yêu cầu bị OkHttp gửi lại) vẫn hiện "đang được mượn hoặc không cho mượn" dù sách là của chính họ; nút "Thử lại" vô ích.
+- **Thay đổi:** `ShelfTapApi.checkout` gửi header `Idempotency-Key`; `Repository.checkout(tagId, key = UUID mới)` nên mỗi lần chạm một khóa, và lần gửi lại tự động của OkHttp mang cùng khóa. Mã lỗi `ALREADY_BORROWED_BY_YOU` với thông báo "Bạn đang mượn quyển này rồi." và, ở thẻ lỗi của màn Tự mượn, nút "Xem sách đang mượn" thay cho "Thử lại". Chuỗi tiếng Việt và tiếng Anh.
+- **Đo trước → sau:** không áp dụng. Test mới `CheckoutKeyTest` 3 test (mỗi lần chạm một khóa dạng UUID khác nhau; khóa truyền vào được gửi nguyên; mã lỗi mới được nhận ra). `ErrorMappingTest` thêm mã. Toàn bộ unit test Android: 124, 0 lỗi; `assembleDebug` biên dịch được.
+- **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. Chữ thông báo do AI soạn, chưa ai duyệt. Con người chưa duyệt.
+- **Kiểm thử:** `cd android && ./gradlew assembleDebug testDebugUnitTest`.
+- **Ghi chú cho báo cáo:** chưa chạy trên emulator (không có thẻ NFC trên emulator nên không chạm được; thẻ lỗi chưa xem bằng mắt). Việc OkHttp gửi lại yêu cầu mất kết nối chưa được thử thật.

@@ -40,6 +40,7 @@
     <string name="err_card_auth_failed">Không xác minh được thẻ.</string>
     <string name="err_challenge_expired">Quá lâu rồi. Hãy giữ thẻ sát điện thoại và thử lại.</string>
     <string name="err_copy_not_available">Bản sách này đang được mượn hoặc không cho mượn.</string>
+    <string name="err_already_yours">Bạn đang mượn quyển này rồi.</string>
     <string name="err_loan_limit">Bạn đã mượn tối đa số sách được phép.</string>
     <string name="err_unpaid_fine">Bạn còn tiền phạt chưa đóng. Hãy đóng tại quầy trước.</string>
     <string name="err_renewal_not_allowed">Không gia hạn được cuốn này (đã gia hạn, quá hạn hoặc có người đặt trước).</string>
