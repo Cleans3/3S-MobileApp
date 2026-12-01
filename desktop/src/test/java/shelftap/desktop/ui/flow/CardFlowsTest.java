@@ -291,4 +291,35 @@ class CardFlowsTest {
                 "079301000998", "+849120009981234", "STUDENT", "mat-khau-ban-dau");
         assertEquals(1, MemberForm.problems(longPhone, LocalDate.now(CLOCK)).size());
     }
+
+    @Test
+    void kioskAuthenticateCardRunsBeforePinAndRejectsRevokedCards() {
+        var session = new shelftap.desktop.api.FakeMemberSession(api);
+        // Blank card rejected before server call.
+        assertThrows(IllegalStateException.class, () -> flows.authenticateCard(session));
+        assertFalse(session.isActive());
+
+        // Issued active card authenticates via C7 challenge-response and opens MemberSession.
+        String cardId = issue().cardId();
+        card.reinsert();
+        assertEquals(cardId, flows.authenticateCard(session));
+        assertTrue(session.isActive());
+
+        // Then PIN succeeds and member borrows, renews, returns.
+        assertTrue(flows.verifyPin(PIN).result().isOk());
+        var loan = session.borrow("00000000000104E0");
+        assertEquals("Truyện Kiều", loan.title());
+        assertEquals(1, api.memberLoans(memberId).size());
+        assertEquals(1, session.renew(loan.loanId()).renewals());
+        assertNotNull(session.returnBook("00000000000104E0").loan().returnedAt());
+        assertTrue(api.memberLoans(memberId).isEmpty());
+
+        // Revoked card fails at C7 with the exact required Vietnamese message before PIN is ever asked.
+        session.logout();
+        assertFalse(session.isActive());
+        api.setCardStatus(cardId, LibraryApi.CARD_REVOKED);
+        IllegalStateException revoked = assertThrows(IllegalStateException.class, () -> flows.authenticateCard(session));
+        assertEquals(CardFlows.CARD_INVALID_MESSAGE, revoked.getMessage());
+        assertFalse(session.isActive());
+    }
 }

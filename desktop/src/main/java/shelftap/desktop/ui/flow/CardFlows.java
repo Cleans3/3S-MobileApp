@@ -5,7 +5,9 @@ import shelftap.desktop.api.IssuedCard;
 import shelftap.desktop.api.LibraryApi;
 import shelftap.desktop.api.MemberCard;
 import shelftap.desktop.api.MemberDetail;
+import shelftap.desktop.api.MemberSession;
 import shelftap.desktop.api.MemberSummary;
+import shelftap.desktop.card.CardException;
 import shelftap.desktop.card.CardService;
 import shelftap.desktop.card.CardStatus;
 import shelftap.desktop.card.PinResult;
@@ -194,6 +196,47 @@ public final class CardFlows {
     }
 
     // ---- Kiosk ----
+
+    public static final String CARD_INVALID_MESSAGE = "Thẻ không hợp lệ hoặc đã bị thu hồi, gặp thủ thư.";
+
+    /**
+     * Kiosk session steps 1–2 (SPEC.md §3.3): reads C8 status, requests a 32-byte nonce from the server, signs
+     * {@code cardId ‖ nonce} on the card (C7), and authenticates with {@code POST /api/cards/{cardId}/auth}.
+     * Must succeed before the kiosk asks for a PIN.
+     */
+    public String authenticateCard(MemberSession memberSession) {
+        Objects.requireNonNull(memberSession);
+        memberSession.logout();
+        CardStatus s = card.status();
+        if (s.state() == CardStatus.State.BLANK) {
+            throw new IllegalStateException("Thẻ chưa phát hành.");
+        }
+        if (s.state() == CardStatus.State.BLOCKED) {
+            throw new IllegalStateException("Thẻ bị khóa, vui lòng gặp thủ thư.");
+        }
+        String cardId = serverCardId(s);
+        try {
+            byte[] nonce = memberSession.cardChallenge(cardId);
+            byte[] signature = card.authenticate(nonce);
+            memberSession.cardAuth(cardId, nonce, signature);
+            return cardId;
+        } catch (ApiException e) {
+            memberSession.logout();
+            if (isTransientOrTransportError(e.code())) {
+                throw e;
+            }
+            throw new IllegalStateException(CARD_INVALID_MESSAGE, e);
+        } catch (CardException e) {
+            memberSession.logout();
+            throw new IllegalStateException(CARD_INVALID_MESSAGE, e);
+        }
+    }
+
+    private static boolean isTransientOrTransportError(String code) {
+        return ApiException.NETWORK_ERROR.equals(code) || ApiException.TLS_ERROR.equals(code)
+                || ApiException.TIMEOUT.equals(code) || ApiException.SERVER_ERROR.equals(code)
+                || "RATE_LIMITED".equals(code);
+    }
 
     /**
      * A PIN check at the kiosk. {@code serverWarning} is set when the card got blocked but reporting BLOCKED to the

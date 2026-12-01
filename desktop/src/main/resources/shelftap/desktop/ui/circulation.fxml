@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<SplitPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+           fx:controller="shelftap.desktop.ui.CirculationController" dividerPositions="0.60">
+    <ScrollPane fitToWidth="true">
+        <VBox spacing="10">
+            <padding><Insets top="12" right="12" bottom="12" left="12"/></padding>
+            <Label text="Mượn sách tại quầy" styleClass="title"/>
+            <Label text="Tìm và chọn thành viên, sau đó bấm &quot;Quét sách để mượn&quot;." styleClass="hint" wrapText="true"/>
+            <HBox spacing="6">
+                <TextField fx:id="searchField" promptText="Họ tên, email, SĐT hoặc đủ 12 số CCCD" HBox.hgrow="ALWAYS"
+                           onAction="#onSearch"/>
+                <Button fx:id="searchButton" text="Tìm" onAction="#onSearch"/>
+            </HBox>
+            <TableView fx:id="memberTable" prefHeight="155">
+                <columns>
+                    <TableColumn fx:id="nameCol" text="Họ tên" prefWidth="170"/>
+                    <TableColumn fx:id="emailCol" text="Email" prefWidth="180"/>
+                    <TableColumn fx:id="cccdCol" text="CCCD" prefWidth="105"/>
+                    <TableColumn fx:id="statusCol" text="Trạng thái" prefWidth="85"/>
+                </columns>
+                <placeholder><Label text="Bấm Tìm để chọn thành viên (hoặc chọn sẵn ở tab Thành viên)."/></placeholder>
+            </TableView>
+            <Label fx:id="searchMessage" wrapText="true"/>
+
+            <Separator/>
+
+            <Label fx:id="selectedMemberLabel" text="Chưa chọn thành viên." styleClass="section" wrapText="true"/>
+            <HBox spacing="12" alignment="CENTER_LEFT">
+                <Label fx:id="fineTotalLabel" text="Tiền phạt chưa trả: 0 đ" styleClass="fine-clear"/>
+                <Button fx:id="checkoutButton" text="Quét sách để mượn" onAction="#onCheckout"/>
+            </HBox>
+            <Label fx:id="checkoutMessage" wrapText="true"/>
+
+            <Label text="Sách đang mượn" styleClass="section"/>
+            <TableView fx:id="loansTable" prefHeight="185">
+                <columns>
+                    <TableColumn fx:id="loanTitleCol" text="Tên sách" prefWidth="220"/>
+                    <TableColumn fx:id="loanBarcodeCol" text="Mã vạch" prefWidth="100"/>
+                    <TableColumn fx:id="loanOutCol" text="Ngày mượn" prefWidth="95"/>
+                    <TableColumn fx:id="loanDueCol" text="Hạn trả" prefWidth="95"/>
+                </columns>
+                <placeholder><Label text="Không có sách đang mượn."/></placeholder>
+            </TableView>
+        </VBox>
+    </ScrollPane>
+
+    <VBox spacing="12">
+        <padding><Insets top="12" right="12" bottom="12" left="12"/></padding>
+        <Label text="Trả sách" styleClass="title"/>
+        <Label text="Quét tag của bản sách cần trả. Hệ thống tự kiểm tra quá hạn, tính tiền phạt (nếu có) và chuyển bản sách cho người đặt trước kế tiếp."
+               styleClass="hint" wrapText="true"/>
+        <Button fx:id="returnButton" text="Quét sách để trả" onAction="#onReturn"/>
+        <Label fx:id="returnMessage" wrapText="true"/>
+
+        <Separator/>
+
+        <Label text="Kết quả trả sách gần nhất" styleClass="section"/>
+        <GridPane hgap="10" vgap="6">
+            <columnConstraints>
+                <ColumnConstraints minWidth="125"/>
+                <ColumnConstraints hgrow="ALWAYS"/>
+            </columnConstraints>
+            <Label text="Tên sách" GridPane.rowIndex="0"/>
+            <Label fx:id="rTitle" text="–" GridPane.rowIndex="0" GridPane.columnIndex="1" wrapText="true"/>
+            <Label text="Mã vạch" GridPane.rowIndex="1"/>
+            <Label fx:id="rBarcode" text="–" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+            <Label text="Ngày mượn" GridPane.rowIndex="2"/>
+            <Label fx:id="rOutAt" text="–" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+            <Label text="Hạn trả" GridPane.rowIndex="3"/>
+            <Label fx:id="rDueAt" text="–" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+            <Label text="Thời điểm trả" GridPane.rowIndex="4"/>
+            <Label fx:id="rReturnedAt" text="–" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+            <Label text="Tiền phạt" GridPane.rowIndex="5"/>
+            <Label fx:id="rFine" text="–" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+        </GridPane>
+        <Button fx:id="payReturnedFineButton" text="Ghi nhận đã thu tiền phạt này" onAction="#onPayReturnedFine"
+                visible="false" managed="false"/>
+    </VBox>
+</SplitPane>

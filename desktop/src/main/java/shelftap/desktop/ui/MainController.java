@@ -83,13 +83,25 @@ public class MainController {
                 + "Mọi dữ liệu trên thẻ hiện tại (PIN, hồ sơ, ảnh) sẽ mất; dòng thẻ trên máy chủ vẫn còn.")) {
             return;
         }
-        ctx.runVoid(sim::newBlankCard, () -> ctx.cardGeneration().set(ctx.cardGeneration().get() + 1), Ui::showError);
+        ctx.runVoid(() -> {
+            try {
+                ctx.memberSession().logout();
+            } catch (RuntimeException ignored) {
+                // always replace card
+            }
+            sim.newBlankCard();
+        }, () -> ctx.cardGeneration().set(ctx.cardGeneration().get() + 1), Ui::showError);
     }
 
     @FXML
     private void onLogout() {
         ctx.selectedMember().set(null);
         ctx.runVoid(() -> {
+            try {
+                ctx.memberSession().logout();
+            } catch (RuntimeException ignored) {
+                // best effort
+            }
             try {
                 ctx.card().reinsert(); // end any PIN/admin session on the card
             } catch (RuntimeException ignored) {

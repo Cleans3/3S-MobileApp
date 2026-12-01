@@ -16,14 +16,24 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URL;
+import java.text.NumberFormat;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
+import shelftap.desktop.api.Fine;
 
 /** Small JavaFX helpers shared by the controllers. */
 public final class Ui {
     public static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    public static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+            .withZone(ZoneId.systemDefault());
+    private static final DateTimeFormatter INSTANT_DATE = DATE.withZone(ZoneId.systemDefault());
+    private static final Locale VI = Locale.forLanguageTag("vi-VN");
     private static final System.Logger LOG = System.getLogger(Ui.class.getName());
 
     private Ui() {
@@ -117,6 +127,33 @@ public final class Ui {
 
     public static String date(LocalDate d) {
         return d == null ? "" : DATE.format(d);
+    }
+
+    public static String date(Instant instant) {
+        return instant == null ? "" : INSTANT_DATE.format(instant);
+    }
+
+    public static String dateTime(Instant instant) {
+        return instant == null ? "" : DATE_TIME.format(instant);
+    }
+
+    /** Formats an integer amount in VND, e.g. {@code 5.000 đ}. */
+    public static String vnd(int amountVnd) {
+        return NumberFormat.getIntegerInstance(VI).format(amountVnd) + " đ";
+    }
+
+    /** Total unpaid fine amount in VND (SPEC.md §8: never a balance). */
+    public static int unpaidFineTotal(List<Fine> fines) {
+        if (fines == null) {
+            return 0;
+        }
+        int total = 0;
+        for (Fine f : fines) {
+            if (f != null && f.isUnpaid()) {
+                total += f.amountVnd();
+            }
+        }
+        return total;
     }
 
     public static Image image(byte[] jpeg) {

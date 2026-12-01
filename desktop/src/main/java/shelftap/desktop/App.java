@@ -27,7 +27,8 @@ public class App extends Application implements AppContext.Navigator {
         try {
             CardService card = CardServices.create();
             LibraryApi api = LibraryApis.create();
-            ctx = new AppContext(card, api);
+            ctx = new AppContext(card, api, LibraryApis.createMemberSession(api),
+                    shelftap.desktop.tag.TagReaders.create());
         } catch (RuntimeException e) {
             Ui.showError("Không khởi động được: " + Ui.message(e));
             Platform.exit();
@@ -48,7 +49,7 @@ public class App extends Application implements AppContext.Navigator {
 
     @Override
     public void showMain() {
-        setRoot(Ui.load("main.fxml", ctx), 1180, 780);
+        setRoot(Ui.load("main.fxml", ctx), 1240, 820);
         stage.centerOnScreen();
     }
 
@@ -61,6 +62,11 @@ public class App extends Application implements AppContext.Navigator {
     @Override
     public void stop() {
         if (ctx != null) {
+            try {
+                ctx.memberSession().logout();
+            } catch (RuntimeException ignored) {
+                // closing anyway
+            }
             try {
                 ctx.api().logout();
             } catch (RuntimeException ignored) {

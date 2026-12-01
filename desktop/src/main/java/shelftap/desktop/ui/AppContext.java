@@ -10,9 +10,13 @@ import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 import shelftap.desktop.api.LibraryApi;
+import shelftap.desktop.api.LibraryApis;
+import shelftap.desktop.api.MemberSession;
 import shelftap.desktop.api.MemberSummary;
 import shelftap.desktop.card.CardService;
 import shelftap.desktop.card.CardStatus;
+import shelftap.desktop.tag.TagReader;
+import shelftap.desktop.tag.TagReaders;
 import shelftap.desktop.ui.flow.CardFlows;
 
 import java.util.concurrent.Callable;
@@ -21,13 +25,16 @@ import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 /**
- * State shared by every screen: the one {@link CardService} and {@link LibraryApi} of the process, the flows built on
- * them, and a single background thread that runs every card and server call in order, off the JavaFX thread.
+ * State shared by every screen: the one {@link CardService}, {@link LibraryApi}, {@link MemberSession} and
+ * {@link TagReader} of the process, the flows built on them, and a single background thread that runs every card,
+ * tag and server call in order, off the JavaFX thread.
  * After each background job the card status (C8) is read again and published in {@link #cardStatus()}.
  */
 public final class AppContext {
     private final CardService card;
     private final LibraryApi api;
+    private final MemberSession memberSession;
+    private final TagReader tagReader;
     private final CardFlows flows;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "shelftap-worker");
@@ -53,8 +60,14 @@ public final class AppContext {
     }
 
     public AppContext(CardService card, LibraryApi api) {
+        this(card, api, LibraryApis.createMemberSession(api), TagReaders.create());
+    }
+
+    public AppContext(CardService card, LibraryApi api, MemberSession memberSession, TagReader tagReader) {
         this.card = card;
         this.api = api;
+        this.memberSession = memberSession;
+        this.tagReader = tagReader;
         this.flows = new CardFlows(card, api);
     }
 
@@ -64,6 +77,14 @@ public final class AppContext {
 
     public LibraryApi api() {
         return api;
+    }
+
+    public MemberSession memberSession() {
+        return memberSession;
+    }
+
+    public TagReader tagReader() {
+        return tagReader;
     }
 
     public CardFlows flows() {
@@ -92,7 +113,7 @@ public final class AppContext {
         return cardGeneration;
     }
 
-    /** Bumped after a screen changed member/card rows on the server, so the member detail reloads. */
+    /** Bumped after a screen changed member/card/loan/fine rows on the server, so screens reload. */
     public IntegerProperty serverDataVersion() {
         return serverDataVersion;
     }
@@ -170,9 +191,16 @@ public final class AppContext {
         run(() -> null, null, null);
     }
 
-    /** "Rút thẻ / cắm lại": re-select the applet, which ends the PIN/admin session. */
+    /** "Rút thẻ / cắm lại": ends any kiosk member session and re-selects the applet (clearing PIN/admin session). */
     public void reinsertCard(Runnable after) {
-        runVoid(card::reinsert, () -> {
+        runVoid(() -> {
+            try {
+                memberSession.logout();
+            } catch (RuntimeException ignored) {
+                // always proceed with card reinsert
+            }
+            card.reinsert();
+        }, () -> {
             cardGeneration.set(cardGeneration.get() + 1);
             if (after != null) {
                 after.run();
