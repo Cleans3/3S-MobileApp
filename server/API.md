@@ -109,7 +109,7 @@ Every authenticated request is checked against the session of its access token: 
 
 While `mustChangePassword` is true, every member endpoint except `GET /api/me`, `POST /api/me/password` and logout answers 403 `PASSWORD_CHANGE_REQUIRED`.
 
-A card-login session proves possession of the card only, so `GET /api/me/history` and `PUT /api/me/privacy` answer 403 `STEP_UP_REQUIRED` when the token has `amr=card`. Reading history is sensitive personal data (Decree 13/2023). The app then asks for a password login.
+A card-login session proves possession of the card only, so `GET /api/me/history` and `PUT /api/me/privacy` answer 403 `STEP_UP_REQUIRED` when the token has `amr=card`. Reading history is treated as sensitive personal data (Law 91/2025/QH15, conservative reading). The app then asks for a password login.
 
 ### Gate (device key)
 

@@ -138,3 +138,12 @@
 - **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. Lần đầu AI thử kiểm `client.certificatePinner.check` trực tiếp nhưng OkHttp làm sạch chuỗi chứng chỉ theo kho tin cậy nên không dùng được cho chứng chỉ tự ký; chuyển sang bắt tay TLS thật. Con người chưa duyệt.
 - **Kiểm thử:** `cd android && ./gradlew testDebugUnitTest`; `./gradlew assembleRelease` (kỳ vọng dừng); `--dry-run` với hai pin.
 - **Ghi chú cho báo cáo:** chưa dựng bản release có pin thật vì chưa có máy chủ sản xuất và chứng chỉ (README ghi trước đó). Các nhánh khác dựng release để đo (`assembleMeasure`) không bị ảnh hưởng vì tên tác vụ không chứa "release"; ai chạy `assembleRelease` không pin phải thêm cờ.
+
+## 2026-12-01 15:20 · Căn cứ pháp lý: Nghị định 13/2023 → Luật 91/2025/QH15 (mục 5)
+
+- **Vấn đề:** Luật 91/2025/QH15 (có hiệu lực 01/01/2026) và Nghị định 356/2025/NĐ-CP thay Nghị định 13/2023, nhưng tài liệu, chú thích code và chuỗi trong app vẫn dẫn Nghị định 13.
+- **Thay đổi:** `CLAUDE.md`, `SPEC.md`, `security/README.md` (ba chỗ), `server/API.md`, chú thích ở `ShelfTapProperties`, `Retention`, `PrivacyTest`, chuỗi `account_history_keep_caption` tiếng Việt và tiếng Anh. Văn bản nay nói lịch sử mượn được coi là dữ liệu nhạy cảm theo hướng thận trọng, vì Nghị định 356 không nêu tên loại dữ liệu này (chưa có nguồn nào khẳng định). Không đổi hành vi.
+- **Đo trước → sau:** không áp dụng. Không sửa: chú thích trong `V1__schema.sql` (sửa migration đã áp dụng làm hỏng kiểm tra checksum của Flyway), ảnh chụp và bảng đo trong `optimization/ui-ux/audit/`, mockup, `optimization/ux-test.md` và `optimization/ui-ux-plan.md` (thuộc công việc khác, và các bản ghi đo không được sửa).
+- **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. Con người chưa duyệt cách diễn đạt. Không phải tư vấn pháp lý.
+- **Kiểm thử:** chỉ chú thích và chuỗi; biên dịch chạy ở các bước sau.
+- **Ghi chú cho báo cáo:** ảnh chụp trong `optimization/ui-ux/audit/` vẫn hiện chuỗi cũ vì chúng là kết quả đo của phiên bản app lúc đó.
