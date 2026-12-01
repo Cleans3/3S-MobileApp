@@ -78,3 +78,4 @@ One row per function, ready to copy into the group sheet. The two columns match 
 - A release build without `shelftap.apiPins` is not pinned (Gradle prints a warning). There is no production server yet.
 - The biometric lock has not been run on a phone with an enrolled fingerprint.
 - Lockout keys on the login name, so someone can lock a victim out for 15 minutes; the per-IP limit slows this down.
+- For `amr=card` tokens, the server can only verify possession of the card via C7 (RSA challenge-response); card PIN verification is enforced locally by the kiosk and cannot be independently verified by the server (because the PIN never leaves the card/kiosk boundary). Consequently, `GET /api/me/history` and `PUT /api/me/privacy` still require a password login (`STEP_UP_REQUIRED`).
