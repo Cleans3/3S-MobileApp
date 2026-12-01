@@ -19,6 +19,8 @@ import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -262,6 +264,25 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     val layout = rememberNavLayout()
     val compact = layout == NavLayout.COMPACT
+    // The book open in the catalog's side pane of a wide window. Kept here, above the layouts, so a fold or an unfold keeps the book:
+    // folding turns the pane into the book's page, unfolding turns a page opened from the catalog back into the pane.
+    var sideBook by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(layout) {
+        if (layout == NavLayout.SIDE) {
+            menuOpen = false // the side menu replaces the ☰ menu; it must not be open again when the window folds back
+            val entry = nav.currentBackStackEntry
+            val id = entry?.arguments?.getString("id")
+            if (entry?.destination?.route?.startsWith("title/") == true && id != null && nav.previousBackStackEntry?.destination?.route == CATALOG) {
+                nav.popBackStack()
+                sideBook = id
+            }
+        } else {
+            sideBook?.let { id ->
+                sideBook = null
+                if (nav.currentBackStackEntry?.destination?.route == CATALOG) nav.navigate("title/$id")
+            }
+        }
+    }
     val items = if (guest) guestMenu else memberMenu
     // The sign-in of a window that is not compact is a screen of its own: no menu beside it, no bar over it (the boards `Mid*` and `Wide*` sign-in).
     val signIn = route == LOGIN && layout != NavLayout.COMPACT
@@ -284,18 +305,24 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
     val bookOpen = route?.startsWith("title/") == true || (layout == NavLayout.SIDE && reserveBar.value != null)
     val dockOnBar = !guest && bookOpen
     val showDock = !guest && (pillHere || dockOnBar) && !overlayOpen
+    // A compact window wider than a phone (a Fold8 open, a phone on its side) keeps the phone's page, held to a readable width in the
+    // middle: same cards, same type, the catalog's list simply gets its second column. Under 528 dp wide (every phone) nothing changes.
     val contentMax = if (signIn) Dp.Unspecified else when (layout) {
-        NavLayout.COMPACT -> Dp.Unspecified
-        NavLayout.RAIL -> if (route == CATALOG) AdaptiveSize.contentMaxCatalog else AdaptiveSize.contentMax
+        NavLayout.COMPACT -> if (route == CATALOG) AdaptiveSize.contentMaxCatalog else AdaptiveSize.contentMax
         NavLayout.SIDE -> if (route == CATALOG || route in TWO_PANE_ROUTES) Dp.Unspecified else AdaptiveSize.contentMaxWide
     }
 
     Row(Modifier.fillMaxSize()) {
-        if (!compact && !signIn) {
+        // The side menu slides in from the left edge when the window opens wide, and out when it folds (none on the light tier).
+        AnimatedVisibility(
+            visible = !compact && !signIn,
+            enter = if (tier == EffectTier.LIGHT) EnterTransition.None else expandHorizontally(Motion.spec(tier, Motion.SCREEN_MS)) + fadeIn(Motion.spec(tier, Motion.SCREEN_MS)),
+            exit = if (tier == EffectTier.LIGHT) ExitTransition.None else shrinkHorizontally(Motion.spec(tier, Motion.SCREEN_MS)) + fadeOut(Motion.spec(tier, Motion.FADE_OUT_MS)),
+        ) {
             SideNav(
-                items, current = route, width = if (layout == NavLayout.RAIL || navFolded) AdaptiveSize.railWidth else AdaptiveSize.sideWidth,
-                centred = layout == NavLayout.RAIL || navFolded, showPill = false, onPill = { nav.goTo(CHECKOUT) }, onSelect = { nav.goTo(it) },
-                onToggle = if (layout == NavLayout.SIDE) ({ navFolded = !navFolded }) else null,
+                items, current = route, width = if (navFolded) AdaptiveSize.railWidth else AdaptiveSize.sideWidth,
+                centred = navFolded, showPill = false, onPill = { nav.goTo(CHECKOUT) }, onSelect = { nav.goTo(it) },
+                onToggle = { navFolded = !navFolded },
             )
         }
         Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -322,7 +349,7 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
                 },
                 floatingActionButton = {
                     // On a book's page the same button stays, folded to its icon, in the place of the reserve bar's round "borrow" button.
-                    if (compact && showDock) ActionDock(onBar = dockOnBar, reserve = reserveBar.value, onCheckout = { nav.goTo(CHECKOUT) })
+                    if (compact && showDock) ActionDock(onBar = dockOnBar, reserve = reserveBar.value, onCheckout = { nav.goTo(CHECKOUT) }, maxBarWidth = AdaptiveSize.contentMax)
                     else if (guestPill && !overlayOpen) GuestLoginPill(onClick = { nav.navigate(LOGIN) })
                 },
                 floatingActionButtonPosition = FabPosition.Center,
@@ -365,11 +392,13 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
                             composable(CATALOG) {
                                 Screen {
                                     val onLogin = if (guest) ({ nav.navigate(LOGIN) }) else null
-                                    if (layout == NavLayout.SIDE) {
-                                        CatalogTwoPane(onLogin, onCheckout = if (guest) null else ({ nav.goTo(CHECKOUT) }), onRecommend = if (guest) null else ({ nav.goTo(RECOMMEND) }))
-                                    } else {
-                                        CatalogScreen(onOpen = { nav.navigate("title/$it") }, guest = guest, onRecommend = if (guest) null else ({ nav.goTo(RECOMMEND) }))
-                                    }
+                                    // One catalog for every width, so its scroll and the words being typed survive a fold: a wide window only adds
+                                    // the book's pane beside it.
+                                    CatalogTwoPane(
+                                        side = layout == NavLayout.SIDE, selected = sideBook, onSelect = { sideBook = it },
+                                        onOpenPage = { nav.navigate("title/$it") }, onLogin = onLogin,
+                                        onCheckout = if (guest) null else ({ nav.goTo(CHECKOUT) }), onRecommend = if (guest) null else ({ nav.goTo(RECOMMEND) }),
+                                    )
                                 }
                             }
                             composable("title/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) {
@@ -480,29 +509,37 @@ private const val FADE_HOLD = 0.25f
 /** The share of the two-pane window that the book's pane takes (the weights 1 and 1.3 of [CatalogTwoPane]). */
 private const val SIDE_PANE_SHARE = 1.3f / 2.3f // the weights 1 and 1.3 (PANE_WEIGHT) of the two panes
 
-/** A wide window shows the catalog and the chosen book side by side, so picking a book does not leave the list. */
+/**
+ * The catalog at every width. On a wide window ([side]) it shows the chosen book beside the list, so picking a book does not leave the list;
+ * elsewhere a book opens as its own page ([onOpenPage]). The catalog is the same composable in both, so its state is kept across a fold.
+ */
 @Composable
-private fun CatalogTwoPane(onLogin: (() -> Unit)?, onCheckout: (() -> Unit)?, onRecommend: (() -> Unit)? = null) {
+private fun CatalogTwoPane(
+    side: Boolean, selected: String?, onSelect: (String?) -> Unit, onOpenPage: (String) -> Unit,
+    onLogin: (() -> Unit)?, onCheckout: (() -> Unit)?, onRecommend: (() -> Unit)? = null,
+) {
     val subjectSearch = LocalContainer.current.subjectSearch
     val tier = LocalEffectTier.current
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    val open = side && selected != null
     // The back gesture closes the pane first. The book's pane takes its room only while a book is open and gives it back to the list
     // when it is closed (the cross on the page): its share of the width eases between 0 and 1.3.
-    BackHandler(enabled = selected != null) { selected = null }
-    val share by animateFloatAsState(if (selected != null) PANE_WEIGHT else 0f, Motion.spec(tier, Motion.SCREEN_MS), label = "pane")
+    BackHandler(enabled = open) { onSelect(null) }
+    val share by animateFloatAsState(if (open) PANE_WEIGHT else 0f, Motion.spec(tier, Motion.SCREEN_MS), label = "pane")
     var shown by remember { mutableStateOf(selected) } // the last book, kept on screen while the pane closes
     if (selected != null) shown = selected
     Row(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxHeight()) { CatalogScreen(onOpen = { selected = it }, guest = onLogin != null, onRecommend = onRecommend) }
+        Box(Modifier.weight(1f).fillMaxHeight()) {
+            CatalogScreen(onOpen = { if (side) onSelect(it) else onOpenPage(it) }, guest = onLogin != null, onRecommend = onRecommend)
+        }
         val id = shown
-        if (id != null && share > 0.01f) {
+        if (side && id != null && share > 0.01f) {
             VerticalDivider()
             Box(Modifier.weight(share).fillMaxHeight().clipToBounds()) {
                 // The book's colour field runs to the top edge of the pane, as on a phone: no strip is kept free for a bar (the window's title is
                 // over the list, not over this pane).
                 TitleDetailScreen(
                     id, onLogin = onLogin, onCheckout = onCheckout, onSubject = { subjectSearch.value = it }, barInDock = onLogin == null,
-                    onClose = { selected = null },
+                    onClose = { onSelect(null) },
                 )
             }
         }
