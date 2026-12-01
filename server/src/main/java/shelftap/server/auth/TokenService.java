@@ -32,9 +32,14 @@ public class TokenService {
         this.props = props;
     }
 
-    /** `familyId` null starts a new family (a login); a refresh passes the family it rotates inside. */
-    public TokenPair issue(Subject subject, UUID deviceId, RefreshToken.Method method, String cardId, UUID familyId) {
+    /**
+     * `familyId` null starts a new family (a login); a refresh passes the family it rotates inside and the time its login
+     * happened. A token never outlives the family: its expiry is the earlier of the sliding and the absolute limit.
+     */
+    public TokenPair issue(Subject subject, UUID deviceId, RefreshToken.Method method, String cardId, UUID familyId,
+                           Instant familyStartedAt) {
         Instant now = clock.instant();
+        Instant started = familyId != null && familyStartedAt != null ? familyStartedAt : now;
         byte[] raw = new byte[32];
         RANDOM.nextBytes(raw);
         String refresh = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
@@ -48,7 +53,10 @@ public class TokenService {
         row.method = method;
         row.cardId = cardId;
         row.issuedAt = now;
-        row.expiresAt = now.plus(props.jwt().refreshTtl());
+        row.familyStartedAt = started;
+        Instant sliding = now.plus(props.jwt().refreshTtl());
+        Instant absolute = started.plus(props.jwt().refreshAbsoluteTtl());
+        row.expiresAt = sliding.isBefore(absolute) ? sliding : absolute;
         tokens.save(row);
 
         String access = jwt.issue(subject.id(), subject.role(), method.amr, row.familyId, deviceId);

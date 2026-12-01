@@ -26,9 +26,12 @@ import shelftap.android.ui.theme.rememberEffectTier
 class MainActivity : FragmentActivity() {
     private val container get() = (application as ShelfTapApp).container
     private val handler = Handler(Looper.getMainLooper())
+    @Volatile
+    private var touchedSinceSave = false
     private val idleCheck = object : Runnable {
         override fun run() {
             logoutIfIdle()
+            if (touchedSinceSave) saveActivity()
             handler.postDelayed(this, IDLE_POLL_MS)
         }
     }
@@ -64,13 +67,22 @@ class MainActivity : FragmentActivity() {
     override fun onUserInteraction() {
         super.onUserInteraction()
         container.inactivity.touch()
+        touchedSinceSave = true
     }
 
     override fun onStop() {
         handler.removeCallbacks(idleCheck)
+        saveActivity()
         // A rotation also stops the activity; only a real trip to the background locks.
         if (!isChangingConfigurations) container.appScope.launch { container.session.lockIfEnabled() }
         super.onStop()
+    }
+
+    /** Keeps the last interaction on disk (every 15 s while the app is used, and when it leaves the screen), so a killed process still knows it. */
+    private fun saveActivity() {
+        touchedSinceSave = false
+        val idle = container.inactivity.idleMs()
+        container.appScope.launch { container.activity.save(idle) }
     }
 
     /** Idle time keeps running while the app is in the background, so a long absence logs out on return. */

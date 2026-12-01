@@ -9,7 +9,7 @@ This is the wire contract between `server/` and its clients (`android/` now, `de
 - IDs are UUID strings (`titleId`, `loanId`, ...). Exceptions: `cardId` is 16 uppercase hex chars (8 bytes, `smart-card/card-spec.md`), and `tagId` is 16 uppercase hex chars, the bytes of Android `Tag.getId()` for an `NfcV` tag in the order Android returns them, without reversing them.
 - Binary fields (`nonce`, `signature`, `modulus`, `exponent`, `adminKey`) are standard Base64 with padding.
 - Time: an instant is ISO-8601 UTC (`2026-11-16T10:00:00Z`), a date is `yyyy-MM-dd`. Money is `amountVnd`, an integer.
-- Auth: `Authorization: Bearer <accessToken>`. Access tokens are JWTs that live 15 minutes. Refresh tokens are opaque, single use and rotated on every refresh.
+- Auth: `Authorization: Bearer <accessToken>`. Access tokens are JWTs that live 15 minutes. Refresh tokens are opaque, single use and rotated on every refresh. A refresh token lives 30 days from its issue, and a session (the chain of rotated tokens from one login) ends at most 90 days after that login (`shelftap.jwt.refresh-absolute-ttl`): after that `POST /api/auth/refresh` answers 401 `TOKEN_INVALID` and the user signs in again.
 - Optional header `X-Device-Integrity: root,emulator,debugger,tampered` (comma list, any subset, or `ok`). The client sends it on login and refresh. The server records it in the audit log and never blocks on it.
 - Errors are `application/problem+json`: `{ "type", "title", "status", "detail", "code" }`. Clients branch on `code`, never on `detail`. The server never returns stack traces or SQL.
 

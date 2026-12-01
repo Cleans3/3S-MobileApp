@@ -163,12 +163,12 @@ class SessionGapsTest extends IntegrationTest {
     }
 
     /**
-     * Section 3.2 (current behaviour, passes): every rotation grants a fresh 30 days, so a session used every 29 days
-     * never ends. NIST SP 800-63B-4 asks for an overall timeout (at most 30 days is advised at AAL1) and ASVS 10.4.8 an
-     * absolute expiry. When an absolute limit is added this test must change to expect the refresh after the limit to fail.
+     * Section 3.2: a session has an absolute end. Used every 29 days it keeps working inside the 90 days after login
+     * (`shelftap.jwt.refresh-absolute-ttl`), and the refresh after that is refused even though the token itself is only 29 days old.
+     * With the limit set to ten years (what the code did before) this test fails: the loop goes on for ever.
      */
     @Test
-    void aSessionUsedEvery29DaysOutlivesThirtyDays() throws Exception {
+    void aSessionUsedEvery29DaysEndsAtTheAbsoluteLimit() throws Exception {
         Session member = login(newMember());
         String refreshToken = member.refresh();
         for (int step = 1; step <= 3; step++) {
@@ -177,5 +177,32 @@ class SessionGapsTest extends IntegrationTest {
             assertEquals(200, res.status(), "refresh after " + (step * 29) + " days");
             refreshToken = res.body().get("refreshToken").asString();
         }
+        // 87 days in: the new token may not run past day 90 (3 days), although a sliding window would give it 30
+        long daysLeft = jdbc.sql("select extract(epoch from (expires_at - :now)) / 86400 from refresh_token where token_hash = :h")
+                .param("now", java.time.OffsetDateTime.ofInstant(clock.instant(), java.time.ZoneOffset.UTC))
+                .param("h", shelftap.server.security.Hashing.sha256Hex(refreshToken)).query(Double.class).single().longValue();
+        assertEquals(3, daysLeft, "the last token ends with the session");
+
+        clock.advance(Duration.ofDays(29)); // day 116
+        Res late = refresh(member, refreshToken);
+        assertEquals(401, late.status());
+        assertEquals("TOKEN_INVALID", late.code());
+    }
+
+    /** The limit counts from the login, not from the last refresh: a session idle for 20 days and then used is still on the same clock. */
+    @Test
+    void theAbsoluteLimitCountsFromTheLoginNotFromTheLastRefresh() throws Exception {
+        Session member = login(newMember());
+        clock.advance(Duration.ofDays(20));
+        Res first = refresh(member, member.refresh());
+        assertEquals(200, first.status());
+        clock.advance(Duration.ofDays(29)); // day 49
+        Res second = refresh(member, first.body().get("refreshToken").asString());
+        assertEquals(200, second.status());
+        clock.advance(Duration.ofDays(29)); // day 78
+        Res third = refresh(member, second.body().get("refreshToken").asString());
+        assertEquals(200, third.status());
+        clock.advance(Duration.ofDays(13)); // day 91, past the limit, the token itself is 13 days old
+        assertEquals("TOKEN_INVALID", refresh(member, third.body().get("refreshToken").asString()).code());
     }
 }

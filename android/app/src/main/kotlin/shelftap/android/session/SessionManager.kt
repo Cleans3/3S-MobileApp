@@ -52,14 +52,19 @@ class SessionManager(
 
     override fun accessToken(): String? = access
 
-    /** Looks at the vault and either logs in with the stored refresh token or says why it cannot. Safe to call again to retry. */
-    suspend fun restore() {
+    /**
+     * Looks at the vault and either logs in with the stored refresh token or says why it cannot. Safe to call again to retry.
+     * [idleExpired]: the app was idle for longer than the limit before this process started (see ActivityStore). An open
+     * session then ends here, as it would have in the running app, instead of being renewed without a prompt. A vault that is
+     * locked by the biometric stays locked: the biometric is the prompt.
+     */
+    suspend fun restore(idleExpired: Boolean = false) {
         refreshLock.withLock {
             try {
                 when (vault.status()) {
                     VaultStatus.EMPTY -> _state.value = SessionState.LoggedOut()
                     VaultStatus.LOCKED -> _state.value = SessionState.Locked
-                    VaultStatus.UNLOCKED -> doRefresh()
+                    VaultStatus.UNLOCKED -> if (idleExpired) endIdleSession() else doRefresh()
                 }
             } catch (_: VaultKeyInvalidatedException) {
                 wipe(LogoutReason.LOCK_KEY_INVALIDATED)
@@ -191,6 +196,19 @@ class SessionManager(
             markOfflineIfStarting()
         }
         return false
+    }
+
+    /** Caller holds [refreshLock]. Wipes at once, then tells the server (best effort) so the screen is not held up by the network. */
+    private suspend fun endIdleSession() {
+        val token = try { vault.load() } catch (_: VaultLockedException) { null } catch (_: VaultKeyInvalidatedException) { null }
+        wipe(LogoutReason.INACTIVITY)
+        if (token != null) {
+            try {
+                apiCall { authApi.logout(LogoutRequest(token)) }
+            } catch (_: ApiException) {
+                // Offline or already revoked: the local wipe is what matters.
+            }
+        }
     }
 
     private fun markOfflineIfStarting() {

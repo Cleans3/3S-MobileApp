@@ -22,6 +22,8 @@ public record ShelfTapProperties(
     public record Jwt(String key,
                       @DefaultValue("PT15M") Duration accessTtl,
                       @DefaultValue("P30D") Duration refreshTtl,
+                      /** A session ends this long after its login however often it is refreshed (ASVS 10.4.8, NIST SP 800-63B-4 overall timeout). */
+                      @DefaultValue("P90D") Duration refreshAbsoluteTtl,
                       @DefaultValue("shelftap") String issuer) {
         public Jwt {
             Secrets.check("SHELFTAP_JWT_KEY", key);

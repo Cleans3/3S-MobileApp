@@ -10,6 +10,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import shelftap.android.api.AuthApi
 import shelftap.android.api.Net
 import shelftap.android.api.ShelfTapApi
+import shelftap.android.data.ActivityStore
 import shelftap.android.data.DeviceIdStore
 import shelftap.android.data.Repository
 import shelftap.android.data.ThemeStore
@@ -28,6 +29,7 @@ class AppContainer(context: Context) {
     val vault: RefreshTokenVault = KeystoreRefreshTokenVault(dataStore)
     val integrity = IntegrityChecker(context)
     val themeStore = ThemeStore(dataStore)
+    val activity = ActivityStore(dataStore)
 
     val baseClient = Net.baseClient(baseUrl, BuildConfig.API_PINS.split(',').filter { it.isNotBlank() })
     val session = SessionManager(

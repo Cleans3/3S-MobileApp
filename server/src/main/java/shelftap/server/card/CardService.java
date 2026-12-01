@@ -95,7 +95,7 @@ public class CardService {
         }
         Member member = members.findById(card.memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
         audit.log(Actor.member(member.id), deviceId, "CARD_AUTH", cardId, "OK");
-        return tokens.issue(AuthService.memberSubject(member), deviceId, RefreshToken.Method.CARD, cardId, null);
+        return tokens.issue(AuthService.memberSubject(member), deviceId, RefreshToken.Method.CARD, cardId, null, null);
     }
 
     /** New card for a member. The member's earlier live cards are revoked (one live card per member, card-spec §5.1). */
