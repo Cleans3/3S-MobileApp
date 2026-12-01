@@ -50,6 +50,7 @@ class CardFlowsTest {
     @BeforeEach
     void setUp() {
         card = new JcardsimCardService();
+        card.setPresent(true);
         api = new FakeLibraryApi(CLOCK);
         api.login(FakeLibraryApi.LIBRARIAN_USERNAME, FakeLibraryApi.LIBRARIAN_PASSWORD);
         flows = new CardFlows(card, api, CLOCK);
@@ -181,6 +182,39 @@ class CardFlowsTest {
         assertEquals(LibraryApi.CARD_BLOCKED, api.member(memberId).cards().get(0).status());
         assertEquals(PinResult.Outcome.BLOCKED, flows.verifyPin(PIN).result().outcome(), "even the right PIN");
         assertTrue(api.auditLog().contains("CARD_STATUS " + cardId + " OK"));
+    }
+
+    @Test
+    void kioskThreeWrongPinsReportBlockedThroughTheMemberSessionWithoutALibrarian() {
+        var session = new shelftap.desktop.api.FakeMemberSession(api);
+        String cardId = issue().cardId();
+        card.reinsert();
+        assertEquals(cardId, flows.authenticateCard(session));
+        api.logout(); // no librarian is logged in at the kiosk
+
+        assertEquals(PinResult.wrong(2), flows.verifyPin(WRONG, session).result());
+        assertEquals(PinResult.wrong(1), flows.verifyPin(WRONG, session).result());
+        CardFlows.PinCheck third = flows.verifyPin(WRONG, session);
+        assertEquals(PinResult.Outcome.BLOCKED, third.result().outcome());
+        assertNull(third.serverWarning());
+        assertEquals(CardStatus.State.BLOCKED, card.status().state());
+        assertFalse(session.isActive(), "the server revokes the card's tokens");
+
+        api.login(FakeLibraryApi.LIBRARIAN_USERNAME, FakeLibraryApi.LIBRARIAN_PASSWORD);
+        assertEquals(LibraryApi.CARD_BLOCKED, api.member(memberId).cards().get(0).status());
+        assertTrue(api.auditLog().contains("CARD_STATUS " + cardId + " OK_MEMBER"));
+    }
+
+    @Test
+    void kioskBlockedReportWithoutASessionIsAWarning() {
+        var session = new shelftap.desktop.api.FakeMemberSession(api); // never authenticated
+        issue();
+        card.reinsert();
+        flows.verifyPin(WRONG, session);
+        flows.verifyPin(WRONG, session);
+        CardFlows.PinCheck c = flows.verifyPin(WRONG, session);
+        assertEquals(PinResult.Outcome.BLOCKED, c.result().outcome());
+        assertNotNull(c.serverWarning());
     }
 
     @Test

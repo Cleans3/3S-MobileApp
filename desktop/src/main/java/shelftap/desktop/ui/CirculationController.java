@@ -13,6 +13,7 @@ import shelftap.desktop.api.LibraryApi;
 import shelftap.desktop.api.Loan;
 import shelftap.desktop.api.MemberSummary;
 import shelftap.desktop.api.ReturnResult;
+import shelftap.desktop.api.Wallet;
 
 import java.time.Instant;
 import java.util.List;
@@ -50,6 +51,8 @@ public class CirculationController {
     @FXML private TableColumn<Loan, String> loanOutCol;
     @FXML private TableColumn<Loan, String> loanDueCol;
 
+    @FXML private WalletPaneController walletPaneController;
+
     @FXML private Button returnButton;
     @FXML private Label returnMessage;
     @FXML private Label rTitle;
@@ -63,7 +66,7 @@ public class CirculationController {
     private MemberSummary currentMember;
     private Fine lastReturnedFine;
 
-    private record MemberStatus(List<Loan> loans, List<Fine> fines) {
+    private record MemberStatus(List<Loan> loans, List<Fine> fines, Wallet wallet) {
     }
 
     public CirculationController(AppContext ctx) {
@@ -122,6 +125,10 @@ public class CirculationController {
         }
     }
 
+    private String memberName() {
+        return currentMember == null ? "" : currentMember.fullName();
+    }
+
     private static <S> void col(TableColumn<S, String> c, Function<S, String> f) {
         c.setCellValueFactory(cd -> new ReadOnlyStringWrapper(cd.getValue() == null ? "" : f.apply(cd.getValue())));
     }
@@ -139,13 +146,15 @@ public class CirculationController {
     }
 
     private void loadMemberCirculation(String memberId) {
-        ctx.run(() -> new MemberStatus(ctx.api().memberLoans(memberId), ctx.api().memberFines(memberId)),
+        ctx.run(() -> new MemberStatus(ctx.api().memberLoans(memberId), ctx.api().memberFines(memberId),
+                ctx.api().memberWallet(memberId)),
                 status -> {
                     loansTable.getItems().setAll(status.loans());
                     int unpaid = Ui.unpaidFineTotal(status.fines());
                     fineTotalLabel.setText("Tiền phạt chưa trả: " + Ui.vnd(unpaid));
                     fineTotalLabel.getStyleClass().removeAll("fine-unpaid", "fine-clear");
                     fineTotalLabel.getStyleClass().add(unpaid > 0 ? "fine-unpaid" : "fine-clear");
+                    walletPaneController.show(memberId, memberName(), status.wallet());
                 },
                 e -> Ui.status(checkoutMessage, Ui.message(e), false));
     }

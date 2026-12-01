@@ -9,6 +9,12 @@ import java.security.interfaces.RSAPublicKey;
  */
 public interface CardService {
 
+    /**
+     * True while a card is in the reader (or on it). Not an APDU: it asks the reader or the simulator, so it works
+     * with no card. While it is false every card command fails with a {@link CardException} "Chưa có thẻ".
+     */
+    boolean isPresent();
+
     /** C8 GET STATUS. Works on a blank card and while the PIN is blocked. */
     CardStatus status();
 

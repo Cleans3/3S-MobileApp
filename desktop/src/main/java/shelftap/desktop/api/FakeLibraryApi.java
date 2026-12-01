@@ -46,6 +46,12 @@ public final class FakeLibraryApi implements LibraryApi {
     private static final int MAX_LOANS = 5;
     private static final int MAX_RENEWALS = 1;
     private static final int FINE_PER_DAY_VND = 1000;
+    /** {@code shelftap.fees.annual.*} of the server. */
+    private static final Map<String, Long> ANNUAL_FEE_VND = Map.of("STUDENT", 50_000L, "STAFF", 0L, "PUBLIC", 100_000L);
+    public static final long MIN_TOPUP_VND = 10_000;
+    public static final long MAX_TOPUP_VND = 2_000_000;
+    private static final Duration TOPUP_VALID = Duration.ofMinutes(10);
+    private static final int WALLET_TX_SHOWN = 20;
     private static final byte[] FAKE_MASTER = "ShelfTap fake master key, not secret".getBytes(StandardCharsets.US_ASCII);
     private static final Pattern HEX_16 = Pattern.compile("[0-9A-F]{16}");
     private static final Pattern CCCD = Pattern.compile("\\d{12}");
@@ -64,6 +70,17 @@ public final class FakeLibraryApi implements LibraryApi {
         boolean mustChangePassword = true;
         boolean historyEnabled = true;
         Instant createdAt;
+        long balanceVnd;
+        LocalDate feePaidUntil;
+        final List<WalletTx> walletTx = new ArrayList<>(); // oldest first
+    }
+
+    private static final class TopupRow {
+        String topupId;
+        String memberId;
+        long amountVnd;
+        Instant expiresAt;
+        Instant paidAt;
     }
 
     private static final class Card {
@@ -122,6 +139,7 @@ public final class FakeLibraryApi implements LibraryApi {
     private final Map<String, Copy> copiesByTag = new LinkedHashMap<>();
     private final Map<String, LoanRow> loans = new LinkedHashMap<>();
     private final Map<String, FineRow> fines = new LinkedHashMap<>();
+    private final Map<String, TopupRow> topups = new LinkedHashMap<>();
     private final List<PendingChallenge> challenges = new ArrayList<>();
     private final List<String> audit = new ArrayList<>();
     private long nextCard = 1;
@@ -140,6 +158,12 @@ public final class FakeLibraryApi implements LibraryApi {
         seed("Phạm Thu Dung", "dung.pham@shelftap.test", LocalDate.of(1992, 3, 8), "031192000104", "0912000104", "PUBLIC");
         Member duc = seed("Võ Minh Đức", "duc.vo@shelftap.test", LocalDate.of(2005, 1, 25), "048205000105", "0912000105", "STUDENT");
         seedCatalog();
+        // Wallet demo state: An has 20 000 đ (like the dev server's member), Dung's annual fee is already overdue with no
+        // balance, so the UI can show MEMBERSHIP_FEE_DUE, then a top-up that pays the fee automatically.
+        Member an = members.values().iterator().next();
+        credit(an, 20_000, WalletTx.TOPUP_CASH, null);
+        Member dung = members.values().stream().filter(m -> m.fullName.startsWith("Phạm")).findFirst().orElseThrow();
+        dung.feePaidUntil = LocalDate.now(clock).minusDays(1);
         // One unpaid fine on a demo member so the UI can demonstrate fine payment and UNPAID_FINE blocking in fake mode.
         addUnpaidFine(duc.id, 5000);
     }
@@ -198,6 +222,8 @@ public final class FakeLibraryApi implements LibraryApi {
         m.phone = phone;
         m.memberType = type;
         m.createdAt = clock.instant();
+        // First year is paid at desk registration (API.md): fee_paid_until = created_at + 1 year.
+        m.feePaidUntil = LocalDate.ofInstant(m.createdAt, clock.getZone()).plusYears(1);
         members.put(m.id, m);
         return m;
     }
@@ -425,6 +451,37 @@ public final class FakeLibraryApi implements LibraryApi {
         return toFine(row);
     }
 
+    @Override
+    public synchronized Wallet memberWallet(String memberId) {
+        requireLogin();
+        Member m = findMember(memberId);
+        audit.add("MEMBER_WALLET_VIEW " + m.id + " OK");
+        return walletOf(m);
+    }
+
+    @Override
+    public synchronized Wallet cashTopup(String memberId, long amountVnd) {
+        requireLogin();
+        Member m = findMember(memberId);
+        if (amountVnd < MIN_TOPUP_VND || amountVnd > MAX_TOPUP_VND) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        credit(m, amountVnd, WalletTx.TOPUP_CASH, null);
+        audit.add("WALLET_CASH_TOPUP " + m.id + " OK");
+        chargeIfDue(m);
+        return walletOf(m);
+    }
+
+    /** Test/demo helper: sets the date the annual fee is paid until, e.g. yesterday to make it due. */
+    public synchronized void setFeePaidUntil(String memberId, LocalDate date) {
+        findMember(memberId).feePaidUntil = date;
+    }
+
+    /** Test/demo helper: the current balance of a member. */
+    public synchronized long balanceOf(String memberId) {
+        return findMember(memberId).balanceVnd;
+    }
+
     /** Test/demo helper: adds an unpaid fine for {@code memberId}. */
     public synchronized Fine addUnpaidFine(String memberId, int amountVnd) {
         Member m = findMember(memberId);
@@ -487,12 +544,157 @@ public final class FakeLibraryApi implements LibraryApi {
             throw new ApiException(401, "CARD_AUTH_FAILED");
         }
         audit.add("CARD_AUTH " + id + " OK");
+        chargeIfDue(findMember(c.memberId));
         return c.memberId;
     }
 
     synchronized Me memberMe(String memberId) {
         Member m = findMember(memberId);
-        return new Me(m.id, m.fullName, m.email, m.memberType, m.status, m.historyEnabled, m.mustChangePassword);
+        return new Me(m.id, m.fullName, m.email, m.memberType, m.status, m.historyEnabled, m.mustChangePassword,
+                m.balanceVnd, m.feePaidUntil, annualFee(m));
+    }
+
+    /** {@code POST /api/me/card/blocked}: the card comes from the session (the card that logged in), never from the client. */
+    synchronized void blockCardOfSession(String sessionCardId) {
+        Card c = sessionCardId == null ? null : cards.get(sessionCardId);
+        if (c == null) {
+            throw new ApiException(403, "FORBIDDEN");
+        }
+        if (CARD_ACTIVE.equals(c.status)) {
+            c.status = CARD_BLOCKED;
+        }
+        audit.add("CARD_STATUS " + c.cardId + " OK_MEMBER");
+    }
+
+    synchronized Wallet walletFor(String memberId) {
+        return walletOf(findMember(memberId));
+    }
+
+    synchronized Topup createTopupFor(String memberId, long amountVnd) {
+        Member m = findMember(memberId);
+        if (amountVnd < MIN_TOPUP_VND || amountVnd > MAX_TOPUP_VND) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        TopupRow t = new TopupRow();
+        t.topupId = UUID.randomUUID().toString();
+        t.memberId = m.id;
+        t.amountVnd = amountVnd;
+        t.expiresAt = clock.instant().plus(TOPUP_VALID);
+        topups.put(t.topupId, t);
+        audit.add("WALLET_QR_TOPUP " + t.topupId + " CREATED");
+        return toTopup(t);
+    }
+
+    synchronized Topup topupFor(String memberId, String topupId) {
+        TopupRow t = topups.get(uuid(topupId));
+        if (t == null || !t.memberId.equals(memberId)) {
+            throw new ApiException(404, "NOT_FOUND");
+        }
+        return toTopup(t);
+    }
+
+    /** Dev callback: the bank says the transfer arrived. Idempotent; an expired top-up cannot be confirmed. */
+    synchronized Topup confirmTopup(String topupId) {
+        TopupRow t = topups.get(uuid(topupId));
+        if (t == null) {
+            throw new ApiException(404, "NOT_FOUND");
+        }
+        if (t.paidAt != null) {
+            return toTopup(t);
+        }
+        if (!clock.instant().isBefore(t.expiresAt)) {
+            audit.add("WALLET_QR_TOPUP " + t.topupId + " EXPIRED");
+            throw new ApiException(409, "CONFLICT");
+        }
+        Member m = findMember(t.memberId);
+        t.paidAt = clock.instant();
+        credit(m, t.amountVnd, WalletTx.TOPUP_QR, t.topupId);
+        audit.add("WALLET_QR_TOPUP " + t.topupId + " OK");
+        chargeIfDue(m);
+        return toTopup(t);
+    }
+
+    synchronized Fine payFineFromBalanceFor(String memberId, String fineId) {
+        String id = uuid(fineId);
+        FineRow row = fines.get(id);
+        if (row == null || !row.memberId.equals(memberId)) {
+            audit.add("FINE_PAY " + id + " NOT_FOUND");
+            throw new ApiException(404, "NOT_FOUND");
+        }
+        if (row.paidAt != null) {
+            audit.add("FINE_PAY " + id + " ALREADY_PAID");
+            throw new ApiException(409, "CONFLICT");
+        }
+        Member m = findMember(memberId);
+        if (m.balanceVnd < row.amountVnd) {
+            audit.add("FINE_PAY " + id + " DENIED_INSUFFICIENT_BALANCE");
+            throw new ApiException(409, "INSUFFICIENT_BALANCE");
+        }
+        debit(m, row.amountVnd, WalletTx.FINE_PAYMENT, id);
+        row.paidAt = clock.instant();
+        audit.add("FINE_PAY " + id + " OK_BALANCE");
+        return toFine(row);
+    }
+
+    // ---- Wallet internals (every balance change writes one transaction; the balance never goes negative) ----
+
+    private void credit(Member m, long amountVnd, String kind, String refId) {
+        m.balanceVnd += amountVnd;
+        m.walletTx.add(new WalletTx(UUID.randomUUID().toString(), amountVnd, kind, refId, m.balanceVnd, clock.instant()));
+    }
+
+    private void debit(Member m, long amountVnd, String kind, String refId) {
+        if (m.balanceVnd < amountVnd) {
+            throw new ApiException(409, "INSUFFICIENT_BALANCE");
+        }
+        m.balanceVnd -= amountVnd;
+        m.walletTx.add(new WalletTx(UUID.randomUUID().toString(), -amountVnd, kind, refId, m.balanceVnd, clock.instant()));
+    }
+
+    private static long annualFee(Member m) {
+        return ANNUAL_FEE_VND.getOrDefault(m.memberType, 0L);
+    }
+
+    private boolean feeDue(Member m) {
+        return m.feePaidUntil.isBefore(LocalDate.now(clock));
+    }
+
+    /**
+     * Annual fee check (API.md): when {@code feePaidUntil < today} and the balance covers the fee, deduct it and move
+     * the date one year on (to today + 1 year if that is still in the past). Runs after card auth and after every
+     * top-up. A zero fee (STAFF) only moves the date.
+     */
+    private void chargeIfDue(Member m) {
+        if (!feeDue(m)) {
+            return;
+        }
+        long fee = annualFee(m);
+        if (m.balanceVnd < fee) {
+            return;
+        }
+        LocalDate today = LocalDate.now(clock);
+        if (fee > 0) {
+            debit(m, fee, WalletTx.ANNUAL_FEE, null);
+        }
+        LocalDate next = m.feePaidUntil.plusYears(1);
+        m.feePaidUntil = next.isBefore(today) ? today.plusYears(1) : next;
+        audit.add("ANNUAL_FEE " + m.id + " OK");
+    }
+
+    private Wallet walletOf(Member m) {
+        List<WalletTx> newest = new ArrayList<>(m.walletTx);
+        java.util.Collections.reverse(newest);
+        if (newest.size() > WALLET_TX_SHOWN) {
+            newest = newest.subList(0, WALLET_TX_SHOWN);
+        }
+        return new Wallet(m.balanceVnd, m.feePaidUntil, annualFee(m), newest);
+    }
+
+    private Topup toTopup(TopupRow t) {
+        String status = t.paidAt != null ? Topup.PAID
+                : clock.instant().isBefore(t.expiresAt) ? Topup.PENDING : Topup.EXPIRED;
+        return new Topup(t.topupId, t.amountVnd, "SHELFTAP-TOPUP|" + t.topupId + "|" + t.amountVnd, status,
+                t.expiresAt, t.paidAt);
     }
 
     synchronized List<Loan> openLoansFor(String memberId) {
@@ -530,6 +732,10 @@ public final class FakeLibraryApi implements LibraryApi {
         if (!"ACTIVE".equals(m.status)) {
             audit.add("LOAN_OUT " + tag + " DENIED_FORBIDDEN");
             throw new ApiException(403, "FORBIDDEN");
+        }
+        if (feeDue(m)) {
+            audit.add("LOAN_OUT " + tag + " DENIED_MEMBERSHIP_FEE_DUE");
+            throw new ApiException(409, "MEMBERSHIP_FEE_DUE");
         }
         boolean hasUnpaidFine = fines.values().stream()
                 .anyMatch(f -> m.id.equals(f.memberId) && f.paidAt == null);

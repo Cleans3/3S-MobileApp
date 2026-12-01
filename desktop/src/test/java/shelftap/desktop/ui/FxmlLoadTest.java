@@ -47,4 +47,23 @@ class FxmlLoadTest {
         assertNotNull(roots[1]);
         ctx.shutdown();
     }
+
+    @Test
+    void kioskScreensLoad() throws Exception {
+        FakeLibraryApi api = new FakeLibraryApi();
+        AppContext ctx = new AppContext(new FakeCardService(), api);
+        CompletableFuture<Parent[]> loaded = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            try {
+                loaded.complete(new Parent[] {Ui.load("kiosk-home.fxml", ctx), Ui.load("kiosk-member.fxml", ctx),
+                        Ui.load("simbar.fxml", ctx), Ui.load("wallet-pane.fxml", ctx), Ui.load("kiosk-change-pin.fxml", ctx)});
+            } catch (Throwable t) {
+                loaded.completeExceptionally(t);
+            }
+        });
+        for (Parent root : loaded.get(30, TimeUnit.SECONDS)) {
+            assertNotNull(root);
+        }
+        ctx.shutdown();
+    }
 }

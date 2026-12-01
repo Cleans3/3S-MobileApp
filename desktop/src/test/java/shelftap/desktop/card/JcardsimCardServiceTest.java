@@ -15,7 +15,8 @@ class JcardsimCardServiceTest extends CardServiceContract {
     @Test
     void aReplacedSimulatorRefusesToTalk() {
         card.issue(CARD_ID, PIN, K_ADMIN);
-        JcardsimCardService other = new JcardsimCardService(); // jCardSim 2.2.2 runtime is static: this wipes `card`
+        JcardsimCardService other = new JcardsimCardService();
+        other.setPresent(true); // jCardSim 2.2.2 runtime is static: this wipes `card`
         assertThrows(CardException.class, card::status);
         assertEquals(CardStatus.State.BLANK, other.status().state());
     }

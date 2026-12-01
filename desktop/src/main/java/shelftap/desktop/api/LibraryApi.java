@@ -78,4 +78,10 @@ public interface LibraryApi {
 
     /** {@code POST /api/fines/{fineId}/pay}: records that an unpaid fine was collected at the desk. */
     Fine payFine(String fineId);
+
+    /** {@code GET /api/members/{memberId}/wallet}: balance, fee status and 20 newest transactions (audited on the server). */
+    Wallet memberWallet(String memberId);
+
+    /** {@code POST /api/members/{memberId}/wallet/cash-topup { amountVnd }}: cash taken at the desk, 10 000 to 2 000 000 VND. */
+    Wallet cashTopup(String memberId, long amountVnd);
 }

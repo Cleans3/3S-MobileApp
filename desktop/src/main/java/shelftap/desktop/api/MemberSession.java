@@ -41,6 +41,30 @@ public interface MemberSession {
     /** {@code POST /api/me/returns { tagId }}: returns an open loan owned by this member. */
     ReturnResult returnBook(String tagId);
 
+    /**
+     * {@code POST /api/me/card/blocked}: tells the server that the card of this session was blocked after 3 wrong PINs.
+     * The server takes the card from the session, never from the client, so no librarian login is needed.
+     */
+    void reportBlocked();
+
+    /** {@code GET /api/me/wallet}: balance, annual fee status and the 20 newest transactions. */
+    Wallet wallet();
+
+    /** {@code POST /api/me/topups { amountVnd }}: starts a simulated QR top-up (10 000 to 2 000 000 VND, valid 10 min). */
+    Topup createTopup(long amountVnd);
+
+    /** {@code GET /api/me/topups/{topupId}}. */
+    Topup topupStatus(String topupId);
+
+    /**
+     * {@code POST /api/dev/topups/{topupId}/confirm}: dev profile only, simulates the bank's "transfer received"
+     * callback. Sent without any token, like a webhook.
+     */
+    Topup devConfirmTopup(String topupId);
+
+    /** {@code POST /api/me/fines/{fineId}/pay-from-balance}. */
+    Fine payFineFromBalance(String fineId);
+
     /** Drops tokens from RAM immediately and calls {@code POST /api/auth/logout} (best effort). */
     void logout();
 }

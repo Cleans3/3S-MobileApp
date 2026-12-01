@@ -301,6 +301,17 @@ public final class HttpLibraryApi implements LibraryApi {
         return read(expect(authed("POST", "/api/fines/" + uuid(fineId) + "/pay", null), 200), Fine.class);
     }
 
+    @Override
+    public Wallet memberWallet(String memberId) {
+        return read(expect(authed("GET", "/api/members/" + uuid(memberId) + "/wallet", null), 200), Wallet.class);
+    }
+
+    @Override
+    public Wallet cashTopup(String memberId, long amountVnd) {
+        return read(expect(authed("POST", "/api/members/" + uuid(memberId) + "/wallet/cash-topup",
+                Map.of("amountVnd", amountVnd)), 200), Wallet.class);
+    }
+
     // ---- Tokens ----
 
     /** Sends an authenticated call; on 401 refreshes once (unless another call already did) and retries once. */

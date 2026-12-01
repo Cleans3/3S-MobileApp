@@ -22,6 +22,7 @@ import shelftap.desktop.api.MemberCard;
 import shelftap.desktop.api.MemberDetail;
 import shelftap.desktop.api.MemberSummary;
 import shelftap.desktop.api.NewMember;
+import shelftap.desktop.api.Wallet;
 import shelftap.desktop.ui.flow.CardFlows;
 import shelftap.desktop.ui.flow.MemberForm;
 
@@ -75,6 +76,7 @@ public class MembersController {
     @FXML private TableColumn<Fine, String> fineStatusCol;
     @FXML private TableColumn<Fine, Fine> fineActionCol;
 
+    @FXML private WalletPaneController walletPaneController;
     @FXML private Label detailMessage;
 
     @FXML private TextField fName;
@@ -87,7 +89,7 @@ public class MembersController {
     @FXML private Button registerButton;
     @FXML private Label formMessage;
 
-    private record FullDetail(MemberDetail detail, List<Loan> loans, List<Fine> fines) {
+    private record FullDetail(MemberDetail detail, List<Loan> loans, List<Fine> fines, Wallet wallet) {
     }
 
     public MembersController(AppContext ctx) {
@@ -215,7 +217,8 @@ public class MembersController {
             return;
         }
         String id = m.memberId();
-        ctx.run(() -> new FullDetail(ctx.api().member(id), ctx.api().memberLoans(id), ctx.api().memberFines(id)),
+        ctx.run(() -> new FullDetail(ctx.api().member(id), ctx.api().memberLoans(id), ctx.api().memberFines(id),
+                ctx.api().memberWallet(id)),
                 this::showDetail, e -> {
                     clearDetail();
                     Ui.status(detailMessage, Ui.message(e), false);
@@ -236,6 +239,7 @@ public class MembersController {
         loansTable.getItems().setAll(full.loans());
         finesTable.getItems().setAll(full.fines());
         updateFineTotal(full.fines());
+        walletPaneController.show(d.memberId(), d.fullName(), full.wallet());
         Ui.status(detailMessage, "", true);
     }
 
@@ -264,6 +268,7 @@ public class MembersController {
         loansTable.getItems().clear();
         finesTable.getItems().clear();
         updateFineTotal(List.of());
+        walletPaneController.clear();
     }
 
     /** Reloads the selected member's detail (e.g. after a card, loan, or fine changed on another screen). */

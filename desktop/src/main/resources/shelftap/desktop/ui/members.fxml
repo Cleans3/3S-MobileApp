@@ -100,6 +100,8 @@
                 <placeholder><Label text="Không có khoản phạt"/></placeholder>
             </TableView>
 
+            <fx:include fx:id="walletPane" source="wallet-pane.fxml"/>
+
             <Label fx:id="detailMessage" wrapText="true"/>
 
             <TitledPane text="Đăng ký thành viên mới" expanded="false">

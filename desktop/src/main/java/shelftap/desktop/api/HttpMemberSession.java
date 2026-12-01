@@ -132,6 +132,39 @@ public final class HttpMemberSession implements MemberSession {
     }
 
     @Override
+    public void reportBlocked() {
+        expect(authed("POST", "/api/me/card/blocked", null), 204);
+    }
+
+    @Override
+    public Wallet wallet() {
+        return read(expect(authed("GET", "/api/me/wallet", null), 200), Wallet.class);
+    }
+
+    @Override
+    public Topup createTopup(long amountVnd) {
+        return read(expect(authed("POST", "/api/me/topups", Map.of("amountVnd", amountVnd)), 201), Topup.class);
+    }
+
+    @Override
+    public Topup topupStatus(String topupId) {
+        return read(expect(authed("GET", "/api/me/topups/" + HttpLibraryApi.uuid(topupId), null), 200), Topup.class);
+    }
+
+    /** Dev profile only; sent without a bearer token because the real thing is a bank webhook, not a member call. */
+    @Override
+    public Topup devConfirmTopup(String topupId) {
+        return read(expect(send(request("POST", "/api/dev/topups/" + HttpLibraryApi.uuid(topupId) + "/confirm", null)), 200),
+                Topup.class);
+    }
+
+    @Override
+    public Fine payFineFromBalance(String fineId) {
+        return read(expect(authed("POST", "/api/me/fines/" + HttpLibraryApi.uuid(fineId) + "/pay-from-balance", null), 200),
+                Fine.class);
+    }
+
+    @Override
     public void logout() {
         String refresh;
         synchronized (lock) {

@@ -10,7 +10,7 @@ import shelftap.desktop.card.CardStatus;
 import shelftap.desktop.card.SimulatedCard;
 
 /**
- * Main window: top bar (librarian, simulated-card buttons, logout), the Thủ thư / Kiosk tabs, and the card status bar
+ * Main window: top bar (librarian, simulated-card bar, logout), the librarian tabs, and the card status bar
  * (C8: card ID, state, tries left, PIN verified), refreshed after every background job.
  */
 public class MainController {
@@ -18,7 +18,6 @@ public class MainController {
 
     @FXML private Label staffLabel;
     @FXML private Button reinsertButton;
-    @FXML private Button newBlankButton;
     @FXML private Button logoutButton;
     @FXML private Label cardLabel;
     @FXML private Label sessionLabel;
@@ -36,10 +35,7 @@ public class MainController {
                 .map(u -> "Thủ thư: " + u)
                 .orElse("Chưa đăng nhập"));
         boolean simulated = ctx.card() instanceof SimulatedCard;
-        newBlankButton.setVisible(simulated);
-        newBlankButton.setManaged(simulated);
         reinsertButton.disableProperty().bind(ctx.busy());
-        newBlankButton.disableProperty().bind(ctx.busy());
         logoutButton.disableProperty().bind(ctx.busy());
         busyIndicator.visibleProperty().bind(ctx.busy());
         backendLabel.setText((simulated ? "Thẻ giả lập" : "Đầu đọc thẻ") + " · "
@@ -75,25 +71,6 @@ public class MainController {
     }
 
     @FXML
-    private void onNewBlank() {
-        if (!(ctx.card() instanceof SimulatedCard sim)) {
-            return;
-        }
-        if (!Ui.confirm("Bỏ thẻ giả lập hiện tại và cắm một thẻ trắng mới?\n"
-                + "Mọi dữ liệu trên thẻ hiện tại (PIN, hồ sơ, ảnh) sẽ mất; dòng thẻ trên máy chủ vẫn còn.")) {
-            return;
-        }
-        ctx.runVoid(() -> {
-            try {
-                ctx.memberSession().logout();
-            } catch (RuntimeException ignored) {
-                // always replace card
-            }
-            sim.newBlankCard();
-        }, () -> ctx.cardGeneration().set(ctx.cardGeneration().get() + 1), Ui::showError);
-    }
-
-    @FXML
     private void onLogout() {
         ctx.selectedMember().set(null);
         ctx.runVoid(() -> {
@@ -110,10 +87,10 @@ public class MainController {
             ctx.api().logout();
         }, () -> {
             ctx.cardGeneration().set(ctx.cardGeneration().get() + 1);
-            ctx.navigator().showLogin();
+            ctx.showAfterLogout();
         }, e -> {
             Ui.showError(e);
-            ctx.navigator().showLogin();
+            ctx.showAfterLogout();
         });
     }
 }

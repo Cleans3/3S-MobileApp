@@ -46,6 +46,8 @@
             </HBox>
             <Label fx:id="checkoutMessage" wrapText="true"/>
 
+            <fx:include fx:id="walletPane" source="wallet-pane.fxml"/>
+
             <Label text="Sách đang mượn" styleClass="section"/>
             <TableView fx:id="loansTable" prefHeight="185">
                 <columns>

@@ -10,6 +10,7 @@ import java.util.Objects;
 public final class FakeMemberSession implements MemberSession {
     private final FakeLibraryApi backend;
     private volatile String activeMemberId;
+    private volatile String activeCardId;
 
     public FakeMemberSession(FakeLibraryApi backend) {
         this.backend = Objects.requireNonNull(backend);
@@ -23,6 +24,7 @@ public final class FakeMemberSession implements MemberSession {
     @Override
     public void cardAuth(String cardId, byte[] nonce, byte[] signature) {
         activeMemberId = backend.authenticateCard(cardId, nonce, signature);
+        activeCardId = cardId.strip().toUpperCase(java.util.Locale.ROOT);
     }
 
     @Override
@@ -61,8 +63,41 @@ public final class FakeMemberSession implements MemberSession {
     }
 
     @Override
+    public void reportBlocked() {
+        requireMember();
+        backend.blockCardOfSession(activeCardId);
+        logout(); // the server revokes every token of that card
+    }
+
+    @Override
+    public Wallet wallet() {
+        return backend.walletFor(requireMember());
+    }
+
+    @Override
+    public Topup createTopup(long amountVnd) {
+        return backend.createTopupFor(requireMember(), amountVnd);
+    }
+
+    @Override
+    public Topup topupStatus(String topupId) {
+        return backend.topupFor(requireMember(), topupId);
+    }
+
+    @Override
+    public Topup devConfirmTopup(String topupId) {
+        return backend.confirmTopup(topupId); // like the dev endpoint: no session needed
+    }
+
+    @Override
+    public Fine payFineFromBalance(String fineId) {
+        return backend.payFineFromBalanceFor(requireMember(), fineId);
+    }
+
+    @Override
     public void logout() {
         activeMemberId = null;
+        activeCardId = null;
     }
 
     private String requireMember() {

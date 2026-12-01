@@ -36,6 +36,7 @@ class HttpMemberSessionTest {
     private static final String COPY_ID = "20000000-0000-0000-0000-000000000001";
     private static final String TITLE_ID = "10000000-0000-0000-0000-000000000001";
     private static final String FINE_ID = "40000000-0000-4000-8000-000000000001";
+    private static final String TOPUP_ID = "50000000-0000-4000-8000-000000000001";
     private static final String CARD_ID = "0123456789ABCDEF";
     private static final String TAG_ID = "00000000000104E0";
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -168,6 +169,104 @@ class HttpMemberSessionTest {
 
         server.on("POST /api/fines/" + FINE_ID + "/pay", r -> Response.problem(409, "CONFLICT"));
         assertEquals("CONFLICT", assertThrows(ApiException.class, () -> staffApi.payFine(FINE_ID)).code());
+    }
+
+    @Test
+    void walletTopupFinePaymentAndBlockedRequestsFollowTheContract() throws Exception {
+        server.on("POST /api/cards/" + CARD_ID + "/auth", r -> tokenResponse("M1", "MR1"));
+        member.cardAuth(CARD_ID, new byte[32], new byte[256]);
+
+        String walletJson = """
+                {"balanceVnd":70000,"feePaidUntil":"2027-11-30","annualFeeVnd":50000,"transactions":[
+                 {"txId":"60000000-0000-4000-8000-000000000001","amountVnd":-50000,"kind":"ANNUAL_FEE","refId":null,
+                  "balanceAfter":70000,"at":"2026-12-01T10:00:00Z"},
+                 {"txId":"60000000-0000-4000-8000-000000000002","amountVnd":100000,"kind":"TOPUP_QR","refId":"%s",
+                  "balanceAfter":120000,"at":"2026-12-01T09:59:00Z"}]}""".formatted(TOPUP_ID);
+        String topupJson = """
+                {"topupId":"%s","amountVnd":100000,"qrPayload":"SHELFTAP-TOPUP|%s|100000","status":"%s",
+                 "expiresAt":"2026-12-01T10:10:00Z","paidAt":%s}""";
+        server.on("GET /api/me", r -> Response.json(200, """
+                {"memberId":"%s","fullName":"Nguyễn Văn An","email":"an@x.test","memberType":"STUDENT",
+                 "status":"ACTIVE","historyEnabled":true,"mustChangePassword":false,
+                 "balanceVnd":70000,"feePaidUntil":"2027-11-30","annualFeeVnd":50000}""".formatted(MEMBER_ID)));
+        server.on("GET /api/me/wallet", r -> Response.json(200, walletJson));
+        server.on("POST /api/me/topups", r -> Response.json(201, topupJson.formatted(TOPUP_ID, TOPUP_ID, "PENDING", "null")));
+        server.on("GET /api/me/topups/" + TOPUP_ID, r ->
+                Response.json(200, topupJson.formatted(TOPUP_ID, TOPUP_ID, "PAID", "\"2026-12-01T10:01:00Z\"")));
+        server.on("POST /api/dev/topups/" + TOPUP_ID + "/confirm", r ->
+                Response.json(200, topupJson.formatted(TOPUP_ID, TOPUP_ID, "PAID", "\"2026-12-01T10:01:00Z\"")));
+        server.on("POST /api/me/fines/" + FINE_ID + "/pay-from-balance", r -> Response.json(200, fineJson("2026-12-01T10:02:00Z")));
+        server.on("POST /api/me/card/blocked", r -> Response.empty(204));
+
+        Me me = member.me();
+        assertEquals(70_000, me.balanceVnd());
+        assertEquals(java.time.LocalDate.of(2027, 11, 30), me.feePaidUntil());
+        assertEquals(50_000, me.annualFeeVnd());
+
+        Wallet w = member.wallet();
+        assertEquals(70_000, w.balanceVnd());
+        assertEquals(2, w.transactions().size());
+        assertEquals(WalletTx.ANNUAL_FEE, w.transactions().get(0).kind());
+        assertEquals(-50_000, w.transactions().get(0).amountVnd());
+        assertNull(w.transactions().get(0).refId());
+        assertEquals(TOPUP_ID, w.transactions().get(1).refId());
+        assertFalse(w.feeDue(java.time.LocalDate.of(2026, 12, 1)));
+
+        Topup created = member.createTopup(100_000);
+        assertEquals(Topup.PENDING, created.status());
+        assertEquals("SHELFTAP-TOPUP|" + TOPUP_ID + "|100000", created.qrPayload());
+        assertEquals(100_000, JSON.readTree(server.requests("POST /api/me/topups").get(0).body()).get("amountVnd").asLong());
+        assertTrue(member.topupStatus(TOPUP_ID).isPaid());
+
+        // The dev confirm is a webhook: it goes out without any bearer token.
+        assertTrue(member.devConfirmTopup(TOPUP_ID).isPaid());
+        assertNull(server.requests("POST /api/dev/topups/" + TOPUP_ID + "/confirm").get(0).header("Authorization"));
+        assertNotNull(server.requests("GET /api/me/wallet").get(0).header("Authorization"));
+
+        assertFalse(member.payFineFromBalance(FINE_ID).isUnpaid());
+
+        member.reportBlocked();
+        StubServer.Request blocked = server.requests("POST /api/me/card/blocked").get(0);
+        assertEquals("", blocked.body()); // the card comes from the session, never from the client
+        assertNotNull(blocked.header("Authorization"));
+
+        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> member.topupStatus("../x")).code());
+    }
+
+    @Test
+    void walletErrorCodesCarryTheirVietnameseMessages() throws Exception {
+        server.on("POST /api/cards/" + CARD_ID + "/auth", r -> tokenResponse("M1", "MR1"));
+        member.cardAuth(CARD_ID, new byte[32], new byte[256]);
+        server.on("POST /api/loans", r -> Response.problem(409, "MEMBERSHIP_FEE_DUE"));
+        server.on("POST /api/me/fines/" + FINE_ID + "/pay-from-balance", r -> Response.problem(409, "INSUFFICIENT_BALANCE"));
+        server.on("POST /api/me/topups", r -> Response.problem(400, "VALIDATION_FAILED"));
+
+        ApiException fee = assertThrows(ApiException.class, () -> member.borrow(TAG_ID));
+        assertEquals("MEMBERSHIP_FEE_DUE", fee.code());
+        assertEquals(409, fee.status());
+        assertEquals("Phí thường niên đã đến hạn, vui lòng nạp tiền để tiếp tục mượn sách", fee.getMessage());
+        ApiException low = assertThrows(ApiException.class, () -> member.payFineFromBalance(FINE_ID));
+        assertEquals("INSUFFICIENT_BALANCE", low.code());
+        assertEquals("Số dư không đủ", low.getMessage());
+        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> member.createTopup(5)).code());
+    }
+
+    @Test
+    void staffWalletEndpointsSendContractRequests() throws Exception {
+        server.on("POST /api/staff/login", r -> tokenResponse("S1", "SR1"));
+        staffApi.login("librarian", "pass");
+        String walletJson = """
+                {"balanceVnd":120000,"feePaidUntil":"2027-11-30","annualFeeVnd":50000,"transactions":[]}""";
+        server.on("GET /api/members/" + MEMBER_ID + "/wallet", r -> Response.json(200, walletJson));
+        server.on("POST /api/members/" + MEMBER_ID + "/wallet/cash-topup", r -> Response.json(200, walletJson));
+
+        Wallet w = staffApi.memberWallet(MEMBER_ID);
+        assertEquals(120_000, w.balanceVnd());
+        assertTrue(w.transactions().isEmpty());
+        assertEquals(120_000, staffApi.cashTopup(MEMBER_ID, 100_000).balanceVnd());
+        assertEquals(100_000, JSON.readTree(server.requests("POST /api/members/" + MEMBER_ID + "/wallet/cash-topup")
+                .get(0).body()).get("amountVnd").asLong());
+        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> staffApi.memberWallet("nope")).code());
     }
 
     @Test

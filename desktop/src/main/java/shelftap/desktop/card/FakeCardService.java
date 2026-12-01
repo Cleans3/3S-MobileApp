@@ -17,6 +17,7 @@ public final class FakeCardService implements SimulatedCard {
     private static final int MAX_TRIES = 3;
     private final SecureRandom random = new SecureRandom();
 
+    private volatile boolean present; // like the jCardSim simulator, the reader starts empty
     private boolean active;
     private byte[] cardId = new byte[8];
     private byte[] pin;
@@ -32,7 +33,24 @@ public final class FakeCardService implements SimulatedCard {
     private byte[] challenge;
 
     @Override
+    public boolean isPresent() {
+        return present;
+    }
+
+    @Override
+    public void setPresent(boolean present) {
+        this.present = present;
+    }
+
+    private void requirePresent() {
+        if (!present) {
+            throw CardException.noCard();
+        }
+    }
+
+    @Override
     public synchronized CardStatus status() {
+        requirePresent();
         CardStatus.State state = !active ? CardStatus.State.BLANK
                 : triesLeft == 0 ? CardStatus.State.BLOCKED : CardStatus.State.ACTIVE;
         return new CardStatus(cardId, state, active ? triesLeft : MAX_TRIES, pinOk, adminOk, active,
@@ -41,6 +59,7 @@ public final class FakeCardService implements SimulatedCard {
 
     @Override
     public synchronized void issue(byte[] cardId, String pin, byte[] kAdmin) {
+        requirePresent();
         if (cardId == null || cardId.length != 8 || kAdmin == null || kAdmin.length != 16) {
             throw new IllegalArgumentException("cardId phải dài 8 byte, K_admin 16 byte");
         }
@@ -65,6 +84,7 @@ public final class FakeCardService implements SimulatedCard {
 
     @Override
     public synchronized PinResult verifyPin(String pin) {
+        requirePresent();
         byte[] p = Apdu.pinBytes(pin);
         requireActive();
         return check(p);
@@ -86,6 +106,7 @@ public final class FakeCardService implements SimulatedCard {
 
     @Override
     public synchronized PinResult changePin(String oldPin, String newPin) {
+        requirePresent();
         byte[] oldP = Apdu.pinBytes(oldPin);
         byte[] newP = Apdu.pinBytes(newPin);
         requireActive();
@@ -103,6 +124,7 @@ public final class FakeCardService implements SimulatedCard {
 
     @Override
     public synchronized byte[] adminChallenge() {
+        requirePresent();
         requireActive();
         challenge = new byte[16];
         random.nextBytes(challenge);
@@ -111,6 +133,7 @@ public final class FakeCardService implements SimulatedCard {
 
     @Override
     public synchronized void adminRespond(byte[] response) {
+        requirePresent();
         if (challenge == null) {
             throw new CardException(0x6985);
         }
@@ -127,6 +150,7 @@ public final class FakeCardService implements SimulatedCard {
 
     @Override
     public synchronized void resetPin(String newPin) {
+        requirePresent();
         byte[] p = Apdu.pinBytes(newPin);
         if (!adminOk) {
             throw new CardException(0x6982);
@@ -138,6 +162,7 @@ public final class FakeCardService implements SimulatedCard {
 
     @Override
     public synchronized Profile readProfile() {
+        requirePresent();
         requirePin();
         if (profile == null) {
             throw new CardException(0x6A88);
@@ -147,18 +172,21 @@ public final class FakeCardService implements SimulatedCard {
 
     @Override
     public synchronized void writeProfile(Profile p) {
+        requirePresent();
         requirePinOrAdmin();
         profile = ProfileTlv.encode(p);
     }
 
     @Override
     public synchronized byte[] readPhoto() {
+        requirePresent();
         requirePin();
         return photo == null ? new byte[0] : Padding.unpad(photo);
     }
 
     @Override
     public synchronized void writePhoto(byte[] jpeg) {
+        requirePresent();
         requirePinOrAdmin();
         if (jpeg.length > ApduCardService.MAX_PHOTO) {
             throw new IllegalArgumentException("Ảnh quá lớn: " + jpeg.length + " byte, tối đa " + ApduCardService.MAX_PHOTO);
@@ -168,12 +196,14 @@ public final class FakeCardService implements SimulatedCard {
 
     @Override
     public synchronized RSAPublicKey publicKey() {
+        requirePresent();
         requireActive();
         return (RSAPublicKey) keyPair.getPublic();
     }
 
     @Override
     public synchronized byte[] authenticate(byte[] nonce) {
+        requirePresent();
         if (nonce.length != 32) {
             throw new IllegalArgumentException("nonce phải dài 32 byte"); // as ApduCardService
         }
@@ -191,6 +221,7 @@ public final class FakeCardService implements SimulatedCard {
 
     @Override
     public synchronized void reinsert() {
+        requirePresent();
         pinOk = false;
         adminOk = false;
         challenge = null;
@@ -206,7 +237,9 @@ public final class FakeCardService implements SimulatedCard {
         profile = null;
         photo = null;
         keyPair = null;
-        reinsert();
+        pinOk = false;
+        adminOk = false;
+        challenge = null;
     }
 
     private void requireActive() {

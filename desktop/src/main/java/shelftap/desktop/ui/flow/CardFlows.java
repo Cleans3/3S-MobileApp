@@ -245,17 +245,31 @@ public final class CardFlows {
     public record PinCheck(PinResult result, String serverWarning) {
     }
 
-    /** VERIFY PIN; when the card answers BLOCKED, reports {@code BLOCKED} to the server ({@code PUT status}). */
+    /** VERIFY PIN; when the card answers BLOCKED, reports {@code BLOCKED} to the server ({@code PUT status}, librarian session). */
     public PinCheck verifyPin(String pin) {
+        return verifyPin(pin, null);
+    }
+
+    /**
+     * VERIFY PIN at the kiosk: when the card answers BLOCKED, reports it with {@link MemberSession#reportBlocked()}
+     * (the server takes the card from the session), so no librarian has to be logged in. With a null
+     * {@code memberSession} it uses the librarian's {@code PUT status} like {@link #verifyPin(String)}.
+     */
+    public PinCheck verifyPin(String pin, MemberSession memberSession) {
         if (!PinRules.isSixDigits(pin)) {
             throw new IllegalArgumentException(PinRules.NOT_SIX_DIGITS);
         }
         PinResult r = card.verifyPin(pin);
-        return new PinCheck(r, r.outcome() == PinResult.Outcome.BLOCKED ? reportBlocked() : null);
+        return new PinCheck(r, r.outcome() == PinResult.Outcome.BLOCKED ? reportBlocked(memberSession) : null);
     }
 
     /** CHANGE PIN after the weak-PIN check on the new one; a BLOCKED answer is reported like {@link #verifyPin}. */
     public PinCheck changePin(String oldPin, String newPin, String newPinRepeat) {
+        return changePin(oldPin, newPin, newPinRepeat, null);
+    }
+
+    /** As {@link #changePin(String, String, String)}, reporting a BLOCKED answer through the kiosk's member session. */
+    public PinCheck changePin(String oldPin, String newPin, String newPinRepeat, MemberSession memberSession) {
         if (!PinRules.isSixDigits(oldPin)) {
             throw new IllegalArgumentException("PIN cũ phải gồm đúng 6 chữ số.");
         }
@@ -267,13 +281,20 @@ public final class CardFlows {
             throw new IllegalArgumentException("PIN mới phải khác PIN cũ.");
         }
         PinResult r = card.changePin(oldPin, newPin);
-        return new PinCheck(r, r.outcome() == PinResult.Outcome.BLOCKED ? reportBlocked() : null);
+        return new PinCheck(r, r.outcome() == PinResult.Outcome.BLOCKED ? reportBlocked(memberSession) : null);
     }
 
-    /** Sets the card's server status to BLOCKED; returns null on success, else the Vietnamese error. */
-    private String reportBlocked() {
+    /**
+     * Tells the server the card is BLOCKED; returns null on success, else the Vietnamese error. With a member session
+     * the call is {@code POST /api/me/card/blocked}, otherwise the librarian's {@code PUT /api/cards/{id}/status}.
+     */
+    private String reportBlocked(MemberSession memberSession) {
         try {
-            api.setCardStatus(serverCardId(card.status()), LibraryApi.CARD_BLOCKED);
+            if (memberSession != null) {
+                memberSession.reportBlocked();
+            } else {
+                api.setCardStatus(serverCardId(card.status()), LibraryApi.CARD_BLOCKED);
+            }
             return null;
         } catch (ApiException e) {
             return "Không báo được trạng thái khóa lên máy chủ: " + e.getMessage();

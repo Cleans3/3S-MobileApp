@@ -49,14 +49,25 @@ public final class AppContext {
     private final BooleanProperty busy = new SimpleBooleanProperty();
     private final ObjectProperty<MemberSummary> selectedMember = new SimpleObjectProperty<>();
     private int running;
+    private boolean polling;
+    private boolean deskMode;
+    private boolean kioskNeedsRemoval;
 
     private Navigator navigator;
 
     /** Screen switching, implemented by {@link shelftap.desktop.App}. */
     public interface Navigator {
+        /** Librarian login. */
         void showLogin();
 
+        /** Librarian main window. */
         void showMain();
+
+        /** The waiting screen of the kiosk ("Mời đặt thẻ thư viện vào đầu đọc"). */
+        void showKioskHome();
+
+        /** The member screen of a kiosk session (shown after the PIN was verified). */
+        void showKioskMember();
     }
 
     public AppContext(CardService card, LibraryApi api) {
@@ -89,6 +100,36 @@ public final class AppContext {
 
     public CardFlows flows() {
         return flows;
+    }
+
+    /** True when started with {@code SHELFTAP_MODE=desk}: librarian login first, and logout returns to it. */
+    public boolean deskMode() {
+        return deskMode;
+    }
+
+    public void setDeskMode(boolean deskMode) {
+        this.deskMode = deskMode;
+    }
+
+    /**
+     * True after a kiosk session ended while the card was still in the reader: the waiting screen then ignores the
+     * card until it was taken out once, so the same card does not start a new session by itself. Used on the FX thread.
+     */
+    public boolean kioskNeedsRemoval() {
+        return kioskNeedsRemoval;
+    }
+
+    public void setKioskNeedsRemoval(boolean kioskNeedsRemoval) {
+        this.kioskNeedsRemoval = kioskNeedsRemoval;
+    }
+
+    /** Where to go after a librarian logs out: the kiosk waiting screen, or the login again in desk mode. */
+    public void showAfterLogout() {
+        if (deskMode) {
+            navigator.showLogin();
+        } else {
+            navigator.showKioskHome();
+        }
     }
 
     public Navigator navigator() {
@@ -172,6 +213,33 @@ public final class AppContext {
                 }
             });
         });
+    }
+
+    /**
+     * A background check that must not flood the single worker: runs {@code work} on the worker thread unless a job or
+     * another poll is already running, in which case this call is skipped (returns false). It marks nothing busy and
+     * does not re-read the card status. {@code onResult} runs on the FX thread; a failed {@code work} gives
+     * {@code onResult(null)}. Call from the FX thread only.
+     */
+    public <T> boolean poll(Callable<T> work, Consumer<T> onResult) {
+        if (polling || running > 0) {
+            return false;
+        }
+        polling = true;
+        worker.execute(() -> {
+            T result = null;
+            try {
+                result = work.call();
+            } catch (Throwable ignored) {
+                // a failed check counts as "no answer"
+            }
+            T r = result;
+            Platform.runLater(() -> {
+                polling = false;
+                onResult.accept(r);
+            });
+        });
+        return true;
     }
 
     /** {@link #run} for work with no result. */
