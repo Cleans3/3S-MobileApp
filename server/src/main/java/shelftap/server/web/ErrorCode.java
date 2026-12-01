@@ -16,6 +16,7 @@ public enum ErrorCode {
     CARD_AUTH_FAILED(401, "Card authentication failed"),
     CHALLENGE_EXPIRED(401, "Challenge expired"),
     COPY_NOT_AVAILABLE(409, "Copy not available"),
+    ALREADY_BORROWED_BY_YOU(409, "Already borrowed by you"),
     LOAN_LIMIT_REACHED(409, "Loan limit reached"),
     UNPAID_FINE(409, "Unpaid fine"),
     RENEWAL_NOT_ALLOWED(409, "Renewal not allowed"),

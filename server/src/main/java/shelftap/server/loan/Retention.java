@@ -126,5 +126,6 @@ public class Retention {
         challenges.purgeExpired(now.minus(Duration.ofDays(1)));
         attempts.purgeBefore(now.minus(props.auth().lockoutWindow()));
         refreshTokens.purgeExpired(now.minus(Duration.ofDays(7)));
+        jdbc.sql("delete from idempotency_key where created_at < :cutoff").param("cutoff", LoanViews.odt(now.minus(Duration.ofHours(48)))).update();
     }
 }

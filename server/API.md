@@ -31,7 +31,8 @@ This is the wire contract between `server/` and its clients (`android/` now, `de
 | `CARD_NOT_ACTIVE` | 403 | card is blocked, lost or revoked |
 | `CARD_AUTH_FAILED` | 401 | signature does not verify |
 | `CHALLENGE_EXPIRED` | 401 | nonce unknown, used or older than 60 s |
-| `COPY_NOT_AVAILABLE` | 409 | copy already on loan or not lendable |
+| `COPY_NOT_AVAILABLE` | 409 | copy on loan to someone else, or not lendable |
+| `ALREADY_BORROWED_BY_YOU` | 409 | the copy is already on loan to this member (a second tap, a second device, a retried request); the app shows it among the member's loans |
 | `LOAN_LIMIT_REACHED` | 409 | member has the maximum number of loans |
 | `UNPAID_FINE` | 409 | member owes a fine |
 | `RENEWAL_NOT_ALLOWED` | 409 | renewal used, overdue, or title reserved by someone else |
@@ -105,7 +106,7 @@ Every authenticated request is checked against the session of its access token: 
 | `GET /api/me/history` | – | 200 `[HistoryItem]` (empty when history is off) |
 | `GET /api/me/reservations` | – | 200 `[Reservation]` |
 | `GET /api/me/fines` | – | 200 `[Fine]` |
-| `POST /api/loans` | `{ tagId }` | 201 `Loan` (self-checkout; the server decides) |
+| `POST /api/loans` | `{ tagId }`, optional header `Idempotency-Key` (1 to 64 of `A-Z a-z 0-9 _ -`, one per tap) | 201 `Loan` (self-checkout; the server decides). A retry with the same key and tag by the same member within 48 hours returns the original loan again and does nothing else, so a request whose answer was lost can be repeated safely; the same key with another tag is 400 `VALIDATION_FAILED` |
 | `POST /api/loans/{loanId}/renew` | – | 200 `Loan` |
 | `POST /api/reservations` | `{ titleId }` | 201 `Reservation` |
 | `DELETE /api/reservations/{reservationId}` | – | 204 |

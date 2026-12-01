@@ -59,7 +59,7 @@ class LoanConcurrencyTest extends IntegrationTest {
 
             assertNo5xx(results, round);
             assertEquals(1, count(results, 201), "round " + round + ": " + summary(results));
-            assertEquals(1, countCode(results, "COPY_NOT_AVAILABLE"), "round " + round + ": " + summary(results));
+            assertEquals(1, countCode(results, "ALREADY_BORROWED_BY_YOU"), "round " + round + ": " + summary(results));
             assertEquals(1, openLoansOnCopy(book.copyIds().get(0)), "round " + round);
             assertEquals(1, openLoansOfMemberOnCopy(account.id(), book.copyIds().get(0)), "round " + round);
         }

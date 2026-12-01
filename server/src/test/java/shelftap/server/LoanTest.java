@@ -79,7 +79,7 @@ class LoanTest extends IntegrationTest {
         assertEquals(201, checkout(first, book.tagIds().get(0)).status());
 
         assertEquals("COPY_NOT_AVAILABLE", checkout(second, book.tagIds().get(0)).code());
-        assertEquals("COPY_NOT_AVAILABLE", checkout(first, book.tagIds().get(0)).code(), "double tap by the owner");
+        assertEquals("ALREADY_BORROWED_BY_YOU", checkout(first, book.tagIds().get(0)).code(), "double tap by the owner");
     }
 
     @Test
