@@ -48,3 +48,12 @@
 - **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. AI chọn **90 ngày** (không do người dùng chỉ định; NIST AAL1 nói nên ≤30 ngày), chọn đồng hồ treo tường cho mốc lưu để không phụ thuộc lần khởi động máy, chọn xóa phiên cục bộ trước rồi mới báo server để màn hình không chờ mạng, và để kho khóa sinh trắc giữ nguyên khóa. Con người chưa duyệt các lựa chọn này.
 - **Kiểm thử:** `./gradlew :server:cleanTest :server:test` (Docker); `cd android && ./gradlew assembleDebug testDebugUnitTest`.
 - **Ghi chú cho báo cáo:** nối dây thật (`ShelfTapApp`, `MainActivity.saveActivity`, vòng lặp 15 giây) không có test và chưa chạy trên máy hay emulator. Đồng hồ máy bị chỉnh lùi được tính là nghỉ quá hạn; chỉnh tiến chỉ làm đăng xuất sớm hơn. DB dev đã ở V100 nhận V3 nhờ `flyway.out-of-order` (đã bật ở profile dev). Chưa chạy migration V2/V3 trên bản sao DB có dữ liệu thật. Khóa sinh trắc vẫn mặc định tắt.
+
+## 2026-12-01 07:05 · Chốt hạn tuyệt đối 90 ngày (chỉ tài liệu)
+
+- **Vấn đề:** mục 06:10 ghi 90 ngày là lựa chọn của AI, chưa ai duyệt, và NIST SP 800-63B-4 nói nên ≤30 ngày.
+- **Thay đổi:** `security/standards-check.md` §3.2 ghi chủ dự án chọn 90 ngày ngày 2026-12-01, đây là chênh lệch có chủ đích so với khuyến nghị 30 ngày của NIST, kèm lý do và cách đổi về 30 (`shelftap.jwt.refresh-absolute-ttl=P30D`). Không đổi mã, giá trị mặc định đã là `P90D`.
+- **Đo trước → sau:** không áp dụng, đây là tài liệu.
+- **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. AI giải thích bằng ví dụ, thừa nhận chưa tra số liệu thực tế về mức phổ biến (chỉ NIST đã đọc nguyên văn), và nêu lại ý kiến rằng 30 ngày ít tốn kém hơn vì đã có hạn 5 phút; chủ dự án vẫn chọn 90.
+- **Kiểm thử:** không có (chỉ tài liệu).
+- **Ghi chú cho báo cáo:** câu hỏi về khóa vân tay (sau khi nghỉ quá 5 phút, mở khóa xong có bị đăng xuất ngay không) vẫn chưa được kiểm; chủ dự án chưa trả lời có làm không.
