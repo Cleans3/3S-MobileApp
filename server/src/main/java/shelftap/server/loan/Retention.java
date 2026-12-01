@@ -44,7 +44,26 @@ public class Retention {
         this.props = props;
     }
 
-    /** `memberId` null means every member. Paid fines lose their loan link too, so the book cannot be recovered through them. */
+    /**
+     * Audit rows of loan actions say who borrowed which loan id. Once the loan loses its member, the rows lose who and where
+     * (actor, IP, device) too; the event itself stays. Only these columns of these actions can be cleared (V2 migration).
+     */
+    private static final String SCRUB_AUDIT = "update audit_log set actor_id = null, ip = null, device_id = null "
+            + "where action in ('LOAN_OUT', 'LOAN_RENEW', 'LOAN_RETURN') and (actor_id is not null or ip is not null or device_id is not null) "
+            + "and target in (select loan.id::text from loan where ";
+
+    /** For one loan that is being unlinked right now (a return with history off). */
+    @Transactional
+    public void scrubAuditOf(UUID loanId) {
+        jdbc.sql("update audit_log set actor_id = null, ip = null, device_id = null "
+                + "where action in ('LOAN_OUT', 'LOAN_RENEW', 'LOAN_RETURN') and target = :loan")
+                .param("loan", loanId.toString()).update();
+    }
+
+    /**
+     * `memberId` null means every member. Paid fines lose their loan link too, so the book cannot be recovered through them,
+     * and the audit rows of those loans lose their actor, IP and device. Denied attempts (target is a tag) and reservation rows are not touched.
+     */
     @Transactional
     public int anonymise(UUID memberId, Instant cutoff) {
         String scope = memberId == null ? "" : " and member_id = :member";
@@ -52,11 +71,15 @@ public class Retention {
                 + ELIGIBLE + scope + ")").param("cutoff", LoanViews.odt(cutoff));
         JdbcClient.StatementSpec unlink = jdbc.sql("update loan set member_id = null where " + ELIGIBLE + scope)
                 .param("cutoff", LoanViews.odt(cutoff));
+        JdbcClient.StatementSpec scrub = jdbc.sql(SCRUB_AUDIT + ELIGIBLE + scope + ")")
+                .param("cutoff", LoanViews.odt(cutoff));
         if (memberId != null) {
             detach = detach.param("member", memberId);
+            scrub = scrub.param("member", memberId);
             unlink = unlink.param("member", memberId);
         }
         detach.update();
+        scrub.update(); // before the unlink: ELIGIBLE needs member_id to still be set
         return unlink.update();
     }
 

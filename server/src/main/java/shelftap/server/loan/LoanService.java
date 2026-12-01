@@ -32,12 +32,13 @@ public class LoanService {
     private final FineRepository fines;
     private final ReservationRepository reservations;
     private final ReservationService reservationService;
+    private final Retention retention;
     private final AuditService audit;
     private final Clock clock;
     private final ShelfTapProperties.Loan policy;
 
     LoanService(MemberRepository members, CopyRepository copies, LoanRepository loans, FineRepository fines,
-                ReservationRepository reservations, ReservationService reservationService, AuditService audit,
+                ReservationRepository reservations, ReservationService reservationService, Retention retention, AuditService audit,
                 Clock clock, ShelfTapProperties props) {
         this.members = members;
         this.copies = copies;
@@ -45,6 +46,7 @@ public class LoanService {
         this.fines = fines;
         this.reservations = reservations;
         this.reservationService = reservationService;
+        this.retention = retention;
         this.audit = audit;
         this.clock = clock;
         this.policy = props.loan();
@@ -152,6 +154,7 @@ public class LoanService {
         UUID memberId = loan.memberId;
         if (!fined && !members.findById(memberId).orElseThrow().historyEnabled) {
             loan.memberId = null;
+            retention.scrubAuditOf(loan.id);
         }
         loans.save(loan);
         reservationService.promoteNext(copies.findById(loan.copyId).orElseThrow());

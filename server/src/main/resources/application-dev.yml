@@ -1,6 +1,8 @@
 spring:
   flyway:
     locations: classpath:db/migration,classpath:db/dev
+    # The demo catalog is V100, so a dev database already at V100 still has to accept a later V2.
+    out-of-order: true
 
 server:
   ssl:

@@ -162,7 +162,9 @@ public class AuthService {
     private TokenService.Subject resubject(RefreshToken token) {
         if (token.subjectType == MEMBER) {
             Optional<Member> member = members.findById(token.subjectId);
-            if (member.isEmpty() || (token.cardId != null && !cardActive(token.cardId))) {
+            // A suspended member keeps no session: the family is revoked by the caller (ASVS 7.4.2).
+            if (member.isEmpty() || member.get().status != Member.Status.ACTIVE
+                    || (token.cardId != null && !cardActive(token.cardId))) {
                 return null;
             }
             return memberSubject(member.get());

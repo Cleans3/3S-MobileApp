@@ -61,7 +61,7 @@ Fine            { fineId, loanId, amountVnd, paidAt (null while unpaid) }
 | Method, path | Body | 2xx |
 |---|---|---|
 | `POST /api/auth/login` | `{ email, password, deviceId }` | 200 `TokenPair` |
-| `POST /api/auth/refresh` | `{ refreshToken, deviceId }` | 200 `TokenPair` |
+| `POST /api/auth/refresh` | `{ refreshToken, deviceId }` | 200 `TokenPair`; 401 `TOKEN_INVALID` and the whole family is revoked when the member is `SUSPENDED` (or the card of a card session is no longer `ACTIVE`, or the staff account is inactive) |
 | `POST /api/auth/logout` | `{ refreshToken }` | 204; revokes only the presented token's family, other sessions of the member stay valid |
 
 `deviceId` is a UUID the app generates once per install. A refresh token is bound to the `deviceId` it was issued to.
@@ -88,7 +88,7 @@ The server verifies `signature` with `SHA256withRSA` over `cardId (8 raw bytes) 
 |---|---|---|
 | `GET /api/me` | – | 200 `Me` |
 | `POST /api/me/password` | `{ currentPassword, newPassword }` | 204; revokes every other refresh token of the member |
-| `PUT /api/me/privacy` | `{ historyEnabled }` | 200 `Me` |
+| `PUT /api/me/privacy` | `{ historyEnabled }` | 200 `Me`; when turned off, returned loans lose their member link and the audit rows `LOAN_OUT`, `LOAN_RENEW`, `LOAN_RETURN` of those loans lose their actor, IP and device (the event itself stays) |
 | `GET /api/me/loans` | – | 200 `[Loan]` (current loans) |
 | `GET /api/me/history` | – | 200 `[HistoryItem]` (empty when history is off) |
 | `GET /api/me/reservations` | – | 200 `[Reservation]` |
