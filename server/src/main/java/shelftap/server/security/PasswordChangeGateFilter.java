@@ -15,15 +15,20 @@ import shelftap.server.web.Problems;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * While a member must change their password, every member endpoint except GET /api/me and POST /api/me/password answers 403.
+ * While a member must change their password, every member endpoint except GET /api/me and POST /api/me/password answers 403
+ * for password-login tokens (amr=pwd). For card-login tokens (amr=card), kiosk circulation routes are exempt because the app
+ * password is separate from the card PIN and the card session verified C7 + PIN; /api/me/history and /api/me/privacy also
+ * pass through so MeController answers STEP_UP_REQUIRED.
  * The flag is read from the database on each call, not from the token, so the gate lifts the moment the password changes.
  */
 public class PasswordChangeGateFilter extends OncePerRequestFilter {
     private static final Pattern MEMBER_PATHS = Pattern.compile("/api/(me|loans|reservations)(/.*)?");
+    private static final Pattern RENEW_PATH = Pattern.compile("/api/loans/[^/]+/renew");
 
     private final MemberRepository members;
     private final JsonMapper mapper;
@@ -45,12 +50,37 @@ public class PasswordChangeGateFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.getPrincipal() instanceof Jwt jwt && "MEMBER".equals(jwt.getClaimAsString("role"))
-                && members.findById(UUID.fromString(jwt.getSubject())).map(m -> m.mustChangePassword).orElse(false)) {
-            Problems.write(response, mapper, ErrorCode.PASSWORD_CHANGE_REQUIRED, ErrorCode.PASSWORD_CHANGE_REQUIRED.status,
-                    "change your password first", null);
-            return;
+        if (auth != null && auth.getPrincipal() instanceof Jwt jwt && "MEMBER".equals(jwt.getClaimAsString("role"))) {
+            if (isCardToken(jwt) && isCardExempt(request.getMethod(), Paths.of(request))) {
+                chain.doFilter(request, response);
+                return;
+            }
+            if (members.findById(UUID.fromString(jwt.getSubject())).map(m -> m.mustChangePassword).orElse(false)) {
+                Problems.write(response, mapper, ErrorCode.PASSWORD_CHANGE_REQUIRED, ErrorCode.PASSWORD_CHANGE_REQUIRED.status,
+                        "change your password first", null);
+                return;
+            }
         }
         chain.doFilter(request, response);
+    }
+
+    static boolean isCardToken(Jwt jwt) {
+        List<String> amr = jwt.getClaimAsStringList("amr");
+        return amr != null && amr.contains("card") && !amr.contains("pwd");
+    }
+
+    static boolean isCardExempt(String method, String path) {
+        if ("GET".equals(method)) {
+            return path.equals("/api/me") || path.equals("/api/me/loans")
+                    || path.equals("/api/me/fines") || path.equals("/api/me/history");
+        }
+        if ("POST".equals(method)) {
+            return path.equals("/api/loans") || path.equals("/api/me/returns")
+                    || RENEW_PATH.matcher(path).matches();
+        }
+        if ("PUT".equals(method)) {
+            return path.equals("/api/me/privacy");
+        }
+        return false;
     }
 }

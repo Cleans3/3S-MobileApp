@@ -3,7 +3,6 @@ package shelftap.server.loan;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import shelftap.server.audit.AuditService;
-import shelftap.server.audit.AuditService.Actor;
 import shelftap.server.catalog.Copy;
 import shelftap.server.catalog.CopyRepository;
 import shelftap.server.config.ShelfTapProperties;
@@ -127,8 +126,8 @@ public class LoanService {
     }
 
     /**
-     * Desk return. No HTTP route yet (API.md has none; the desktop slice adds it). Charges the overdue fine,
-     * hands the copy to the oldest waiting reservation, and drops the member link at once if history is off.
+     * Desk or kiosk check-in. Charges the overdue fine, hands the copy to the oldest waiting reservation,
+     * and drops the member link at once if history is off.
      */
     @Transactional
     public void checkIn(UUID loanId) {
@@ -155,7 +154,29 @@ public class LoanService {
         }
         loans.save(loan);
         reservationService.promoteNext(copies.findById(loan.copyId).orElseThrow());
-        audit.log(Actor.SYSTEM, null, "LOAN_RETURN", loanId.toString(), fined ? "OK_FINED" : "OK");
+        audit.logOrSystem("LOAN_RETURN", loanId.toString(), fined ? "OK_FINED" : "OK");
+    }
+
+    public record ReturnedLoan(UUID loanId, Fine fine) {
+    }
+
+    /**
+     * Finds the open loan for a book tag and returns it through {@link #checkIn(UUID)}.
+     * When {@code onlyMemberIdOrNull} is non-null, a loan owned by someone else answers 404 (IDOR protection).
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public ReturnedLoan returnByTag(String tagId, UUID onlyMemberIdOrNull) {
+        if (tagId == null || !TAG_ID.matcher(tagId).matches()) {
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, "tagId must be 16 uppercase hex characters");
+        }
+        Copy copy = copies.lockByTagId(tagId)
+                .orElseThrow(() -> deny("LOAN_RETURN", tagId, ErrorCode.NOT_FOUND, "no open loan for this tag"));
+        Loan loan = loans.findFirstByCopyIdAndReturnedAtIsNull(copy.id)
+                .filter(l -> onlyMemberIdOrNull == null || onlyMemberIdOrNull.equals(l.memberId))
+                .orElseThrow(() -> deny("LOAN_RETURN", tagId, ErrorCode.NOT_FOUND, "no open loan for this tag"));
+        checkIn(loan.id);
+        Fine fine = fines.findByLoanId(loan.id).orElse(null);
+        return new ReturnedLoan(loan.id, fine);
     }
 
     private ApiException deny(String action, String target, ErrorCode code, String detail) {

@@ -80,6 +80,13 @@ public class MemberService {
                 m.mustChangePassword, m.createdAt, memberCards);
     }
 
+    /** Verifies the member exists and records a staff read in the audit log (e.g. MEMBER_LOANS_VIEW, MEMBER_FINES_VIEW). */
+    @Transactional
+    public void auditView(UUID memberId, String action) {
+        get(memberId);
+        audit.log(action, memberId.toString(), "OK");
+    }
+
     /** {@code ********1234}: enough for the desk to tell two namesakes apart in a list, not enough to reuse the number. */
     static String maskCccd(String cccd) {
         if (cccd == null || cccd.length() <= 4) {

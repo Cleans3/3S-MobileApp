@@ -15,12 +15,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import shelftap.server.auth.AuthService;
-import shelftap.server.loan.Fine;
 import shelftap.server.loan.FineRepository;
+import shelftap.server.loan.LoanService;
 import shelftap.server.loan.LoanViews;
 import shelftap.server.security.JwtService.Caller;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -41,17 +40,19 @@ class MeController {
     record PrivacyRequest(@NotNull Boolean historyEnabled) {
     }
 
-    record FineDto(UUID fineId, UUID loanId, int amountVnd, Instant paidAt) {
+    record ReturnRequest(@NotBlank @Size(max = 16) String tagId) {
     }
 
     private final MemberService members;
     private final AuthService auth;
+    private final LoanService loans;
     private final LoanViews views;
     private final FineRepository fines;
 
-    MeController(MemberService members, AuthService auth, LoanViews views, FineRepository fines) {
+    MeController(MemberService members, AuthService auth, LoanService loans, LoanViews views, FineRepository fines) {
         this.members = members;
         this.auth = auth;
+        this.loans = loans;
         this.views = views;
         this.fines = fines;
     }
@@ -78,6 +79,14 @@ class MeController {
         return views.current(Caller.from(jwt).id());
     }
 
+    @PostMapping("/returns")
+    LoanViews.ReturnResultDto returnBook(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ReturnRequest request) {
+        LoanService.ReturnedLoan returned = loans.returnByTag(request.tagId(), Caller.from(jwt).id());
+        return new LoanViews.ReturnResultDto(
+                views.loan(returned.loanId()).orElseThrow(),
+                returned.fine() == null ? null : LoanViews.FineDto.of(returned.fine()));
+    }
+
     @GetMapping("/history")
     List<LoanViews.HistoryItem> history(@AuthenticationPrincipal Jwt jwt) {
         UUID memberId = Caller.from(jwt).requirePasswordLogin().id();
@@ -90,8 +99,8 @@ class MeController {
     }
 
     @GetMapping("/fines")
-    List<FineDto> fines(@AuthenticationPrincipal Jwt jwt) {
+    List<LoanViews.FineDto> fines(@AuthenticationPrincipal Jwt jwt) {
         return fines.findByMemberIdOrderByAssessedAtDesc(Caller.from(jwt).id()).stream()
-                .map((Fine f) -> new FineDto(f.id, f.loanId, f.amountVnd, f.paidAt)).toList();
+                .map(LoanViews.FineDto::of).toList();
     }
 }

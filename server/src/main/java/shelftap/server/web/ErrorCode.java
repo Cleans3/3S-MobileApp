@@ -21,6 +21,7 @@ public enum ErrorCode {
     RESERVED_BY_OTHER(409, "Reserved by another member"),
     ALREADY_RESERVED(409, "Already reserved"),
     KEY_ALREADY_REGISTERED(409, "Card key already registered"),
+    CONFLICT(409, "Conflict"),
     RATE_LIMITED(429, "Too many requests"),
     INTERNAL_ERROR(500, "Internal error");
 
