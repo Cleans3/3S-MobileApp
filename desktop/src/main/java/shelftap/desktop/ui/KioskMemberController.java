@@ -10,6 +10,7 @@ import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
@@ -96,6 +97,8 @@ public class KioskMemberController {
     private final ChangeListener<CardStatus> cardWatcher = (obs, old, s) -> onCardStatus(s);
     private Scene watchedScene;
     private TopupDialog topupDialog;
+    /** The confirmation or history dialog on screen, closed when the session ends so nothing of it stays behind. */
+    private Dialog<?> openDialog;
     private int idleSeconds;
     private int modalOpen;
     private boolean ended;
@@ -222,6 +225,10 @@ public class KioskMemberController {
             topupDialog.close();
             topupDialog = null;
         }
+        if (openDialog != null) {
+            openDialog.close();
+            openDialog = null;
+        }
         clearDisplay();
         sessionPane.setVisible(false);
         idleLabel.setText("");
@@ -229,6 +236,7 @@ public class KioskMemberController {
         endedPane.setVisible(true);
         endButton.setDisable(true);
         AtomicBoolean cardStillIn = new AtomicBoolean();
+        AtomicBoolean logoutDone = new AtomicBoolean();
         ctx.runVoid(() -> {
             try {
                 ctx.memberSession().logout();
@@ -239,12 +247,15 @@ public class KioskMemberController {
                     // no card any more
                 }
                 cardStillIn.set(ctx.card().isPresent());
+                logoutDone.set(true);
             }
         }, null, e -> {
         });
         PauseTransition pause = new PauseTransition(Duration.seconds(ENDED_MESSAGE_SECONDS));
         pause.setOnFinished(e -> {
-            ctx.setKioskNeedsRemoval(cardStillIn.get());
+            // Ask for the card to be taken out unless the logout job already saw it gone. If that job is still running
+            // (slow network) cardStillIn is not known yet; the waiting screen clears the flag on its first empty read.
+            ctx.setKioskNeedsRemoval(cardStillIn.get() || !logoutDone.get());
             ctx.navigator().showKioskHome();
         });
         pause.play();
@@ -452,15 +463,11 @@ public class KioskMemberController {
                     + ", hiện có " + Ui.vnd(balance) + ". Vui lòng nạp thêm tiền.", false);
             return;
         }
-        modalOpen++;
-        boolean ok;
-        try {
-            ok = Ui.confirm("Trả " + Ui.vnd(fine.amountVnd()) + " tiền phạt từ số dư (còn "
-                    + Ui.vnd(balance - fine.amountVnd()) + ")?");
-        } finally {
-            modalOpen--;
-            idleSeconds = 0;
-        }
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION, "Trả " + Ui.vnd(fine.amountVnd())
+                + " tiền phạt từ số dư (còn " + Ui.vnd(balance - fine.amountVnd()) + ")?", ButtonType.OK, ButtonType.CANCEL);
+        confirm.setTitle("Xác nhận");
+        confirm.setHeaderText(null);
+        boolean ok = showSessionDialog(confirm).filter(b -> b == ButtonType.OK).isPresent();
         if (!ok || ended) {
             return;
         }
@@ -525,11 +532,26 @@ public class KioskMemberController {
         dialog.initOwner(root.getScene().getWindow());
         dialog.getDialogPane().setContent(table);
         dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-        modalOpen++;
+        showSessionDialog(dialog);
+    }
+
+    /**
+     * Shows a dialog of this session and waits. Input on it counts as activity, so the 60 s idle timer keeps running
+     * (it does not pause while a dialog is open), and {@link #endSession} closes it.
+     */
+    private <R> java.util.Optional<R> showSessionDialog(Dialog<R> dialog) {
+        if (root.getScene() != null && dialog.getOwner() == null) {
+            dialog.initOwner(root.getScene().getWindow());
+        }
+        dialog.getDialogPane().addEventFilter(InputEvent.ANY, activity);
+        openDialog = dialog;
+        idleSeconds = 0;
         try {
-            dialog.showAndWait();
+            return dialog.showAndWait();
         } finally {
-            modalOpen--;
+            if (openDialog == dialog) {
+                openDialog = null;
+            }
             idleSeconds = 0;
         }
     }

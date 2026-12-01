@@ -46,7 +46,7 @@ public class WalletService {
     }
 
     /** Credits {@code amountVnd} (> 0) to the member's balance under a row lock and records a wallet_tx. */
-    @Transactional
+    @Transactional(noRollbackFor = ApiException.class) // throws only before any write; must not doom a caller's tx
     public WalletTx credit(UUID memberId, long amountVnd, WalletTx.Kind kind, UUID refId) {
         if (amountVnd <= 0) {
             throw new ApiException(ErrorCode.VALIDATION_FAILED, "amountVnd must be positive");
@@ -68,7 +68,7 @@ public class WalletService {
     }
 
     /** Debits {@code amountVnd} (> 0) from the member's balance under a row lock; never lets balance go negative. */
-    @Transactional
+    @Transactional(noRollbackFor = ApiException.class) // INSUFFICIENT_BALANCE is thrown before any write
     public WalletTx debit(UUID memberId, long amountVnd, WalletTx.Kind kind, UUID refId) {
         if (amountVnd <= 0) {
             throw new ApiException(ErrorCode.VALIDATION_FAILED, "amountVnd must be positive");

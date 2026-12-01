@@ -733,7 +733,7 @@ public final class FakeLibraryApi implements LibraryApi {
             audit.add("LOAN_OUT " + tag + " DENIED_FORBIDDEN");
             throw new ApiException(403, "FORBIDDEN");
         }
-        if (feeDue(m)) {
+        if (feeDue(m) && annualFee(m) > 0) { // like the server: a zero fee (STAFF) never blocks a loan
             audit.add("LOAN_OUT " + tag + " DENIED_MEMBERSHIP_FEE_DUE");
             throw new ApiException(409, "MEMBERSHIP_FEE_DUE");
         }

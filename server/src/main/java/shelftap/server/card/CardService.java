@@ -96,11 +96,12 @@ public class CardService {
             audit.log(Actor.ANON, deviceId, "CARD_AUTH", cardId, "BAD_SIGNATURE");
             throw new ApiException(ErrorCode.CARD_AUTH_FAILED, "signature does not verify");
         }
+        // The fee check locks and loads the member row first. Loading the member unlocked before it would leave a stale
+        // balance in the persistence context, which the locking query does not refresh (lost update on the wallet).
+        fees.chargeIfDue(card.memberId);
         Member member = members.findById(card.memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
         audit.log(Actor.member(member.id), deviceId, "CARD_AUTH", cardId, "OK");
-        TokenPair pair = tokens.issue(AuthService.memberSubject(member), deviceId, RefreshToken.Method.CARD, cardId, null);
-        fees.chargeIfDue(member.id);
-        return pair;
+        return tokens.issue(AuthService.memberSubject(member), deviceId, RefreshToken.Method.CARD, cardId, null);
     }
 
     /** New card for a member. The member's earlier live cards are revoked (one live card per member, card-spec §5.1). */

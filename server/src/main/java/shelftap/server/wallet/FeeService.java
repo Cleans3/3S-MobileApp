@@ -1,8 +1,5 @@
 package shelftap.server.wallet;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import shelftap.server.audit.AuditService;
@@ -21,8 +18,6 @@ import java.util.UUID;
  */
 @Service
 public class FeeService {
-    private static final Logger log = LoggerFactory.getLogger(FeeService.class);
-
     private final MemberRepository members;
     private final WalletService wallet;
     private final AuditService audit;
@@ -54,7 +49,7 @@ public class FeeService {
      *
      * @return true if {@code feePaidUntil} was advanced
      */
-    @Transactional
+    @Transactional(noRollbackFor = ApiException.class)
     public boolean chargeIfDue(UUID memberId) {
         Member m = members.lockById(memberId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
@@ -78,17 +73,9 @@ public class FeeService {
         return true;
     }
 
-    /** Nightly job at 02:00 UTC: automatically collects annual fees from members with sufficient balance. */
-    @Scheduled(cron = "0 0 2 * * *", zone = "UTC")
-    public void chargeAllDueNightly() {
-        LocalDate today = LocalDate.now(clock);
-        for (UUID memberId : members.findIdsWithFeeDue(today)) {
-            try {
-                chargeIfDue(memberId);
-            } catch (RuntimeException e) {
-                log.warn("Failed nightly annual fee check for member {}: {}", memberId, e.getMessage());
-            }
-        }
+    /** Members whose fee date has passed, for the nightly job ({@link AnnualFeeJob}). */
+    public java.util.List<UUID> idsWithFeeDue() {
+        return members.findIdsWithFeeDue(LocalDate.now(clock));
     }
 
     static LocalDate advanceOneYear(LocalDate currentPaidUntil, LocalDate today) {

@@ -7,12 +7,19 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** Persistence row, public fields on purpose: no logic lives here, services own the rules. */
+/**
+ * Persistence row, public fields on purpose: no logic lives here, services own the rules.
+ * {@link DynamicUpdate}: an update writes only the columns that changed, so a profile/password/privacy update that
+ * loaded the row without a lock never writes back a stale {@code balanceVnd} or {@code feePaidUntil} over a concurrent
+ * wallet change (those are only changed under {@code MemberRepository.lockById}).
+ */
+@DynamicUpdate
 @Entity
 @Table(name = "member")
 public class Member {

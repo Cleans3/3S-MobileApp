@@ -95,10 +95,11 @@ public class TopupService {
             audit.logOrSystem("WALLET_QR_TOPUP", topupId.toString(), "EXPIRED");
             throw new ApiException(ErrorCode.CONFLICT, "topup expired");
         }
+        // Credit first: if it fails, the topup stays PENDING (this method commits on ApiException).
+        wallet.credit(t.memberId, t.amountVnd, WalletTx.Kind.TOPUP_QR, t.id);
         t.status = Topup.Status.PAID;
         t.paidAt = now;
         topups.save(t);
-        wallet.credit(t.memberId, t.amountVnd, WalletTx.Kind.TOPUP_QR, t.id);
         audit.logOrSystem("WALLET_QR_TOPUP", topupId.toString(), "OK");
         fees.chargeIfDue(t.memberId);
         return TopupDto.of(t, now);

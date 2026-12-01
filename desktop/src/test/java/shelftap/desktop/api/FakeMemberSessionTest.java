@@ -306,4 +306,11 @@ class FakeMemberSessionTest {
         assertEquals(10_000, w.balanceVnd()); // no fee deducted
         assertEquals(LocalDate.of(2027, 12, 1), w.feePaidUntil());
     }
+
+    @Test
+    void aZeroFeePastItsDateNeverBlocksALoan() {
+        String staffMember = staff.searchMembers("Lê Hoàng Cường").get(0).memberId();
+        staff.setFeePaidUntil(staffMember, LocalDate.of(2020, 1, 1)); // like the server: STAFF fee 0 is never "due"
+        assertEquals("Truyện Kiều", staff.deskCheckout(staffMember, TAG_1).title());
+    }
 }
