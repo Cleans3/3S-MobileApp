@@ -21,8 +21,10 @@ import shelftap.server.auth.SessionService;
 import shelftap.server.loan.Fine;
 import shelftap.server.loan.FineRepository;
 import shelftap.server.loan.LoanViews;
+import shelftap.server.config.ShelfTapProperties;
 import shelftap.server.security.JwtService.Caller;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -52,13 +54,22 @@ class MeController {
     private final SessionService sessions;
     private final LoanViews views;
     private final FineRepository fines;
+    private final Clock clock;
+    private final ShelfTapProperties props;
 
-    MeController(MemberService members, AuthService auth, SessionService sessions, LoanViews views, FineRepository fines) {
+    MeController(MemberService members, AuthService auth, SessionService sessions, LoanViews views, FineRepository fines, Clock clock, ShelfTapProperties props) {
         this.members = members;
         this.auth = auth;
         this.sessions = sessions;
         this.views = views;
         this.fines = fines;
+        this.clock = clock;
+        this.props = props;
+    }
+
+    /** A password login that is recent enough for the actions that expose or change personal data. */
+    private Caller fresh(Jwt jwt) {
+        return Caller.from(jwt).requireFreshPasswordLogin(clock.instant(), props.auth().stepUpAge());
     }
 
     @GetMapping
@@ -82,19 +93,19 @@ class MeController {
     @DeleteMapping("/sessions/{sessionId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void endSession(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID sessionId) {
-        sessions.revoke(Caller.from(jwt).requirePasswordLogin().id(), sessionId);
+        sessions.revoke(fresh(jwt).id(), sessionId);
     }
 
     @DeleteMapping("/sessions")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void endOtherSessions(@AuthenticationPrincipal Jwt jwt) {
-        Caller caller = Caller.from(jwt).requirePasswordLogin();
+        Caller caller = fresh(jwt);
         sessions.revokeOthers(caller.id(), caller.familyId());
     }
 
     @PutMapping("/privacy")
     Me privacy(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PrivacyRequest request) {
-        return Me.of(members.setHistoryEnabled(Caller.from(jwt).requirePasswordLogin().id(), request.historyEnabled()));
+        return Me.of(members.setHistoryEnabled(fresh(jwt).id(), request.historyEnabled()));
     }
 
     @GetMapping("/loans")
@@ -104,7 +115,7 @@ class MeController {
 
     @GetMapping("/history")
     List<LoanViews.HistoryItem> history(@AuthenticationPrincipal Jwt jwt) {
-        UUID memberId = Caller.from(jwt).requirePasswordLogin().id();
+        UUID memberId = fresh(jwt).id();
         return members.get(memberId).historyEnabled ? views.history(memberId) : List.of();
     }
 

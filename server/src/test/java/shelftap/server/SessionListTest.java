@@ -172,7 +172,7 @@ class SessionListTest extends IntegrationTest {
         Session password = loginAs(account, "Pixel 7");
         Session other = loginAs(account, "Other");
         // A card login proves possession only: the same session id and member, but amr = card.
-        String cardToken = jwt.issue(account.id(), "MEMBER", "card", UUID.fromString(sid(password)), password.device());
+        String cardToken = jwt.issue(account.id(), "MEMBER", "card", UUID.fromString(sid(password)), password.device(), clock.instant());
 
         assertEquals(200, get("/api/me/sessions", cardToken).status());
         Res one = delete("/api/me/sessions/" + sid(other), cardToken);

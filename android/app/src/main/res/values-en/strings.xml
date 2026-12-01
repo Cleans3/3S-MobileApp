@@ -126,7 +126,7 @@
     <string name="pw_mismatch">The new passwords do not match.</string>
     <string name="pw_saving">Saving...</string>
     <string name="stepup_title">Password needed</string>
-    <string name="stepup_text">You logged in with your card. Your reading history is personal data, so this needs your password.</string>
+    <string name="stepup_text">This needs your password (you logged in with your card, or a while ago). Your reading history is personal data.</string>
 
     <!-- Loans, checkout, reservations, history -->
     <string name="loans_empty">No books on loan.</string>
@@ -163,7 +163,7 @@
     <string name="res_expired">Expired</string>
     <string name="history_step_title">A password is needed to see this</string>
     <string name="history_manage">Turn saving your history on or off in Account</string>
-    <string name="history_needs_password">Reading history needs your password. You logged in with your card.</string>
+    <string name="history_needs_password">Reading history is personal data, so it needs your password again (you logged in with your card, or a while ago).</string>
     <string name="history_login_password">Log in with password</string>
     <string name="history_empty">Nothing here. Reading history is empty, or switched off in Account.</string>
     <string name="history_returned">Out %1$s · returned %2$s</string>

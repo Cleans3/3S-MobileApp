@@ -126,7 +126,7 @@
     <string name="pw_mismatch">Hai mật khẩu mới không khớp.</string>
     <string name="pw_saving">Đang lưu…</string>
     <string name="stepup_title">Cần mật khẩu</string>
-    <string name="stepup_text">Bạn đã đăng nhập bằng thẻ. Lịch sử đọc là dữ liệu cá nhân nên việc này cần mật khẩu của bạn.</string>
+    <string name="stepup_text">Việc này cần mật khẩu của bạn (bạn đăng nhập bằng thẻ, hoặc đã đăng nhập lâu). Lịch sử đọc là dữ liệu cá nhân.</string>
 
     <!-- Sách đang mượn, tự mượn, đặt trước, lịch sử -->
     <string name="loans_empty">Bạn chưa mượn cuốn nào.</string>
@@ -162,7 +162,7 @@
     <string name="res_expired">Đã hết hạn</string>
     <string name="history_step_title">Cần mật khẩu để xem</string>
     <string name="history_manage">Bật hoặc tắt lưu lịch sử trong Tài khoản</string>
-    <string name="history_needs_password">Bạn đang đăng nhập bằng thẻ. Lịch sử đọc là dữ liệu cá nhân, nên cần thêm mật khẩu.</string>
+    <string name="history_needs_password">Lịch sử đọc là dữ liệu cá nhân, nên cần bạn nhập lại mật khẩu (bạn đăng nhập bằng thẻ, hoặc đã đăng nhập lâu).</string>
     <string name="history_login_password">Đăng nhập bằng mật khẩu</string>
     <string name="history_empty">Chưa có gì ở đây. Lịch sử đọc đang trống, hoặc đã tắt trong Tài khoản.</string>
     <string name="history_returned">Mượn %1$s · trả %2$s</string>

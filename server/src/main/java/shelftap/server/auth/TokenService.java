@@ -65,7 +65,7 @@ public class TokenService {
         row.expiresAt = sliding.isBefore(absolute) ? sliding : absolute;
         tokens.save(row);
 
-        String access = jwt.issue(subject.id(), subject.role(), method.amr, row.familyId, deviceId);
+        String access = jwt.issue(subject.id(), subject.role(), method.amr, row.familyId, deviceId, started);
         return new TokenPair(access, props.jwt().accessTtl().toSeconds(), refresh, subject.mustChangePassword());
     }
 }
