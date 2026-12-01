@@ -97,3 +97,99 @@ from audit_log
 where action in ('CARD_AUTH', 'MEMBER_LOANS_VIEW', 'MEMBER_FINES_VIEW', 'LOAN_OUT', 'LOAN_RENEW', 'LOAN_RETURN', 'FINE_PAY')
 order by id desc limit 20;
 ```
+
+## 5. Kiosk kiểu ATM và ví
+
+Phần này bổ sung và thay thế cách dùng tab **Kiosk** ở các mục trên: ứng dụng không còn tab **Kiosk**; máy mở thẳng màn chờ kiosk và phiên thành viên bắt đầu khi đặt thẻ vào, kết thúc khi lấy thẻ ra. Thiết kế ở `smart-card/mo-ta-bai-toan.md` §7, §8.5, §9.3; hợp đồng API ở `server/API.md` (ví, nạp QR, `POST /api/me/card/blocked`); cơ chế bảo mật ở `security/README.md`.
+
+### Biến môi trường thêm
+
+| Biến | Giá trị | Ý nghĩa |
+|---|---|---|
+| `SHELFTAP_MODE` | `kiosk` (mặc định), `desk` | `kiosk`: mở thẳng màn chờ **"Mời đặt thẻ thư viện vào đầu đọc"**, không cần đăng nhập; thủ thư bấm **Đăng nhập thủ thư** ở góc, đăng xuất thì về màn chờ. `desk`: mở thẳng màn đăng nhập thủ thư như trước. Giá trị khác báo lỗi khi khởi động |
+
+### Lệnh chạy
+
+Server dùng đúng các lệnh ở mục 2 (profile `dev`; lần chạy đầu Flyway áp `V2__wallet.sql`, profile `dev` đã bật `out-of-order` nên áp được cả khi CSDL dev đã có `V100`).
+
+```powershell
+# Kiosk (mặc định), server thật
+.\gradlew.bat :desktop:run
+
+# Chỉ giao diện, không cần server / PostgreSQL
+$env:SHELFTAP_API = "fake"; .\gradlew.bat :desktop:run
+
+# Máy quầy thủ thư: vào thẳng màn đăng nhập
+$env:SHELFTAP_MODE = "desk"; .\gradlew.bat :desktop:run
+Remove-Item env:SHELFTAP_MODE, env:SHELFTAP_API
+```
+
+```bash
+./gradlew :desktop:run
+SHELFTAP_API=fake ./gradlew :desktop:run
+SHELFTAP_MODE=desk ./gradlew :desktop:run
+```
+
+Thanh **Giả lập** (**Đặt thẻ vào**, **Lấy thẻ ra**, **Thẻ trắng mới**) thay cho cắm/rút thẻ vật lý, chỉ hiện khi dùng thẻ giả lập.
+
+### Dữ liệu demo
+
+- **Chế độ `fake`:** `Nguyễn Văn An` (STUDENT) có sẵn 20.000 đ trong ví; `Phạm Thu Dung` (PUBLIC) có phí thường niên đã quá hạn từ hôm qua và số dư 0 đ; `Võ Minh Đức` có khoản phạt 5.000 đ chưa trả. Mỗi lần mở app là một dữ liệu mới.
+- **Server thật (profile `dev`):** `Demo Member` (`member@shelftap.test`, PUBLIC) có 20.000 đ, phí còn hạn 1 năm. Năm thành viên mẫu `an.nguyen@shelftap.test`, `binh.tran@shelftap.test`, `cuong.le@shelftap.test` (STAFF), `dung.pham@shelftap.test`, `duc.vo@shelftap.test` có số dư 0 đ và phí còn hạn 1 năm. Phí thường niên: STUDENT 50.000 đ, STAFF 0 đ, PUBLIC 100.000 đ. Thành viên cần có thẻ đã phát hành (bước 1) mới dùng được kiosk.
+
+### Kịch bản demo từng bước
+
+Ví dụ dùng thành viên `an.nguyen@shelftap.test` (PIN `482913`). Ở chế độ `fake` làm các bước giống nhau, bỏ qua phần `psql`.
+
+| Bước | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| 1. Thẻ trắng → phát hành | Ở màn chờ, bấm **Thẻ trắng mới** (thanh **Giả lập**) rồi **Đăng nhập thủ thư**. Vào tab **Phát hành thẻ**, chọn `Nguyễn Văn An`, chọn ảnh, nhập PIN hai lần, bấm **Phát hành thẻ**. Bấm **Đăng xuất** | Thẻ `ACTIVE`; `audit_log` có `CARD_ISSUE`, `CARD_KEY`. Đăng xuất xong máy về màn chờ "Mời đặt thẻ thư viện vào đầu đọc" |
+| 2. Đặt thẻ vào | Bấm **Lấy thẻ ra** rồi **Đặt thẻ vào**. Nhập PIN `482913` | Tự chạy C8 → C7 (không bấm gì), rồi hiện ô PIN. Đúng PIN: màn thành viên hiện hồ sơ, **Số dư**, dòng hạn phí thường niên, **Tiền phạt chưa trả: 0 đ**. `audit_log` có `CARD_AUTH` |
+| 3. Nạp tiền bằng QR | Bấm **Nạp tiền bằng QR** → chọn `100.000 đ` (hoặc gõ số khác trong khoảng 10.000 đến 2.000.000) → **Tạo mã QR** → **Giả lập đã chuyển khoản** | Hộp thoại hiện mã QR và đồng hồ đếm ngược 10 phút, rồi báo đã nhận tiền; **Số dư** tăng 100.000 đ. **Lịch sử giao dịch** có dòng `TOPUP_QR` |
+| 4. Phí đến hạn | Trong `psql` (xem bên dưới) đặt `fee_paid_until` về hôm qua, đảm bảo số dư của thành viên còn dưới 50.000 đ (ví dụ thành viên mới, số dư 0), lấy thẻ ra rồi đặt vào, nhập PIN. Bấm **Quét sách để mượn** và chọn một tag | Dòng hạn phí tô đỏ. Mượn bị chặn: **"Phí thường niên đã đến hạn, vui lòng nạp tiền để tiếp tục mượn sách"** (`MEMBERSHIP_FEE_DUE`); **Trả sách** vẫn dùng được |
+| 5. Nạp tiền → tự trừ phí | Nạp QR 100.000 đ như bước 3 | Server tự trừ 50.000 đ phí (STUDENT), `fee_paid_until` dời thêm 1 năm, **Lịch sử giao dịch** có `ANNUAL_FEE` (-50.000). Bấm **Quét sách để mượn** lại: mượn được |
+| 6. Trả tiền phạt bằng số dư | Tạo khoản phạt quá hạn (chế độ `fake`: dùng `Võ Minh Đức` có sẵn 5.000 đ; server thật: để một khoản mượn quá hạn rồi trả sách). Ở khối **Tiền phạt** bấm **Trả bằng số dư** | Hộp thoại **xác nhận** số tiền và số dư còn lại. Bấm đồng ý: khoản phạt `Đã trả`, **Số dư** giảm, lịch sử có `FINE_PAYMENT`, `audit_log` có `FINE_PAY` outcome `OK_BALANCE`. Bấm huỷ: không có gì thay đổi. Số dư không đủ: báo "Số dư không đủ" |
+| 7. Sai PIN 3 lần, không thủ thư | Đảm bảo **không** có thủ thư đăng nhập (đang ở màn chờ). Đặt thẻ vào, nhập sai PIN 3 lần | Hiện "Thẻ bị khóa vì nhập sai PIN 3 lần, vui lòng gặp thủ thư." `card.status` trong CSDL là `BLOCKED`; `audit_log` có `CARD_STATUS` với `actor_type` thành viên (`MEMBER`). Thủ thư mở khóa như lab 2 |
+| 8. Hết phiên và lấy thẻ ra | Vào màn thành viên, để yên 60 giây. Lần khác: bấm **Lấy thẻ ra**. Lần khác nữa: bấm **Kết thúc** | 15 giây cuối hiện "Phiên tự kết thúc sau N giây". Cả ba cách đều hiện "Phiên đã kết thúc, vui lòng lấy thẻ" khoảng 3 giây, xóa sạch hồ sơ và bảng, rồi về màn chờ; token bị xóa khỏi RAM và `POST /api/auth/logout` được gọi |
+| 9. Ví của thủ thư, nạp tiền mặt | **Đăng nhập thủ thư** → tab **Thành viên** (hoặc **Mượn / trả**), chọn thành viên. Ở khối **Ví** nhập `50000` → **Nạp tiền mặt** → xác nhận | Số dư tăng, bảng giao dịch có `TOPUP_CASH`; nếu phí đang đến hạn thì có thêm `ANNUAL_FEE`. `audit_log` có `WALLET_CASH_TOPUP` và `MEMBER_WALLET_VIEW` |
+
+### Lệnh `psql` dùng khi demo
+
+```sql
+-- Bước 4: làm phí thường niên đến hạn (số dư nên dưới mức phí của loại thành viên để thấy mượn bị chặn)
+update member set fee_paid_until = current_date - 1 where email = 'an.nguyen@shelftap.test';
+
+-- Số dư và hạn phí hiện tại
+select email, member_type, balance_vnd, fee_paid_until from member order by email;
+
+-- Giao dịch ví mới nhất
+select m.email, w.kind, w.amount_vnd, w.balance_after, w.at
+from wallet_tx w join member m on m.id = w.member_id order by w.at desc limit 20;
+
+-- Kiểm tra sổ khớp số dư: không được trả dòng nào
+select m.email, m.balance_vnd, coalesce(sum(w.amount_vnd), 0) as ledger_sum
+from member m left join wallet_tx w on w.member_id = m.id
+group by m.id, m.email, m.balance_vnd
+having m.balance_vnd <> coalesce(sum(w.amount_vnd), 0);
+
+-- Sổ chỉ thêm dòng: lệnh này phải báo lỗi "wallet_tx is append-only"
+update wallet_tx set amount_vnd = 0 where id = (select id from wallet_tx limit 1);
+
+-- Lệnh nạp QR
+select id, member_id, amount_vnd, status, created_at, expires_at, paid_at from topup order by created_at desc limit 10;
+
+-- Trạng thái thẻ sau khi sai PIN 3 lần
+select card_id, status from card order by issued_at desc limit 5;
+
+-- Audit: phí thường niên, nạp tiền, trả phạt bằng số dư, khóa thẻ do thành viên báo
+select id, at, actor_type, action, target, outcome from audit_log
+where action in ('ANNUAL_FEE', 'WALLET_TOPUP_CREATE', 'WALLET_QR_TOPUP', 'WALLET_CASH_TOPUP', 'MEMBER_WALLET_VIEW', 'FINE_PAY', 'CARD_STATUS')
+order by id desc limit 30;
+```
+
+Kết quả mong đợi: truy vấn "kiểm tra sổ khớp số dư" trả 0 dòng (tổng `wallet_tx.amount_vnd` theo từng thành viên bằng `member.balance_vnd`); `audit_log` có `ANNUAL_FEE`, `WALLET_CASH_TOPUP`, `FINE_PAY` với outcome `OK_BALANCE` và `CARD_STATUS` với actor là thành viên (`MEMBER`).
+
+### Giới hạn của bản demo
+
+- Mã QR chứa chuỗi giả lập (`SHELFTAP-TOPUP|<mã>|<số tiền>`), không phải VietQR; nút **Giả lập đã chuyển khoản** gọi `POST /api/dev/topups/{id}/confirm`, chỉ có ở profile `dev`. Bản thật cần webhook của cổng thanh toán ký HMAC.
+- Hết phiên 60 giây và hộp thoại xác nhận trả phạt do desktop xử lý, chưa có test tự động; kiểm tra bằng tay theo bước 6 và 8.
