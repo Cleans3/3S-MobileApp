@@ -46,6 +46,9 @@ class MeController {
     record PrivacyRequest(@NotNull Boolean historyEnabled) {
     }
 
+    record ErasureRequest(@NotBlank @Size(max = 128) String password) {
+    }
+
     record FineDto(UUID fineId, UUID loanId, int amountVnd, Instant paidAt) {
     }
 
@@ -56,8 +59,10 @@ class MeController {
     private final FineRepository fines;
     private final Clock clock;
     private final ShelfTapProperties props;
+    private final DataRightsService dataRights;
 
-    MeController(MemberService members, AuthService auth, SessionService sessions, LoanViews views, FineRepository fines, Clock clock, ShelfTapProperties props) {
+    MeController(MemberService members, AuthService auth, SessionService sessions, LoanViews views, FineRepository fines, Clock clock, ShelfTapProperties props,
+                 DataRightsService dataRights) {
         this.members = members;
         this.auth = auth;
         this.sessions = sessions;
@@ -65,6 +70,7 @@ class MeController {
         this.fines = fines;
         this.clock = clock;
         this.props = props;
+        this.dataRights = dataRights;
     }
 
     /** A password login that is recent enough for the actions that expose or change personal data. */
@@ -101,6 +107,18 @@ class MeController {
     void endOtherSessions(@AuthenticationPrincipal Jwt jwt) {
         Caller caller = fresh(jwt);
         sessions.revokeOthers(caller.id(), caller.familyId());
+    }
+
+    @GetMapping("/export")
+    DataRightsService.Export export(@AuthenticationPrincipal Jwt jwt) {
+        Caller caller = fresh(jwt);
+        return dataRights.export(caller.id(), caller.familyId());
+    }
+
+    @PostMapping("/erasure")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void erase(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ErasureRequest request) {
+        dataRights.erase(fresh(jwt).id(), request.password());
     }
 
     @PutMapping("/privacy")

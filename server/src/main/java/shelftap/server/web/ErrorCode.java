@@ -21,6 +21,7 @@ public enum ErrorCode {
     RENEWAL_NOT_ALLOWED(409, "Renewal not allowed"),
     RESERVED_BY_OTHER(409, "Reserved by another member"),
     ALREADY_RESERVED(409, "Already reserved"),
+    ACCOUNT_HAS_OPEN_ITEMS(409, "Account has open items"),
     KEY_ALREADY_REGISTERED(409, "Card key already registered"),
     RATE_LIMITED(429, "Too many requests"),
     INTERNAL_ERROR(500, "Internal error");

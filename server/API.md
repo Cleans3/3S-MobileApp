@@ -37,6 +37,7 @@ This is the wire contract between `server/` and its clients (`android/` now, `de
 | `RENEWAL_NOT_ALLOWED` | 409 | renewal used, overdue, or title reserved by someone else |
 | `RESERVED_BY_OTHER` | 409 | copy is held for another member's reservation |
 | `ALREADY_RESERVED` | 409 | member already has an open reservation or loan for this title |
+| `ACCOUNT_HAS_OPEN_ITEMS` | 409 | the account cannot be erased while a book is out or a fine is unpaid |
 | `RATE_LIMITED` | 429 | too many requests; `Retry-After` header set |
 
 ## Shapes
@@ -97,6 +98,8 @@ Every authenticated request is checked against the session of its access token: 
 | `GET /api/me/sessions` | – | 200 `[SessionItem]`: the member's signed-in sessions (one per login), newest use first; any member session may list |
 | `DELETE /api/me/sessions/{sessionId}` | – | 204; ends that session (its refresh token family is revoked and its access token is refused at once). 404 `NOT_FOUND` for an unknown id and for another member's id. Needs a password login: 403 `STEP_UP_REQUIRED` on a card session |
 | `DELETE /api/me/sessions` | – | 204; ends every session of the member except the current one. Needs a password login |
+| `GET /api/me/export` | – | 200 `{ exportedAt, member { memberId, fullName, email, dateOfBirth, phone, cccd, memberType, status, historyEnabled, createdAt }, currentLoans [Loan], history [HistoryItem] (empty when history is off), reservations [Reservation], fines [Fine], sessions [SessionItem], cards [{ cardId, status, issuedAt }] }`: everything the server keeps about the member (Law 91/2025/QH15, right of access). Needs a fresh password login |
+| `POST /api/me/erasure` | `{ password }` | 204; erases the account (right to erasure). 401 `INVALID_CREDENTIALS` for a wrong password (counted by the lockout), 409 `ACCOUNT_HAS_OPEN_ITEMS` while a book is out or a fine is unpaid. Needs a fresh password login. Returned loans lose their member link, reservations (a held copy passes on) and fines are deleted, cards are removed, every session ends, and the audit rows of the member's reading lose their actor; the other audit rows keep an actor id (no longer linked to anyone) until the audit retention period clears it |
 | `PUT /api/me/privacy` | `{ historyEnabled }` | 200 `Me`; when turned off, returned loans lose their member link, the audit rows `LOAN_OUT`, `LOAN_RENEW`, `LOAN_RETURN` of those loans lose their actor, IP and device, and so do the member's `LOAN_OUT` (including refused attempts), `LOAN_RENEW`, `RESERVE` and `RESERVE_CANCEL` rows (the event itself stays). Every audit row also loses actor, IP, device and a member id target after `shelftap.privacy.audit-retention` (default 365 days, at least 30) |
 | `GET /api/me/loans` | – | 200 `[Loan]` (current loans) |
 | `GET /api/me/history` | – | 200 `[HistoryItem]` (empty when history is off) |
