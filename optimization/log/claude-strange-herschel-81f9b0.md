@@ -84,3 +84,12 @@
 - **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. AI chọn không cho tự đăng xuất thiết bị hiện tại từ danh sách (đã có nút Đăng xuất ở Tài khoản), dùng `Build.MODEL` làm nhãn, và dùng lại hộp mật khẩu đã có cho bước nâng quyền. **Chưa ai duyệt bản dịch tiếng Việt** và cách trình bày (chưa có bản vẽ của màn này trong các bản thiết kế hiện có; AI dựng theo kiểu màn Lịch sử).
 - **Kiểm thử:** `cd android && ./gradlew assembleDebug testDebugUnitTest`.
 - **Ghi chú cho báo cáo:** **chưa chạy màn hình trên emulator hay máy thật**, chưa chụp ảnh, chưa chạy lại bài đo `uiaudit` (ATF) với màn mới, nên chưa biết có vỡ layout ở font 2.0 hay rộng 320 dp. Khi một thiết bị bị thu hồi, lần gọi API kế tiếp của nó nhận 401 và app tự đưa về màn đăng nhập với thông báo "phiên hết hạn"; chưa thử từ đầu đến cuối với hai máy thật.
+
+## 2026-12-01 12:10 · Android: thiết bị bị thu hồi vẫn thấy lý do "phiên hết hạn" (lỗi tìm thấy khi chạy trên emulator)
+
+- **Vấn đề:** chạy màn "Thiết bị đã đăng nhập" trên emulator (Android 14, server dev thật): khi thiết bị khác thu hồi phiên của emulator, lần mở màn Đang mượn đưa về màn chào, không có thông báo "phiên hết hạn". Màn Đang mượn gửi nhiều yêu cầu cùng lúc, mỗi yêu cầu nhận 401 và xếp hàng chờ một lần làm mới: yêu cầu đầu thất bại và xóa phiên với lý do `SESSION_EXPIRED`, yêu cầu sau thấy kho token trống nên xóa lại với lý do rỗng (`SessionManager.doRefresh`, nhánh `token == null`), ghi đè lý do.
+- **Thay đổi:** `doRefresh` không xóa lại khi trạng thái đã là `LoggedOut`. Test mới `RevokedSessionReasonTest` (2 test).
+- **Đo trước → sau:** trước (đã chạy, mã cũ): test hỏng ở bước "yêu cầu thứ hai không được xóa lý do". Sau: 2/2 qua; toàn bộ unit test Android 113, 0 lỗi. Trên emulator sau khi sửa: thiết bị bị thu hồi thấy "Phiên đã hết hạn" ("Your session expired") ở màn đăng nhập (đã chụp ảnh).
+- **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. AI tìm ra lỗi này qua audit_log (server ghi `REFRESH INVALID`, tức server đúng, lỗi ở app) rồi dựng test tái hiện trước khi sửa. Con người chưa duyệt.
+- **Kiểm thử:** `cd android && ./gradlew assembleDebug testDebugUnitTest`; chạy tay trên emulator `shelftap-demo-a` với server dev `bootRun` trên một DB tạm.
+- **Ghi chú cho báo cáo:** lỗi có từ trước khi có danh sách thiết bị (mọi trường hợp token bị thu hồi mà màn có nhiều yêu cầu đồng thời), nhưng thu hồi từ thiết bị khác làm nó dễ gặp hơn. Ảnh chụp ở `C:\t\shots\` (ngoài repo, chỉ trên máy này).

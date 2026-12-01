@@ -188,7 +188,9 @@ class SessionManager(
             return false
         }
         if (token == null) {
-            wipe(null)
+            // Several requests can queue behind one refresh. The first that fails wipes with its reason; the ones behind it find the
+            // vault empty and must not replace that reason with none.
+            if (_state.value !is SessionState.LoggedOut) wipe(null)
             return false
         }
         try {
