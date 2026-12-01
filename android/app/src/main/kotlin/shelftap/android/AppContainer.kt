@@ -27,6 +27,7 @@ class AppContainer(context: Context) {
 
     private val dataStore = PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("shelftap") }
     val vault: RefreshTokenVault = KeystoreRefreshTokenVault(dataStore)
+    val inactivity = InactivityTracker(BuildConfig.INACTIVITY_LIMIT_MS, android.os.SystemClock::elapsedRealtime)
     val integrity = IntegrityChecker(context)
     val themeStore = ThemeStore(dataStore)
     val activity = ActivityStore(dataStore)
@@ -37,6 +38,7 @@ class AppContainer(context: Context) {
         vault = vault,
         deviceIds = DeviceIdStore(dataStore),
         integrity = integrity,
+        onSignedIn = inactivity::touch,
     )
     val repository = Repository(
         Net.retrofit(Net.authedClient(baseClient, session), baseUrl).create(ShelfTapApi::class.java),
@@ -45,6 +47,4 @@ class AppContainer(context: Context) {
 
     /** A subject picked on a book's page: the catalog takes it as its search the next time it is on screen, then clears it. */
     val subjectSearch = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
-
-    val inactivity = InactivityTracker(BuildConfig.INACTIVITY_LIMIT_MS, android.os.SystemClock::elapsedRealtime)
 }

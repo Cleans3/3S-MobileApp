@@ -57,3 +57,12 @@
 - **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. AI giải thích bằng ví dụ, thừa nhận chưa tra số liệu thực tế về mức phổ biến (chỉ NIST đã đọc nguyên văn), và nêu lại ý kiến rằng 30 ngày ít tốn kém hơn vì đã có hạn 5 phút; chủ dự án vẫn chọn 90.
 - **Kiểm thử:** không có (chỉ tài liệu).
 - **Ghi chú cho báo cáo:** câu hỏi về khóa vân tay (sau khi nghỉ quá 5 phút, mở khóa xong có bị đăng xuất ngay không) vẫn chưa được kiểm; chủ dự án chưa trả lời có làm không.
+
+## 2026-12-01 08:30 · Đăng nhập và mở khóa vân tay tính là hoạt động (sửa đăng xuất ngay sau khi mở khóa)
+
+- **Vấn đề:** khi bật khóa vân tay, ra nền quá 5 phút rồi quay lại: app ở trạng thái `Locked`, tự mở hộp thoại vân tay, mở khóa xong thì bộ đếm không hoạt động vẫn là giá trị cũ và nhịp 15 giây đăng xuất ngay (suy từ code ở mục 06:10, nay đã xác nhận bằng test). Cùng lỗi với đăng nhập bằng thẻ NFC và đăng nhập sau khi màn hình đăng nhập chờ quá 5 phút, vì cả hai không phải sự kiện chạm màn hình.
+- **Thay đổi:** `SessionManager` nhận `onSignedIn: () -> Unit` và gọi sau `login`, `cardLogin`, `unlock` thành công (không gọi khi làm mới token). `AppContainer` nối với `inactivity::touch` (bộ đếm khai báo trước `session`). Quy tắc đăng xuất vì nghỉ tách ra `session/IdlePolicy.kt` (`idleLogoutDue`), `MainActivity.logoutIfIdle` dùng nó. Bỏ dòng `touch()` cho trạng thái `Locked` ở `ShelfTapApp` vì không còn cần. `ApiHarness` nhận `onSignedIn`. Test mới `UnlockIdleTest` (5 test).
+- **Đo trước → sau:** trước (đã chạy, mã cũ): 3/5 test hỏng (mở khóa sau vắng mặt dài, đăng nhập mật khẩu, đăng nhập thẻ). Sau: 5/5 qua; toàn bộ unit test Android 100 test, 0 lỗi; `assembleDebug` biên dịch được.
+- **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. AI viết test hỏng trước (bằng cách thêm tham số chưa được gọi), chạy để thấy hỏng, rồi mới sửa; AI cũng mở rộng sang đăng nhập mật khẩu và thẻ sau khi thấy cùng nguyên nhân, và chọn không tính làm mới token là hoạt động. Con người chưa duyệt.
+- **Kiểm thử:** `cd android && ./gradlew assembleDebug testDebugUnitTest`.
+- **Ghi chú cho báo cáo:** chưa chạy trên thiết bị có vân tay thật; nối dây `AppContainer` và `MainActivity` chỉ được biên dịch. Test dùng đồng hồ giả và vault giả, nên không chứng minh Keystore và hộp thoại sinh trắc hoạt động đúng.

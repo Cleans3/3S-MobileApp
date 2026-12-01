@@ -20,8 +20,6 @@ class ShelfTapApp : Application(), SingletonImageLoader.Factory {
             val idle = container.activity.idleMs()
             if (idle != null) container.inactivity.restoreIdle(idle)
             container.session.restore(idleExpired = idle != null && idle >= BuildConfig.INACTIVITY_LIMIT_MS)
-            // A locked vault waits for the biometric; the idle time before the restart is not held against the unlock.
-            if (container.session.state.value is shelftap.android.session.SessionState.Locked) container.inactivity.touch()
         }
     }
 

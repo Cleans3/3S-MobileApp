@@ -42,6 +42,8 @@ class SessionManager(
     private val vault: RefreshTokenVault,
     private val deviceIds: DeviceIdProvider,
     private val integrity: IntegritySource,
+    /** Called when the member has just proved who they are (password, card, biometric), so the app can count it as activity. Not called on a token renewal. */
+    private val onSignedIn: () -> Unit = {},
 ) : TokenSource {
     private val _state = MutableStateFlow<SessionState>(SessionState.Loading)
     val state: StateFlow<SessionState> = _state.asStateFlow()
@@ -85,11 +87,13 @@ class SessionManager(
             return
         }
         restore()
+        if (_state.value is SessionState.Active || _state.value is SessionState.PasswordChangeRequired) onSignedIn()
     }
 
     suspend fun login(email: String, password: String) {
         val pair = apiCall { authApi.login(LoginRequest(email, password, deviceIds.get()), integrity.header()) }
         adopt(pair)
+        onSignedIn()
     }
 
     /**
@@ -120,6 +124,7 @@ class SessionManager(
             deviceId = deviceIds.get(),
         )
         adopt(apiCall { authApi.cardAuth(cardId, request, integrity.header()) })
+        onSignedIn()
     }
 
     /** Server-side revoke when the vault is readable (best effort), then wipe everything local. */

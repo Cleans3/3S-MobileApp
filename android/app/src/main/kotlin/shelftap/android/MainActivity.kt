@@ -14,7 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import shelftap.android.data.ThemeMode
 import shelftap.android.session.LogoutReason
-import shelftap.android.session.SessionState
+import shelftap.android.session.idleLogoutDue
 import shelftap.android.ui.AppRoot
 import shelftap.android.ui.LocalContainer
 import shelftap.android.ui.theme.EffectTier
@@ -87,9 +87,8 @@ class MainActivity : FragmentActivity() {
 
     /** Idle time keeps running while the app is in the background, so a long absence logs out on return. */
     private fun logoutIfIdle() {
-        if (!container.inactivity.expired()) return
         val state = container.session.state.value
-        if (state is SessionState.Active || state is SessionState.PasswordChangeRequired) {
+        if (idleLogoutDue(container.inactivity, state)) {
             container.appScope.launch { container.session.logout(LogoutReason.INACTIVITY) }
             container.inactivity.touch()
         }
