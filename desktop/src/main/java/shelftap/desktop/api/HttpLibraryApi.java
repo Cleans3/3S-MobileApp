@@ -26,6 +26,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -51,17 +52,14 @@ public final class HttpLibraryApi implements LibraryApi {
     /** Refresh this long before the access token's expiry, so a call does not race it. */
     public static final Duration REFRESH_MARGIN = Duration.ofSeconds(30);
 
-    private static final Pattern CARD_ID = Pattern.compile("[0-9A-F]{16}");
+    private static final Pattern HEX_16 = Pattern.compile("[0-9A-F]{16}");
     private static final String JSON = "application/json";
 
     private final URI base;
     private final HttpClient http;
     private final Clock clock;
     private final String deviceId;
-    private final ObjectMapper json = new ObjectMapper()
-            .registerModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+    private final ObjectMapper json = newObjectMapper();
 
     // Session state, guarded by `lock`. Refreshes run under the lock too: refresh tokens are single use.
     private final Object lock = new Object();
@@ -98,22 +96,42 @@ public final class HttpLibraryApi implements LibraryApi {
 
     /** Talks to {@code baseUrl} (https only), trusting what {@code tls} trusts. */
     public HttpLibraryApi(URI baseUrl, SSLContext tls) {
-        this(baseUrl, HttpClient.newBuilder()
-                .sslContext(tls)
-                .connectTimeout(CONNECT_TIMEOUT)
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .build(), Clock.systemUTC(), UUID.randomUUID());
+        this(baseUrl, buildHttpClient(tls), Clock.systemUTC(), UUID.randomUUID());
     }
 
     HttpLibraryApi(URI baseUrl, HttpClient http, Clock clock, UUID deviceId) {
+        this.base = normalizeHttpsBase(baseUrl);
+        this.http = http;
+        this.clock = clock;
+        this.deviceId = deviceId.toString();
+    }
+
+    static HttpClient buildHttpClient(SSLContext tls) {
+        return HttpClient.newBuilder()
+                .sslContext(tls)
+                .connectTimeout(CONNECT_TIMEOUT)
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
+    }
+
+    static ObjectMapper newObjectMapper() {
+        return new ObjectMapper()
+                .registerModule(new JavaTimeModule())
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+    }
+
+    static URI normalizeHttpsBase(URI baseUrl) {
         if (!"https".equalsIgnoreCase(baseUrl.getScheme())) {
             throw new IllegalArgumentException("API base URL must be https: " + baseUrl);
         }
         String s = baseUrl.toString();
-        this.base = URI.create(s.endsWith("/") ? s.substring(0, s.length() - 1) : s);
-        this.http = http;
-        this.clock = clock;
-        this.deviceId = deviceId.toString();
+        return URI.create(s.endsWith("/") ? s.substring(0, s.length() - 1) : s);
+    }
+
+    /** Creates a {@link HttpMemberSession} sharing this client's HTTPS configuration and TLS trust. */
+    public HttpMemberSession newMemberSession() {
+        return new HttpMemberSession(base, http, clock, UUID.randomUUID());
     }
 
     public URI baseUrl() {
@@ -207,7 +225,7 @@ public final class HttpLibraryApi implements LibraryApi {
     @Override
     public IssuedCard createCard(String memberId) {
         CardIssue c = read(expect(authed("POST", "/api/cards", Map.of("memberId", uuid(memberId))), 201), CardIssue.class);
-        if (c.cardId() == null || !CARD_ID.matcher(c.cardId()).matches()) {
+        if (c.cardId() == null || !HEX_16.matcher(c.cardId()).matches()) {
             throw new ApiException(201, ApiException.UNEXPECTED_RESPONSE);
         }
         return new IssuedCard(c.cardId(), decodeKey(c.adminKey(), 201));
@@ -249,6 +267,38 @@ public final class HttpLibraryApi implements LibraryApi {
             throw new ApiException(400, "VALIDATION_FAILED");
         }
         expect(authed("PUT", "/api/cards/" + cardId(cardId) + "/status", Map.of("status", status)), 204);
+    }
+
+    @Override
+    public List<Loan> memberLoans(String memberId) {
+        return read(expect(authed("GET", "/api/members/" + uuid(memberId) + "/loans", null), 200),
+                new TypeReference<List<Loan>>() {
+                });
+    }
+
+    @Override
+    public List<Fine> memberFines(String memberId) {
+        return read(expect(authed("GET", "/api/members/" + uuid(memberId) + "/fines", null), 200),
+                new TypeReference<List<Fine>>() {
+                });
+    }
+
+    @Override
+    public Loan deskCheckout(String memberId, String tagId) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("memberId", uuid(memberId));
+        body.put("tagId", tagId(tagId));
+        return read(expect(authed("POST", "/api/desk/loans", body), 201), Loan.class);
+    }
+
+    @Override
+    public ReturnResult deskReturn(String tagId) {
+        return read(expect(authed("POST", "/api/desk/returns", Map.of("tagId", tagId(tagId))), 200), ReturnResult.class);
+    }
+
+    @Override
+    public Fine payFine(String fineId) {
+        return read(expect(authed("POST", "/api/fines/" + uuid(fineId) + "/pay", null), 200), Fine.class);
     }
 
     // ---- Tokens ----
@@ -383,7 +433,7 @@ public final class HttpLibraryApi implements LibraryApi {
         }
     }
 
-    private static boolean isTlsFailure(Throwable e) {
+    static boolean isTlsFailure(Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause()) {
             if (t instanceof SSLException || t instanceof CertificateException) {
                 return true;
@@ -407,6 +457,10 @@ public final class HttpLibraryApi implements LibraryApi {
 
     /** Maps a problem+json answer to its {@code code}; falls back on the status when there is none. */
     private ApiException error(HttpResponse<byte[]> r) {
+        return mapError(r, json);
+    }
+
+    static ApiException mapError(HttpResponse<byte[]> r, ObjectMapper mapper) {
         int status = r.statusCode();
         if (status >= 500) {
             // The server's 500 says INTERNAL_ERROR; the client documents every 5xx as SERVER_ERROR.
@@ -414,7 +468,7 @@ public final class HttpLibraryApi implements LibraryApi {
         }
         String code = null;
         try {
-            JsonNode body = json.readTree(r.body());
+            JsonNode body = mapper.readTree(r.body());
             code = text(body, "code");
         } catch (IOException | RuntimeException ignored) {
             // not JSON: fall through to the status
@@ -425,6 +479,7 @@ public final class HttpLibraryApi implements LibraryApi {
                 case 401 -> "TOKEN_INVALID";
                 case 403 -> "FORBIDDEN";
                 case 404 -> "NOT_FOUND";
+                case 409 -> "CONFLICT";
                 case 429 -> "RATE_LIMITED";
                 default -> ApiException.UNEXPECTED_RESPONSE;
             };
@@ -469,17 +524,25 @@ public final class HttpLibraryApi implements LibraryApi {
     }
 
     /** Client-side check, so an id can never change the request path. */
-    private static String uuid(String memberId) {
+    static String uuid(String id) {
         try {
-            return UUID.fromString(memberId == null ? "" : memberId.strip()).toString();
+            return UUID.fromString(id == null ? "" : id.strip()).toString();
         } catch (IllegalArgumentException e) {
             throw new ApiException(400, "VALIDATION_FAILED");
         }
     }
 
-    private static String cardId(String cardId) {
+    static String cardId(String cardId) {
         String id = cardId == null ? "" : cardId.strip().toUpperCase(Locale.ROOT);
-        if (!CARD_ID.matcher(id).matches()) {
+        if (!HEX_16.matcher(id).matches()) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        return id;
+    }
+
+    static String tagId(String tagId) {
+        String id = tagId == null ? "" : tagId.strip().toUpperCase(Locale.ROOT);
+        if (!HEX_16.matcher(id).matches()) {
             throw new ApiException(400, "VALIDATION_FAILED");
         }
         return id;

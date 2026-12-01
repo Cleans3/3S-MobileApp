@@ -63,4 +63,19 @@ public interface LibraryApi {
 
     /** {@code PUT /api/cards/{cardId}/status}, one of {@link #CARD_STATUSES}. */
     void setCardStatus(String cardId, String status);
+
+    /** {@code GET /api/members/{memberId}/loans}: open loans of the member (audited on the server). */
+    List<Loan> memberLoans(String memberId);
+
+    /** {@code GET /api/members/{memberId}/fines}: fines of the member, newest first. */
+    List<Fine> memberFines(String memberId);
+
+    /** {@code POST /api/desk/loans { memberId, tagId }}: desk checkout; the server decides. */
+    Loan deskCheckout(String memberId, String tagId);
+
+    /** {@code POST /api/desk/returns { tagId }}: desk check-in; returns the loan and any accrued fine. */
+    ReturnResult deskReturn(String tagId);
+
+    /** {@code POST /api/fines/{fineId}/pay}: records that an unpaid fine was collected at the desk. */
+    Fine payFine(String fineId);
 }
