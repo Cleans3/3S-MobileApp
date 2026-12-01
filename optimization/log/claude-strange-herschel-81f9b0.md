@@ -111,3 +111,12 @@
 - **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. AI đề xuất cách sửa bằng khóa dòng (đã nêu từ báo cáo mượn đồng thời) và thêm sửa hold treo vì nếu không thì hai thứ tự cho hai kết cục khác nhau. Con người chưa duyệt chi tiết.
 - **Kiểm thử:** `./gradlew :server:cleanTest :server:test` (Docker) và 3 lần lặp riêng `LoanConcurrencyTest`.
 - **Ghi chú cho báo cáo:** thứ tự khóa vẫn không có chu trình (khoản mượn hoặc thành viên, rồi bản sách, rồi đặt trước). Không đổi hợp đồng API.
+
+## 2026-12-01 13:50 · Nhân viên khóa và mở khóa thành viên (mục 2)
+
+- **Vấn đề:** `Member.Status.SUSPENDED` chỉ có ở enum và schema, không có chức năng khóa; khóa phải thu hồi mọi phiên (ASVS 7.4.2).
+- **Thay đổi:** `server/API.md` trước: `PUT /api/members/{memberId}/status` `{ status: ACTIVE | SUSPENDED }` (LIBRARIAN, ADMIN), 204. `MemberService.setStatus` (khóa dòng thành viên, đổi trạng thái, ghi `MEMBER_STATUS` với tên nhân viên, khi khóa thì `SessionService.revokeAllFor`), endpoint trong `MemberController`, phân quyền trong `SecurityConfig`. Thành viên bị khóa vẫn đăng nhập được (xem phí phạt) nhưng không mượn, gia hạn, đặt trước được (đã có từ trước). Không thêm kiểm trạng thái ở mỗi yêu cầu: phiên đã bị thu hồi lúc khóa và `refresh` đã từ chối thành viên không `ACTIVE`.
+- **Đo trước → sau:** trước: không có chức năng khóa. Sau: `MemberStatusTest` 3 test qua (khóa kết thúc mọi phiên ngay, refresh trả `TOKEN_INVALID`, đăng nhập lại vẫn được nhưng mượn bị `FORBIDDEN`, mở khóa mượn được không cần đăng nhập lại, thành viên không tồn tại 404, trạng thái sai 400, token thành viên 403). `LoanTest` và `SessionListTest` vẫn qua.
+- **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. AI chọn giữ cho phép đăng nhập khi bị khóa. Con người chưa duyệt.
+- **Kiểm thử:** `./gradlew :server:test --tests MemberStatusTest --tests LoanTest --tests SessionListTest`; toàn bộ suite chạy ở cuối.
+- **Ghi chú cho báo cáo:** chưa có màn hình cho nhân viên. Access token của người bị khóa bị từ chối ngay nhờ `SessionRevokedFilter`.

@@ -122,6 +122,7 @@ A card-login session proves possession of the card only, so `GET /api/me/history
 |---|---|---|
 | `POST /api/staff/login` | `{ username, password, deviceId }` | 200 `TokenPair` (refresh token bound to `deviceId` like a member's) |
 | `POST /api/members` | `{ fullName, email, dateOfBirth, cccd, phone, memberType, initialPassword }` | 201 `{ memberId }`; the account starts with `mustChangePassword = true` |
+| `PUT /api/members/{memberId}/status` | `{ status: ACTIVE | SUSPENDED }` | 204; suspending ends every session of the member at once (refresh tokens revoked, access tokens refused). A suspended member can still log in (to see fines, and the library desk can talk to them) but cannot borrow, renew or reserve (`FORBIDDEN`). 404 `NOT_FOUND` for an unknown member |
 | `GET /api/members/{memberId}/sessions` | – | 200 `[SessionItem]` (`current` is always false); 404 `NOT_FOUND` for an unknown member |
 | `DELETE /api/members/{memberId}/sessions` | – | 204; ends every session of the member (a lost phone, a shared device left signed in); the audit log records the staff account. 404 `NOT_FOUND` for an unknown member |
 | `POST /api/cards` | `{ memberId }` | 201 `{ cardId, adminKey }` (`adminKey` = first 16 bytes of `HMAC-SHA256(K_master, "ShelfTap-admin" ‖ cardId)`) |
