@@ -23,6 +23,7 @@ import shelftap.server.web.Problems;
 import shelftap.server.web.RateLimitFilter;
 import shelftap.server.web.RateLimiter;
 import shelftap.server.web.RequestSizeFilter;
+import shelftap.server.web.UserRateLimitFilter;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
@@ -83,6 +84,7 @@ class SecurityConfig {
                 .addFilterBefore(new RequestSizeFilter(props.maxRequestBody().toBytes(), mapper), BearerTokenAuthenticationFilter.class)
                 .addFilterBefore(new RateLimitFilter(limiter, mapper), BearerTokenAuthenticationFilter.class)
                 .addFilterAfter(new SessionRevokedFilter(refreshTokens, mapper), BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(new UserRateLimitFilter(limiter, props.rateLimit().userMaxRequests(), mapper), BearerTokenAuthenticationFilter.class)
                 .addFilterAfter(new PasswordChangeGateFilter(members, mapper), BearerTokenAuthenticationFilter.class);
         return http.build();
     }

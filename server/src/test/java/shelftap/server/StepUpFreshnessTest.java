@@ -70,9 +70,9 @@ class StepUpFreshnessTest extends IntegrationTest {
         Session s = login(account);
         // an access token minted the way it was before the claim existed: same session, signed with the same key, no auth_time
         long now = clock.instant().getEpochSecond();
-        String header = b64("{\"alg\":\"HS256\",\"typ\":\"JWT\"}");
+        String header = b64("{\"alg\":\"HS256\",\"typ\":\"at+jwt\"}");
         String payload = b64("{\"iss\":\"shelftap\",\"sub\":\"" + account.id() + "\",\"iat\":" + now + ",\"exp\":" + (now + 600)
-                + ",\"role\":\"MEMBER\",\"amr\":[\"pwd\"],\"sid\":\"" + claims(s.access()).get("sid").asString() + "\"}");
+                + ",\"aud\":[\"shelftap-api\"],\"role\":\"MEMBER\",\"amr\":[\"pwd\"],\"sid\":\"" + claims(s.access()).get("sid").asString() + "\"}");
         javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
         mac.init(new javax.crypto.spec.SecretKeySpec(java.util.Base64.getDecoder().decode(JWT_KEY), "HmacSHA256"));
         String signature = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(mac.doFinal((header + "." + payload).getBytes(java.nio.charset.StandardCharsets.US_ASCII)));

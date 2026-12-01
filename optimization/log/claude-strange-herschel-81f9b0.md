@@ -201,3 +201,12 @@
 - **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. Chữ thông báo do AI soạn, chưa ai duyệt. Con người chưa duyệt.
 - **Kiểm thử:** `cd android && ./gradlew assembleDebug testDebugUnitTest`.
 - **Ghi chú cho báo cáo:** chưa chạy trên emulator (không có thẻ NFC trên emulator nên không chạm được; thẻ lỗi chưa xem bằng mắt). Việc OkHttp gửi lại yêu cầu mất kết nối chưa được thử thật.
+
+## 2026-12-01 20:30 · Server: JWT có `typ` và `aud`, giới hạn tốc độ theo người đã đăng nhập, cấu hình sau proxy (mục 10)
+
+- **Vấn đề:** access token không có `aud` và `typ` (ASVS 9.2.2, 9.2.3 L2; RFC 9068 §2.1; RFC 8725 §3.11); giới hạn tốc độ chỉ có theo địa chỉ cho các endpoint thông tin xác thực nên mượn, gia hạn, đặt trước không bị giới hạn (API4:2023); chưa có hướng dẫn chạy sau proxy.
+- **Thay đổi:** `server/API.md` trước. `JwtService`: header `typ: at+jwt`, claim `aud` = `shelftap-api` (`shelftap.jwt.audience`), bộ giải mã chỉ nhận `typ` đó và `aud` đó (token cũ hết hiệu lực sau tối đa 15 phút khi triển khai). `UserRateLimitFilter` (sau khi xác minh token): mỗi `sub` 120 yêu cầu mỗi phút (`shelftap.rate-limit.user-max-requests`), vượt thì 429 `RATE_LIMITED` kèm `Retry-After`; các phiên của một tài khoản dùng chung hạn mức; catalog công khai không tính. `RateLimiter.hit(key, limit)`. `application.yml` có hướng dẫn (đã comment) hai thiết lập khi chạy sau proxy; `server/README.md` cập nhật.
+- **Đo trước → sau:** trước: 143 test. Sau: `TokenShapeTest` 2 test (token do server cấp có `typ: at+jwt`, `alg: HS256`, `aud`; token ký đúng khóa nhưng sai `typ`, thiếu `typ`, thiếu `aud`, `aud` khác dạng mảng hay chuỗi đều bị từ chối, token đúng dạng được nhận), `UserRateLimitTest` 2 test (yêu cầu thứ sáu bị 429 kèm `Retry-After`, mọi endpoint chung hạn mức, người khác và catalog không bị ảnh hưởng, sang cửa sổ mới thì dùng lại được; hai phiên của một tài khoản chung hạn mức). Toàn bộ `:server:test`: 147 test, 0 lỗi. Lần chạy đầu 1 test hỏng do giả định sai của test (một `aud` đơn được ghi là chuỗi, không phải mảng).
+- **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. AI chọn 120 yêu cầu mỗi phút (không do người dùng chỉ định) và `shelftap-api` làm audience. **Chưa ai duyệt.** Con người chưa duyệt.
+- **Kiểm thử:** `./gradlew :server:cleanTest :server:test`.
+- **Ghi chú cho báo cáo:** **phần proxy chỉ là hướng dẫn trong comment, chưa thử** (chưa có bộ cân bằng tải). Giới hạn tốc độ vẫn trong bộ nhớ một nút. 120 yêu cầu mỗi phút có đủ cho app thật hay không thì chưa đo (màn danh sách gửi vài yêu cầu mỗi lần mở).

@@ -24,7 +24,9 @@ public record ShelfTapProperties(
                       @DefaultValue("P30D") Duration refreshTtl,
                       /** A session ends this long after its login however often it is refreshed (ASVS 10.4.8, NIST SP 800-63B-4 overall timeout). */
                       @DefaultValue("P90D") Duration refreshAbsoluteTtl,
-                      @DefaultValue("shelftap") String issuer) {
+                      @DefaultValue("shelftap") String issuer,
+                      /** The service the token is for (RFC 9068 `aud`); a token for another audience is refused. */
+                      @DefaultValue("shelftap-api") String audience) {
         public Jwt {
             Secrets.check("SHELFTAP_JWT_KEY", key);
         }
@@ -68,7 +70,9 @@ public record ShelfTapProperties(
     }
 
     public record RateLimit(@DefaultValue("20") int maxRequests,
-                            @DefaultValue("PT1M") Duration window) {
+                            @DefaultValue("PT1M") Duration window,
+                            /** Requests a signed-in caller (by token subject) may make per window. */
+                            @DefaultValue("120") int userMaxRequests) {
     }
 
     /** Law 91/2025/QH15 (data kept only as long as the purpose needs): returned loans lose their member link after this long. */

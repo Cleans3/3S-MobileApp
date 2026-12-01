@@ -52,4 +52,4 @@ Policy (`shelftap.loan.*`): `days` 14, `max-loans` 5, `max-renewals` 1, `fine-pe
 
 - **Staff accounts** have no API. Insert a row into `staff` with an Argon2id hash (dev profile creates one librarian). Admin screens come with `desktop/`.
 - **Check-in, fine payment, catalog editing, C4 admin-response** have no route (`API.md`). `LoanService.checkIn` (fine accrual, hand the copy to the next reservation) is built and tested, ready for the desktop route.
-- The rate limiter is in memory, so it holds for one server instance. Behind a proxy, every client would share the proxy's IP.
+- The rate limiters (per address for credentials, per signed-in caller for everything else) are in memory, so they hold for one server instance. Behind a proxy every client shares the proxy's IP unless the two settings commented in `application.yml` (`forward-headers-strategy: native` and `tomcat.remoteip.internal-proxies`) are set; that setup has not been tried.
