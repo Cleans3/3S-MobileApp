@@ -48,9 +48,11 @@ public class MemberService {
     private final Retention retention;
     private final AuditService audit;
     private final Clock clock;
+    private final shelftap.server.config.LibraryCalendar calendar;
 
     MemberService(MemberRepository members, CardRepository cards, Passwords passwords, Retention retention, AuditService audit,
-                  Clock clock) {
+                  Clock clock, shelftap.server.config.LibraryCalendar calendar) {
+        this.calendar = calendar;
         this.members = members;
         this.cards = cards;
         this.passwords = passwords;
@@ -118,7 +120,7 @@ public class MemberService {
         member.mustChangePassword = true;
         member.historyEnabled = true;
         member.createdAt = clock.instant();
-        member.feePaidUntil = LocalDate.now(clock).plusYears(1);
+        member.feePaidUntil = calendar.today().plusYears(1);
         members.save(member);
         audit.log("MEMBER_REGISTER", member.id.toString(), "OK");
         return member.id;

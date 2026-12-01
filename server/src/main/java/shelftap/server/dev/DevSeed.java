@@ -45,17 +45,19 @@ class DevSeed implements ApplicationRunner {
     private final MemberRepository members;
     private final Passwords passwords;
     private final Clock clock;
+    private final shelftap.server.config.LibraryCalendar calendar;
     private final WalletService wallet;
     private final String librarianPassword;
     private final String memberPassword;
 
-    DevSeed(StaffRepository staff, MemberRepository members, Passwords passwords, Clock clock, WalletService wallet,
+    DevSeed(StaffRepository staff, MemberRepository members, Passwords passwords, Clock clock, shelftap.server.config.LibraryCalendar calendar, WalletService wallet,
             @Value("${SHELFTAP_DEV_LIBRARIAN_PASSWORD:}") String librarianPassword,
             @Value("${SHELFTAP_DEV_MEMBER_PASSWORD:}") String memberPassword) {
         this.staff = staff;
         this.members = members;
         this.passwords = passwords;
         this.clock = clock;
+        this.calendar = calendar;
         this.wallet = wallet;
         this.librarianPassword = librarianPassword;
         this.memberPassword = memberPassword;
@@ -90,7 +92,7 @@ class DevSeed implements ApplicationRunner {
             member.mustChangePassword = false;
             member.historyEnabled = true;
             member.createdAt = clock.instant();
-            member.feePaidUntil = LocalDate.now(clock).plusYears(1);
+            member.feePaidUntil = calendar.today().plusYears(1);
             members.save(member);
             log.info("dev member '{}' created", MEMBER_EMAIL);
         }
@@ -114,7 +116,7 @@ class DevSeed implements ApplicationRunner {
             member.mustChangePassword = false;
             member.historyEnabled = true;
             member.createdAt = clock.instant();
-            member.feePaidUntil = LocalDate.now(clock).plusYears(1);
+            member.feePaidUntil = calendar.today().plusYears(1);
             members.save(member);
             log.info("dev sample member '{}' created", s.email());
         }

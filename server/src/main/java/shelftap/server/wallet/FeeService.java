@@ -3,13 +3,13 @@ package shelftap.server.wallet;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import shelftap.server.audit.AuditService;
+import shelftap.server.config.LibraryCalendar;
 import shelftap.server.config.ShelfTapProperties;
 import shelftap.server.member.Member;
 import shelftap.server.member.MemberRepository;
 import shelftap.server.web.ApiException;
 import shelftap.server.web.ErrorCode;
 
-import java.time.Clock;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -22,15 +22,15 @@ public class FeeService {
     private final WalletService wallet;
     private final AuditService audit;
     private final ShelfTapProperties.Fees fees;
-    private final Clock clock;
+    private final LibraryCalendar calendar;
 
     FeeService(MemberRepository members, WalletService wallet, AuditService audit,
-               ShelfTapProperties props, Clock clock) {
+               ShelfTapProperties props, LibraryCalendar calendar) {
         this.members = members;
         this.wallet = wallet;
         this.audit = audit;
         this.fees = props.fees();
-        this.clock = clock;
+        this.calendar = calendar;
     }
 
     public long annualFeeFor(Member.Type type) {
@@ -38,7 +38,7 @@ public class FeeService {
     }
 
     public boolean isFeeDue(Member member) {
-        LocalDate today = LocalDate.now(clock);
+        LocalDate today = calendar.today();
         return member.feePaidUntil != null && member.feePaidUntil.isBefore(today)
                 && annualFeeFor(member.memberType) > 0;
     }
@@ -53,7 +53,7 @@ public class FeeService {
     public boolean chargeIfDue(UUID memberId) {
         Member m = members.lockById(memberId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
-        LocalDate today = LocalDate.now(clock);
+        LocalDate today = calendar.today();
         if (m.feePaidUntil == null || !m.feePaidUntil.isBefore(today)) {
             return false;
         }
@@ -75,7 +75,7 @@ public class FeeService {
 
     /** Members whose fee date has passed, for the nightly job ({@link AnnualFeeJob}). */
     public java.util.List<UUID> idsWithFeeDue() {
-        return members.findIdsWithFeeDue(LocalDate.now(clock));
+        return members.findIdsWithFeeDue(calendar.today());
     }
 
     static LocalDate advanceOneYear(LocalDate currentPaidUntil, LocalDate today) {

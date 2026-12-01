@@ -150,7 +150,7 @@ Issuing a new card (`POST /api/cards`) revokes the member's other `ACTIVE` and `
 
 The admin key is derived again on each request from `K_master` and is never stored. Every admin-key request for a well-formed `cardId` writes an audit row (`CARD_ADMIN_KEY`, outcome `OK`, `NOT_FOUND` or `CARD_<status>`), denials included. The audit log also records every card issue (`CARD_ISSUE`), every status change (`CARD_STATUS`, including the revocations a new issue causes), every public-key write (`CARD_KEY`), every member registration, detail read, loans read, fines read and wallet read (`MEMBER_REGISTER`, `MEMBER_VIEW`, `MEMBER_LOANS_VIEW`, `MEMBER_FINES_VIEW`, `MEMBER_WALLET_VIEW`), every desk checkout and return (`LOAN_OUT`, `LOAN_RETURN`), every fine payment (`FINE_PAY`), and every wallet top-up and annual fee deduction (`WALLET_QR_TOPUP`, `WALLET_CASH_TOPUP`, `ANNUAL_FEE`). No endpoint takes or stores a PIN: the PIN lives only on the card (`smart-card/card-spec.md` §3).
 
-### Dev only (`@Profile("dev")`; returns 404 outside profile `dev`)
+### Dev only (`@Profile("dev")`; not registered outside profile `dev`: the route does not exist and the security chain denies it with 401/403)
 
 | Method, path | Body | 2xx |
 |---|---|---|
@@ -161,4 +161,4 @@ Catalog editing and `POST /api/cards/{cardId}/admin-response` (C4) come in a lat
 ## Loan & annual fee policy
 
 - **Loans** (`shelftap.loan.*`, defaults from `SPEC.md` §6.2): 14-day loans, at most 5 at once, 1 renewal when nobody has reserved the title, a fine per overdue day per book, no new loan while a fine is unpaid or while the annual membership fee is past due (`MEMBERSHIP_FEE_DUE`; returns remain allowed).
-- **Annual fees** (`shelftap.fees.annual.*`): `STUDENT = 50000`, `STAFF = 0`, `PUBLIC = 100000` VND/year. When `fee_paid_until < today` and `balance_vnd >= annualFeeVnd`, the server deducts `annualFeeVnd`, advances `fee_paid_until` by 1 year (if still before today, sets to `today + 1 year`), writes a `wallet_tx` (`ANNUAL_FEE`), and logs audit `ANNUAL_FEE`. Checked at three moments: after `POST /api/cards/{cardId}/auth`, after a successful top-up (QR confirm or desk cash), and in a nightly scheduled job.
+- **Annual fees** (`shelftap.fees.annual.*`): `STUDENT = 50000`, `STAFF = 0`, `PUBLIC = 100000` VND/year. When `fee_paid_until < today` and `balance_vnd >= annualFeeVnd`, the server deducts `annualFeeVnd`, advances `fee_paid_until` by 1 year (if still before today, sets to `today + 1 year`), writes a `wallet_tx` (`ANNUAL_FEE`), and logs audit `ANNUAL_FEE`. Dates are evaluated in the library time zone (`shelftap.library-zone`, default `Asia/Ho_Chi_Minh`). Checked at three moments: after `POST /api/cards/{cardId}/auth`, after a successful top-up (QR confirm or desk cash), and in a nightly scheduled job.

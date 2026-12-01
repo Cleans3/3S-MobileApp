@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 import java.util.UUID;
 
 /**
- * Nightly annual fee collection (02:00 UTC). A separate bean so every {@link FeeService#chargeIfDue} call goes through
+ * Nightly annual fee collection (00:05 library time). A separate bean so every {@link FeeService#chargeIfDue} call goes through
  * the transactional proxy: called on {@code this} inside FeeService it ran without a transaction, and the row lock
  * ({@code lockById}) failed for every member.
  */
@@ -22,7 +22,7 @@ class AnnualFeeJob {
         this.fees = fees;
     }
 
-    @Scheduled(cron = "0 0 2 * * *", zone = "UTC")
+    @Scheduled(cron = "0 5 0 * * *", zone = "${shelftap.library-zone:Asia/Ho_Chi_Minh}")
     void chargeAllDue() {
         for (UUID memberId : fees.idsWithFeeDue()) {
             try {

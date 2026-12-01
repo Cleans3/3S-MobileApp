@@ -139,7 +139,7 @@ class WalletTransactionUnitTest {
         when(props.fees()).thenReturn(new ShelfTapProperties.Fees(Map.of()));
         when(txs.save(any())).thenAnswer(i -> i.getArgument(0));
         wallet = proxied(new WalletService(members, txs, audit, props, CLOCK));
-        fees = proxied(new FeeService(members, wallet, audit, props, CLOCK));
+        fees = proxied(new FeeService(members, wallet, audit, props, new shelftap.server.config.LibraryCalendar(CLOCK, java.time.ZoneId.of("Asia/Ho_Chi_Minh"))));
 
         member = new Member();
         member.id = UUID.randomUUID();

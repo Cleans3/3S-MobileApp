@@ -53,7 +53,8 @@ class LoanServiceReturnUnitTest {
         ShelfTapProperties props = mock(ShelfTapProperties.class);
         when(props.loan()).thenReturn(new ShelfTapProperties.Loan(14, 5, 1, 1000, Duration.ofDays(3)));
         service = new LoanService(members, copies, loans, fines, reservations, reservationService, audit,
-                Clock.fixed(NOW, ZoneOffset.UTC), props);
+                Clock.fixed(NOW, ZoneOffset.UTC), props,
+                new shelftap.server.config.LibraryCalendar(Clock.fixed(NOW, ZoneOffset.UTC), java.time.ZoneId.of("Asia/Ho_Chi_Minh")));
     }
 
     @Test

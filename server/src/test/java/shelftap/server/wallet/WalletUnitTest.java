@@ -51,7 +51,7 @@ class WalletUnitTest {
         ShelfTapProperties props = mock(ShelfTapProperties.class);
         when(props.fees()).thenReturn(new ShelfTapProperties.Fees(Map.of(Member.Type.PUBLIC, 100_000L)));
         wallet = new WalletService(members, txs, audit, props, CLOCK);
-        fees = new FeeService(members, wallet, audit, props, CLOCK);
+        fees = new FeeService(members, wallet, audit, props, new shelftap.server.config.LibraryCalendar(CLOCK, java.time.ZoneId.of("Asia/Ho_Chi_Minh")));
         topups = new TopupService(topupRepo, members, wallet, fees, audit, CLOCK);
 
         member = new Member();

@@ -6,6 +6,7 @@ import org.springframework.util.unit.DataSize;
 import shelftap.server.member.Member;
 
 import java.time.Duration;
+import java.time.ZoneId;
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -20,6 +21,7 @@ public record ShelfTapProperties(
         @DefaultValue RateLimit rateLimit,
         @DefaultValue Privacy privacy,
         @DefaultValue Fees fees,
+        @DefaultValue("Asia/Ho_Chi_Minh") ZoneId libraryZone,
         @DefaultValue("16KB") DataSize maxRequestBody) {
 
     /** HS256 signing key for access tokens. */

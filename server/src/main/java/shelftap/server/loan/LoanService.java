@@ -33,12 +33,14 @@ public class LoanService {
     private final ReservationService reservationService;
     private final AuditService audit;
     private final Clock clock;
+    private final shelftap.server.config.LibraryCalendar calendar;
     private final ShelfTapProperties.Loan policy;
     private final ShelfTapProperties.Fees fees;
 
     LoanService(MemberRepository members, CopyRepository copies, LoanRepository loans, FineRepository fines,
                 ReservationRepository reservations, ReservationService reservationService, AuditService audit,
-                Clock clock, ShelfTapProperties props) {
+                Clock clock, ShelfTapProperties props, shelftap.server.config.LibraryCalendar calendar) {
+        this.calendar = calendar;
         this.members = members;
         this.copies = copies;
         this.loans = loans;
@@ -68,7 +70,7 @@ public class LoanService {
         if (member.status != Member.Status.ACTIVE) {
             throw deny("LOAN_OUT", tagId, ErrorCode.FORBIDDEN, "membership suspended");
         }
-        if (member.feePaidUntil != null && member.feePaidUntil.isBefore(java.time.LocalDate.now(clock))
+        if (member.feePaidUntil != null && member.feePaidUntil.isBefore(calendar.today())
                 && fees.annualFor(member.memberType) > 0) {
             throw deny("LOAN_OUT", tagId, ErrorCode.MEMBERSHIP_FEE_DUE, "annual fee is due; top up your wallet");
         }
