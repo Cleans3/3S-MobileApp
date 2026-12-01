@@ -82,6 +82,7 @@ public class MemberService {
         members.save(member);
         if (!enabled) {
             retention.anonymise(memberId, clock.instant());
+            retention.scrubReadingAuditOf(memberId);
         }
         audit.log("PRIVACY_CHANGE", memberId.toString(), enabled ? "HISTORY_ON" : "HISTORY_OFF");
         return member;

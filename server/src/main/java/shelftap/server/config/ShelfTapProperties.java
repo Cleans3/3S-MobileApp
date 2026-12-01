@@ -70,6 +70,13 @@ public record ShelfTapProperties(
     }
 
     /** Law 91/2025/QH15 (data kept only as long as the purpose needs): returned loans lose their member link after this long. */
-    public record Privacy(@DefaultValue("P365D") Duration historyRetention) {
+    public record Privacy(@DefaultValue("P365D") Duration historyRetention,
+                          /** After this long an audit row loses actor, IP, device and a member-id target (the event stays). The database allows it from 30 days. */
+                          @DefaultValue("P365D") Duration auditRetention) {
+        public Privacy {
+            if (auditRetention.compareTo(Duration.ofDays(30)) < 0) {
+                throw new IllegalStateException("shelftap.privacy.audit-retention must be at least 30 days (the database refuses to clear younger rows)");
+            }
+        }
     }
 }

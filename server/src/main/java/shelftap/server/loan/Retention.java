@@ -52,6 +52,35 @@ public class Retention {
             + "where action in ('LOAN_OUT', 'LOAN_RENEW', 'LOAN_RETURN') and (actor_id is not null or ip is not null or device_id is not null) "
             + "and target in (select loan.id::text from loan where ";
 
+    /** Actions whose actor is the member reading: borrowing and reserving, including refused attempts. */
+    private static final String READING_ACTIONS = "('LOAN_OUT', 'LOAN_RENEW', 'LOAN_RETURN', 'RESERVE', 'RESERVE_CANCEL')";
+
+    /** Actions whose target is a member (or staff) id. */
+    private static final String MEMBER_TARGET_ACTIONS = "('LOGIN', 'STAFF_LOGIN', 'PASSWORD_CHANGE', 'PRIVACY_CHANGE', 'MEMBER_REGISTER', 'MEMBER_STATUS', 'SESSION_REVOKE_OTHERS', 'SESSION_REVOKE_STAFF')";
+
+    /** History off: the member's own borrowing and reserving rows lose who and where, refused attempts included. */
+    @Transactional
+    public int scrubReadingAuditOf(UUID memberId) {
+        return jdbc.sql("update audit_log set actor_id = null, ip = null, device_id = null where actor_id = :m and action in " + READING_ACTIONS)
+                .param("m", memberId.toString()).update();
+    }
+
+    /**
+     * After the audit retention period every row loses actor, IP, device and a member-id target; the event stays. The target is
+     * cleared only for actions whose target is a member id (the other targets are card, loan or title ids).
+     */
+    @Transactional
+    public int scrubAuditOlderThan(Instant cutoff) {
+        var at = LoanViews.odt(cutoff);
+        int rows = jdbc.sql("update audit_log set actor_id = null, ip = null, device_id = null "
+                        + "where at < :cutoff and at < now() - interval '30 days' and (actor_id is not null or ip is not null or device_id is not null)")
+                .param("cutoff", at).update();
+        rows += jdbc.sql("update audit_log set actor_id = null, ip = null, device_id = null, target = null "
+                        + "where at < :cutoff and at < now() - interval '30 days' and target is not null and action in " + MEMBER_TARGET_ACTIONS)
+                .param("cutoff", at).update();
+        return rows;
+    }
+
     /** For one loan that is being unlinked right now (a return with history off). */
     @Transactional
     public void scrubAuditOf(UUID loanId) {
@@ -90,6 +119,7 @@ public class Retention {
         anonymise(null, now.minus(props.privacy().historyRetention()));
         reservations.expireHolds();
         purgeSpentAuthRows(now);
+        scrubAuditOlderThan(now.minus(props.privacy().auditRetention()));
     }
 
     private void purgeSpentAuthRows(Instant now) {

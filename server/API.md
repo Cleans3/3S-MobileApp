@@ -97,7 +97,7 @@ Every authenticated request is checked against the session of its access token: 
 | `GET /api/me/sessions` | – | 200 `[SessionItem]`: the member's signed-in sessions (one per login), newest use first; any member session may list |
 | `DELETE /api/me/sessions/{sessionId}` | – | 204; ends that session (its refresh token family is revoked and its access token is refused at once). 404 `NOT_FOUND` for an unknown id and for another member's id. Needs a password login: 403 `STEP_UP_REQUIRED` on a card session |
 | `DELETE /api/me/sessions` | – | 204; ends every session of the member except the current one. Needs a password login |
-| `PUT /api/me/privacy` | `{ historyEnabled }` | 200 `Me`; when turned off, returned loans lose their member link and the audit rows `LOAN_OUT`, `LOAN_RENEW`, `LOAN_RETURN` of those loans lose their actor, IP and device (the event itself stays) |
+| `PUT /api/me/privacy` | `{ historyEnabled }` | 200 `Me`; when turned off, returned loans lose their member link, the audit rows `LOAN_OUT`, `LOAN_RENEW`, `LOAN_RETURN` of those loans lose their actor, IP and device, and so do the member's `LOAN_OUT` (including refused attempts), `LOAN_RENEW`, `RESERVE` and `RESERVE_CANCEL` rows (the event itself stays). Every audit row also loses actor, IP, device and a member id target after `shelftap.privacy.audit-retention` (default 365 days, at least 30) |
 | `GET /api/me/loans` | – | 200 `[Loan]` (current loans) |
 | `GET /api/me/history` | – | 200 `[HistoryItem]` (empty when history is off) |
 | `GET /api/me/reservations` | – | 200 `[Reservation]` |
