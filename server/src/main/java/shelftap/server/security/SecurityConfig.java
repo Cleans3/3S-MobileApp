@@ -15,6 +15,7 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import shelftap.server.auth.RefreshTokenRepository;
 import shelftap.server.config.ShelfTapProperties;
 import shelftap.server.member.MemberRepository;
 import shelftap.server.web.ErrorCode;
@@ -39,7 +40,7 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain api(HttpSecurity http, JsonMapper mapper, RateLimiter limiter, MemberRepository members,
-                            ShelfTapProperties props) throws Exception {
+                            RefreshTokenRepository refreshTokens, ShelfTapProperties props) throws Exception {
         AuthenticationEntryPoint unauthenticated = (request, response, e) -> {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
             Problems.write(response, mapper, ErrorCode.TOKEN_INVALID, ErrorCode.TOKEN_INVALID.status,
@@ -78,6 +79,7 @@ class SecurityConfig {
                         .anyRequest().denyAll())
                 .addFilterBefore(new RequestSizeFilter(props.maxRequestBody().toBytes(), mapper), BearerTokenAuthenticationFilter.class)
                 .addFilterBefore(new RateLimitFilter(limiter, mapper), BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(new SessionRevokedFilter(refreshTokens, mapper), BearerTokenAuthenticationFilter.class)
                 .addFilterAfter(new PasswordChangeGateFilter(members, mapper), BearerTokenAuthenticationFilter.class);
         return http.build();
     }

@@ -36,6 +36,8 @@ public class RefreshToken {
     public UUID subjectId;
     public String tokenHash;
     public UUID deviceId;
+    /** What the app called the phone at login, for the member's session list. */
+    public String deviceName;
     @Enumerated(EnumType.STRING)
     public Method method;
     public String cardId;

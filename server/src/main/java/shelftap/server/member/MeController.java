@@ -7,7 +7,9 @@ import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import shelftap.server.auth.AuthService;
+import shelftap.server.auth.SessionService;
 import shelftap.server.loan.Fine;
 import shelftap.server.loan.FineRepository;
 import shelftap.server.loan.LoanViews;
@@ -46,12 +49,14 @@ class MeController {
 
     private final MemberService members;
     private final AuthService auth;
+    private final SessionService sessions;
     private final LoanViews views;
     private final FineRepository fines;
 
-    MeController(MemberService members, AuthService auth, LoanViews views, FineRepository fines) {
+    MeController(MemberService members, AuthService auth, SessionService sessions, LoanViews views, FineRepository fines) {
         this.members = members;
         this.auth = auth;
+        this.sessions = sessions;
         this.views = views;
         this.fines = fines;
     }
@@ -66,6 +71,25 @@ class MeController {
     void changePassword(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PasswordRequest request) {
         Caller caller = Caller.from(jwt);
         auth.changePassword(caller.id(), caller.familyId(), request.currentPassword(), request.newPassword());
+    }
+
+    @GetMapping("/sessions")
+    List<SessionService.SessionItem> sessions(@AuthenticationPrincipal Jwt jwt) {
+        Caller caller = Caller.from(jwt);
+        return sessions.list(caller.id(), caller.familyId());
+    }
+
+    @DeleteMapping("/sessions/{sessionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void endSession(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID sessionId) {
+        sessions.revoke(Caller.from(jwt).requirePasswordLogin().id(), sessionId);
+    }
+
+    @DeleteMapping("/sessions")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void endOtherSessions(@AuthenticationPrincipal Jwt jwt) {
+        Caller caller = Caller.from(jwt).requirePasswordLogin();
+        sessions.revokeOthers(caller.id(), caller.familyId());
     }
 
     @PutMapping("/privacy")

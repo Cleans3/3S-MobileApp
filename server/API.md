@@ -50,6 +50,7 @@ Loan            { loanId, copyId, titleId, title, barcode, outAt, dueAt, returne
 HistoryItem     { titleId, title, outAt, returnedAt }
 Reservation     { reservationId, titleId, title, placedAt, readyAt (null), status: WAITING | READY | FULFILLED | CANCELLED | EXPIRED }
 Fine            { fineId, loanId, amountVnd, paidAt (null while unpaid) }
+SessionItem     { sessionId, deviceName (string|null), method: PWD | CARD, createdAt (the login), lastUsedAt (the last token refresh), current (bool: the session of this access token) }
 ```
 
 `memberType`: `STUDENT | STAFF | PUBLIC`. Member `status`: `ACTIVE | SUSPENDED`. Card status: `ACTIVE | BLOCKED | LOST | REVOKED`.
@@ -60,20 +61,22 @@ Fine            { fineId, loanId, amountVnd, paidAt (null while unpaid) }
 
 | Method, path | Body | 2xx |
 |---|---|---|
-| `POST /api/auth/login` | `{ email, password, deviceId }` | 200 `TokenPair` |
+| `POST /api/auth/login` | `{ email, password, deviceId, deviceName? }` | 200 `TokenPair` |
 | `POST /api/auth/refresh` | `{ refreshToken, deviceId }` | 200 `TokenPair`; 401 `TOKEN_INVALID` and the whole family is revoked when the member is `SUSPENDED` (or the card of a card session is no longer `ACTIVE`, or the staff account is inactive) |
 | `POST /api/auth/logout` | `{ refreshToken }` | 204; revokes only the presented token's family, other sessions of the member stay valid |
 
-`deviceId` is a UUID the app generates once per install. A refresh token is bound to the `deviceId` it was issued to.
+`deviceId` is a UUID the app generates once per install. A refresh token is bound to the `deviceId` it was issued to. `deviceName` is optional (at most 60 characters, for example the phone model); the server strips control characters and shows it in the session list. It is a label, never used to decide anything.
 
 ### Card login (public, C7, `smart-card/card-spec.md` §8)
 
 | Method, path | Body | 2xx |
 |---|---|---|
 | `POST /api/cards/{cardId}/challenge` | – | 200 `{ nonce }` (32 random bytes, single use, 60 s) |
-| `POST /api/cards/{cardId}/auth` | `{ nonce, signature, deviceId }` | 200 `TokenPair` for the card's member |
+| `POST /api/cards/{cardId}/auth` | `{ nonce, signature, deviceId, deviceName? }` | 200 `TokenPair` for the card's member |
 
 The server verifies `signature` with `SHA256withRSA` over `cardId (8 raw bytes) ‖ nonce (32 bytes)` against the public key registered for `cardId`, and requires card status `ACTIVE`. A card login proves possession of the card only (no PIN over NFC), so its access token carries `amr: ["card"]`; password logins carry `amr: ["pwd"]`.
+
+Every authenticated request is checked against the session of its access token: once a session is revoked (logout, session list, password change, card block, reuse of a rotated token) its access token answers 401 `TOKEN_INVALID` immediately, not after the 15 minutes the token would otherwise live.
 
 ### Catalog (public)
 
@@ -88,6 +91,9 @@ The server verifies `signature` with `SHA256withRSA` over `cardId (8 raw bytes) 
 |---|---|---|
 | `GET /api/me` | – | 200 `Me` |
 | `POST /api/me/password` | `{ currentPassword, newPassword }` | 204; revokes every other refresh token of the member |
+| `GET /api/me/sessions` | – | 200 `[SessionItem]`: the member's signed-in sessions (one per login), newest use first; any member session may list |
+| `DELETE /api/me/sessions/{sessionId}` | – | 204; ends that session (its refresh token family is revoked and its access token is refused at once). 404 `NOT_FOUND` for an unknown id and for another member's id. Needs a password login: 403 `STEP_UP_REQUIRED` on a card session |
+| `DELETE /api/me/sessions` | – | 204; ends every session of the member except the current one. Needs a password login |
 | `PUT /api/me/privacy` | `{ historyEnabled }` | 200 `Me`; when turned off, returned loans lose their member link and the audit rows `LOAN_OUT`, `LOAN_RENEW`, `LOAN_RETURN` of those loans lose their actor, IP and device (the event itself stays) |
 | `GET /api/me/loans` | – | 200 `[Loan]` (current loans) |
 | `GET /api/me/history` | – | 200 `[HistoryItem]` (empty when history is off) |

@@ -76,7 +76,7 @@ public class CardService {
 
     /** C7. The nonce is spent first and whatever follows, so a replayed or retried nonce never gets a second attempt. */
     @Transactional(noRollbackFor = ApiException.class)
-    public TokenPair authenticate(String cardId, String nonceB64, String signatureB64, UUID deviceId) {
+    public TokenPair authenticate(String cardId, String nonceB64, String signatureB64, UUID deviceId, String deviceName) {
         checkFormat(cardId);
         byte[] nonce = decode(nonceB64);
         byte[] signature = decode(signatureB64);
@@ -95,7 +95,7 @@ public class CardService {
         }
         Member member = members.findById(card.memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
         audit.log(Actor.member(member.id), deviceId, "CARD_AUTH", cardId, "OK");
-        return tokens.issue(AuthService.memberSubject(member), deviceId, RefreshToken.Method.CARD, cardId, null, null);
+        return tokens.issue(AuthService.memberSubject(member), deviceId, RefreshToken.Method.CARD, cardId, null, null, deviceName);
     }
 
     /** New card for a member. The member's earlier live cards are revoked (one live card per member, card-spec §5.1). */

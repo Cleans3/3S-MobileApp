@@ -55,7 +55,7 @@ public class AuthService {
     }
 
     @Transactional(noRollbackFor = ApiException.class)
-    public TokenPair login(String email, String password, UUID deviceId) {
+    public TokenPair login(String email, String password, UUID deviceId, String deviceName) {
         String key = "m:" + normalise(email);
         lockedCheck(key, Actor.ANON, deviceId, "LOGIN");
         Optional<Member> found = members.findByEmail(email.strip());
@@ -68,7 +68,7 @@ public class AuthService {
         Member member = found.get();
         lockout.clear(key);
         audit.log(Actor.member(member.id), deviceId, "LOGIN", member.id.toString(), "OK");
-        return tokens.issue(memberSubject(member), deviceId, PWD, null, null, null);
+        return tokens.issue(memberSubject(member), deviceId, PWD, null, null, null, deviceName);
     }
 
     @Transactional(noRollbackFor = ApiException.class)
@@ -84,7 +84,7 @@ public class AuthService {
         Staff account = found.get();
         lockout.clear(key);
         audit.log(Actor.staff(account.id), deviceId, "STAFF_LOGIN", account.id.toString(), "OK");
-        return tokens.issue(new TokenService.Subject(STAFF, account.id, account.role.name(), false), deviceId, PWD, null, null, null);
+        return tokens.issue(new TokenService.Subject(STAFF, account.id, account.role.name(), false), deviceId, PWD, null, null, null, null);
     }
 
     /** Rotation: every use of a refresh token retires it and issues the next one in the same family. */
@@ -116,7 +116,7 @@ public class AuthService {
         }
         token.usedAt = now;
         audit.log(actor, deviceId, "REFRESH", token.familyId.toString(), "OK");
-        return tokens.issue(subject, token.deviceId, token.method, token.cardId, token.familyId, token.familyStartedAt);
+        return tokens.issue(subject, token.deviceId, token.method, token.cardId, token.familyId, token.familyStartedAt, token.deviceName);
     }
 
     /** Always 204 for the caller: a probe learns nothing about which tokens exist. */

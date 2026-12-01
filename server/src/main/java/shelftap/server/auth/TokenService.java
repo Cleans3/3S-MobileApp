@@ -37,7 +37,7 @@ public class TokenService {
      * happened. A token never outlives the family: its expiry is the earlier of the sliding and the absolute limit.
      */
     public TokenPair issue(Subject subject, UUID deviceId, RefreshToken.Method method, String cardId, UUID familyId,
-                           Instant familyStartedAt) {
+                           Instant familyStartedAt, String deviceName) {
         Instant now = clock.instant();
         Instant started = familyId != null && familyStartedAt != null ? familyStartedAt : now;
         byte[] raw = new byte[32];
@@ -50,6 +50,7 @@ public class TokenService {
         row.subjectId = subject.id();
         row.tokenHash = Hashing.sha256Hex(refresh);
         row.deviceId = deviceId;
+        row.deviceName = DeviceNames.clean(deviceName);
         row.method = method;
         row.cardId = cardId;
         row.issuedAt = now;
