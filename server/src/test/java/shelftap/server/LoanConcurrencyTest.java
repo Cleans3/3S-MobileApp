@@ -217,7 +217,6 @@ class LoanConcurrencyTest extends IntegrationTest {
      * waiter gets X, or X is held for the first waiter. A lost update shows up as the first waiter fulfilled while
      * X is free yet the second waiter still WAITING, so nobody is told about X.
      */
-    @Disabled("KNOWN BUG, awaiting the owner's decision: Reservation has no lock or version, so a return and a borrow of another copy overwrite each other (see optimization/log and security/README.md). Enable after the fix.")
     @Test
     void returnVersusBorrowingTheOtherCopyDoesNotLosePromotions() throws Exception {
         int anomalies = 0;
@@ -235,9 +234,8 @@ class LoanConcurrencyTest extends IntegrationTest {
             assertTrue(results.get(1).ok(), "round " + round + ": " + results);
             String state = reservationStatus(first) + "/" + reservationStatus(second);
             seen.add(state);
-            boolean servedInOrder = state.equals("FULFILLED/READY");   // borrow first, then X goes to the second waiter
-            boolean holdOnFirst = state.equals("READY/WAITING");        // return first: X held for the first waiter (who then borrowed Y anyway)
-            if (!servedInOrder && !holdOnFirst) {
+            // Either order ends the same way: the first waiter borrowed Y (served), and X, which the return held for them, goes to the second.
+            if (!state.equals("FULFILLED/READY")) {
                 anomalies++;
             }
         }
@@ -249,7 +247,6 @@ class LoanConcurrencyTest extends IntegrationTest {
      * Same lost update, forced to happen: a side connection holds the reservation row while both transactions get
      * as far as updating it, so the return's write is queued first and the borrow's stale write lands after it.
      */
-    @Disabled("KNOWN BUG, awaiting the owner's decision: Reservation has no lock or version, so a return and a borrow of another copy overwrite each other (see optimization/log and security/README.md). Enable after the fix.")
     @Test
     void forcedInterleavingReturnThenBorrowOverwritesThePromotion() throws Exception {
         TitleFixture book = newTitle(2);
@@ -273,7 +270,7 @@ class LoanConcurrencyTest extends IntegrationTest {
             pool.shutdownNow();
         }
         String state = reservationStatus(first) + "/" + reservationStatus(second);
-        assertTrue(state.equals("FULFILLED/READY") || state.equals("READY/WAITING"), "lost update, states " + state);
+        assertEquals("FULFILLED/READY", state, "lost update or stale hold");
     }
 
     // --- helpers ---

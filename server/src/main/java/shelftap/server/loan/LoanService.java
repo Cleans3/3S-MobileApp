@@ -90,10 +90,18 @@ public class LoanService {
 
         Reservation own = held != null ? held
                 : reservations.findFirstByTitleIdAndMemberIdAndStatus(copy.titleId, memberId, Reservation.Status.WAITING).orElse(null);
+        if (own == null) {
+            // Borrowing another copy of a title whose copy is being held for this member: the reservation is served, and the held copy goes on.
+            own = reservations.findFirstByTitleIdAndMemberIdAndStatus(copy.titleId, memberId, Reservation.Status.READY).orElse(null);
+        }
         if (own != null) {
+            UUID freedCopy = own.heldCopyId != null && !own.heldCopyId.equals(copy.id) ? own.heldCopyId : null;
             own.status = Reservation.Status.FULFILLED;
             own.heldCopyId = null;
             reservations.save(own);
+            if (freedCopy != null) {
+                copies.findById(freedCopy).ifPresent(reservationService::promoteNext);
+            }
         }
         audit.log("LOAN_OUT", loan.id.toString(), "OK");
         return loan.id;
