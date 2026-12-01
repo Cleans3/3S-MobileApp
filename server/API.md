@@ -36,6 +36,7 @@ This is the wire contract between `server/` and its clients (`android/` now, `de
 | `RENEWAL_NOT_ALLOWED` | 409 | renewal used, overdue, or title reserved by someone else |
 | `RESERVED_BY_OTHER` | 409 | copy is held for another member's reservation |
 | `ALREADY_RESERVED` | 409 | member already has an open reservation or loan for this title |
+| `CONFLICT` | 409 | action conflicts with current state (e.g. fine already paid) |
 | `RATE_LIMITED` | 429 | too many requests; `Retry-After` header set |
 
 ## Shapes
@@ -47,6 +48,7 @@ TitleSummary    { titleId, isbn, title, authors [string], subjects [string], cov
 TitleDetail     TitleSummary + { copiesTotal (int) }
 Page<T>         { items [T], page (int, 0-based), size (int), total (long) }
 Loan            { loanId, copyId, titleId, title, barcode, outAt, dueAt, returnedAt (null while out), renewals (int), renewable (bool) }
+ReturnResult    { loan: Loan, fine: Fine | null }
 HistoryItem     { titleId, title, outAt, returnedAt }
 Reservation     { reservationId, titleId, title, placedAt, readyAt (null), status: WAITING | READY | FULFILLED | CANCELLED | EXPIRED }
 Fine            { fineId, loanId, amountVnd, paidAt (null while unpaid) }
@@ -55,7 +57,7 @@ MemberDetail    { memberId, fullName, email, dateOfBirth (date), cccd, phone, me
 MemberCard      { cardId, status, issuedAt, keyRegistered (bool) }
 ```
 
-Staff views of a member carry no password hash, no reading history and no loans. `MemberSummary` is what a search list shows, so its national ID is masked: `cccdMasked` is the last 4 digits behind 8 `*` (`********1234`). `MemberDetail` returns the full `cccd`, date of birth and phone because the desk writes exactly these into the card profile (`smart-card/card-spec.md` §6) and compares the card with the record. Every detail read is written to the audit log (`MEMBER_VIEW`), so access to the full record is traceable (Decree 13/2023). `cards` lists every card ever issued to the member, newest first.
+Staff views of a member carry no password hash and no reading history (reading history is never exposed to staff). `MemberDetail` still carries no loans: current loans are fetched through a separate audited endpoint (`GET /api/members/{memberId}/loans`, audit `MEMBER_LOANS_VIEW`). `MemberSummary` is what a search list shows, so its national ID is masked: `cccdMasked` is the last 4 digits behind 8 `*` (`********1234`). `MemberDetail` returns the full `cccd`, date of birth and phone because the desk writes exactly these into the card profile (`smart-card/card-spec.md` §6) and compares the card with the record. Every detail read is written to the audit log (`MEMBER_VIEW`), so access to the full record is traceable (Decree 13/2023). `cards` lists every card ever issued to the member, newest first.
 
 `memberType`: `STUDENT | STAFF | PUBLIC`. Member `status`: `ACTIVE | SUSPENDED`. Card status: `ACTIVE | BLOCKED | LOST | REVOKED`.
 
@@ -100,12 +102,13 @@ The server verifies `signature` with `SHA256withRSA` over `cardId (8 raw bytes) 
 | `GET /api/me/fines` | – | 200 `[Fine]` |
 | `POST /api/loans` | `{ tagId }` | 201 `Loan` (self-checkout; the server decides) |
 | `POST /api/loans/{loanId}/renew` | – | 200 `Loan` |
+| `POST /api/me/returns` | `{ tagId }` | 200 `ReturnResult` (`{ loan, fine \| null }`); returns only an open loan owned by the caller, otherwise 404 `NOT_FOUND`; malformed `tagId` is 400 `VALIDATION_FAILED` |
 | `POST /api/reservations` | `{ titleId }` | 201 `Reservation` |
 | `DELETE /api/reservations/{reservationId}` | – | 204 |
 
-While `mustChangePassword` is true, every member endpoint except `GET /api/me`, `POST /api/me/password` and logout answers 403 `PASSWORD_CHANGE_REQUIRED`.
+While `mustChangePassword` is true, every member endpoint except `GET /api/me`, `POST /api/me/password` and logout answers 403 `PASSWORD_CHANGE_REQUIRED` for password-login tokens (`amr=pwd`). For a card-login token (`amr=card`), `PASSWORD_CHANGE_REQUIRED` does **not** apply to `GET /api/me`, `GET /api/me/loans`, `GET /api/me/fines`, `POST /api/loans`, `POST /api/loans/{loanId}/renew`, and `POST /api/me/returns`: the app password is separate from the card PIN, and a kiosk card session has already verified card authentication (C7) plus the card PIN. `GET /api/me/history` and `PUT /api/me/privacy` still answer 403 `STEP_UP_REQUIRED` for `amr=card`.
 
-A card-login session proves possession of the card only, so `GET /api/me/history` and `PUT /api/me/privacy` answer 403 `STEP_UP_REQUIRED` when the token has `amr=card`. Reading history is sensitive personal data (Decree 13/2023). The app then asks for a password login.
+A card-login session proves possession of the card only (at the server), so `GET /api/me/history` and `PUT /api/me/privacy` answer 403 `STEP_UP_REQUIRED` when the token has `amr=card`. Reading history is sensitive personal data (Decree 13/2023). The app then asks for a password login.
 
 ### Gate (device key)
 
@@ -124,13 +127,18 @@ A card-login session proves possession of the card only, so `GET /api/me/history
 | `PUT /api/cards/{cardId}/status` | `{ status }` | 204; leaving `ACTIVE` revokes every refresh token issued from that card's logins |
 | `GET /api/members?q=&page=0&size=20` | – | 200 `Page<MemberSummary>`; `q` matches part of the name, email or phone (case-insensitive), or a full 12-digit CCCD exactly; empty `q` lists everyone; ordered by name; `size` max 50 (larger is capped), `q` max 100 chars; a negative `page`, `size` below 1 or a longer `q` is 400 `VALIDATION_FAILED` |
 | `GET /api/members/{memberId}` | – | 200 `MemberDetail`; 404 `NOT_FOUND` for an unknown id; a `memberId` that is not a UUID is 400 `VALIDATION_FAILED` |
+| `GET /api/members/{memberId}/loans` | – | 200 `[Loan]`, current open loans only (`returnedAt` is null); 404 `NOT_FOUND` for an unknown member. Audit `MEMBER_LOANS_VIEW` |
+| `GET /api/members/{memberId}/fines` | – | 200 `[Fine]`, newest first; 404 `NOT_FOUND` for an unknown member. Audit `MEMBER_FINES_VIEW` |
+| `POST /api/desk/loans` | `{ memberId, tagId }` | 201 `Loan`; applies the exact same server checkout policy as `POST /api/loans`. Audit `LOAN_OUT` |
+| `POST /api/desk/returns` | `{ tagId }` | 200 `ReturnResult` (`{ loan, fine \| null }`); accrues overdue fine and promotes the next reservation to `READY`; no open loan for that tag is 404 `NOT_FOUND`; malformed `tagId` is 400 `VALIDATION_FAILED`. Audit `LOAN_RETURN` |
+| `POST /api/fines/{fineId}/pay` | – | 200 `Fine` with `paidAt` set; unknown `fineId` is 404 `NOT_FOUND`; already paid is 409 `CONFLICT`. Audit `FINE_PAY` |
 | `POST /api/cards/{cardId}/admin-key` | – | 200 `{ adminKey }`, the same key and encoding `POST /api/cards` returned; for unlocking a blocked card (C4). Card must be `ACTIVE` or `BLOCKED`, otherwise 403 `CARD_NOT_ACTIVE`; unknown card 404 `NOT_FOUND`; malformed `cardId` 400 `VALIDATION_FAILED` |
 
 Issuing a new card (`POST /api/cards`) revokes the member's other `ACTIVE` and `BLOCKED` cards.
 
-The admin key is derived again on each request from `K_master` and is never stored. Every admin-key request for a well-formed `cardId` writes an audit row (`CARD_ADMIN_KEY`, outcome `OK`, `NOT_FOUND` or `CARD_<status>`), denials included. The audit log also records every card issue (`CARD_ISSUE`), every status change (`CARD_STATUS`, including the revocations a new issue causes), every public-key write (`CARD_KEY`) and every member registration and detail read (`MEMBER_REGISTER`, `MEMBER_VIEW`), each with the staff member's id as actor. No endpoint takes or stores a PIN: the PIN lives only on the card (`smart-card/card-spec.md` §3). Check-in (return) exists in the server's loan service, where it accrues fines and moves the next reservation to `READY`. Its HTTP route comes with `desktop/`.
+The admin key is derived again on each request from `K_master` and is never stored. Every admin-key request for a well-formed `cardId` writes an audit row (`CARD_ADMIN_KEY`, outcome `OK`, `NOT_FOUND` or `CARD_<status>`), denials included. The audit log also records every card issue (`CARD_ISSUE`), every status change (`CARD_STATUS`, including the revocations a new issue causes), every public-key write (`CARD_KEY`), every member registration, detail read, loans read and fines read (`MEMBER_REGISTER`, `MEMBER_VIEW`, `MEMBER_LOANS_VIEW`, `MEMBER_FINES_VIEW`), every desk checkout and return (`LOAN_OUT`, `LOAN_RETURN`), and every fine payment (`FINE_PAY`), each with the staff member's id as actor. No endpoint takes or stores a PIN: the PIN lives only on the card (`smart-card/card-spec.md` §3).
 
-Desk circulation, catalog editing, fines and `POST /api/cards/{cardId}/admin-response` (C4) come with `desktop/`.
+Catalog editing and `POST /api/cards/{cardId}/admin-response` (C4) come in a later `desktop/` slice.
 
 ## Loan policy
 
