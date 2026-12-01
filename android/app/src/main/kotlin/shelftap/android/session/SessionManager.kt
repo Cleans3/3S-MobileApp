@@ -44,6 +44,8 @@ class SessionManager(
     private val integrity: IntegritySource,
     /** Called when the member has just proved who they are (password, card, biometric), so the app can count it as activity. Not called on a token renewal. */
     private val onSignedIn: () -> Unit = {},
+    /** What this phone is called in the member's list of devices (the model). A label only. */
+    private val deviceName: () -> String? = { null },
 ) : TokenSource {
     private val _state = MutableStateFlow<SessionState>(SessionState.Loading)
     val state: StateFlow<SessionState> = _state.asStateFlow()
@@ -91,7 +93,7 @@ class SessionManager(
     }
 
     suspend fun login(email: String, password: String) {
-        val pair = apiCall { authApi.login(LoginRequest(email, password, deviceIds.get()), integrity.header()) }
+        val pair = apiCall { authApi.login(LoginRequest(email, password, deviceIds.get(), deviceName()), integrity.header()) }
         adopt(pair)
         onSignedIn()
     }
@@ -122,6 +124,7 @@ class SessionManager(
             nonce = Base64.getEncoder().encodeToString(nonce),
             signature = Base64.getEncoder().encodeToString(signature),
             deviceId = deviceIds.get(),
+            deviceName = deviceName(),
         )
         adopt(apiCall { authApi.cardAuth(cardId, request, integrity.header()) })
         onSignedIn()

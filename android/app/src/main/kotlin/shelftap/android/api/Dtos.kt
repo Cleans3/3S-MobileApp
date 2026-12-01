@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 // Field names are exactly server/API.md. Secrets override toString so they cannot reach a log by accident.
 
 @Serializable
-data class LoginRequest(val email: String, val password: String, val deviceId: String) {
+data class LoginRequest(val email: String, val password: String, val deviceId: String, val deviceName: String? = null) {
     override fun toString() = "LoginRequest(***)"
 }
 
@@ -23,7 +23,18 @@ data class LogoutRequest(val refreshToken: String) {
 data class ChallengeResponse(val nonce: String)
 
 @Serializable
-data class CardAuthRequest(val nonce: String, val signature: String, val deviceId: String)
+data class CardAuthRequest(val nonce: String, val signature: String, val deviceId: String, val deviceName: String? = null)
+
+/** One signed-in session of the member (API.md `SessionItem`). `method` is PWD or CARD. */
+@Serializable
+data class SessionItem(
+    val sessionId: String,
+    val deviceName: String? = null,
+    val method: String,
+    val createdAt: String,
+    val lastUsedAt: String,
+    val current: Boolean,
+)
 
 @Serializable
 data class TokenPair(

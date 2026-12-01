@@ -187,6 +187,18 @@
     <string name="account_session_key">Session key: %1$s</string>
     <string name="account_auto_logout">Auto-logout after %1$d min idle</string>
     <string name="account_change_password">Change password</string>
+    <string name="account_sessions">Signed-in devices</string>
+    <string name="sessions_this_device">This device</string>
+    <string name="sessions_unnamed">Unnamed device</string>
+    <string name="sessions_method_pwd">Signed in with password</string>
+    <string name="sessions_method_card">Signed in with card</string>
+    <string name="sessions_dates">Signed in %1$s · last used %2$s</string>
+    <string name="sessions_end">Sign out</string>
+    <string name="sessions_end_for">Sign out %1$s</string>
+    <string name="sessions_end_others">Sign out all other devices</string>
+    <string name="sessions_confirm_one">Sign out %1$s? It will need your password again.</string>
+    <string name="sessions_confirm_all">Sign out all other devices? They will need your password again. This device stays signed in.</string>
+    <string name="sessions_only_this">Only this device is signed in.</string>
 
     <!-- Catalog and title detail -->
     <string name="catalog_search_label">Title, author, ISBN, subject</string>

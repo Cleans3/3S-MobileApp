@@ -186,6 +186,18 @@
     <string name="account_session_key">Khóa phiên: %1$s</string>
     <string name="account_auto_logout">Tự đăng xuất sau %1$d phút không dùng</string>
     <string name="account_change_password">Đổi mật khẩu</string>
+    <string name="account_sessions">Thiết bị đã đăng nhập</string>
+    <string name="sessions_this_device">Thiết bị này</string>
+    <string name="sessions_unnamed">Thiết bị không rõ tên</string>
+    <string name="sessions_method_pwd">Đăng nhập bằng mật khẩu</string>
+    <string name="sessions_method_card">Đăng nhập bằng thẻ</string>
+    <string name="sessions_dates">Đăng nhập %1$s · dùng lần cuối %2$s</string>
+    <string name="sessions_end">Đăng xuất</string>
+    <string name="sessions_end_for">Đăng xuất %1$s</string>
+    <string name="sessions_end_others">Đăng xuất mọi thiết bị khác</string>
+    <string name="sessions_confirm_one">Đăng xuất %1$s? Thiết bị đó sẽ cần nhập mật khẩu lại.</string>
+    <string name="sessions_confirm_all">Đăng xuất mọi thiết bị khác? Chúng sẽ cần nhập mật khẩu lại. Thiết bị này giữ nguyên.</string>
+    <string name="sessions_only_this">Chỉ có thiết bị này đang đăng nhập.</string>
 
     <!-- Danh mục và chi tiết sách -->
     <string name="catalog_search_label">Tên sách, tác giả, ISBN, chủ đề</string>

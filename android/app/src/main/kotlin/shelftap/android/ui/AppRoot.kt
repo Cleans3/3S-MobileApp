@@ -189,7 +189,7 @@ private fun titleOf(route: String?): Int? = when (route) {
 }
 
 /** Screens one level down (list to detail, account to password) slide; screens at the same level fade through. */
-private fun isDeep(route: String?) = route?.startsWith("title/") == true || route == "password"
+private fun isDeep(route: String?) = route?.startsWith("title/") == true || route == "password" || route == "sessions"
 
 /**
  * Going deeper, the new screen slides in over the old one from the right edge (the old one moves a third of the way to the left behind it);
@@ -388,8 +388,9 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
                             composable("loans") { Screen { LoansScreen() } }
                             composable(CHECKOUT) { Screen { CheckoutScreen(onLoans = { nav.goTo("loans") }) } }
                             composable("reservations") { Screen { ReservationsScreen() } }
-                            composable("account") { Screen { AccountScreen(onHistory = { nav.navigate("history") }, onChangePassword = { nav.navigate("password") }) } }
+                            composable("account") { Screen { AccountScreen(onHistory = { nav.navigate("history") }, onChangePassword = { nav.navigate("password") }, onSessions = { nav.navigate("sessions") }) } }
                             composable("history") { Screen { HistoryScreen(onAccount = { nav.goTo("account") }) } }
+                            composable("sessions") { Screen(rounded = true) { SessionsScreen() } }
                             composable("password") { Screen(rounded = true) { ChangePasswordScreen(forced = false, onDone = { nav.popBackStack() }) } }
                         }
                         // On a wide window the dock is a round icon in the page's lower right corner and grows into the reserve bar when a book

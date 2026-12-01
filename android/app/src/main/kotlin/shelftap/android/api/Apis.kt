@@ -53,6 +53,15 @@ interface ShelfTapApi {
     @GET("api/me/loans")
     suspend fun loans(): List<Loan>
 
+    @GET("api/me/sessions")
+    suspend fun sessions(): List<SessionItem>
+
+    @DELETE("api/me/sessions/{sessionId}")
+    suspend fun endSession(@Path("sessionId") sessionId: String)
+
+    @DELETE("api/me/sessions")
+    suspend fun endOtherSessions()
+
     @GET("api/me/history")
     suspend fun history(): List<HistoryItem>
 

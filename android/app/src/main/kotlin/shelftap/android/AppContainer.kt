@@ -39,6 +39,7 @@ class AppContainer(context: Context) {
         deviceIds = DeviceIdStore(dataStore),
         integrity = integrity,
         onSignedIn = inactivity::touch,
+        deviceName = { android.os.Build.MODEL },
     )
     val repository = Repository(
         Net.retrofit(Net.authedClient(baseClient, session), baseUrl).create(ShelfTapApi::class.java),

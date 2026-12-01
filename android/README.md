@@ -2,7 +2,7 @@
 
 Kotlin + Jetpack Compose. Barebone on purpose: plain UI, real security. It is the base the security course integrates on. Wire contract: `../server/API.md`. Card contract: `../smart-card/card-spec.md` §8 ("Android card login").
 
-Screens: password login, card login (NFC), forced password change, biometric unlock, catalog search and title detail (reserve), my loans (renew), self-checkout (tap a book tag), reservations, reading history, account (privacy toggle, biometric lock, change password, logout).
+Screens: password login, card login (NFC), forced password change, biometric unlock, catalog search and title detail (reserve), my loans (renew), self-checkout (tap a book tag), reservations, reading history, account (privacy toggle, biometric lock, change password, signed-in devices with sign-out, logout).
 
 ## Build
 

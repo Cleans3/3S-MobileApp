@@ -12,6 +12,7 @@ import shelftap.android.api.Page
 import shelftap.android.api.PrivacyRequest
 import shelftap.android.api.Reservation
 import shelftap.android.api.ReservationRequest
+import shelftap.android.api.SessionItem
 import shelftap.android.api.ShelfTapApi
 import shelftap.android.api.TitleDetail
 import shelftap.android.api.TitleSummary
@@ -52,6 +53,13 @@ class Repository(private val api: ShelfTapApi, private val session: SessionManag
     suspend fun setHistoryEnabled(enabled: Boolean): Me = call { api.setPrivacy(PrivacyRequest(enabled)) }
 
     suspend fun loans(): List<Loan> = call { api.loans() }
+
+    /** The member's signed-in devices. Ending one needs a password login (a card session gets STEP_UP_REQUIRED). */
+    suspend fun sessions(): List<SessionItem> = call { api.sessions() }
+
+    suspend fun endSession(sessionId: String) = call { api.endSession(sessionId) }
+
+    suspend fun endOtherSessions() = call { api.endOtherSessions() }
 
     suspend fun fines(): List<Fine> = call { api.fines() }
 
