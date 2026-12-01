@@ -166,7 +166,7 @@ class AccountViewModel(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AccountScreen(onHistory: () -> Unit, onChangePassword: () -> Unit, onSessions: () -> Unit) {
+fun AccountScreen(onHistory: () -> Unit, onChangePassword: () -> Unit, onSessions: () -> Unit, onMyData: () -> Unit) {
     val vm = appViewModel { AccountViewModel(it.repository, it.session, it.vault) }
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -194,6 +194,8 @@ fun AccountScreen(onHistory: () -> Unit, onChangePassword: () -> Unit, onSession
                 )
                 GroupDivider()
                 LinkItem(stringResource(R.string.account_history), onClick = onHistory)
+                GroupDivider()
+                LinkItem(stringResource(R.string.account_my_data), onClick = onMyData)
             }
         }
         val security: @Composable () -> Unit = {

@@ -82,6 +82,7 @@ fun Throwable.userMessage(): UiText = when (this) {
         ErrorCode.RENEWAL_NOT_ALLOWED -> uiText(R.string.err_renewal_not_allowed)
         ErrorCode.RESERVED_BY_OTHER -> uiText(R.string.err_reserved_by_other)
         ErrorCode.ALREADY_RESERVED -> uiText(R.string.err_already_reserved)
+        ErrorCode.ACCOUNT_HAS_OPEN_ITEMS -> uiText(R.string.err_open_items)
         ErrorCode.RATE_LIMITED -> retryAfterSeconds?.let { uiText(R.string.err_rate_limited_retry, it) } ?: uiText(R.string.err_rate_limited)
         ErrorCode.STEP_UP_REQUIRED -> uiText(R.string.err_step_up)
         ErrorCode.KEY_ALREADY_REGISTERED, ErrorCode.UNKNOWN -> uiText(R.string.err_server, status) // key registration is staff-only

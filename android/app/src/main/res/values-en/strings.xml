@@ -18,6 +18,16 @@
 
     <!-- Errors (branch on the server error code, never on its text) -->
     <string name="err_validation">Check the details you entered.</string>
+    <string name="err_open_items">You still have books out or a fine to pay. Return the books and pay at the desk, then try again.</string>
+    <string name="account_my_data">My data</string>
+    <string name="mydata_notice">ShelfTap keeps your name, email, date of birth, phone, ID number and your loans, reservations and fines so it can lend you books. Reading history (returned books) is recorded only while it is on, and is taken off your name after 12 months. The security log (logins, devices, network address) loses your name after 12 months. Here you can see, download and erase your data.</string>
+    <string name="mydata_export">Download my data</string>
+    <string name="mydata_export_caption">One JSON file with everything the library keeps about you. Needs your password.</string>
+    <string name="mydata_saved">The data file was saved.</string>
+    <string name="mydata_erase">Erase my account</string>
+    <string name="mydata_erase_caption">This cannot be undone. Only possible once all books are returned and fines paid.</string>
+    <string name="mydata_erase_title">Erase your account?</string>
+    <string name="mydata_erase_body">Your name, email, ID number, reservations, fines and card are deleted and every device is signed out. Enter your password to confirm.</string>
     <string name="err_password_weak">That password is too easy to guess (it is on a list of common passwords, a repeating pattern, or contains your name or email). Choose a different long phrase.</string>
     <string name="err_invalid_credentials">Wrong email or password.</string>
     <string name="err_account_locked">Too many failed logins. Try again later.</string>

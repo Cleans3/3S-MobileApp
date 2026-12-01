@@ -62,6 +62,13 @@ interface ShelfTapApi {
     @DELETE("api/me/sessions")
     suspend fun endOtherSessions()
 
+    /** Everything the server keeps about the member, as JSON; saved to a file the member chooses. */
+    @GET("api/me/export")
+    suspend fun export(): okhttp3.ResponseBody
+
+    @POST("api/me/erasure")
+    suspend fun erase(@Body body: ErasureRequest)
+
     @GET("api/me/history")
     suspend fun history(): List<HistoryItem>
 

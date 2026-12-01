@@ -174,3 +174,12 @@
 - **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. AI chọn dùng POST cho xóa (cần thân yêu cầu có mật khẩu), từ chối thay vì xóa khi còn sách hoặc phạt, và giữ dòng nhật ký bảo mật tới hết hạn lưu giữ. Con người chưa duyệt; cần người có chuyên môn xác nhận các điều kiện xóa so với nghĩa vụ lưu giữ.
 - **Kiểm thử:** `./gradlew :server:cleanTest :server:test`.
 - **Ghi chú cho báo cáo:** xóa không hoàn tác. Chưa có đường cho nhân viên xóa hộ thành viên (yêu cầu tại quầy). Bản dữ liệu xuất là JSON trả thẳng, chưa có định dạng khác. Phần Android làm ở commit sau.
+
+## 2026-12-01 18:40 · Android: màn "Dữ liệu của tôi" (tải dữ liệu, xóa tài khoản, thông báo xử lý dữ liệu) (mục 8, phần Android)
+
+- **Vấn đề:** app chưa có thông báo về dữ liệu được lưu và chưa cho thành viên xem, tải, xóa dữ liệu (MASVS-PRIVACY-3, PRIVACY-4; Luật 91/2025/QH15).
+- **Thay đổi:** `ErasureRequest`, `ShelfTapApi.export`/`erase`, `Repository.exportMyData`/`eraseAccount`, mã lỗi `ACCOUNT_HAS_OPEN_ITEMS` với thông báo; `MyDataViewModel` và `MyDataScreen`: đoạn thông báo (lưu gì, vì sao, bao lâu: lịch sử 12 tháng, nhật ký bảo mật 12 tháng), nút "Tải dữ liệu của tôi" (chọn nơi lưu bằng Storage Access Framework, tệp JSON), nút "Xóa tài khoản" (hộp xác nhận có ô mật khẩu, `FLAG_SECURE`); khi cần mật khẩu mới thì mở hộp mật khẩu rồi chạy lại; xóa xong thì đăng xuất thiết bị này. Lối vào ở Tài khoản, nhóm Riêng tư.
+- **Đo trước → sau:** không áp dụng. Test mới `MyDataViewModelTest` 5 test (xuất gọi đúng đường dẫn và đưa byte cho bộ ghi; phiên cũ bị hỏi mật khẩu rồi chạy lại; xóa gửi mật khẩu và đăng xuất; còn sách hoặc phạt thì giữ tài khoản và báo lỗi; sai mật khẩu không xóa). Toàn bộ unit test Android: 121, 0 lỗi; `assembleDebug` biên dịch được.
+- **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. AI soạn toàn bộ chữ thông báo (**chưa ai duyệt, nhất là các con số 12 tháng và cách diễn đạt pháp lý**), chọn lưu tệp bằng Storage Access Framework để không cần quyền lưu trữ. Con người chưa duyệt.
+- **Kiểm thử:** `cd android && ./gradlew assembleDebug testDebugUnitTest`.
+- **Ghi chú cho báo cáo:** **chưa chạy màn hình trên emulator**, chưa kiểm hộp chọn nơi lưu tệp, chưa chụp ảnh. Chưa có thông báo hoặc đồng ý ở lúc đăng ký (nhân viên đăng ký tại quầy).

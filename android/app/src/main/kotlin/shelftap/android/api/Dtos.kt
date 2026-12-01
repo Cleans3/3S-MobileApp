@@ -54,6 +54,12 @@ data class ChangePasswordRequest(val currentPassword: String, val newPassword: S
 @Serializable
 data class PrivacyRequest(val historyEnabled: Boolean)
 
+/** Erasing the account asks for the password again. */
+@Serializable
+data class ErasureRequest(val password: String) {
+    override fun toString() = "ErasureRequest(***)"
+}
+
 @Serializable
 data class LoanRequest(val tagId: String)
 

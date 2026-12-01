@@ -2,6 +2,7 @@ package shelftap.android.data
 
 import shelftap.android.api.ApiException
 import shelftap.android.api.ChangePasswordRequest
+import shelftap.android.api.ErasureRequest
 import shelftap.android.api.ErrorCode
 import shelftap.android.api.Fine
 import shelftap.android.api.HistoryItem
@@ -53,6 +54,12 @@ class Repository(private val api: ShelfTapApi, private val session: SessionManag
     suspend fun setHistoryEnabled(enabled: Boolean): Me = call { api.setPrivacy(PrivacyRequest(enabled)) }
 
     suspend fun loans(): List<Loan> = call { api.loans() }
+
+    /** The member's data as the server sends it (JSON bytes). Needs a fresh password login (STEP_UP_REQUIRED otherwise). */
+    suspend fun exportMyData(): ByteArray = call { api.export().use { it.bytes() } }
+
+    /** Erases the account. The password is asked again; 409 ACCOUNT_HAS_OPEN_ITEMS while a book is out or a fine is unpaid. */
+    suspend fun eraseAccount(password: String) = call { api.erase(ErasureRequest(password)) }
 
     /** The member's signed-in devices. Ending one needs a password login (a card session gets STEP_UP_REQUIRED). */
     suspend fun sessions(): List<SessionItem> = call { api.sessions() }

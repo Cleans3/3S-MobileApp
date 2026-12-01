@@ -18,6 +18,16 @@
 
     <!-- Lỗi (rẽ nhánh theo mã lỗi của server, không theo nội dung) -->
     <string name="err_validation">Hãy kiểm tra lại thông tin bạn đã nhập.</string>
+    <string name="err_open_items">Bạn còn sách chưa trả hoặc khoản phạt chưa nộp. Hãy trả sách và nộp phạt ở quầy rồi thử lại.</string>
+    <string name="account_my_data">Dữ liệu của tôi</string>
+    <string name="mydata_notice">ShelfTap lưu họ tên, email, ngày sinh, số điện thoại, số CCCD và các khoản mượn, đặt trước, phạt của bạn để cho bạn mượn sách. Lịch sử đọc (sách đã trả) chỉ được ghi khi bạn bật, và tự gỡ khỏi tên bạn sau 12 tháng. Nhật ký bảo mật (đăng nhập, thiết bị, địa chỉ mạng) bị xóa tên sau 12 tháng. Bạn có quyền xem, tải về và xóa dữ liệu của mình ở đây.</string>
+    <string name="mydata_export">Tải dữ liệu của tôi</string>
+    <string name="mydata_export_caption">Một tệp JSON có mọi thứ thư viện lưu về bạn. Cần mật khẩu.</string>
+    <string name="mydata_saved">Đã lưu tệp dữ liệu.</string>
+    <string name="mydata_erase">Xóa tài khoản</string>
+    <string name="mydata_erase_caption">Không hoàn tác được. Chỉ xóa được khi bạn đã trả hết sách và nộp hết phạt.</string>
+    <string name="mydata_erase_title">Xóa tài khoản?</string>
+    <string name="mydata_erase_body">Họ tên, email, số CCCD, đặt trước, phạt và thẻ của bạn sẽ bị xóa, mọi thiết bị bị đăng xuất. Nhập mật khẩu để xác nhận.</string>
     <string name="err_password_weak">Mật khẩu này dễ đoán (có trong danh sách phổ biến, là một dãy lặp, hoặc chứa tên hay email của bạn). Hãy chọn một cụm từ dài khác.</string>
     <string name="err_invalid_credentials">Email hoặc mật khẩu không đúng.</string>
     <string name="err_account_locked">Bạn đăng nhập sai quá nhiều lần. Hãy thử lại sau.</string>
