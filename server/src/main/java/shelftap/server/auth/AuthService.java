@@ -11,6 +11,7 @@ import shelftap.server.member.MemberRepository;
 import shelftap.server.member.Staff;
 import shelftap.server.member.StaffRepository;
 import shelftap.server.security.Hashing;
+import shelftap.server.security.PasswordPolicy;
 import shelftap.server.security.Passwords;
 import shelftap.server.web.ApiException;
 import shelftap.server.web.ErrorCode;
@@ -141,6 +142,10 @@ public class AuthService {
         }
         if (passwords.matches(next, member.passwordHash)) {
             throw new ApiException(ErrorCode.VALIDATION_FAILED, "newPassword: must differ from the current password");
+        }
+        String refusal = PasswordPolicy.refusal(next, member.email, member.fullName);
+        if (refusal != null) {
+            throw new ApiException(ErrorCode.PASSWORD_TOO_WEAK, "newPassword: " + refusal);
         }
         lockout.clear(key);
         member.passwordHash = passwords.hash(next);

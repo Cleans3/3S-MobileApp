@@ -18,6 +18,7 @@
 
     <!-- Lỗi (rẽ nhánh theo mã lỗi của server, không theo nội dung) -->
     <string name="err_validation">Hãy kiểm tra lại thông tin bạn đã nhập.</string>
+    <string name="err_password_weak">Mật khẩu này dễ đoán (có trong danh sách phổ biến, là một dãy lặp, hoặc chứa tên hay email của bạn). Hãy chọn một cụm từ dài khác.</string>
     <string name="err_invalid_credentials">Email hoặc mật khẩu không đúng.</string>
     <string name="err_account_locked">Bạn đăng nhập sai quá nhiều lần. Hãy thử lại sau.</string>
     <string name="err_token_invalid">Phiên đăng nhập đã hết hạn. Hãy thử lại.</string>
@@ -104,7 +105,7 @@
     <string name="pw_forced_body">Mật khẩu thư viện cấp chỉ dùng một lần. Đổi xong, các thiết bị khác đang đăng nhập sẽ bị đăng xuất.</string>
     <string name="pw_body">Đổi xong, các thiết bị khác đang đăng nhập sẽ bị đăng xuất.</string>
     <string name="pw_current_issued">Mật khẩu thư viện cấp</string>
-    <string name="pw_new_hint">Nhập mật khẩu mới</string>
+    <string name="pw_new_hint">Ít nhất 15 ký tự, một cụm từ dài cũng được</string>
     <string name="pw_again_hint">Nhập lại</string>
     <string name="pw_rule_length">Ít nhất %1$d ký tự</string>
     <string name="pw_rule_differs">Khác mật khẩu hiện tại</string>

@@ -120,3 +120,12 @@
 - **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. AI chọn giữ cho phép đăng nhập khi bị khóa. Con người chưa duyệt.
 - **Kiểm thử:** `./gradlew :server:test --tests MemberStatusTest --tests LoanTest --tests SessionListTest`; toàn bộ suite chạy ở cuối.
 - **Ghi chú cho báo cáo:** chưa có màn hình cho nhân viên. Access token của người bị khóa bị từ chối ngay nhờ `SessionRevokedFilter`.
+
+## 2026-12-01 14:30 · Mật khẩu theo NIST SP 800-63B-4: tối thiểu 15 ký tự và danh sách chặn (mục 3)
+
+- **Vấn đề:** mật khẩu mới chỉ cần 10 ký tự và không kiểm danh sách mật khẩu phổ biến; NIST SP 800-63B-4 §3.1.1.2 đòi 15 ký tự khi mật khẩu là yếu tố duy nhất và phải so với danh sách chặn, nêu lý do khi từ chối; ASVS 6.2.1, 6.2.4.
+- **Thay đổi:** `server/API.md` trước: `POST /api/me/password` 15 đến 128 ký tự, mã lỗi mới `PASSWORD_TOO_WEAK` (400). `PasswordPolicy` (không quy tắc thành phần, không hết hạn): bỏ qua hoa thường, dấu, khoảng trắng và dấu câu; từ chối mật khẩu trong `common-passwords.txt` (danh sách ngắn làm tay, có cụm tiếng Việt), dãy một ký tự, khối ngắn lặp lại, dãy liên tiếp, đoạn bàn phím, và từ theo ngữ cảnh (shelftap, phần trước @ của email, từ ≥4 ký tự trong họ tên). `AuthService.changePassword` gọi sau khi kiểm mật khẩu hiện tại, trả lý do trong `detail`. `@Size(min = 15)` ở `MeController`. Mật khẩu một lần do nhân viên cấp vẫn tối thiểu 10 (phải đổi ngay). Android: `MIN_PASSWORD = 15`, mã lỗi `PASSWORD_TOO_WEAK` với thông báo tiếng Việt và tiếng Anh, gợi ý "cụm từ dài cũng được".
+- **Đo trước → sau:** trước: 10 ký tự, không danh sách. Sau: `PasswordPolicyTest` 5 test, `PasswordPolicyApiTest` 3 test (14 ký tự bị từ chối, 15 được; từ chối kèm lý do; mật khẩu cũ vẫn đăng nhập được; mật khẩu hiện tại sai trả `INVALID_CREDENTIALS` trước); toàn bộ `:server:test` 119 test, 0 lỗi; Android `assembleDebug testDebugUnitTest` qua (`ErrorMappingTest` đã thêm mã mới).
+- **AI:** Claude Code (Sonnet 5.5). Prompt: yêu cầu của người dùng. AI chọn danh sách cục bộ làm tay thay vì tải kho mật khẩu bị lộ (không tải tệp ngoài khi chưa được cho phép, và dịch vụ kiểm tra bên ngoài làm lộ tiền tố băm). Con người chưa duyệt.
+- **Kiểm thử:** `./gradlew :server:cleanTest :server:test`; `cd android && ./gradlew assembleDebug testDebugUnitTest`.
+- **Ghi chú cho báo cáo:** danh sách chặn ngắn (khoảng 60 mục) chỉ chặn cái hiển nhiên, không phải kho mật khẩu bị lộ như NIST mô tả; có thể thay bằng danh sách lớn mà không đổi mã. Mật khẩu một lần do nhân viên cấp chưa bị kiểm. Màn đổi mật khẩu chưa chạy trên emulator.

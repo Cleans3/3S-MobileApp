@@ -65,6 +65,7 @@ sealed interface Load<out T> {
 fun Throwable.userMessage(): UiText = when (this) {
     is ApiException.Http -> when (code) {
         ErrorCode.VALIDATION_FAILED -> uiText(R.string.err_validation)
+        ErrorCode.PASSWORD_TOO_WEAK -> uiText(R.string.err_password_weak)
         ErrorCode.INVALID_CREDENTIALS -> uiText(R.string.err_invalid_credentials)
         ErrorCode.ACCOUNT_LOCKED -> uiText(R.string.err_account_locked)
         ErrorCode.TOKEN_INVALID -> uiText(R.string.err_token_invalid)

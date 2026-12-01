@@ -18,6 +18,7 @@ This is the wire contract between `server/` and its clients (`android/` now, `de
 | code | status | when |
 |---|---|---|
 | `VALIDATION_FAILED` | 400 | a body or param fails validation |
+| `PASSWORD_TOO_WEAK` | 400 | the new password is on the list of common passwords, is a trivial pattern, or contains the member's name, email name or "shelftap" |
 | `INVALID_CREDENTIALS` | 401 | wrong email or password (same answer for an unknown email) |
 | `ACCOUNT_LOCKED` | 423 | too many failed logins, temporary |
 | `TOKEN_INVALID` | 401 | access or refresh token missing, expired, malformed |
@@ -92,7 +93,7 @@ Every authenticated request is checked against the session of its access token: 
 | Method, path | Body | 2xx |
 |---|---|---|
 | `GET /api/me` | – | 200 `Me` |
-| `POST /api/me/password` | `{ currentPassword, newPassword }` | 204; revokes every other refresh token of the member |
+| `POST /api/me/password` | `{ currentPassword, newPassword }` | 204; revokes every other refresh token of the member. `newPassword` has 15 to 128 characters (NIST SP 800-63B-4: a password that is the only factor), no composition rules and no periodic change; 400 `VALIDATION_FAILED` when too short, 400 `PASSWORD_TOO_WEAK` when rejected by the blocklist |
 | `GET /api/me/sessions` | – | 200 `[SessionItem]`: the member's signed-in sessions (one per login), newest use first; any member session may list |
 | `DELETE /api/me/sessions/{sessionId}` | – | 204; ends that session (its refresh token family is revoked and its access token is refused at once). 404 `NOT_FOUND` for an unknown id and for another member's id. Needs a password login: 403 `STEP_UP_REQUIRED` on a card session |
 | `DELETE /api/me/sessions` | – | 204; ends every session of the member except the current one. Needs a password login |

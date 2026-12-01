@@ -18,6 +18,7 @@
 
     <!-- Errors (branch on the server error code, never on its text) -->
     <string name="err_validation">Check the details you entered.</string>
+    <string name="err_password_weak">That password is too easy to guess (it is on a list of common passwords, a repeating pattern, or contains your name or email). Choose a different long phrase.</string>
     <string name="err_invalid_credentials">Wrong email or password.</string>
     <string name="err_account_locked">Too many failed logins. Try again later.</string>
     <string name="err_token_invalid">Your session expired. Try again.</string>
@@ -104,7 +105,7 @@
     <string name="pw_forced_body">The password the library issued works once. When you change it, your other signed-in devices are signed out.</string>
     <string name="pw_body">When you change it, your other signed-in devices are signed out.</string>
     <string name="pw_current_issued">Password issued by the library</string>
-    <string name="pw_new_hint">Enter a new password</string>
+    <string name="pw_new_hint">At least 15 characters; a long phrase is fine</string>
     <string name="pw_again_hint">Enter it again</string>
     <string name="pw_rule_length">At least %1$d characters</string>
     <string name="pw_rule_differs">Different from the current password</string>

@@ -3,6 +3,7 @@ package shelftap.server.web;
 /** The `code` values of server/API.md. Clients branch on these, never on `detail`. */
 public enum ErrorCode {
     VALIDATION_FAILED(400, "Validation failed"),
+    PASSWORD_TOO_WEAK(400, "Password too weak"),
     INVALID_CREDENTIALS(401, "Invalid credentials"),
     ACCOUNT_LOCKED(423, "Account temporarily locked"),
     TOKEN_INVALID(401, "Token invalid"),
