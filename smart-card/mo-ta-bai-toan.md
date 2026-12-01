@@ -178,15 +178,18 @@ jCardSim chỉ giữ thẻ trong bộ nhớ. Nếu chưa lưu trạng thái th�
 |---|---|---|---|
 | **Đăng nhập thủ thư** | Tên đăng nhập, mật khẩu. Sai thì báo lỗi chung, không nói sai tên hay sai mật khẩu. Server khóa tạm sau nhiều lần sai | – | `POST /api/staff/login` |
 | **Khung chính** | Thanh trạng thái thẻ: có thẻ hay không, số thẻ, `BLANK` / `ACTIVE` / bị khóa, số lần thử còn lại. Menu Thủ thư / Kiosk. Tên thủ thư đang đăng nhập. Nút "rút thẻ / cắm lại", "thẻ trắng mới" | C8 | – |
-| **Thành viên** | Tìm kiếm theo một phần họ tên, email, SĐT hoặc đúng 12 số CCCD; danh sách hiện CCCD đã che (`********1234`). Xem chi tiết kèm mọi thẻ đã phát hành (số thẻ, trạng thái, ngày phát hành, đã đăng ký khóa công khai chưa); mỗi lần xem chi tiết được ghi `MEMBER_VIEW`. Form đăng ký: họ tên, email, ngày sinh, CCCD, SĐT, loại thành viên, mật khẩu ban đầu | – | `GET /api/members?q=&page=&size=` (`Page<MemberSummary>`), `GET /api/members/{memberId}` (`MemberDetail`), `POST /api/members` |
+| **Thành viên** | Tìm kiếm theo một phần họ tên, email, SĐT hoặc đúng 12 số CCCD; danh sách hiện CCCD đã che (`********1234`). Xem chi tiết kèm mọi thẻ đã phát hành, bảng **Sách đang mượn** (tô đỏ quá hạn) và **Tiền phạt chưa trả** kèm nút **Ghi nhận đã thu**; mỗi lần xem chi tiết, khoản mượn hay tiền phạt đều ghi audit (`MEMBER_VIEW`, `MEMBER_LOANS_VIEW`, `MEMBER_FINES_VIEW`). Form đăng ký thành viên mới | – | `GET /api/members?q=&page=&size=`, `GET /api/members/{memberId}`, `GET /api/members/{memberId}/loans`, `GET /api/members/{memberId}/fines`, `POST /api/fines/{fineId}/pay`, `POST /api/members` |
 | **Phát hành thẻ** | Chọn thành viên, chọn ảnh (tự thu nhỏ JPEG xuống ≤ 8 KB), thành viên tự nhập PIN hai lần, bấm Phát hành | C8, C1, C6, C9, C7 GET PUBLIC KEY | `POST /api/cards`, `PUT /api/cards/{cardId}/public-key` |
 | **Mở khóa / đặt lại PIN** | Thủ thư kiểm tra giấy tờ của thành viên, thành viên nhập PIN mới hai lần; ứng dụng xin khóa admin, đăng nhập admin trên thẻ, đặt lại PIN, đưa trạng thái thẻ về `ACTIVE` | C8, C4 | `POST /api/cards/{cardId}/admin-key`, `PUT /api/cards/{cardId}/status` |
-| **Sửa hồ sơ trên thẻ** | Đọc hồ sơ trên thẻ, so sánh từng trường với CSDL, ghi lại theo CSDL, thay ảnh | C2, C5, C6, C9 | `GET /api/members/{memberId}` |
-| **Kiosk: phiên thẻ** | Bàn phím số nhập PIN. Sai: "Sai PIN, còn x lần". Hết lần thử: báo `BLOCKED` lên server và hiện "Thẻ bị khóa, vui lòng gặp thủ thư". Đúng: hiện hồ sơ và ảnh | C8, C2, C5, C10 | `PUT /api/cards/{cardId}/status` (khi bị khóa) |
+| **Sửa hồ sơ trên thẻ** | Đọc hồ sơ trên thẻ, so sánh từng trường với CSDL, ghi lại theo CSDL, thay ảnh; hiển thị thêm khối **Sách đang mượn** và **Tiền phạt chưa trả** kèm tổng tiền và nút **Ghi nhận đã thu** | C2, C5, C6, C9 | `GET /api/members/{memberId}`, `GET /api/members/{memberId}/loans`, `GET /api/members/{memberId}/fines`, `POST /api/fines/{fineId}/pay` |
+| **Mượn / trả** | Chọn thành viên (tìm theo tên, email, SĐT, CCCD), xem sách đang mượn và tiền phạt chưa trả, bấm **Quét sách để mượn** (qua `TagReader`: giả lập danh sách tag mẫu hoặc PC/SC `FF CA 00 00 00`). Khối **Trả sách** quét tag, hiện kết quả và tiền phạt quá hạn nếu có kèm nút thu tiền phạt | – | `POST /api/desk/loans`, `POST /api/desk/returns`, `POST /api/fines/{fineId}/pay` |
+| **Kiosk: phiên thẻ** | Bước 1–2: đọc trạng thái (C8) và xác thực thẻ RSA (C7) với server trước khi hỏi PIN; thẻ giả hoặc đã thu hồi bị chặn ngay. Bước 3: bàn phím số nhập PIN (sai 3 lần báo `BLOCKED`). Bước 4: hiện hồ sơ, ảnh, bảng **Sách đang mượn** (quá hạn tô đỏ, nút **Gia hạn**), **Tiền phạt chưa trả: X đ**, nút **Quét sách để mượn** và **Trả sách**. Kết thúc / rút thẻ gọi `logout()` và xóa bảng | C8, C7, C2, C5, C10 | `POST /api/cards/{cardId}/challenge`, `POST /api/cards/{cardId}/auth`, `GET /api/me/loans`, `GET /api/me/fines`, `POST /api/loans`, `POST /api/loans/{loanId}/renew`, `POST /api/me/returns`, `POST /api/auth/logout`, `PUT /api/cards/{cardId}/status` (khi bị khóa) |
 | **Kiosk: đổi PIN** | PIN cũ, PIN mới, nhập lại PIN mới; áp dụng quy tắc PIN yếu | C3 | – |
-| **Mượn / trả**, **Danh mục sách**, **Báo cáo** | Lần 1 là khung tĩnh. Làm thật ở lần 3 (`SPEC.md` §4) | – | Lần 3 |
+| **Danh mục sách**, **Báo cáo** | Khung tĩnh, hoàn thiện ở bước sau (`SPEC.md` §4) | – | Sau |
 
-Phân lớp trong desktop: giao diện (FXML + controller) chỉ gọi `CardService` và `LibraryApi`. Lỗi thẻ ném `CardException(sw)` kèm thông báo tiếng Việt theo bảng mã ở §5; lỗi server dùng các mã `code` trong `API.md` (§Error codes). Access token chỉ giữ trong RAM.
+Phân lớp trong desktop: giao diện (FXML + controller) chỉ gọi `CardService`, `TagReader`, `LibraryApi` và `MemberSession`. Lỗi thẻ ném `CardException(sw)` kèm thông báo tiếng Việt theo bảng mã ở §5; lỗi server dùng các mã `code` trong `API.md` (§Error codes). Access token và refresh token (cả thủ thư lẫn phiên thẻ thành viên) chỉ giữ trong RAM.
+
+**Vì sao không có "số dư tài khoản" (`SPEC.md` §8):** tiền phạt đã được ghi nhận và quản lý trực tiếp trên server; nếu thêm số dư nạp sẵn trên thẻ hoặc ví trong CSDL sẽ phát sinh một sổ tiền thứ hai đòi hỏi cơ chế chống nhân bản thẻ và chống rollback ngoài yêu cầu môn học. Do đó hệ thống không có số dư: mọi màn hình chỉ hiển thị **"Tiền phạt chưa trả: X đ"** và thủ thư thu tiền trực tiếp tại quầy rồi ghi nhận qua `POST /api/fines/{fineId}/pay`.
 
 ## 8. Thiết kế cơ sở dữ liệu
 
@@ -461,11 +464,11 @@ sequenceDiagram
 
 ### 9.3 Phiên thẻ ở kiosk
 
-1. Thành viên cắm thẻ. Desktop gửi SELECT, rồi GET STATUS (C8) để lấy `cardId`, trạng thái và số lần thử còn lại. Thẻ `BLANK`: báo thẻ chưa phát hành. Thẻ đã khóa (`state = 02`): hiện ngay "Thẻ bị khóa, vui lòng gặp thủ thư".
-2. (Lần 2) Xác thực thẻ: desktop xin nonce (`POST /api/cards/{cardId}/challenge`), thẻ ký (C7 ×2), server kiểm tra chữ ký và trạng thái thẻ (`POST /api/cards/{cardId}/auth`). Thẻ giả hoặc đã thu hồi thì dừng trước khi thành viên nhập PIN.
-3. Thành viên nhập PIN (C2). Sai: hiện số lần còn lại. Hết lần: luồng khóa ở §9.2.
-4. Đúng PIN: desktop đọc hồ sơ (C5) và ảnh (C10, từng khúc 240 byte), hiện ảnh để đối chiếu khuôn mặt.
-5. "Rút thẻ / cắm lại" xóa phiên trên thẻ; phải nhập lại PIN.
+1. Thành viên cắm thẻ và bấm **Bắt đầu phiên (xác thực thẻ)**. Desktop gửi SELECT, rồi GET STATUS (C8) để lấy `cardId`, trạng thái và số lần thử còn lại. Thẻ `BLANK`: báo thẻ chưa phát hành. Thẻ đã khóa (`state = 02`): hiện ngay "Thẻ bị khóa, vui lòng gặp thủ thư".
+2. Xác thực thẻ (C7): desktop xin nonce (`POST /api/cards/{cardId}/challenge`), thẻ ký `cardId ‖ nonce` bằng RSA-2048 (C7 ×2), desktop gửi chữ ký lên `POST /api/cards/{cardId}/auth`. Nếu thẻ giả, chưa đăng ký khóa hoặc đã bị thu hồi: hiện **"Thẻ không hợp lệ hoặc đã bị thu hồi, gặp thủ thư."** và **không hỏi PIN**. Thành công: desktop giữ cặp token `MEMBER` (`amr=card`) trong RAM qua `MemberSession`.
+3. Thành viên nhập PIN (C2) trên bàn phím số. Sai: hiện số lần còn lại. Sai 3 lần: báo `BLOCKED` lên server theo §9.2, hủy `MemberSession` và khóa nhập PIN.
+4. Đúng PIN: desktop đọc hồ sơ (C5) và ảnh (C10, từng khúc 240 byte), đồng thời gọi `GET /api/me/loans` và `GET /api/me/fines` để hiển thị hồ sơ, ảnh, bảng **Sách đang mượn** (tô đỏ sách quá hạn, có nút **Gia hạn** gọi `POST /api/loans/{loanId}/renew`), dòng **"Tiền phạt chưa trả: X đ"** (không có số dư, theo `SPEC.md` §8), cùng hai nút **Quét sách để mượn** (`POST /api/loans`) và **Trả sách** (`POST /api/me/returns`). Với phiên `amr=card`, các thao tác lưu thông này không bị chặn bởi `PASSWORD_CHANGE_REQUIRED` (vì mật khẩu ứng dụng khác PIN thẻ và phiên thẻ đã qua C7 + PIN), trong khi `/api/me/history` và `/api/me/privacy` vẫn trả `STEP_UP_REQUIRED`.
+5. Bấm **Kết thúc**, bấm **Rút thẻ / cắm lại** hoặc rút thẻ đều gọi `MemberSession.logout()` (xóa token khỏi RAM và gọi `POST /api/auth/logout`), xóa sạch bảng/hồ sơ và chọn lại applet; phiên sau phải xác thực thẻ (C7) và nhập lại PIN từ đầu.
 
 ### 9.4 Đổi PIN ở kiosk
 
