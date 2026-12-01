@@ -3,6 +3,7 @@ package shelftap.server.member;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import shelftap.server.audit.AuditService;
+import shelftap.server.auth.SessionService;
 import shelftap.server.loan.Retention;
 import shelftap.server.security.Passwords;
 import shelftap.server.web.ApiException;
@@ -17,13 +18,15 @@ public class MemberService {
     private final MemberRepository members;
     private final Passwords passwords;
     private final Retention retention;
+    private final SessionService sessions;
     private final AuditService audit;
     private final Clock clock;
 
-    MemberService(MemberRepository members, Passwords passwords, Retention retention, AuditService audit, Clock clock) {
+    MemberService(MemberRepository members, Passwords passwords, Retention retention, SessionService sessions, AuditService audit, Clock clock) {
         this.members = members;
         this.passwords = passwords;
         this.retention = retention;
+        this.sessions = sessions;
         this.audit = audit;
         this.clock = clock;
     }
@@ -56,6 +59,21 @@ public class MemberService {
         return member.id;
     }
 
+    /**
+     * Staff suspends or reactivates a member. Suspending ends every session at once; the member can still log in, but the
+     * loan, renewal and reservation checks refuse a member who is not ACTIVE.
+     */
+    @Transactional
+    public void setStatus(UUID memberId, Member.Status status) {
+        Member member = members.lockById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
+        member.status = status;
+        members.save(member);
+        audit.log("MEMBER_STATUS", memberId.toString(), status.name());
+        if (status == Member.Status.SUSPENDED) {
+            sessions.revokeAllFor(memberId);
+        }
+    }
+
     /** Turning history off is final for what is already stored: returned loans lose their member link now. */
     @Transactional
     public Member setHistoryEnabled(UUID memberId, boolean enabled) {
@@ -64,6 +82,7 @@ public class MemberService {
         members.save(member);
         if (!enabled) {
             retention.anonymise(memberId, clock.instant());
+            retention.scrubReadingAuditOf(memberId);
         }
         audit.log("PRIVACY_CHANGE", memberId.toString(), enabled ? "HISTORY_ON" : "HISTORY_OFF");
         return member;

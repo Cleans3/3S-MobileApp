@@ -14,7 +14,13 @@ class ShelfTapApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        container.appScope.launch { container.session.restore() }
+        container.appScope.launch {
+            // The idle timer lives in the process, which the system or the member can end. Read how long the app was idle
+            // before that, so a restart does not hand out a fresh 5 minutes (and a session without a prompt).
+            val idle = container.activity.idleMs()
+            if (idle != null) container.inactivity.restoreIdle(idle)
+            container.session.restore(idleExpired = idle != null && idle >= BuildConfig.INACTIVITY_LIMIT_MS)
+        }
         container.reminders // starts following the session and the setting
     }
 

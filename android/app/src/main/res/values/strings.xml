@@ -18,6 +18,17 @@
 
     <!-- Lỗi (rẽ nhánh theo mã lỗi của server, không theo nội dung) -->
     <string name="err_validation">Hãy kiểm tra lại thông tin bạn đã nhập.</string>
+    <string name="err_open_items">Bạn còn sách chưa trả hoặc khoản phạt chưa nộp. Hãy trả sách và nộp phạt ở quầy rồi thử lại.</string>
+    <string name="account_my_data">Dữ liệu của tôi</string>
+    <string name="mydata_notice">ShelfTap lưu họ tên, email, ngày sinh, số điện thoại, số CCCD và các khoản mượn, đặt trước, phạt của bạn để cho bạn mượn sách. Lịch sử đọc (sách đã trả) chỉ được ghi khi bạn bật, và tự gỡ khỏi tên bạn sau 12 tháng. Nhật ký bảo mật (đăng nhập, thiết bị, địa chỉ mạng) bị xóa tên sau 12 tháng. Bạn có quyền xem, tải về và xóa dữ liệu của mình ở đây.</string>
+    <string name="mydata_export">Tải dữ liệu của tôi</string>
+    <string name="mydata_export_caption">Một tệp JSON có mọi thứ thư viện lưu về bạn. Cần mật khẩu.</string>
+    <string name="mydata_saved">Đã lưu tệp dữ liệu.</string>
+    <string name="mydata_erase">Xóa tài khoản</string>
+    <string name="mydata_erase_caption">Không hoàn tác được. Chỉ xóa được khi bạn đã trả hết sách và nộp hết phạt.</string>
+    <string name="mydata_erase_title">Xóa tài khoản?</string>
+    <string name="mydata_erase_body">Họ tên, email, số CCCD, đặt trước, phạt và thẻ của bạn sẽ bị xóa, mọi thiết bị bị đăng xuất. Nhập mật khẩu để xác nhận.</string>
+    <string name="err_password_weak">Mật khẩu này dễ đoán (có trong danh sách phổ biến, là một dãy lặp, hoặc chứa tên hay email của bạn). Hãy chọn một cụm từ dài khác.</string>
     <string name="err_invalid_credentials">Email hoặc mật khẩu không đúng.</string>
     <string name="err_account_locked">Bạn đăng nhập sai quá nhiều lần. Hãy thử lại sau.</string>
     <string name="err_token_invalid">Phiên đăng nhập đã hết hạn. Hãy thử lại.</string>
@@ -29,6 +40,7 @@
     <string name="err_card_auth_failed">Không xác minh được thẻ.</string>
     <string name="err_challenge_expired">Quá lâu rồi. Hãy giữ thẻ sát điện thoại và thử lại.</string>
     <string name="err_copy_not_available">Bản sách này đang được mượn hoặc không cho mượn.</string>
+    <string name="err_already_yours">Bạn đang mượn quyển này rồi.</string>
     <string name="err_loan_limit">Bạn đã mượn tối đa số sách được phép.</string>
     <string name="err_unpaid_fine">Bạn còn tiền phạt chưa đóng. Hãy đóng tại quầy trước.</string>
     <string name="err_renewal_not_allowed">Không gia hạn được cuốn này (đã gia hạn, quá hạn hoặc có người đặt trước).</string>
@@ -104,7 +116,7 @@
     <string name="pw_forced_body">Mật khẩu thư viện cấp chỉ dùng một lần. Đổi xong, các thiết bị khác đang đăng nhập sẽ bị đăng xuất.</string>
     <string name="pw_body">Đổi xong, các thiết bị khác đang đăng nhập sẽ bị đăng xuất.</string>
     <string name="pw_current_issued">Mật khẩu thư viện cấp</string>
-    <string name="pw_new_hint">Nhập mật khẩu mới</string>
+    <string name="pw_new_hint">Ít nhất 15 ký tự, một cụm từ dài cũng được</string>
     <string name="pw_again_hint">Nhập lại</string>
     <string name="pw_rule_length">Ít nhất %1$d ký tự</string>
     <string name="pw_rule_differs">Khác mật khẩu hiện tại</string>
@@ -125,7 +137,7 @@
     <string name="pw_mismatch">Hai mật khẩu mới không khớp.</string>
     <string name="pw_saving">Đang lưu…</string>
     <string name="stepup_title">Cần mật khẩu</string>
-    <string name="stepup_text">Bạn đã đăng nhập bằng thẻ. Lịch sử đọc là dữ liệu cá nhân nên việc này cần mật khẩu của bạn.</string>
+    <string name="stepup_text">Việc này cần mật khẩu của bạn (bạn đăng nhập bằng thẻ, hoặc đã đăng nhập lâu). Lịch sử đọc là dữ liệu cá nhân.</string>
 
     <!-- Sách đang mượn, tự mượn, đặt trước, lịch sử -->
     <string name="loans_empty">Bạn chưa mượn cuốn nào.</string>
@@ -161,7 +173,7 @@
     <string name="res_expired">Đã hết hạn</string>
     <string name="history_step_title">Cần mật khẩu để xem</string>
     <string name="history_manage">Cài đặt lịch sử đọc</string>
-    <string name="history_needs_password">Bạn đang đăng nhập bằng thẻ. Lịch sử đọc là dữ liệu cá nhân, nên cần thêm mật khẩu.</string>
+    <string name="history_needs_password">Lịch sử đọc là dữ liệu cá nhân, nên cần bạn nhập lại mật khẩu (bạn đăng nhập bằng thẻ, hoặc đã đăng nhập lâu).</string>
     <string name="history_login_password">Nhập mật khẩu</string>
     <string name="history_empty">Chưa có gì ở đây. Lịch sử đọc đang trống, hoặc đã tắt trong Tài khoản.</string>
     <string name="history_returned">Mượn %1$s · trả %2$s</string>
@@ -171,7 +183,7 @@
     <string name="account_line">%1$s · %2$s · %3$s</string>
     <string name="account_privacy">Quyền riêng tư</string>
     <string name="account_history_keep">Lưu lịch sử đọc của tôi</string>
-    <string name="account_history_keep_caption">Tắt: các lượt mượn đã trả sẽ không được ghi vào lịch sử (Nghị định 13/2023).</string>
+    <string name="account_history_keep_caption">Tắt: các lượt mượn đã trả sẽ không được ghi vào lịch sử (Luật 91/2025/QH15).</string>
     <string name="account_history">Lịch sử đọc</string>
     <string name="account_theme">Giao diện</string>
     <string name="theme_system">Theo hệ thống</string>
@@ -186,6 +198,18 @@
     <string name="account_session_key">Khóa phiên: %1$s</string>
     <string name="account_auto_logout">Tự đăng xuất sau %1$d phút không dùng</string>
     <string name="account_change_password">Đổi mật khẩu</string>
+    <string name="account_sessions">Thiết bị đã đăng nhập</string>
+    <string name="sessions_this_device">Thiết bị này</string>
+    <string name="sessions_unnamed">Thiết bị không rõ tên</string>
+    <string name="sessions_method_pwd">Đăng nhập bằng mật khẩu</string>
+    <string name="sessions_method_card">Đăng nhập bằng thẻ</string>
+    <string name="sessions_dates">Đăng nhập %1$s · dùng lần cuối %2$s</string>
+    <string name="sessions_end">Đăng xuất</string>
+    <string name="sessions_end_for">Đăng xuất %1$s</string>
+    <string name="sessions_end_others">Đăng xuất mọi thiết bị khác</string>
+    <string name="sessions_confirm_one">Đăng xuất %1$s? Thiết bị đó sẽ cần nhập mật khẩu lại.</string>
+    <string name="sessions_confirm_all">Đăng xuất mọi thiết bị khác? Chúng sẽ cần nhập mật khẩu lại. Thiết bị này giữ nguyên.</string>
+    <string name="sessions_only_this">Chỉ có thiết bị này đang đăng nhập.</string>
 
     <!-- Danh mục và chi tiết sách -->
     <string name="catalog_search_label">Tên sách, tác giả, ISBN, chủ đề</string>

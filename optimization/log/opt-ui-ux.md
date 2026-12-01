@@ -860,3 +860,12 @@
 - **Giới hạn:** gập/mở giả lập bằng `wm size` trên emulator, không phải máy gập thật nên không có `FoldingFeature` hay bản lề; mỗi cỡ đo một lần nên chênh vài ms chỉ đọc là "ngang nhau"; bản đầu ở foldopen và trifold giữ lượt quay trước.
 - **AI:** Claude Code (Opus 5.5). Prompt: yêu cầu của người dùng.
 - **Kiểm thử:** `record_steps.py stats` + `record` ở từng cỡ (0 bước FAIL), `record_steps.py fold` cho 6 clip, `make_report.py` tạo lại README và trang so sánh; mở trang so sánh qua server tĩnh: 38 video ở cỡ đầu, 6 clip gập/mở, không video lỗi.
+
+## 2026-12-01 17:45 · Gộp nhánh bảo mật `claude/strange-lehmann-3fa549` vào `opt/ui-ux` (nguồn: yêu cầu của người dùng)
+
+- **Vấn đề:** báo cáo chung về tối ưu giao diện và bảo mật cần đọc hai nhánh tách nhau từ `a7c0bb8`: `opt/ui-ux` (19 commit, giao diện và báo cáo video, đến `53cacdc`) và nhánh bảo mật (26 commit, đến `c102646`: phiên đăng nhập, đúng-người-đúng-lúc, quyền dữ liệu, chính sách mật khẩu, khóa dòng đặt trước, báo cáo `security/report-after-hardening.md`).
+- **Thay đổi:** một commit merge nhánh bảo mật vào `opt/ui-ux`. Năm xung đột, gỡ như sau: `AppContainer.kt` giữ cả `recommendPrefs`, `reminderPrefs` của giao diện và `activity` (`ActivityStore`) của bảo mật; `ShelfTapApp.kt` dùng khối khôi phục phiên có đọc thời gian rảnh của bảo mật và giữ dòng bật nhắc hạn trả; `strings.xml` (vi, en) giữ nhãn ngắn của giao diện cho `history_manage` và nút `history_login_password` (đã rút ngắn để không xuống dòng), lấy câu `history_needs_password` của bảo mật vì nghĩa mới đúng hơn (cần mật khẩu cả khi đăng nhập đã lâu); `security/README.md` lấy bản của bảo mật (Luật 91/2025/QH15, danh sách giới hạn mới) và giữ dòng nhắc hạn trả cùng giới hạn của nó.
+- **Đo trước → sau:** không đổi số đo giao diện; video và số đo trong `optimization/ui-ux/report/` vẫn là của `04da78f` (trước merge).
+- **Giới hạn:** test server chưa chạy vì Docker không chạy trên máy này (chỉ compile); chưa thử app sau merge trên emulator hay máy thật.
+- **AI:** Claude Code (Opus 5.5). Prompt: yêu cầu của người dùng.
+- **Kiểm thử:** `cd android && ./gradlew testDebugUnitTest assembleDebug`: 167 test qua (128 của giao diện cộng các test mới của bảo mật), build qua; `./gradlew :server:compileTestJava :card:test`: server compile được, test card qua.

@@ -3,6 +3,7 @@ package shelftap.server.web;
 /** The `code` values of server/API.md. Clients branch on these, never on `detail`. */
 public enum ErrorCode {
     VALIDATION_FAILED(400, "Validation failed"),
+    PASSWORD_TOO_WEAK(400, "Password too weak"),
     INVALID_CREDENTIALS(401, "Invalid credentials"),
     ACCOUNT_LOCKED(423, "Account temporarily locked"),
     TOKEN_INVALID(401, "Token invalid"),
@@ -15,11 +16,13 @@ public enum ErrorCode {
     CARD_AUTH_FAILED(401, "Card authentication failed"),
     CHALLENGE_EXPIRED(401, "Challenge expired"),
     COPY_NOT_AVAILABLE(409, "Copy not available"),
+    ALREADY_BORROWED_BY_YOU(409, "Already borrowed by you"),
     LOAN_LIMIT_REACHED(409, "Loan limit reached"),
     UNPAID_FINE(409, "Unpaid fine"),
     RENEWAL_NOT_ALLOWED(409, "Renewal not allowed"),
     RESERVED_BY_OTHER(409, "Reserved by another member"),
     ALREADY_RESERVED(409, "Already reserved"),
+    ACCOUNT_HAS_OPEN_ITEMS(409, "Account has open items"),
     KEY_ALREADY_REGISTERED(409, "Card key already registered"),
     RATE_LIMITED(429, "Too many requests"),
     INTERNAL_ERROR(500, "Internal error");

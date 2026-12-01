@@ -36,10 +36,14 @@ public class RefreshToken {
     public UUID subjectId;
     public String tokenHash;
     public UUID deviceId;
+    /** What the app called the phone at login, for the member's session list. */
+    public String deviceName;
     @Enumerated(EnumType.STRING)
     public Method method;
     public String cardId;
     public Instant issuedAt;
+    /** When the login that started this family happened; every rotation keeps it, so the session has an absolute end. */
+    public Instant familyStartedAt;
     public Instant expiresAt;
     public Instant usedAt;
     public Instant revokedAt;

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 16 (API 36) and later: the same configuration as ../xml/network_security_config.xml plus Certificate Transparency, so a
+  certificate that was never logged publicly is refused. The element is not known before API 36, hence this version-qualified copy.
+  CT is not checked for user-added CAs, so the debug override below still works for the dev server. Keep the two files in step.
+  The tools:ignore is for a lint check that reads this file and ../xml/ as one and finds <debug-overrides> twice.
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools" tools:ignore="NetworkSecurityConfig">
+    <base-config cleartextTrafficPermitted="false">
+        <certificateTransparency enabled="true" />
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>

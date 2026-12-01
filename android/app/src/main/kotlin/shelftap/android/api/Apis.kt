@@ -53,6 +53,22 @@ interface ShelfTapApi {
     @GET("api/me/loans")
     suspend fun loans(): List<Loan>
 
+    @GET("api/me/sessions")
+    suspend fun sessions(): List<SessionItem>
+
+    @DELETE("api/me/sessions/{sessionId}")
+    suspend fun endSession(@Path("sessionId") sessionId: String)
+
+    @DELETE("api/me/sessions")
+    suspend fun endOtherSessions()
+
+    /** Everything the server keeps about the member, as JSON; saved to a file the member chooses. */
+    @GET("api/me/export")
+    suspend fun export(): okhttp3.ResponseBody
+
+    @POST("api/me/erasure")
+    suspend fun erase(@Body body: ErasureRequest)
+
     @GET("api/me/history")
     suspend fun history(): List<HistoryItem>
 
@@ -60,7 +76,7 @@ interface ShelfTapApi {
     suspend fun reservations(): List<Reservation>
 
     @POST("api/loans")
-    suspend fun checkout(@Body body: LoanRequest): Loan
+    suspend fun checkout(@Body body: LoanRequest, @Header("Idempotency-Key") idempotencyKey: String): Loan
 
     @POST("api/loans/{loanId}/renew")
     suspend fun renew(@Path("loanId") loanId: String): Loan

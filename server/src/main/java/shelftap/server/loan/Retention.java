@@ -15,7 +15,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Data minimisation (Decree 13/2023). A returned loan loses its member link after the retention period, or at once when the
+ * Data minimisation (Law 91/2025/QH15, which replaced Decree 13/2023). A returned loan loses its member link after the retention period, or at once when the
  * member turns history off. Loans with an unpaid fine keep the link. Also expires reservation holds and purges spent auth rows.
  */
 @Component
@@ -44,7 +44,55 @@ public class Retention {
         this.props = props;
     }
 
-    /** `memberId` null means every member. Paid fines lose their loan link too, so the book cannot be recovered through them. */
+    /**
+     * Audit rows of loan actions say who borrowed which loan id. Once the loan loses its member, the rows lose who and where
+     * (actor, IP, device) too; the event itself stays. Only these columns of these actions can be cleared (V2 migration).
+     */
+    private static final String SCRUB_AUDIT = "update audit_log set actor_id = null, ip = null, device_id = null "
+            + "where action in ('LOAN_OUT', 'LOAN_RENEW', 'LOAN_RETURN') and (actor_id is not null or ip is not null or device_id is not null) "
+            + "and target in (select loan.id::text from loan where ";
+
+    /** Actions whose actor is the member reading: borrowing and reserving, including refused attempts. */
+    private static final String READING_ACTIONS = "('LOAN_OUT', 'LOAN_RENEW', 'LOAN_RETURN', 'RESERVE', 'RESERVE_CANCEL')";
+
+    /** Actions whose target is a member (or staff) id. */
+    private static final String MEMBER_TARGET_ACTIONS = "('LOGIN', 'STAFF_LOGIN', 'PASSWORD_CHANGE', 'PRIVACY_CHANGE', 'MEMBER_REGISTER', 'MEMBER_STATUS', 'SESSION_REVOKE_OTHERS', 'SESSION_REVOKE_STAFF')";
+
+    /** History off: the member's own borrowing and reserving rows lose who and where, refused attempts included. */
+    @Transactional
+    public int scrubReadingAuditOf(UUID memberId) {
+        return jdbc.sql("update audit_log set actor_id = null, ip = null, device_id = null where actor_id = :m and action in " + READING_ACTIONS)
+                .param("m", memberId.toString()).update();
+    }
+
+    /**
+     * After the audit retention period every row loses actor, IP, device and a member-id target; the event stays. The target is
+     * cleared only for actions whose target is a member id (the other targets are card, loan or title ids).
+     */
+    @Transactional
+    public int scrubAuditOlderThan(Instant cutoff) {
+        var at = LoanViews.odt(cutoff);
+        int rows = jdbc.sql("update audit_log set actor_id = null, ip = null, device_id = null "
+                        + "where at < :cutoff and at < now() - interval '30 days' and (actor_id is not null or ip is not null or device_id is not null)")
+                .param("cutoff", at).update();
+        rows += jdbc.sql("update audit_log set actor_id = null, ip = null, device_id = null, target = null "
+                        + "where at < :cutoff and at < now() - interval '30 days' and target is not null and action in " + MEMBER_TARGET_ACTIONS)
+                .param("cutoff", at).update();
+        return rows;
+    }
+
+    /** For one loan that is being unlinked right now (a return with history off). */
+    @Transactional
+    public void scrubAuditOf(UUID loanId) {
+        jdbc.sql("update audit_log set actor_id = null, ip = null, device_id = null "
+                + "where action in ('LOAN_OUT', 'LOAN_RENEW', 'LOAN_RETURN') and target = :loan")
+                .param("loan", loanId.toString()).update();
+    }
+
+    /**
+     * `memberId` null means every member. Paid fines lose their loan link too, so the book cannot be recovered through them,
+     * and the audit rows of those loans lose their actor, IP and device. Denied attempts (target is a tag) and reservation rows are not touched.
+     */
     @Transactional
     public int anonymise(UUID memberId, Instant cutoff) {
         String scope = memberId == null ? "" : " and member_id = :member";
@@ -52,11 +100,15 @@ public class Retention {
                 + ELIGIBLE + scope + ")").param("cutoff", LoanViews.odt(cutoff));
         JdbcClient.StatementSpec unlink = jdbc.sql("update loan set member_id = null where " + ELIGIBLE + scope)
                 .param("cutoff", LoanViews.odt(cutoff));
+        JdbcClient.StatementSpec scrub = jdbc.sql(SCRUB_AUDIT + ELIGIBLE + scope + ")")
+                .param("cutoff", LoanViews.odt(cutoff));
         if (memberId != null) {
             detach = detach.param("member", memberId);
+            scrub = scrub.param("member", memberId);
             unlink = unlink.param("member", memberId);
         }
         detach.update();
+        scrub.update(); // before the unlink: ELIGIBLE needs member_id to still be set
         return unlink.update();
     }
 
@@ -67,11 +119,13 @@ public class Retention {
         anonymise(null, now.minus(props.privacy().historyRetention()));
         reservations.expireHolds();
         purgeSpentAuthRows(now);
+        scrubAuditOlderThan(now.minus(props.privacy().auditRetention()));
     }
 
     private void purgeSpentAuthRows(Instant now) {
         challenges.purgeExpired(now.minus(Duration.ofDays(1)));
         attempts.purgeBefore(now.minus(props.auth().lockoutWindow()));
         refreshTokens.purgeExpired(now.minus(Duration.ofDays(7)));
+        jdbc.sql("delete from idempotency_key where created_at < :cutoff").param("cutoff", LoanViews.odt(now.minus(Duration.ofHours(48)))).update();
     }
 }

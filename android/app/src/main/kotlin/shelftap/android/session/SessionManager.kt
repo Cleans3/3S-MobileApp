@@ -42,6 +42,10 @@ class SessionManager(
     private val vault: RefreshTokenVault,
     private val deviceIds: DeviceIdProvider,
     private val integrity: IntegritySource,
+    /** Called when the member has just proved who they are (password, card, biometric), so the app can count it as activity. Not called on a token renewal. */
+    private val onSignedIn: () -> Unit = {},
+    /** What this phone is called in the member's list of devices (the model). A label only. */
+    private val deviceName: () -> String? = { null },
 ) : TokenSource {
     private val _state = MutableStateFlow<SessionState>(SessionState.Loading)
     val state: StateFlow<SessionState> = _state.asStateFlow()
@@ -52,14 +56,19 @@ class SessionManager(
 
     override fun accessToken(): String? = access
 
-    /** Looks at the vault and either logs in with the stored refresh token or says why it cannot. Safe to call again to retry. */
-    suspend fun restore() {
+    /**
+     * Looks at the vault and either logs in with the stored refresh token or says why it cannot. Safe to call again to retry.
+     * [idleExpired]: the app was idle for longer than the limit before this process started (see ActivityStore). An open
+     * session then ends here, as it would have in the running app, instead of being renewed without a prompt. A vault that is
+     * locked by the biometric stays locked: the biometric is the prompt.
+     */
+    suspend fun restore(idleExpired: Boolean = false) {
         refreshLock.withLock {
             try {
                 when (vault.status()) {
                     VaultStatus.EMPTY -> _state.value = SessionState.LoggedOut()
                     VaultStatus.LOCKED -> _state.value = SessionState.Locked
-                    VaultStatus.UNLOCKED -> doRefresh()
+                    VaultStatus.UNLOCKED -> if (idleExpired) endIdleSession() else doRefresh()
                 }
             } catch (_: VaultKeyInvalidatedException) {
                 wipe(LogoutReason.LOCK_KEY_INVALIDATED)
@@ -80,11 +89,13 @@ class SessionManager(
             return
         }
         restore()
+        if (_state.value is SessionState.Active || _state.value is SessionState.PasswordChangeRequired) onSignedIn()
     }
 
     suspend fun login(email: String, password: String) {
-        val pair = apiCall { authApi.login(LoginRequest(email, password, deviceIds.get()), integrity.header()) }
+        val pair = apiCall { authApi.login(LoginRequest(email, password, deviceIds.get(), deviceName()), integrity.header()) }
         adopt(pair)
+        onSignedIn()
     }
 
     /**
@@ -113,8 +124,10 @@ class SessionManager(
             nonce = Base64.getEncoder().encodeToString(nonce),
             signature = Base64.getEncoder().encodeToString(signature),
             deviceId = deviceIds.get(),
+            deviceName = deviceName(),
         )
         adopt(apiCall { authApi.cardAuth(cardId, request, integrity.header()) })
+        onSignedIn()
     }
 
     /** Server-side revoke when the vault is readable (best effort), then wipe everything local. */
@@ -175,7 +188,9 @@ class SessionManager(
             return false
         }
         if (token == null) {
-            wipe(null)
+            // Several requests can queue behind one refresh. The first that fails wipes with its reason; the ones behind it find the
+            // vault empty and must not replace that reason with none.
+            if (_state.value !is SessionState.LoggedOut) wipe(null)
             return false
         }
         try {
@@ -191,6 +206,19 @@ class SessionManager(
             markOfflineIfStarting()
         }
         return false
+    }
+
+    /** Caller holds [refreshLock]. Wipes at once, then tells the server (best effort) so the screen is not held up by the network. */
+    private suspend fun endIdleSession() {
+        val token = try { vault.load() } catch (_: VaultLockedException) { null } catch (_: VaultKeyInvalidatedException) { null }
+        wipe(LogoutReason.INACTIVITY)
+        if (token != null) {
+            try {
+                apiCall { authApi.logout(LogoutRequest(token)) }
+            } catch (_: ApiException) {
+                // Offline or already revoked: the local wipe is what matters.
+            }
+        }
     }
 
     private fun markOfflineIfStarting() {
