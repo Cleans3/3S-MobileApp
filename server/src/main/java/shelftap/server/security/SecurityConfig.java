@@ -39,7 +39,8 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain api(HttpSecurity http, JsonMapper mapper, RateLimiter limiter, MemberRepository members,
-                            ShelfTapProperties props) throws Exception {
+                            ShelfTapProperties props,
+                            org.springframework.core.env.Environment env) throws Exception {
         AuthenticationEntryPoint unauthenticated = (request, response, e) -> {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
             Problems.write(response, mapper, ErrorCode.TOKEN_INVALID, ErrorCode.TOKEN_INVALID.status,
@@ -51,6 +52,7 @@ class SecurityConfig {
         JwtAuthenticationConverter roles = new JwtAuthenticationConverter();
         roles.setJwtGrantedAuthoritiesConverter(jwt -> List.of(new SimpleGrantedAuthority("ROLE_" + jwt.getClaimAsString("role"))));
 
+        boolean dev = env.acceptsProfiles(org.springframework.core.env.Profiles.of("dev"));
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(AbstractHttpConfigurer::disable)
@@ -68,17 +70,17 @@ class SecurityConfig {
                         .authenticationEntryPoint(unauthenticated)
                         .accessDeniedHandler(denied)
                         .jwt(j -> j.jwtAuthenticationConverter(roles)))
-                .authorizeHttpRequests(a -> a
+                .authorizeHttpRequests(a -> { if (dev) { a.requestMatchers(HttpMethod.POST, "/api/dev/topups/*/confirm").permitAll(); } a
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/staff/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/cards/*/challenge", "/api/cards/*/auth").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/titles", "/api/titles/*", "/api/gate/*", "/actuator/health").permitAll()
                         .requestMatchers("/api/me/**", "/api/loans/**", "/api/reservations/**").hasRole("MEMBER")
                         .requestMatchers(HttpMethod.POST, "/api/members", "/api/cards", "/api/cards/*/admin-key",
-                                "/api/desk/loans", "/api/desk/returns", "/api/fines/*/pay").hasAnyRole("LIBRARIAN", "ADMIN")
+                                "/api/desk/loans", "/api/desk/returns", "/api/fines/*/pay", "/api/members/*/wallet/cash-topup").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/members", "/api/members/*",
-                                "/api/members/*/loans", "/api/members/*/fines").hasAnyRole("LIBRARIAN", "ADMIN")
+                                "/api/members/*/loans", "/api/members/*/fines", "/api/members/*/wallet").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/cards/*/public-key", "/api/cards/*/status").hasAnyRole("LIBRARIAN", "ADMIN")
-                        .anyRequest().denyAll())
+                        .anyRequest().denyAll(); })
                 .addFilterBefore(new RequestSizeFilter(props.maxRequestBody().toBytes(), mapper), BearerTokenAuthenticationFilter.class)
                 .addFilterBefore(new RateLimitFilter(limiter, mapper), BearerTokenAuthenticationFilter.class)
                 .addFilterAfter(new PasswordChangeGateFilter(members, mapper), BearerTokenAuthenticationFilter.class);

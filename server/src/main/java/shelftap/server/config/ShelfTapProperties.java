@@ -3,8 +3,11 @@ package shelftap.server.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.util.unit.DataSize;
+import shelftap.server.member.Member;
 
 import java.time.Duration;
+import java.util.EnumMap;
+import java.util.Map;
 
 /** Every tunable of the server. Policy defaults are SPEC.md §6.2; secrets have no default and fail startup when missing. */
 @ConfigurationProperties("shelftap")
@@ -16,6 +19,7 @@ public record ShelfTapProperties(
         @DefaultValue Auth auth,
         @DefaultValue RateLimit rateLimit,
         @DefaultValue Privacy privacy,
+        @DefaultValue Fees fees,
         @DefaultValue("16KB") DataSize maxRequestBody) {
 
     /** HS256 signing key for access tokens. */
@@ -67,5 +71,23 @@ public record ShelfTapProperties(
 
     /** Decree 13/2023: returned loans lose their member link after this long. */
     public record Privacy(@DefaultValue("P365D") Duration historyRetention) {
+    }
+
+    /** Annual membership fees per member type (VND/year). */
+    public record Fees(Map<Member.Type, Long> annual) {
+        public Fees {
+            Map<Member.Type, Long> merged = new EnumMap<>(Member.Type.class);
+            merged.put(Member.Type.STUDENT, 50_000L);
+            merged.put(Member.Type.STAFF, 0L);
+            merged.put(Member.Type.PUBLIC, 100_000L);
+            if (annual != null) {
+                merged.putAll(annual);
+            }
+            annual = Map.copyOf(merged);
+        }
+
+        public long annualFor(Member.Type type) {
+            return type == null ? 0L : annual.getOrDefault(type, 0L);
+        }
     }
 }

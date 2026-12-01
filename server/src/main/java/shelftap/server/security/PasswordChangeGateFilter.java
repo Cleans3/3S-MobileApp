@@ -28,6 +28,8 @@ import java.util.regex.Pattern;
  */
 public class PasswordChangeGateFilter extends OncePerRequestFilter {
     private static final Pattern MEMBER_PATHS = Pattern.compile("/api/(me|loans|reservations)(/.*)?");
+    private static final Pattern TOPUP_PATH = Pattern.compile("/api/me/topups/[^/]+");
+    private static final Pattern PAY_BALANCE_PATH = Pattern.compile("/api/me/fines/[^/]+/pay-from-balance");
     private static final Pattern RENEW_PATH = Pattern.compile("/api/loans/[^/]+/renew");
 
     private final MemberRepository members;
@@ -72,10 +74,13 @@ public class PasswordChangeGateFilter extends OncePerRequestFilter {
     static boolean isCardExempt(String method, String path) {
         if ("GET".equals(method)) {
             return path.equals("/api/me") || path.equals("/api/me/loans")
-                    || path.equals("/api/me/fines") || path.equals("/api/me/history");
+                    || path.equals("/api/me/fines") || path.equals("/api/me/history")
+                      || path.equals("/api/me/wallet") || TOPUP_PATH.matcher(path).matches();
         }
         if ("POST".equals(method)) {
             return path.equals("/api/loans") || path.equals("/api/me/returns")
+                      || path.equals("/api/me/topups") || path.equals("/api/me/card/blocked")
+                      || PAY_BALANCE_PATH.matcher(path).matches()
                     || RENEW_PATH.matcher(path).matches();
         }
         if ("PUT".equals(method)) {

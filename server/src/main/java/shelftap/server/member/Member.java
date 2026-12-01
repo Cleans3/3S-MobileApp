@@ -36,4 +36,6 @@ public class Member {
     public boolean mustChangePassword;
     public boolean historyEnabled;
     public Instant createdAt;
+    public long balanceVnd;
+    public LocalDate feePaidUntil;
 }

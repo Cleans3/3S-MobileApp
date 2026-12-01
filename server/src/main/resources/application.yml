@@ -49,3 +49,8 @@ shelftap:
     key: ${SHELFTAP_MASTER_KEY:}
   gate:
     key: ${SHELFTAP_GATE_KEY:}
+  fees:
+    annual:
+      STUDENT: 50000
+      STAFF: 0
+      PUBLIC: 100000

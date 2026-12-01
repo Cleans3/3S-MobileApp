@@ -31,4 +31,7 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
     @Query("select m from Member m where :q = '' or lower(m.fullName) like :p escape '!' or lower(m.email) like :p escape '!'"
             + " or m.phone like :p escape '!' or m.cccd = :q")
     Page<Member> search(String q, String p, Pageable pageable);
+
+    @Query("select m.id from Member m where m.feePaidUntil < :today and m.status = shelftap.server.member.Member$Status.ACTIVE")
+    java.util.List<UUID> findIdsWithFeeDue(java.time.LocalDate today);
 }

@@ -43,6 +43,7 @@ class StaffMemberTest extends IntegrationTest {
         m.mustChangePassword = false;
         m.historyEnabled = true;
         m.createdAt = clock.instant();
+        m.feePaidUntil = java.time.LocalDate.now(clock).plusYears(1);
         return members.save(m);
     }
 

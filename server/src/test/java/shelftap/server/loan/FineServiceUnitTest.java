@@ -31,7 +31,7 @@ class FineServiceUnitTest {
     void setUp() {
         fines = mock(FineRepository.class);
         audit = mock(AuditService.class);
-        service = new FineService(fines, audit, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new FineService(fines, audit, Clock.fixed(NOW, ZoneOffset.UTC), mock(shelftap.server.wallet.WalletService.class));
     }
 
     @Test

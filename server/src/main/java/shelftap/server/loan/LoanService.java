@@ -34,6 +34,7 @@ public class LoanService {
     private final AuditService audit;
     private final Clock clock;
     private final ShelfTapProperties.Loan policy;
+    private final ShelfTapProperties.Fees fees;
 
     LoanService(MemberRepository members, CopyRepository copies, LoanRepository loans, FineRepository fines,
                 ReservationRepository reservations, ReservationService reservationService, AuditService audit,
@@ -47,6 +48,7 @@ public class LoanService {
         this.audit = audit;
         this.clock = clock;
         this.policy = props.loan();
+        this.fees = props.fees();
     }
 
     /**
@@ -65,6 +67,10 @@ public class LoanService {
         }
         if (member.status != Member.Status.ACTIVE) {
             throw deny("LOAN_OUT", tagId, ErrorCode.FORBIDDEN, "membership suspended");
+        }
+        if (member.feePaidUntil != null && member.feePaidUntil.isBefore(java.time.LocalDate.now(clock))
+                && fees.annualFor(member.memberType) > 0) {
+            throw deny("LOAN_OUT", tagId, ErrorCode.MEMBERSHIP_FEE_DUE, "annual fee is due; top up your wallet");
         }
         if (fines.existsByMemberIdAndPaidAtIsNull(memberId)) {
             throw deny("LOAN_OUT", tagId, ErrorCode.UNPAID_FINE, "pay your fine at the desk first");

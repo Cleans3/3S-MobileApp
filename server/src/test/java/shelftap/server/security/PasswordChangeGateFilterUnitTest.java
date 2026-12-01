@@ -75,6 +75,11 @@ class PasswordChangeGateFilterUnitTest {
                 {"POST", "/api/loans"},
                 {"POST", "/api/loans/" + UUID.randomUUID() + "/renew"},
                 {"POST", "/api/me/returns"},
+                {"GET", "/api/me/wallet"},
+                {"POST", "/api/me/topups"},
+                {"GET", "/api/me/topups/" + UUID.randomUUID()},
+                {"POST", "/api/me/fines/" + UUID.randomUUID() + "/pay-from-balance"},
+                {"POST", "/api/me/card/blocked"},
                 // Passed through so MeController returns STEP_UP_REQUIRED instead of PASSWORD_CHANGE_REQUIRED.
                 {"GET", "/api/me/history"},
                 {"PUT", "/api/me/privacy"}
@@ -117,6 +122,10 @@ class PasswordChangeGateFilterUnitTest {
                 {"POST", "/api/loans"},
                 {"POST", "/api/loans/" + UUID.randomUUID() + "/renew"},
                 {"POST", "/api/me/returns"},
+                {"GET", "/api/me/wallet"},
+                {"POST", "/api/me/topups"},
+                {"POST", "/api/me/card/blocked"},
+                {"POST", "/api/me/fines/" + UUID.randomUUID() + "/pay-from-balance"},
                 {"GET", "/api/me/history"},
                 {"PUT", "/api/me/privacy"}
         };

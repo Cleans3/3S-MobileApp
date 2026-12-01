@@ -118,6 +118,7 @@ public class MemberService {
         member.mustChangePassword = true;
         member.historyEnabled = true;
         member.createdAt = clock.instant();
+        member.feePaidUntil = LocalDate.now(clock).plusYears(1);
         members.save(member);
         audit.log("MEMBER_REGISTER", member.id.toString(), "OK");
         return member.id;
