@@ -62,4 +62,42 @@ Profile `dev` nạp thêm `db/dev/V100__dev_catalog.sql`. Trên CSDL dev đã c�
 
 ## Kết quả review của Opus
 
-(đang chờ)
+Opus review toàn bộ phần server và desktop, rồi sửa trực tiếp các lỗi sau (commit `12d1334`).
+
+1. **Nghiêm trọng: trả phạt khi số dư không đủ gây lỗi 500 thay vì 409 `INSUFFICIENT_BALANCE`, và dòng audit bị mất.**
+   - `WalletService.debit` dùng `@Transactional` thường, nên khi ném lỗi nó đánh dấu cả transaction của hàm gọi là chỉ được rollback.
+   - Đã sửa bằng `noRollbackFor = ApiException.class`. Có test chạy qua proxy transaction thật.
+2. **Nghiêm trọng: job trừ phí hằng đêm không trừ được ai.** Job tự gọi hàm của chính nó nên không có transaction, và việc khóa dòng ném lỗi với từng thành viên. Job đã tách ra bean riêng `AnnualFeeJob`.
+3. **Mất cập nhật số dư khi đăng nhập bằng thẻ.** Đã sửa: trừ phí (có khóa dòng) trước, đọc thành viên sau.
+4. **Các cập nhật khác ghi đè số dư cũ** (đổi mật khẩu, bật/tắt lịch sử). Đã thêm `@DynamicUpdate` cho `Member`.
+5. **Nạp QR có thể thành `PAID` mà tiền chưa được cộng.** Đã đổi thứ tự: cộng tiền trước, đánh dấu `PAID` sau.
+6. **Hộp thoại ở kiosk (lịch sử giao dịch, xác nhận trả phạt) còn lại sau khi phiên kết thúc và làm dừng đồng hồ 60 giây.** Đã sửa: hộp thoại đóng cùng phiên.
+7. **Bản fake chặn nhầm thành viên STAFF** (phí 0 đ). Đã sửa cho khớp với server.
+
+Khi demo trên server thật, Claude tìm thêm một lỗi (commit `90079b3`): "hôm nay" của phí thường niên được tính theo giờ UTC. Hậu quả: từ 0h đến 7h sáng giờ Việt Nam, phí đến hạn hôm qua chưa bị trừ và việc mượn sách chưa bị chặn. Đã sửa:
+- thêm `shelftap.library-zone`, mặc định `Asia/Ho_Chi_Minh`
+- thêm `LibraryCalendar`
+- job hằng đêm chạy lúc 00:05 giờ thư viện
+
+**Còn lại, chưa sửa:**
+- Hộp thoại nạp QR tạm dừng đồng hồ 60 giây trong suốt thời gian mở, kể cả khi mã QR đã hết hạn.
+- Trigger chỉ-thêm-dòng của `wallet_tx` chặn UPDATE và DELETE nhưng không chặn TRUNCATE.
+- Thứ tự lịch sử giao dịch có thể sai khi hai giao dịch rơi vào cùng một giây, vì đồng hồ server làm tròn theo giây. Ví dụ: nạp tiền rồi tự trừ phí ngay.
+- Bước C7 cấp token trước khi kiểm tra PIN. Đây là chủ ý thiết kế, đã ghi trong `API.md`.
+
+**Demo trên server dev** (kịch bản không giao diện; thủ thư đã đăng xuất trước khi bắt đầu phiên kiosk):
+
+| Bước | Kết quả |
+|---|---|
+| Xác thực thẻ C7, nhập PIN | Đúng; số dư 0 đ, phí đã đóng đến năm sau |
+| Nạp QR 5.000 đ | 400 `VALIDATION_FAILED` (dưới mức tối thiểu) |
+| Nạp QR 100.000 đ, xác nhận 2 lần | `PAID`, chỉ được cộng tiền một lần |
+| Phí đến hạn, đăng nhập lại | Tự trừ 50.000 đ, hạn phí sang năm sau |
+| Phí đến hạn, mượn sách | 409 `MEMBERSHIP_FEE_DUE` |
+| Nạp 10.000 đ | Tự trừ phí, sau đó mượn được |
+| Trả sách quá hạn | Phạt 6.000 đ |
+| Trả phạt bằng số dư | Thành công; trả lần 2 bị 409 `CONFLICT` |
+| Sai PIN 3 lần, không có thủ thư đăng nhập | Thẻ `BLOCKED` trên server, audit có actor MEMBER |
+| Đối chiếu sổ giao dịch với số dư | Khớp: không thành viên nào lệch |
+
+**Test cuối:** card 17, desktop 161, server unit 33 đều đạt. Các test Testcontainers biên dịch được nhưng chưa chạy vì không có Docker. Giao diện chưa được bấm thử bằng tay; luồng kiosk được kiểm tra bằng test JavaFX `KioskFlowTest`.
