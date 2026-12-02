@@ -1,0 +1,489 @@
+package shelftap.desktop.api;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLException;
+import java.io.IOException;
+import java.math.BigInteger;
+import java.net.ConnectException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.security.cert.CertificateException;
+import java.security.interfaces.RSAPublicKey;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+/**
+ * {@link LibraryApi} over HTTPS with {@link HttpClient} and Jackson, per {@code server/API.md}.
+ *
+ * <ul>
+ *   <li>Tokens live in this object's fields only, never on disk; {@link #logout()} drops them. The {@code deviceId}
+ *       the refresh token is bound to is generated per instance, so a restart means a new login.</li>
+ *   <li>The access token is refreshed before a call when it expires within {@link #REFRESH_MARGIN}, and once more
+ *       after a 401; a second 401 is surfaced. A refresh the server refuses ends the session.</li>
+ *   <li>TLS verification and host-name checks stay on; trust comes from the given {@link SSLContext} (see
+ *       {@link DevTrust}). Only {@code https} base URLs are accepted, and redirects are not followed.</li>
+ *   <li>Nothing is logged: passwords, tokens and admin keys never leave this class except as return values.</li>
+ * </ul>
+ */
+public final class HttpLibraryApi implements LibraryApi {
+    public static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
+    public static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(15);
+    /** Refresh this long before the access token's expiry, so a call does not race it. */
+    public static final Duration REFRESH_MARGIN = Duration.ofSeconds(30);
+
+    private static final Pattern CARD_ID = Pattern.compile("[0-9A-F]{16}");
+    private static final String JSON = "application/json";
+
+    private final URI base;
+    private final HttpClient http;
+    private final Clock clock;
+    private final String deviceId;
+    private final ObjectMapper json = new ObjectMapper()
+            .registerModule(new JavaTimeModule())
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+
+    // Session state, guarded by `lock`. Refreshes run under the lock too: refresh tokens are single use.
+    private final Object lock = new Object();
+    private String accessToken;
+    private Instant accessExpiresAt;
+    private String refreshToken;
+    // Written under `lock`, read without it: currentStaff() must not wait behind a refresh's network call
+    // (it may be called on the JavaFX thread).
+    private volatile StaffSession session;
+
+    private record TokenPair(String accessToken, long accessExpiresIn, String refreshToken, boolean mustChangePassword) {
+        @Override
+        public String toString() {
+            return "TokenPair[***]";
+        }
+    }
+
+    private record Created(String memberId) {
+    }
+
+    private record CardIssue(String cardId, String adminKey) {
+        @Override
+        public String toString() {
+            return "CardIssue[" + cardId + ", ***]";
+        }
+    }
+
+    private record AdminResponse(String response) {
+    }
+
+    /** Talks to {@code baseUrl} (https only), trusting what {@code tls} trusts. */
+    public HttpLibraryApi(URI baseUrl, SSLContext tls) {
+        this(baseUrl, HttpClient.newBuilder()
+                .sslContext(tls)
+                .connectTimeout(CONNECT_TIMEOUT)
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build(), Clock.systemUTC(), UUID.randomUUID());
+    }
+
+    HttpLibraryApi(URI baseUrl, HttpClient http, Clock clock, UUID deviceId) {
+        if (!"https".equalsIgnoreCase(baseUrl.getScheme())) {
+            throw new IllegalArgumentException("API base URL must be https: " + baseUrl);
+        }
+        String s = baseUrl.toString();
+        this.base = URI.create(s.endsWith("/") ? s.substring(0, s.length() - 1) : s);
+        this.http = http;
+        this.clock = clock;
+        this.deviceId = deviceId.toString();
+    }
+
+    public URI baseUrl() {
+        return base;
+    }
+
+    // ---- Auth ----
+
+    @Override
+    public void login(String username, String password) {
+        // Any rejected input reads as "wrong username or password", never as a hint about which field or rule failed.
+        if (username == null || username.isBlank() || password == null || password.isEmpty()) {
+            throw new ApiException(401, "INVALID_CREDENTIALS");
+        }
+        String user = username.strip();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("username", user);
+        body.put("password", password);
+        body.put("deviceId", deviceId);
+        // No X-Device-Integrity header: it is optional (API.md), and the desktop runs no integrity checks, so it has
+        // nothing truthful to report; "ok" would be an unverified claim in the audit log.
+        HttpResponse<byte[]> r = send(request("POST", "/api/staff/login", body));
+        if (r.statusCode() == 400) {
+            throw new ApiException(401, "INVALID_CREDENTIALS"); // e.g. a username over the server's 50-char limit
+        }
+        TokenPair t = read(expect(r, 200), TokenPair.class);
+        synchronized (lock) {
+            store(t, user);
+        }
+    }
+
+    @Override
+    public Optional<StaffSession> currentStaff() {
+        return Optional.ofNullable(session);
+    }
+
+    /** Best effort on the server; the local tokens are dropped in any case. */
+    @Override
+    public void logout() {
+        String refresh;
+        synchronized (lock) {
+            refresh = refreshToken;
+            clear();
+        }
+        if (refresh == null) {
+            return;
+        }
+        try {
+            send(request("POST", "/api/auth/logout", Map.of("refreshToken", refresh)));
+        } catch (ApiException ignored) {
+            // Offline logout still ends the local session; the refresh token then just expires on the server.
+        }
+    }
+
+    // ---- Staff endpoints ----
+
+    @Override
+    public String createMember(NewMember m) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("fullName", m.fullName());
+        body.put("email", m.email());
+        body.put("dateOfBirth", m.dateOfBirth());
+        body.put("cccd", m.cccd());
+        body.put("phone", m.phone());
+        body.put("memberType", m.memberType());
+        body.put("initialPassword", m.initialPassword());
+        Created c = read(expect(authed("POST", "/api/members", body), 201), Created.class);
+        if (c.memberId() == null) {
+            throw new ApiException(201, ApiException.UNEXPECTED_RESPONSE);
+        }
+        return c.memberId();
+    }
+
+    @Override
+    public Page<MemberSummary> searchMembers(String q, int page, int size) {
+        if (page < 0 || size < 1) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        String query = q == null ? "" : q.strip();
+        String path = "/api/members?q=" + URLEncoder.encode(query, StandardCharsets.UTF_8)
+                + "&page=" + page + "&size=" + Math.min(size, 50);
+        return read(expect(authed("GET", path, null), 200), new TypeReference<Page<MemberSummary>>() {
+        });
+    }
+
+    @Override
+    public MemberDetail member(String memberId) {
+        return read(expect(authed("GET", "/api/members/" + uuid(memberId), null), 200), MemberDetail.class);
+    }
+
+    @Override
+    public IssuedCard createCard(String memberId) {
+        CardIssue c = read(expect(authed("POST", "/api/cards", Map.of("memberId", uuid(memberId))), 201), CardIssue.class);
+        if (c.cardId() == null || !CARD_ID.matcher(c.cardId()).matches()) {
+            throw new ApiException(201, ApiException.UNEXPECTED_RESPONSE);
+        }
+        return new IssuedCard(c.cardId(), decodeKey(c.adminKey(), 201));
+    }
+
+    @Override
+    public byte[] adminResponse(String cardId, byte[] challenge) {
+        String id = cardId(cardId);
+        if (challenge == null || challenge.length != 16) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        Map<String, Object> body = Map.of("challenge", Base64.getEncoder().encodeToString(challenge));
+        AdminResponse r = read(expect(authed("POST", "/api/cards/" + id + "/admin-response", body), 200), AdminResponse.class);
+        return decodeKey(r.response(), 200);
+    }
+
+    /** Modulus as exactly 256 unsigned big-endian bytes and exponent without leading zeros, both Base64: what CardService.registerKey parses. */
+    @Override
+    public void registerPublicKey(String cardId, RSAPublicKey key) {
+        String id = cardId(cardId);
+        if (key == null || key.getModulus().signum() <= 0 || key.getModulus().bitLength() != 2048) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("modulus", Base64.getEncoder().encodeToString(unsigned(key.getModulus(), 256)));
+        body.put("exponent", Base64.getEncoder().encodeToString(unsigned(key.getPublicExponent(), 0)));
+        expect(authed("PUT", "/api/cards/" + id + "/public-key", body), 204);
+    }
+
+    /** Big-endian unsigned bytes of {@code v}, left-padded to {@code length} (0: minimal length). */
+    static byte[] unsigned(BigInteger v, int length) {
+        byte[] b = v.toByteArray();
+        int skip = b.length > 1 && b[0] == 0 ? 1 : 0;
+        int n = b.length - skip;
+        int out = Math.max(length, n);
+        byte[] r = new byte[out];
+        System.arraycopy(b, skip, r, out - n, n);
+        return r;
+    }
+
+    @Override
+    public void setCardStatus(String cardId, String status) {
+        if (status == null || !CARD_STATUSES.contains(status)) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        expect(authed("PUT", "/api/cards/" + cardId(cardId) + "/status", Map.of("status", status)), 204);
+    }
+
+    // ---- Tokens ----
+
+    /** Sends an authenticated call; on 401 refreshes once (unless another call already did) and retries once. */
+    private HttpResponse<byte[]> authed(String method, String path, Object body) {
+        String token = freshAccessToken();
+        HttpResponse<byte[]> r = send(request(method, path, body).header("Authorization", "Bearer " + token));
+        if (r.statusCode() == 401) {
+            String retryToken = refreshAfter401(token);
+            r = send(request(method, path, body).header("Authorization", "Bearer " + retryToken));
+        }
+        return r;
+    }
+
+    private String freshAccessToken() {
+        synchronized (lock) {
+            if (accessToken == null) {
+                throw new ApiException(0, ApiException.NOT_LOGGED_IN);
+            }
+            if (!clock.instant().isBefore(accessExpiresAt.minus(REFRESH_MARGIN))) {
+                try {
+                    refresh();
+                } catch (ApiException e) {
+                    // An early refresh that failed for a transient reason (network, 429, 5xx) leaves the session in
+                    // place; the current token still works until it actually expires.
+                    if (accessToken == null || !clock.instant().isBefore(accessExpiresAt)) {
+                        throw e;
+                    }
+                }
+            }
+            return accessToken;
+        }
+    }
+
+    private String refreshAfter401(String rejected) {
+        synchronized (lock) {
+            if (accessToken == null) {
+                throw new ApiException(401, "TOKEN_INVALID");
+            }
+            if (accessToken.equals(rejected)) {
+                refresh();
+            } // else another thread refreshed meanwhile; retry with its token
+            return accessToken;
+        }
+    }
+
+    /** Caller holds {@code lock}. A refusal from the server ends the session; a network failure does not. */
+    private void refresh() {
+        if (refreshToken == null) {
+            clear();
+            throw new ApiException(0, ApiException.NOT_LOGGED_IN);
+        }
+        String user = session == null ? null : session.username();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("refreshToken", refreshToken);
+        body.put("deviceId", deviceId);
+        HttpResponse<byte[]> r = send(request("POST", "/api/auth/refresh", body));
+        if (r.statusCode() != 200) {
+            ApiException e = error(r);
+            if (r.statusCode() == 400 || r.statusCode() == 401 || r.statusCode() == 403) {
+                clear();
+            }
+            throw e;
+        }
+        store(read(r, TokenPair.class), user);
+    }
+
+    private void store(TokenPair t, String username) {
+        if (t.accessToken() == null || t.refreshToken() == null || t.accessExpiresIn() <= 0) {
+            throw new ApiException(200, ApiException.UNEXPECTED_RESPONSE);
+        }
+        accessToken = t.accessToken();
+        accessExpiresAt = clock.instant().plusSeconds(t.accessExpiresIn());
+        refreshToken = t.refreshToken();
+        JsonNode claims = claims(t.accessToken());
+        session = new StaffSession(username, text(claims, "sub"), text(claims, "role"));
+    }
+
+    private void clear() {
+        accessToken = null;
+        accessExpiresAt = null;
+        refreshToken = null;
+        session = null;
+    }
+
+    /** The JWT payload, read for display only (who is logged in); the server is what verifies the signature. */
+    private JsonNode claims(String jwt) {
+        String[] parts = jwt.split("\\.");
+        if (parts.length != 3) {
+            return null;
+        }
+        try {
+            return json.readTree(Base64.getUrlDecoder().decode(parts[1]));
+        } catch (IOException | IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private static String text(JsonNode node, String field) {
+        JsonNode v = node == null ? null : node.get(field);
+        return v == null || !v.isTextual() ? null : v.asText();
+    }
+
+    // ---- HTTP plumbing ----
+
+    private HttpRequest.Builder request(String method, String path, Object body) {
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(base + path))
+                .timeout(REQUEST_TIMEOUT)
+                .header("Accept", JSON + ", application/problem+json");
+        if (body == null) {
+            return b.method(method, HttpRequest.BodyPublishers.noBody());
+        }
+        try {
+            return b.header("Content-Type", JSON)
+                    .method(method, HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(body)));
+        } catch (IOException e) {
+            throw new IllegalStateException("cannot encode request body", e);
+        }
+    }
+
+    private HttpResponse<byte[]> send(HttpRequest.Builder request) {
+        try {
+            return http.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
+        } catch (HttpTimeoutException e) {
+            throw new ApiException(0, ApiException.TIMEOUT, e);
+        } catch (IOException e) {
+            throw new ApiException(0, isTlsFailure(e) ? ApiException.TLS_ERROR : ApiException.NETWORK_ERROR, e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ApiException(0, ApiException.NETWORK_ERROR, e);
+        }
+    }
+
+    private static boolean isTlsFailure(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof SSLException || t instanceof CertificateException) {
+                return true;
+            }
+            if (t instanceof ConnectException) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    private HttpResponse<byte[]> expect(HttpResponse<byte[]> r, int status) {
+        if (r.statusCode() == status) {
+            return r;
+        }
+        if (r.statusCode() >= 200 && r.statusCode() < 300) {
+            throw new ApiException(r.statusCode(), ApiException.UNEXPECTED_RESPONSE);
+        }
+        throw error(r);
+    }
+
+    /** Maps a problem+json answer to its {@code code}; falls back on the status when there is none. */
+    private ApiException error(HttpResponse<byte[]> r) {
+        int status = r.statusCode();
+        if (status >= 500) {
+            // The server's 500 says INTERNAL_ERROR; the client documents every 5xx as SERVER_ERROR.
+            return new ApiException(status, ApiException.SERVER_ERROR);
+        }
+        String code = null;
+        try {
+            JsonNode body = json.readTree(r.body());
+            code = text(body, "code");
+        } catch (IOException | RuntimeException ignored) {
+            // not JSON: fall through to the status
+        }
+        if (code == null || !code.matches("[A-Z_]{1,40}")) {
+            code = switch (status) {
+                case 400 -> "VALIDATION_FAILED";
+                case 401 -> "TOKEN_INVALID";
+                case 403 -> "FORBIDDEN";
+                case 404 -> "NOT_FOUND";
+                case 429 -> "RATE_LIMITED";
+                default -> ApiException.UNEXPECTED_RESPONSE;
+            };
+        }
+        return new ApiException(status, code);
+    }
+
+    private <T> T read(HttpResponse<byte[]> r, Class<T> type) {
+        try {
+            T value = json.readValue(r.body(), type);
+            if (value == null) {
+                throw new ApiException(r.statusCode(), ApiException.UNEXPECTED_RESPONSE);
+            }
+            return value;
+        } catch (IOException e) {
+            throw new ApiException(r.statusCode(), ApiException.UNEXPECTED_RESPONSE, e);
+        }
+    }
+
+    private <T> T read(HttpResponse<byte[]> r, TypeReference<T> type) {
+        try {
+            T value = json.readValue(r.body(), type);
+            if (value == null) {
+                throw new ApiException(r.statusCode(), ApiException.UNEXPECTED_RESPONSE);
+            }
+            return value;
+        } catch (IOException e) {
+            throw new ApiException(r.statusCode(), ApiException.UNEXPECTED_RESPONSE, e);
+        }
+    }
+
+    /** A 16-byte Base64 value (an admin key at issue, an admin response); anything else is an unexpected response. */
+    private static byte[] decodeKey(String base64, int status) {
+        try {
+            byte[] key = base64 == null ? null : Base64.getDecoder().decode(base64);
+            if (key == null || key.length != 16) {
+                throw new ApiException(status, ApiException.UNEXPECTED_RESPONSE);
+            }
+            return key;
+        } catch (IllegalArgumentException e) {
+            throw new ApiException(status, ApiException.UNEXPECTED_RESPONSE);
+        }
+    }
+
+    /** Client-side check, so an id can never change the request path. */
+    private static String uuid(String memberId) {
+        try {
+            return UUID.fromString(memberId == null ? "" : memberId.strip()).toString();
+        } catch (IllegalArgumentException e) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+    }
+
+    private static String cardId(String cardId) {
+        String id = cardId == null ? "" : cardId.strip().toUpperCase(Locale.ROOT);
+        if (!CARD_ID.matcher(id).matches()) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        return id;
+    }
+}

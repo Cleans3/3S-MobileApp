@@ -15,13 +15,28 @@ import shelftap.server.security.Passwords;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.List;
 
-/** Dev profile only: one librarian and one demo member, passwords from env. The demo catalog is db/dev/V100. */
+/**
+ * Dev profile only: one librarian, one demo member and a few sample members without cards, passwords from env.
+ * Every row is created only when missing, so restarts are idempotent. The demo catalog is db/dev/V100.
+ */
 @Component
 @Profile("dev")
 class DevSeed implements ApplicationRunner {
     static final String LIBRARIAN = "librarian";
     static final String MEMBER_EMAIL = "member@shelftap.test";
+    /** Sample members for the desktop search and card-issue screens: Vietnamese names, no cards yet. */
+    record Sample(String fullName, String email, LocalDate dateOfBirth, String cccd, String phone, Member.Type type) {
+    }
+
+    static final List<Sample> SAMPLES = List.of(
+            new Sample("Nguyễn Văn An", "an.nguyen@shelftap.test", LocalDate.of(2004, 5, 17), "079204000101", "0912000101", Member.Type.STUDENT),
+            new Sample("Trần Thị Bình", "binh.tran@shelftap.test", LocalDate.of(2003, 9, 2), "079303000102", "0912000102", Member.Type.STUDENT),
+            new Sample("Lê Hoàng Cường", "cuong.le@shelftap.test", LocalDate.of(1985, 11, 20), "001085000103", "0912000103", Member.Type.STAFF),
+            new Sample("Phạm Thu Dung", "dung.pham@shelftap.test", LocalDate.of(1992, 3, 8), "031192000104", "0912000104", Member.Type.PUBLIC),
+            new Sample("Võ Minh Đức", "duc.vo@shelftap.test", LocalDate.of(2005, 1, 25), "048205000105", "0912000105", Member.Type.STUDENT));
+
     private static final Logger log = LoggerFactory.getLogger(DevSeed.class);
 
     private final StaffRepository staff;
@@ -73,6 +88,25 @@ class DevSeed implements ApplicationRunner {
             member.createdAt = clock.instant();
             members.save(member);
             log.info("dev member '{}' created", MEMBER_EMAIL);
+        }
+        for (Sample s : SAMPLES) {
+            if (members.findByEmail(s.email()).isPresent() || members.existsByCccd(s.cccd())) {
+                continue;
+            }
+            Member member = new Member();
+            member.fullName = s.fullName();
+            member.email = s.email();
+            member.dateOfBirth = s.dateOfBirth();
+            member.cccd = s.cccd();
+            member.phone = s.phone();
+            member.memberType = s.type();
+            member.status = Member.Status.ACTIVE;
+            member.passwordHash = passwords.hash(memberPassword);
+            member.mustChangePassword = false;
+            member.historyEnabled = true;
+            member.createdAt = clock.instant();
+            members.save(member);
+            log.info("dev sample member '{}' created", s.email());
         }
     }
 }

@@ -15,8 +15,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import shelftap.server.web.ApiException;
+import shelftap.server.web.ErrorCode;
+import shelftap.server.web.PageDto;
 
 import shelftap.server.auth.SessionService;
 
@@ -28,6 +32,9 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/members")
 class MemberController {
+    private static final int MAX_SIZE = 50;
+    private static final int MAX_QUERY = 100;
+
     record RegisterRequest(@NotBlank @Size(max = 100) String fullName,
                            @NotBlank @Email @Size(max = 254) String email,
                            @NotNull @Past LocalDate dateOfBirth,
@@ -73,5 +80,22 @@ class MemberController {
     Registered register(@Valid @RequestBody RegisterRequest r) {
         return new Registered(members.register(r.fullName(), r.email(), r.dateOfBirth(), r.cccd(), r.phone(),
                 r.memberType(), r.initialPassword()));
+    }
+
+    @GetMapping
+    PageDto<MemberService.MemberSummary> search(@RequestParam(defaultValue = "") String q,
+                                                @RequestParam(defaultValue = "0") int page,
+                                                @RequestParam(defaultValue = "20") int size) {
+        int capped = Math.min(size, MAX_SIZE);
+        // JPA takes the offset as an int: a larger one would fail in Spring Data as a 500, so it is a 400 here.
+        if (page < 0 || size < 1 || q.length() > MAX_QUERY || (long) page * capped > Integer.MAX_VALUE) {
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, "page, size or q out of range");
+        }
+        return members.search(q.strip(), page, capped);
+    }
+
+    @GetMapping("/{memberId}")
+    MemberService.MemberDetail detail(@PathVariable UUID memberId) {
+        return members.detail(memberId);
     }
 }

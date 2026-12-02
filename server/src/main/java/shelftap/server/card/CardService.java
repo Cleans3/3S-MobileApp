@@ -104,6 +104,7 @@ public class CardService {
         Member member = members.findById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
         for (Card old : cards.findByMemberIdAndStatusIn(member.id, List.of(Card.Status.ACTIVE, Card.Status.BLOCKED))) {
             applyStatus(old.cardId, old, Card.Status.REVOKED);
+            audit.log(Actor.staff(staffId), null, "CARD_STATUS", old.cardId, "REVOKED_BY_REISSUE");
         }
         String cardId;
         do {
@@ -119,6 +120,31 @@ public class CardService {
         cards.save(card);
         audit.log(Actor.staff(staffId), null, "CARD_ISSUE", cardId, "OK");
         return new CardIssue(cardId, Base64.getEncoder().encodeToString(crypto.adminKey(cardId)));
+    }
+
+    /**
+     * C4 admin login, server half (card-spec §5.1): returns AES-128-ECB(K_admin, challenge) for the 16-byte challenge the
+     * card gave, so K_admin never leaves the server after issue. Only for an ACTIVE or BLOCKED card. Every request for a
+     * well-formed card ID and challenge is audited, denials included.
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public String adminResponse(UUID staffId, String cardId, String challengeB64) {
+        checkFormat(cardId);
+        byte[] challenge = decode(challengeB64);
+        if (challenge.length != 16) {
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, "challenge must be 16 bytes");
+        }
+        Card card = cards.findById(cardId).orElse(null);
+        if (card == null) {
+            audit.log(Actor.staff(staffId), null, "CARD_ADMIN_AUTH", cardId, "NOT_FOUND");
+            throw new ApiException(ErrorCode.NOT_FOUND, "card not found");
+        }
+        if (card.status != Card.Status.ACTIVE && card.status != Card.Status.BLOCKED) {
+            audit.log(Actor.staff(staffId), null, "CARD_ADMIN_AUTH", cardId, "CARD_" + card.status);
+            throw new ApiException(ErrorCode.CARD_NOT_ACTIVE, "card is " + card.status.name().toLowerCase());
+        }
+        audit.log(Actor.staff(staffId), null, "CARD_ADMIN_AUTH", cardId, "OK");
+        return Base64.getEncoder().encodeToString(crypto.adminResponse(cardId, challenge));
     }
 
     /** Write-once. A second, different key would let a staff account forge card logins for any member. */

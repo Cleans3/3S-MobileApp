@@ -38,6 +38,12 @@ class CardController {
     record StatusRequest(@NotNull Card.Status status) {
     }
 
+    record AdminChallenge(@NotBlank @Size(max = 32) String challenge) {
+    }
+
+    record AdminResponse(String response) {
+    }
+
     private final CardService cards;
 
     CardController(CardService cards) {
@@ -70,5 +76,11 @@ class CardController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void setStatus(@AuthenticationPrincipal Jwt jwt, @PathVariable String cardId, @Valid @RequestBody StatusRequest request) {
         cards.setStatus(Caller.from(jwt).id(), cardId, request.status());
+    }
+
+    @PostMapping("/{cardId}/admin-response")
+    AdminResponse adminResponse(@AuthenticationPrincipal Jwt jwt, @PathVariable String cardId,
+                                @Valid @RequestBody AdminChallenge request) {
+        return new AdminResponse(cards.adminResponse(Caller.from(jwt).id(), cardId, request.challenge()));
     }
 }

@@ -1,6 +1,8 @@
 package shelftap.server.member;
 
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -21,4 +23,12 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
     boolean emailTaken(String email);
 
     boolean existsByCccd(String cccd);
+
+    /**
+     * Staff search. {@code p} is a lower-cased {@code %q%} with LIKE wildcards escaped by {@code !}; the CCCD and the phone
+     * only match whole, so a partial national ID or phone number cannot be probed. Empty {@code q} matches all.
+     */
+    @Query("select m from Member m where :q = '' or lower(m.fullName) like :p escape '!' or lower(m.email) like :p escape '!'"
+            + " or m.phone = :q or m.cccd = :q")
+    Page<Member> search(String q, String p, Pageable pageable);
 }

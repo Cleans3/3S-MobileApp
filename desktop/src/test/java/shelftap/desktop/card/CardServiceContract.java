@@ -1,0 +1,206 @@
+package shelftap.desktop.card;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.security.SecureRandom;
+import java.security.Signature;
+import java.util.HexFormat;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The CardService behaviour the UI relies on, run against every implementation that can run without hardware. */
+abstract class CardServiceContract {
+    static final byte[] CARD_ID = HexFormat.of().parseHex("0102030405060708");
+    static final byte[] K_ADMIN = HexFormat.of().parseHex("00112233445566778899AABBCCDDEEFF");
+    static final String PIN = "482913";
+    static final String NEW_PIN = "703154";
+    static final String WRONG = "111111";
+
+    SimulatedCard card;
+
+    abstract SimulatedCard newCard();
+
+    @BeforeEach
+    void freshCard() {
+        card = newCard();
+    }
+
+    @Test
+    void blankCardThenIssue() {
+        CardStatus blank = card.status();
+        assertEquals(CardStatus.State.BLANK, blank.state());
+        assertArrayEquals(new byte[8], blank.cardId());
+
+        card.issue(CARD_ID, PIN, K_ADMIN);
+        CardStatus s = card.status();
+        assertEquals(CardStatus.State.ACTIVE, s.state());
+        assertEquals("0102030405060708", s.cardIdHex());
+        assertEquals(3, s.triesLeft());
+        assertTrue(s.pinOk());
+        assertTrue(s.keyPairPresent());
+        assertEquals(0x6985, assertThrows(CardException.class, () -> card.issue(CARD_ID, PIN, K_ADMIN)).sw());
+    }
+
+    @Test
+    void issueThenReadProfileBack() {
+        card.issue(CARD_ID, PIN, K_ADMIN);
+        assertEquals(0x6A88, assertThrows(CardException.class, card::readProfile).sw());
+        card.writeProfile(ProfileTlvTest.FULL);
+        card.reinsert();
+        assertEquals(0x6982, assertThrows(CardException.class, card::readProfile).sw());
+        assertEquals(PinResult.ok(), card.verifyPin(PIN));
+        assertEquals(ProfileTlvTest.FULL, card.readProfile());
+    }
+
+    @Test
+    void multiChunkPhotoRoundTrips() {
+        card.issue(CARD_ID, PIN, K_ADMIN);
+        assertArrayEquals(new byte[0], card.readPhoto());
+        for (int size : new int[]{1000, ApduCardService.MAX_PHOTO}) {
+            byte[] jpeg = new byte[size];
+            new SecureRandom().nextBytes(jpeg);
+            card.writePhoto(jpeg);
+            card.reinsert();
+            assertEquals(PinResult.ok(), card.verifyPin(PIN));
+            CardStatus s = card.status();
+            assertTrue(s.photoComplete());
+            assertEquals((size / 16 + 1) * 16, s.photoLength());
+            assertArrayEquals(jpeg, card.readPhoto());
+        }
+        assertThrows(IllegalArgumentException.class, () -> card.writePhoto(new byte[8192]));
+    }
+
+    @Test
+    void threeWrongPinsBlock() {
+        card.issue(CARD_ID, PIN, K_ADMIN);
+        card.reinsert();
+        assertEquals(PinResult.wrong(2), card.verifyPin(WRONG));
+        assertEquals(PinResult.wrong(1), card.verifyPin(WRONG));
+        assertEquals(PinResult.blocked(), card.verifyPin(WRONG));
+        assertEquals(PinResult.blocked(), card.verifyPin(PIN));
+        CardStatus s = card.status();
+        assertEquals(CardStatus.State.BLOCKED, s.state());
+        assertEquals(0, s.triesLeft());
+    }
+
+    @Test
+    void adminUnlockAndResetRestoresThreeTries() {
+        card.issue(CARD_ID, PIN, K_ADMIN);
+        card.writeProfile(ProfileTlvTest.FULL);
+        card.reinsert();
+        for (int i = 0; i < 3; i++) {
+            card.verifyPin(WRONG);
+        }
+        assertEquals(0x6982, assertThrows(CardException.class, () -> card.resetPin(NEW_PIN)).sw());
+        byte[] wrongKey = K_ADMIN.clone();
+        wrongKey[0] ^= 1;
+        assertEquals(0x6982, assertThrows(CardException.class, () -> adminLogin(wrongKey)).sw());
+
+        adminLogin(K_ADMIN);
+        assertTrue(card.status().adminOk());
+        card.resetPin(NEW_PIN);
+        card.reinsert();
+        CardStatus s = card.status();
+        assertEquals(CardStatus.State.ACTIVE, s.state());
+        assertEquals(3, s.triesLeft());
+        assertEquals(PinResult.wrong(2), card.verifyPin(PIN));
+        assertEquals(PinResult.ok(), card.verifyPin(NEW_PIN));
+        assertEquals(3, card.status().triesLeft());
+        assertEquals(ProfileTlvTest.FULL, card.readProfile());
+    }
+
+    /** C4 as the desk runs it, with the server's half (AES-128-ECB(K_admin, challenge)) computed here. */
+    void adminLogin(byte[] kAdmin) {
+        card.adminRespond(ApduCardService.adminResponse(kAdmin, card.adminChallenge()));
+    }
+
+    @Test
+    void adminChallengeIsSingleUse() {
+        card.issue(CARD_ID, PIN, K_ADMIN);
+        card.reinsert();
+        byte[] challenge = card.adminChallenge();
+        byte[] response = ApduCardService.adminResponse(K_ADMIN, challenge);
+        card.adminRespond(response);
+        assertEquals(0x6985, assertThrows(CardException.class, () -> card.adminRespond(response)).sw());
+    }
+
+    @Test
+    void changePin() {
+        card.issue(CARD_ID, PIN, K_ADMIN);
+        card.writeProfile(ProfileTlvTest.FULL);
+        card.reinsert();
+        assertEquals(PinResult.wrong(2), card.changePin(WRONG, NEW_PIN));
+        assertEquals(PinResult.ok(), card.changePin(PIN, NEW_PIN));
+        card.reinsert();
+        assertEquals(PinResult.wrong(2), card.verifyPin(PIN));
+        assertEquals(PinResult.ok(), card.verifyPin(NEW_PIN));
+        assertEquals(ProfileTlvTest.FULL, card.readProfile());
+        assertEquals(0x6A80, assertThrows(CardException.class, () -> card.changePin(NEW_PIN, "12a456")).sw());
+    }
+
+    @Test
+    void reinsertRequiresPinAgain() {
+        card.issue(CARD_ID, PIN, K_ADMIN);
+        card.writeProfile(ProfileTlvTest.FULL);
+        assertTrue(card.status().pinOk());
+        card.reinsert();
+        assertFalse(card.status().pinOk());
+        assertEquals(0x6982, assertThrows(CardException.class, card::readProfile).sw());
+        assertEquals(0x6982, assertThrows(CardException.class, card::readPhoto).sw());
+        card.verifyPin(PIN);
+        assertEquals(ProfileTlvTest.FULL, card.readProfile());
+    }
+
+    @Test
+    void newBlankCardStartsOver() {
+        card.issue(CARD_ID, PIN, K_ADMIN);
+        card.newBlankCard();
+        assertEquals(CardStatus.State.BLANK, card.status().state());
+        card.issue(CARD_ID, NEW_PIN, K_ADMIN);
+        assertEquals(CardStatus.State.ACTIVE, card.status().state());
+    }
+
+    @Test
+    void blockedCardStillAuthenticates() throws Exception {
+        card.issue(CARD_ID, PIN, K_ADMIN);
+        card.reinsert();
+        for (int i = 0; i < 3; i++) {
+            card.verifyPin(WRONG);
+        }
+        byte[] nonce = new byte[32];
+        Signature v = Signature.getInstance("SHA256withRSA");
+        v.initVerify(card.publicKey());
+        v.update(CARD_ID);
+        v.update(nonce);
+        assertTrue(v.verify(card.authenticate(nonce))); // card-spec §3: the desk still recognises a blocked card
+        assertEquals(0x6982, assertThrows(CardException.class, card::readProfile).sw());
+    }
+
+    @Test
+    void wrongLengthAdminResponseIsRejectedAndConsumesChallenge() {
+        card.issue(CARD_ID, PIN, K_ADMIN);
+        card.reinsert();
+        card.adminChallenge();
+        assertEquals(0x6700, assertThrows(CardException.class, () -> card.adminRespond(new byte[15])).sw());
+        assertEquals(0x6985, assertThrows(CardException.class, () -> card.adminRespond(new byte[16])).sw());
+    }
+
+    @Test
+    void signatureVerifiesWithCardPublicKey() throws Exception {
+        card.issue(CARD_ID, PIN, K_ADMIN);
+        card.reinsert();
+        byte[] nonce = new byte[32];
+        new SecureRandom().nextBytes(nonce);
+        byte[] sig = card.authenticate(nonce);
+        Signature v = Signature.getInstance("SHA256withRSA");
+        v.initVerify(card.publicKey());
+        v.update(CARD_ID);
+        v.update(nonce);
+        assertTrue(v.verify(sig));
+    }
+}

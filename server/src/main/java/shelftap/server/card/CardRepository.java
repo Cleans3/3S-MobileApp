@@ -16,4 +16,6 @@ public interface CardRepository extends JpaRepository<Card, String> {
     Optional<Card> lockById(String cardId);
 
     List<Card> findByMemberIdAndStatusIn(UUID memberId, Collection<Card.Status> statuses);
+
+    List<Card> findByMemberIdOrderByIssuedAtDesc(UUID memberId);
 }

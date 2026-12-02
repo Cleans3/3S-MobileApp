@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="shelftap.desktop.ui.ProfileController" spacing="10">
+    <padding><Insets top="12" right="12" bottom="12" left="12"/></padding>
+    <Label text="Sửa hồ sơ trên thẻ" styleClass="title"/>
+    <Label styleClass="hint" wrapText="true"
+           text="Đọc hồ sơ trên thẻ (cần PIN của thành viên), đối chiếu từng trường với cơ sở dữ liệu. Thành viên được tìm theo số CCCD trên thẻ và mã thành viên (16 ký tự đầu của mã trong CSDL). Nếu không khớp, chọn thành viên ở tab Thành viên rồi bấm &quot;So với thành viên đang chọn&quot;."/>
+    <HBox spacing="8" alignment="CENTER_LEFT">
+        <Label text="PIN thành viên"/>
+        <PasswordField fx:id="pinField" prefColumnCount="8" promptText="nếu chưa xác thực" onAction="#onRead"/>
+        <Button fx:id="readButton" text="Đọc hồ sơ trên thẻ" onAction="#onRead"/>
+        <Button fx:id="pickButton" text="So với thành viên đang chọn" onAction="#onComparePicked"/>
+    </HBox>
+    <Label fx:id="message" wrapText="true"/>
+    <Label fx:id="memberInfo" wrapText="true"/>
+    <HBox spacing="12" VBox.vgrow="ALWAYS">
+        <TableView fx:id="diffTable" HBox.hgrow="ALWAYS" prefHeight="260">
+            <columns>
+                <TableColumn fx:id="fieldCol" text="Trường" prefWidth="140"/>
+                <TableColumn fx:id="cardCol" text="Trên thẻ" prefWidth="230"/>
+                <TableColumn fx:id="dbCol" text="Trong CSDL" prefWidth="230"/>
+                <TableColumn fx:id="matchCol" text="Khớp" prefWidth="70"/>
+            </columns>
+            <placeholder><Label text="Chưa đọc thẻ"/></placeholder>
+        </TableView>
+        <VBox spacing="6">
+            <Label text="Ảnh trên thẻ"/>
+            <StackPane styleClass="photo-frame" prefWidth="130" prefHeight="170" minWidth="130" minHeight="170">
+                <ImageView fx:id="photoView" fitWidth="120" fitHeight="160" preserveRatio="true"/>
+            </StackPane>
+        </VBox>
+    </HBox>
+    <HBox spacing="8">
+        <Button fx:id="rewriteButton" text="Ghi lại hồ sơ" onAction="#onRewrite"/>
+        <Button fx:id="photoButton" text="Thay ảnh..." onAction="#onReplacePhoto"/>
+    </HBox>
+</VBox>
