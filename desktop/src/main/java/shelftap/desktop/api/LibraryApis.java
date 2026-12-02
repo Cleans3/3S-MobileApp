@@ -12,9 +12,10 @@ import java.util.Locale;
  *   <li>{@code shelftap.api} / {@code SHELFTAP_API}: {@code http} (default) or {@code fake}.</li>
  *   <li>{@code shelftap.api.url} / {@code SHELFTAP_API_URL}: server base URL, default {@value #DEFAULT_URL}; https only.</li>
  *   <li>{@code shelftap.api.cert} / {@code SHELFTAP_API_CERT}: PEM of the one extra certificate to trust (the dev
- *       server's self-signed one). Default {@value #DEFAULT_CERT}, looked up from the working directory and up to
- *       two parents, so it works from the repo root and from {@code desktop/}. A missing file means JDK default CAs only;
- *       a file that is not exactly one certificate is an error.</li>
+ *       server's self-signed one). Without this setting, {@value #DEFAULT_CERT} is looked up from the working
+ *       directory and up to two parents (so it works from the repo root and from {@code desktop/}), but only when the
+ *       server URL is a loopback host: a found file never widens trust for a remote server. A missing file means JDK
+ *       default CAs only; a file that is not exactly one certificate is an error.</li>
  * </ul>
  */
 public final class LibraryApis {
@@ -39,7 +40,7 @@ public final class LibraryApis {
     public static HttpLibraryApi http() {
         String url = setting("shelftap.api.url", "SHELFTAP_API_URL");
         URI base = URI.create(url == null ? DEFAULT_URL : url.trim());
-        Path cert = certPath();
+        Path cert = certPath(base);
         if (cert == null) {
             LOG.log(System.Logger.Level.INFO, "No dev certificate found; trusting the JDK default CAs only");
             return new HttpLibraryApi(base, DevTrust.defaultsOnly());
@@ -51,8 +52,8 @@ public final class LibraryApis {
         }
     }
 
-    /** The configured certificate if it exists, else the default one if found, else null. */
-    static Path certPath() {
+    /** The configured certificate if it exists, else (for a loopback server only) the default one if found, else null. */
+    static Path certPath(URI base) {
         String configured = setting("shelftap.api.cert", "SHELFTAP_API_CERT");
         if (configured != null) {
             Path p = Path.of(configured.trim());
@@ -60,6 +61,9 @@ public final class LibraryApis {
                 return p;
             }
             LOG.log(System.Logger.Level.WARNING, "API certificate {0} not found; trusting the JDK default CAs only", p);
+            return null;
+        }
+        if (!isLoopback(base.getHost())) {
             return null;
         }
         Path dir = Path.of("").toAbsolutePath();
@@ -70,6 +74,10 @@ public final class LibraryApis {
             }
         }
         return null;
+    }
+
+    static boolean isLoopback(String host) {
+        return host != null && (host.equalsIgnoreCase("localhost") || host.equals("127.0.0.1") || host.equals("[::1]"));
     }
 
     private static String setting(String property, String env) {

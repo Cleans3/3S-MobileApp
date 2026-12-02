@@ -1,7 +1,7 @@
-# Lab 2: Kiểm tra tiến độ lần 1, Thẻ thông minh (05/12/2026)
+# Kiểm tra tiến độ lần 1, Thẻ thông minh (05/12/2026)
 
 - **Ngày:** 05/12/2026 (hạn kiểm tra tiến độ lần 1)
-- **Môn:** Thẻ thông minh (xem `../../../smart-card/`)
+- **Môn:** Thẻ thông minh (thư mục này, `smart-card/`)
 - **Tài liệu kèm theo:** bản mô tả bài toán `smart-card/mo-ta-bai-toan.md` (bản Word: `smart-card/mo-ta-bai-toan.docx`), hợp đồng lệnh thẻ `smart-card/card-spec.md`, API `server/API.md`
 - **Thành phần chạy:** applet `card/` (chạy trong jCardSim), ứng dụng desktop JavaFX `desktop/`, server Spring Boot `server/`, PostgreSQL
 
@@ -136,7 +136,7 @@ Tên nút và tab dưới đây đúng như trên giao diện. Thanh trên cùng
 | 2. Đăng ký thành viên | Tab **Thủ thư** → **Thành viên**, khung **Đăng ký thành viên mới**: điền Họ tên, Email, Ngày sinh (`dd/MM/yyyy`), CCCD (12 số), Số điện thoại, Loại thành viên, Mật khẩu ban đầu, bấm **Đăng ký** | Thành viên mới hiện trong danh sách. Bảng `member` có dòng mới; `audit_log` có `MEMBER_REGISTER` |
 | 3. Phát hành thẻ | Bấm **Thẻ trắng mới**. Tab **Phát hành thẻ**: tìm và chọn thành viên ở bước 2, **Chọn ảnh...**, thành viên tự nhập PIN `123456` rồi bấm **Phát hành thẻ**; sau đó nhập PIN `482913` hai lần và bấm lại | `123456` bị từ chối ngay trên desktop, không gửi xuống thẻ. `482913` được nhận; thanh trạng thái hiện số thẻ, "Đang dùng · còn 3 lần thử". Bảng `card` có dòng `ACTIVE`; `audit_log` có `CARD_ISSUE` |
 | 4. Kiosk: sai PIN 3 lần | Tab **Kiosk** → **Phiên thẻ**: nhập PIN sai, bấm **OK**, lặp lại 3 lần | Lần lượt "Sai PIN, còn 2 lần", "Sai PIN, còn 1 lần", rồi "Thẻ bị khóa, gặp thủ thư." Thanh trạng thái báo "BỊ KHÓA". Bảng `card` chuyển sang `BLOCKED`; `audit_log` có `CARD_STATUS` |
-| 5. Thủ thư mở khóa | Tab **Thủ thư** → **Mở khóa / đặt lại PIN**: (thủ thư kiểm tra CCCD) thành viên nhập PIN mới hai lần, bấm **Mở khóa và đặt PIN mới** | Thông báo "Đã mở khóa thẻ ... Số lần thử đã về 3". Bảng `card` về `ACTIVE`; `audit_log` có `CARD_ADMIN_KEY` (xin khóa quản trị) và `CARD_STATUS` |
+| 5. Thủ thư mở khóa | Tab **Thủ thư** → **Mở khóa / đặt lại PIN**: (thủ thư kiểm tra CCCD) thành viên nhập PIN mới hai lần, bấm **Mở khóa và đặt PIN mới** | Thông báo "Đã mở khóa thẻ ... Số lần thử đã về 3". Bảng `card` về `ACTIVE`; `audit_log` có `CARD_ADMIN_AUTH` (server tính phản hồi đăng nhập admin) và `CARD_STATUS` |
 | 6. Kiosk: PIN đúng | **Kiosk** → **Phiên thẻ**: nhập PIN mới ở bước 5, bấm **OK** | "PIN đúng. Xin chào!", khung **Hồ sơ trên thẻ** hiện Mã thành viên, Họ tên, Ngày sinh, CCCD, Số điện thoại, Loại thành viên, Hạn thẻ và ảnh. Có thể đối chiếu thêm ở **Thủ thư** → **Sửa hồ sơ trên thẻ** → **Đọc hồ sơ trên thẻ** (cột Trên thẻ / Trong CSDL / Khớp) |
 | 7. Đổi PIN | **Kiosk** → **Đổi PIN**: nhập PIN cũ, PIN mới, nhập lại PIN mới, bấm **Đổi PIN**. Quay lại **Phiên thẻ**, thử PIN cũ rồi PIN mới | PIN cũ bị từ chối ("còn x lần"), PIN mới được chấp nhận |
 | 8. Rút thẻ, cắm lại | Bấm **Rút thẻ / cắm lại** (hoặc **Kết thúc phiên (rút thẻ)** ở kiosk), rồi thử đọc hồ sơ | Phải nhập lại PIN trước khi đọc được hồ sơ |
@@ -170,7 +170,7 @@ from audit_log order by id desc limit 20;
 -- Chỉ các sự kiện của phần thẻ
 select id, at, action, target, outcome
 from audit_log
-where action in ('STAFF_LOGIN', 'MEMBER_REGISTER', 'CARD_ISSUE', 'CARD_STATUS', 'CARD_ADMIN_KEY')
+where action in ('STAFF_LOGIN', 'MEMBER_REGISTER', 'CARD_ISSUE', 'CARD_STATUS', 'CARD_ADMIN_AUTH')
 order by id desc limit 20;
 ```
 
@@ -195,7 +195,7 @@ delete from audit_log where id = 1;   -- phải báo lỗi: audit_log is append-
 - **Thẻ giả lập chỉ sống khi ứng dụng đang chạy.** jCardSim giữ thẻ trong bộ nhớ, nên tắt desktop là mất thẻ, trong khi server vẫn giữ dòng `card` của nó. Sau khi khởi động lại ứng dụng, bấm **Thẻ trắng mới** và phát hành thẻ mới cho thành viên. Trong buổi demo, không tắt desktop giữa các bước 3 đến 8.
 - **Chưa có thẻ thật.** Toàn bộ demo chạy applet trong jCardSim. `SmartcardioCardService` (`SHELFTAP_CARD=pcsc`) mới biên dịch được, chưa thử với đầu đọc và thẻ thật. Chưa build file CAP (cần Oracle Java Card SDK và ant-javacard).
 - **Test của server cần Docker.** `./gradlew :server:test` dùng Testcontainers để dựng PostgreSQL riêng; máy demo không cài Docker nên không chạy được bộ test này. `./gradlew :card:test :desktop:test` chạy được không cần Docker.
-- **Khóa quản trị đi qua desktop (sai khác với thiết kế).** Lần 1 dùng `POST /api/cards/{cardId}/admin-key`, server trả `K_admin` về desktop mỗi lần mở khóa (có ghi `audit_log`). `smart-card/card-spec.md` §8 thiết kế theo kiểu admin-response: server tự tính phản hồi cho thử thách của thẻ, `K_admin` chỉ qua desktop một lần khi phát hành. Đây là sai khác đã biết của lần 1, sẽ chuyển về admin-response ở lần sau.
+- **Khóa quản trị không còn đi qua desktop (đã sửa 02/12/2026).** Lần chạy thử ngày 29/11 dùng `POST /api/cards/{cardId}/admin-key`, server trả `K_admin` về desktop mỗi lần mở khóa. Nay desktop đi đúng thiết kế admin-response của `smart-card/card-spec.md` §5.1: desktop gửi thử thách của thẻ lên `POST /api/cards/{cardId}/admin-response`, server tự tính phản hồi, `K_admin` chỉ qua desktop một lần khi phát hành (§8). Dòng `audit_log` của bước mở khóa nay là `CARD_ADMIN_AUTH`.
 - **Đăng nhập bằng thẻ (C7) chưa demo.** Khóa công khai của thẻ đã được đăng ký lên server khi phát hành, nhưng màn kiosk chưa xác thực thẻ bằng RSA (lần 2).
 - Các tab **Mượn / trả**, **Danh mục sách**, **Báo cáo** mới là khung tĩnh ("Sẽ làm ở lần kiểm tra sau").
 
@@ -212,7 +212,7 @@ Lần chạy tự động ngày 29/11/2026 trên máy phát triển, commit `2fb
 | 2. Đăng ký thành viên | Đạt | Dòng mới trong `member`, `audit_log` có `MEMBER_REGISTER` |
 | 3. Phát hành thẻ | Đạt | `123456` bị từ chối ("dãy số liên tiếp"). `482913` phát hành được; ảnh 7043 byte. `card` có dòng `ACTIVE` kèm khóa công khai; `audit_log` có `CARD_ISSUE`, `CARD_KEY` |
 | 4. Kiosk: sai PIN 3 lần | Đạt | "Sai PIN, còn 2 lần", "Sai PIN, còn 1 lần", "Thẻ bị khóa...". `card` chuyển `BLOCKED`, `audit_log` có `CARD_STATUS` BLOCKED |
-| 5. Thủ thư mở khóa | Đạt | Số lần thử về 3, `card` về `ACTIVE`, `audit_log` có `CARD_ADMIN_KEY` và `CARD_STATUS` ACTIVE |
+| 5. Thủ thư mở khóa | Đạt | Số lần thử về 3, `card` về `ACTIVE`, `audit_log` có `CARD_ADMIN_KEY` và `CARD_STATUS` ACTIVE (chạy thử 29/11, trước khi chuyển sang admin-response; nay dòng này là `CARD_ADMIN_AUTH`) |
 | 6. Kiosk: PIN đúng | Đạt | Hồ sơ trên thẻ khớp cơ sở dữ liệu ở mọi trường; ảnh đọc lại giống hệt ảnh đã ghi |
 | 7. Đổi PIN | Đạt | PIN cũ bị từ chối ("còn 2 lần"), PIN mới được nhận |
 | 8. Rút thẻ, cắm lại | Đạt | `pinOk` về false; đọc hồ sơ khi chưa nhập PIN bị từ chối (6982) |

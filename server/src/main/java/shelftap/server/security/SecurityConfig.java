@@ -73,7 +73,7 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/cards/*/challenge", "/api/cards/*/auth").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/titles", "/api/titles/*", "/api/gate/*", "/actuator/health").permitAll()
                         .requestMatchers("/api/me/**", "/api/loans/**", "/api/reservations/**").hasRole("MEMBER")
-                        .requestMatchers(HttpMethod.POST, "/api/members", "/api/cards", "/api/cards/*/admin-key").hasAnyRole("LIBRARIAN", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/members", "/api/cards", "/api/cards/*/admin-response").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/members", "/api/members/*").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/cards/*/public-key", "/api/cards/*/status").hasAnyRole("LIBRARIAN", "ADMIN")
                         .anyRequest().denyAll())

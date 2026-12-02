@@ -25,10 +25,7 @@ public interface CardService {
     /** C3 CHANGE PIN. The old PIN is checked like VERIFY and counts as a try; a malformed new PIN throws 6A80. */
     PinResult changePin(String oldPin, String newPin);
 
-    /** C4 admin login done locally: GET CHALLENGE, answer with AES-128-ECB(kAdmin, challenge), ADMIN AUTH. */
-    void adminLogin(byte[] kAdmin);
-
-    /** C4 GET CHALLENGE: 16 single-use bytes, for when the server computes the response (card-spec §5.1). */
+    /** C4 GET CHALLENGE: 16 single-use bytes; the server computes the response (card-spec §5.1). */
     byte[] adminChallenge();
 
     /** C4 ADMIN AUTH with a response computed elsewhere (the server). Wrong response throws 6982. */

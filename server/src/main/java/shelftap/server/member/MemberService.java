@@ -63,7 +63,7 @@ public class MemberService {
         return members.findById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
     }
 
-    /** Staff search: part of name, email or phone, or a whole CCCD. Ordered by name, then id so pages are stable. */
+    /** Staff search: part of name or email, or a whole phone number or CCCD. Ordered by name, then id so pages are stable. */
     public PageDto<MemberSummary> search(String q, int page, int size) {
         String pattern = "%" + escapeLike(q.toLowerCase(Locale.ROOT)) + "%";
         var result = members.search(q, pattern, PageRequest.of(page, size, Sort.by("fullName", "id")));

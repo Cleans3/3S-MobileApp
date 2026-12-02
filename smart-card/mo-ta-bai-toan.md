@@ -1,7 +1,7 @@
 # ShelfTap: mô tả bài toán và thiết kế (kiểm tra tiến độ lần 1)
 
 - **Môn:** Phát triển ứng dụng thẻ thông minh
-- **Phiên bản:** 29/11/2026, viết cho buổi kiểm tra lần 1
+- **Phiên bản:** 02/12/2026 (C4 chuyển sang admin-response, tìm theo số điện thoại phải đúng cả số), viết cho buổi kiểm tra lần 1
 - **Nguồn:** `SPEC.md`, `smart-card/card-spec.md`, `smart-card/requirements.md`, `server/API.md`, `server/src/main/resources/db/migration/V1__schema.sql`, `security/README.md`. Khi tài liệu này và các file nguồn khác nhau, file nguồn đúng.
 
 ---
@@ -178,9 +178,9 @@ jCardSim chỉ giữ thẻ trong bộ nhớ. Nếu chưa lưu trạng thái th�
 |---|---|---|---|
 | **Đăng nhập thủ thư** | Tên đăng nhập, mật khẩu. Sai thì báo lỗi chung, không nói sai tên hay sai mật khẩu. Server khóa tạm sau nhiều lần sai | – | `POST /api/staff/login` |
 | **Khung chính** | Thanh trạng thái thẻ: có thẻ hay không, số thẻ, `BLANK` / `ACTIVE` / bị khóa, số lần thử còn lại. Menu Thủ thư / Kiosk. Tên thủ thư đang đăng nhập. Nút "rút thẻ / cắm lại", "thẻ trắng mới" | C8 | – |
-| **Thành viên** | Tìm kiếm theo một phần họ tên, email, SĐT hoặc đúng 12 số CCCD; danh sách hiện CCCD đã che (`********1234`). Xem chi tiết kèm mọi thẻ đã phát hành (số thẻ, trạng thái, ngày phát hành, đã đăng ký khóa công khai chưa); mỗi lần xem chi tiết được ghi `MEMBER_VIEW`. Form đăng ký: họ tên, email, ngày sinh, CCCD, SĐT, loại thành viên, mật khẩu ban đầu | – | `GET /api/members?q=&page=&size=` (`Page<MemberSummary>`), `GET /api/members/{memberId}` (`MemberDetail`), `POST /api/members` |
+| **Thành viên** | Tìm kiếm theo một phần họ tên hoặc email, hoặc đúng cả số điện thoại hay đúng 12 số CCCD; danh sách hiện CCCD đã che (`********1234`). Xem chi tiết kèm mọi thẻ đã phát hành (số thẻ, trạng thái, ngày phát hành, đã đăng ký khóa công khai chưa); mỗi lần xem chi tiết được ghi `MEMBER_VIEW`. Form đăng ký: họ tên, email, ngày sinh, CCCD, SĐT, loại thành viên, mật khẩu ban đầu | – | `GET /api/members?q=&page=&size=` (`Page<MemberSummary>`), `GET /api/members/{memberId}` (`MemberDetail`), `POST /api/members` |
 | **Phát hành thẻ** | Chọn thành viên, chọn ảnh (tự thu nhỏ JPEG xuống ≤ 8 KB), thành viên tự nhập PIN hai lần, bấm Phát hành | C8, C1, C6, C9, C7 GET PUBLIC KEY | `POST /api/cards`, `PUT /api/cards/{cardId}/public-key` |
-| **Mở khóa / đặt lại PIN** | Thủ thư kiểm tra giấy tờ của thành viên, thành viên nhập PIN mới hai lần; ứng dụng xin khóa admin, đăng nhập admin trên thẻ, đặt lại PIN, đưa trạng thái thẻ về `ACTIVE` | C8, C4 | `POST /api/cards/{cardId}/admin-key`, `PUT /api/cards/{cardId}/status` |
+| **Mở khóa / đặt lại PIN** | Thủ thư kiểm tra giấy tờ của thành viên, thành viên nhập PIN mới hai lần; ứng dụng lấy thử thách từ thẻ, gửi lên server để server tính phản hồi, đăng nhập admin trên thẻ, đặt lại PIN, đưa trạng thái thẻ về `ACTIVE` | C8, C4 | `POST /api/cards/{cardId}/admin-response`, `PUT /api/cards/{cardId}/status` |
 | **Sửa hồ sơ trên thẻ** | Đọc hồ sơ trên thẻ, so sánh từng trường với CSDL, ghi lại theo CSDL, thay ảnh | C2, C5, C6, C9 | `GET /api/members/{memberId}` |
 | **Kiosk: phiên thẻ** | Bàn phím số nhập PIN. Sai: "Sai PIN, còn x lần". Hết lần thử: báo `BLOCKED` lên server và hiện "Thẻ bị khóa, vui lòng gặp thủ thư". Đúng: hiện hồ sơ và ảnh | C8, C2, C5, C10 | `PUT /api/cards/{cardId}/status` (khi bị khóa) |
 | **Kiosk: đổi PIN** | PIN cũ, PIN mới, nhập lại PIN mới; áp dụng quy tắc PIN yếu | C3 | – |
@@ -341,7 +341,7 @@ Các ràng buộc đáng chú ý:
 | `staff` | Kiểm tra đăng nhập thủ thư. Profile `dev` của server tự tạo sẵn một tài khoản thủ thư |
 | `member` | Đăng ký, tìm kiếm, xem chi tiết thành viên; nguồn của hồ sơ ghi lên thẻ |
 | `card` | Một dòng cho mỗi thẻ đã phát hành; cột `status` đổi theo khóa / mở khóa |
-| `audit_log` | Ghi lại đăng nhập (`STAFF_LOGIN`), đăng ký và xem chi tiết thành viên (`MEMBER_REGISTER`, `MEMBER_VIEW`), phát hành thẻ (`CARD_ISSUE`), đổi trạng thái thẻ (`CARD_STATUS`), xin khóa admin (`CARD_ADMIN_KEY`, kể cả khi bị từ chối), đăng ký khóa công khai (`CARD_KEY`) |
+| `audit_log` | Ghi lại đăng nhập (`STAFF_LOGIN`), đăng ký và xem chi tiết thành viên (`MEMBER_REGISTER`, `MEMBER_VIEW`), phát hành thẻ (`CARD_ISSUE`), đổi trạng thái thẻ (`CARD_STATUS`), xin phản hồi đăng nhập admin cho thẻ (`CARD_ADMIN_AUTH`, kể cả khi bị từ chối), đăng ký khóa công khai (`CARD_KEY`) |
 | `login_attempt` | Khóa tạm tài khoản sau nhiều lần đăng nhập sai |
 | `refresh_token` | Phiên đăng nhập của thủ thư |
 
@@ -442,18 +442,16 @@ sequenceDiagram
     Note over TT,T: Quầy thủ thư: mở khóa
     TT->>TT: Kiểm tra giấy tờ (CCCD) của thành viên
     TV->>D: Nhập PIN mới hai lần (qua PinRules)
-    D->>S: POST /api/cards/{cardId}/admin-key
-    S->>S: Dẫn xuất lại K_admin từ K_master
-    S->>DB: INSERT audit_log (CARD_ADMIN_KEY)
-    S-->>D: 200 { adminKey } (thẻ phải ACTIVE hoặc BLOCKED)
     D->>T: GET CHALLENGE (C4)
     T-->>D: challenge (16 byte, dùng một lần)
-    D->>D: response = AES-128-ECB(adminKey, challenge)
+    D->>S: POST /api/cards/{cardId}/admin-response { challenge }
+    S->>S: Dẫn xuất lại K_admin từ K_master, response = AES-128-ECB(K_admin, challenge)
+    S->>DB: INSERT audit_log (CARD_ADMIN_AUTH)
+    S-->>D: 200 { response } (thẻ phải ACTIVE hoặc BLOCKED; K_admin không rời server)
     D->>T: ADMIN AUTH (C4): response
     T-->>D: 9000 (adminOk)
     D->>T: RESET PIN (C4): PIN mới
     T-->>D: 9000, triesLeft = 3
-    D->>D: Xóa adminKey khỏi bộ nhớ
     D->>S: PUT /api/cards/{cardId}/status { ACTIVE }
     S->>DB: UPDATE card SET status = ACTIVE, INSERT audit_log (CARD_STATUS)
     D-->>TT: "Đã mở khóa thẻ"
@@ -509,7 +507,7 @@ Chuẩn bị: `./gradlew :card:test :desktop:test :server:test` đều xanh (tes
 | 2 | Đăng ký một thành viên mới | Có dòng mới trong bảng `member`; `audit_log` có `MEMBER_REGISTER` | | |
 | 3 | Phát hành thẻ trên "thẻ trắng mới": thử PIN `123456`, rồi PIN `482913` | `123456` bị từ chối trước khi gửi xuống thẻ. `482913` được nhận; bảng `card` có dòng `ACTIVE` cho thành viên; `audit_log` có `CARD_ISSUE` | | |
 | 4 | Kiosk: nhập sai PIN ba lần | Lần lượt "còn 2 lần", "còn 1 lần", "Thẻ bị khóa"; thanh trạng thái báo bị khóa; bảng `card` chuyển sang `BLOCKED` | | |
-| 5 | Thủ thư mở khóa và đặt PIN mới | Số lần thử trở lại 3; `card` về `ACTIVE`; `audit_log` có dòng `CARD_ADMIN_KEY` và dòng `CARD_STATUS` | | |
+| 5 | Thủ thư mở khóa và đặt PIN mới | Số lần thử trở lại 3; `card` về `ACTIVE`; `audit_log` có dòng `CARD_ADMIN_AUTH` và dòng `CARD_STATUS` | | |
 | 6 | Kiosk: nhập PIN đúng | Hồ sơ và ảnh hiện đúng, khớp với dữ liệu trong `member` | | |
 | 7 | Kiosk: đổi PIN, rồi thử PIN cũ và PIN mới | PIN cũ bị từ chối (`63Cx`), PIN mới được chấp nhận | | |
 | 8 | Bấm "rút thẻ / cắm lại", rồi thử đọc hồ sơ | Phải nhập lại PIN trước khi đọc được hồ sơ | | |
@@ -520,7 +518,7 @@ Chuẩn bị: `./gradlew :card:test :desktop:test :server:test` đều xanh (tes
 
 Các điểm sau cần nhóm chốt; tài liệu này đang mô tả theo kế hoạch lần 1.
 
-1. **Cách đăng nhập admin (C4).** `card-spec.md` §5.1 mô tả server tự tính phản hồi qua `POST /api/cards/{cardId}/admin-response`, nên `K_admin` chỉ đi qua desktop một lần khi phát hành (§8). Kế hoạch lần 1 dùng `POST /api/cards/{cardId}/admin-key`, trả `K_admin` về desktop mỗi lần mở khóa. Cách lần 1 đơn giản hơn nhưng để khóa admin đi qua desktop nhiều lần; nên chuyển về `admin-response` ở lần 3.
+1. **Cách đăng nhập admin (C4): đã chốt (02/12/2026).** Bản đầu của lần 1 dùng `POST /api/cards/{cardId}/admin-key`, trả `K_admin` về desktop mỗi lần mở khóa. Vì `K_admin` còn mở được `DK` (đọc mọi dữ liệu trên thẻ mà không cần PIN), nay đã chuyển về đúng `card-spec.md` §5.1: server tự tính phản hồi qua `POST /api/cards/{cardId}/admin-response`, và `K_admin` chỉ đi qua desktop một lần khi phát hành (§8).
 2. **Kiosk báo `BLOCKED` lên server.** `PUT /api/cards/{cardId}/status` cần vai trò `LIBRARIAN` hoặc `ADMIN`, trong khi `SPEC.md` §4 nói kiosk không có tài khoản thủ thư. Ở lần 1, kiosk chạy trong cùng ứng dụng sau khi thủ thư đăng nhập; lần 3 cần một cách báo khóa riêng cho kiosk.
 3. **Hạn thẻ (tag `07`)** không có cột trong `card` hay `member`. Desktop phải tự tính (ví dụ từ ngày phát hành) hoặc cần thêm cột ở migration sau.
 4. **Mã thành viên trên thẻ** là 16 ký tự đầu của UUID `member.id` (có cả dấu gạch nối), không phải toàn bộ ID; tra ngược phải dựa vào `cardId` → `card.member_id`.

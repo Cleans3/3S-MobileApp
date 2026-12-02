@@ -97,11 +97,6 @@ public final class FakeCardService implements SimulatedCard {
     }
 
     @Override
-    public synchronized void adminLogin(byte[] kAdmin) {
-        adminRespond(ApduCardService.adminResponse(kAdmin, adminChallenge()));
-    }
-
-    @Override
     public synchronized byte[] adminChallenge() {
         requireActive();
         challenge = new byte[16];

@@ -3,6 +3,7 @@ package shelftap.server.card;
 import org.springframework.stereotype.Component;
 import shelftap.server.config.ShelfTapProperties;
 
+import javax.crypto.Cipher;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.math.BigInteger;
@@ -15,7 +16,7 @@ import java.security.spec.RSAPublicKeySpec;
 import java.util.Arrays;
 import java.util.HexFormat;
 
-/** The two cryptographic duties of the card contract (card-spec §2): admin-key derivation and C7 signature check. */
+/** The cryptographic duties of the card contract (card-spec §2): admin-key derivation, the C4 admin response and the C7 signature check. */
 @Component
 public class CardCrypto {
     private final byte[] master;
@@ -34,6 +35,20 @@ public class CardCrypto {
             return Arrays.copyOf(mac.doFinal(), 16);
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    /** C4 ADMIN AUTH data: AES-128-ECB(K_admin, challenge). K_admin is wiped here and never leaves the server. */
+    public byte[] adminResponse(String cardId, byte[] challenge) {
+        byte[] key = adminKey(cardId);
+        try {
+            Cipher aes = Cipher.getInstance("AES/ECB/NoPadding");
+            aes.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"));
+            return aes.doFinal(challenge);
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        } finally {
+            Arrays.fill(key, (byte) 0);
         }
     }
 

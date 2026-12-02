@@ -99,9 +99,9 @@ abstract class CardServiceContract {
         assertEquals(0x6982, assertThrows(CardException.class, () -> card.resetPin(NEW_PIN)).sw());
         byte[] wrongKey = K_ADMIN.clone();
         wrongKey[0] ^= 1;
-        assertEquals(0x6982, assertThrows(CardException.class, () -> card.adminLogin(wrongKey)).sw());
+        assertEquals(0x6982, assertThrows(CardException.class, () -> adminLogin(wrongKey)).sw());
 
-        card.adminLogin(K_ADMIN);
+        adminLogin(K_ADMIN);
         assertTrue(card.status().adminOk());
         card.resetPin(NEW_PIN);
         card.reinsert();
@@ -112,6 +112,11 @@ abstract class CardServiceContract {
         assertEquals(PinResult.ok(), card.verifyPin(NEW_PIN));
         assertEquals(3, card.status().triesLeft());
         assertEquals(ProfileTlvTest.FULL, card.readProfile());
+    }
+
+    /** C4 as the desk runs it, with the server's half (AES-128-ECB(K_admin, challenge)) computed here. */
+    void adminLogin(byte[] kAdmin) {
+        card.adminRespond(ApduCardService.adminResponse(kAdmin, card.adminChallenge()));
     }
 
     @Test

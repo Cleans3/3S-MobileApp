@@ -81,7 +81,10 @@ class FakeLibraryApiTest {
         assertArrayEquals(FakeLibraryApi.deriveAdminKey(first.cardId()), first.adminKey());
 
         api.setCardStatus(first.cardId(), LibraryApi.CARD_BLOCKED);
-        assertArrayEquals(first.adminKey(), api.adminKey(first.cardId()));   // blocked cards can be unlocked
+        byte[] challenge = new byte[16];
+        challenge[0] = 7;
+        assertArrayEquals(shelftap.desktop.card.ApduCardService.adminResponse(first.adminKey(), challenge),
+                api.adminResponse(first.cardId(), challenge));                // blocked cards can be unlocked
         api.setCardStatus(first.cardId(), LibraryApi.CARD_ACTIVE);
 
         IssuedCard second = api.createCard(id);                              // revokes the first
@@ -90,10 +93,10 @@ class FakeLibraryApiTest {
         List<MemberCard> cards = api.member(id).cards();
         assertEquals(second.cardId(), cards.get(0).cardId());
         assertEquals(LibraryApi.CARD_REVOKED, cards.get(1).status());
-        assertEquals("CARD_NOT_ACTIVE", code(() -> api.adminKey(first.cardId())));
+        assertEquals("CARD_NOT_ACTIVE", code(() -> api.adminResponse(first.cardId(), challenge)));
         assertEquals("CARD_NOT_ACTIVE", code(() -> api.setCardStatus(first.cardId(), LibraryApi.CARD_ACTIVE)));
 
-        assertTrue(api.auditLog().contains("CARD_ADMIN_KEY " + first.cardId() + " CARD_REVOKED"));
+        assertTrue(api.auditLog().contains("CARD_ADMIN_AUTH " + first.cardId() + " CARD_REVOKED"));
         assertTrue(api.auditLog().contains("MEMBER_VIEW " + id + " OK"));
     }
 
@@ -107,8 +110,9 @@ class FakeLibraryApiTest {
         assertEquals("VALIDATION_FAILED", code(() -> api.createMember(dupEmail)));
         assertEquals("NOT_FOUND", code(() -> api.member("00000000-0000-4000-8000-00000000ffff")));
         assertEquals("VALIDATION_FAILED", code(() -> api.member("not-a-uuid")));
-        assertEquals("NOT_FOUND", code(() -> api.adminKey("FFFFFFFFFFFFFFFF")));
-        assertEquals("VALIDATION_FAILED", code(() -> api.adminKey("XYZ")));
+        assertEquals("NOT_FOUND", code(() -> api.adminResponse("FFFFFFFFFFFFFFFF", new byte[16])));
+        assertEquals("VALIDATION_FAILED", code(() -> api.adminResponse("XYZ", new byte[16])));
+        assertEquals("VALIDATION_FAILED", code(() -> api.adminResponse("FFFFFFFFFFFFFFFF", new byte[15])));
         assertEquals("VALIDATION_FAILED", code(() -> api.setCardStatus("FFFFFFFFFFFFFFFF", "GONE")));
     }
 

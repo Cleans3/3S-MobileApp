@@ -81,12 +81,6 @@ public abstract class ApduCardService implements CardService {
     }
 
     @Override
-    public synchronized void adminLogin(byte[] kAdmin) {
-        byte[] challenge = adminChallenge();
-        adminRespond(adminResponse(kAdmin, challenge));
-    }
-
-    @Override
     public synchronized byte[] adminChallenge() {
         return send(Apdu.command(Apdu.INS_GET_CHALLENGE, 0, 0, 16)).require();
     }
@@ -96,7 +90,7 @@ public abstract class ApduCardService implements CardService {
         send(Apdu.command(Apdu.INS_ADMIN_AUTH, 0, 0, response)).require();
     }
 
-    /** The server's half of C4, done locally: AES-128-ECB(K_admin, challenge). */
+    /** AES-128-ECB(K_admin, challenge), what the server answers in C4; the card simulators and tests use it to check a response. */
     public static byte[] adminResponse(byte[] kAdmin, byte[] challenge) {
         try {
             Cipher aes = Cipher.getInstance("AES/ECB/NoPadding");

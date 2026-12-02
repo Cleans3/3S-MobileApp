@@ -89,11 +89,7 @@ public final class HttpLibraryApi implements LibraryApi {
         }
     }
 
-    private record AdminKey(String adminKey) {
-        @Override
-        public String toString() {
-            return "AdminKey[***]";
-        }
+    private record AdminResponse(String response) {
     }
 
     /** Talks to {@code baseUrl} (https only), trusting what {@code tls} trusts. */
@@ -214,9 +210,14 @@ public final class HttpLibraryApi implements LibraryApi {
     }
 
     @Override
-    public byte[] adminKey(String cardId) {
-        AdminKey k = read(expect(authed("POST", "/api/cards/" + cardId(cardId) + "/admin-key", null), 200), AdminKey.class);
-        return decodeKey(k.adminKey(), 200);
+    public byte[] adminResponse(String cardId, byte[] challenge) {
+        String id = cardId(cardId);
+        if (challenge == null || challenge.length != 16) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        Map<String, Object> body = Map.of("challenge", Base64.getEncoder().encodeToString(challenge));
+        AdminResponse r = read(expect(authed("POST", "/api/cards/" + id + "/admin-response", body), 200), AdminResponse.class);
+        return decodeKey(r.response(), 200);
     }
 
     /** Modulus as exactly 256 unsigned big-endian bytes and exponent without leading zeros, both Base64: what CardService.registerKey parses. */
@@ -456,6 +457,7 @@ public final class HttpLibraryApi implements LibraryApi {
         }
     }
 
+    /** A 16-byte Base64 value (an admin key at issue, an admin response); anything else is an unexpected response. */
     private static byte[] decodeKey(String base64, int status) {
         try {
             byte[] key = base64 == null ? null : Base64.getDecoder().decode(base64);

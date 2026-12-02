@@ -162,8 +162,9 @@ public final class CardFlows {
     // ---- Unlock / reset PIN ----
 
     /**
-     * Unlocks or resets the PIN of the card in the reader (mo-ta-bai-toan §9.2): {@code POST admin-key}, admin login on
-     * the card, RESET PIN (tries back to 3), then {@code PUT status ACTIVE}. Returns the card ID.
+     * Unlocks or resets the PIN of the card in the reader (mo-ta-bai-toan §9.2): GET CHALLENGE on the card,
+     * {@code POST admin-response} (the server answers it, K_admin stays there), ADMIN AUTH, RESET PIN (tries back to 3),
+     * then {@code PUT status ACTIVE}. Returns the card ID.
      */
     public String unlock(String newPin, String newPinRepeat) {
         String weak = PinRules.problem(newPin, newPinRepeat);
@@ -175,18 +176,13 @@ public final class CardFlows {
             throw new IllegalStateException("Thẻ trong đầu đọc là thẻ trắng, chưa phát hành nên không có PIN để đặt lại.");
         }
         String cardId = serverCardId(s);
-        byte[] key = api.adminKey(cardId);
-        try {
-            card.adminLogin(key);
-        } finally {
-            Arrays.fill(key, (byte) 0);
-        }
+        card.adminRespond(api.adminResponse(cardId, card.adminChallenge()));
         card.resetPin(newPin);
         try {
             api.setCardStatus(cardId, LibraryApi.CARD_ACTIVE);
         } catch (RuntimeException e) {
             // The card is already unlocked with the new PIN; only the server row lags behind. Running unlock again
-            // fixes it (admin-key is allowed for a BLOCKED card).
+            // fixes it (admin-response is allowed for a BLOCKED card).
             throw new IllegalStateException("Đã đặt PIN mới trên thẻ " + cardId + " nhưng chưa đưa được trạng thái trên "
                     + "máy chủ về Đang dùng: " + reason(e) + "\nBấm \"Mở khóa và đặt PIN mới\" lần nữa để thử lại.", e);
         }

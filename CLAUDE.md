@@ -33,7 +33,7 @@ Build: Gradle 9.4.1 through the wrapper, one multi-project build rooted at `sett
 | `card/` | Java Card 2.2.2 applet `shelftap.card.LibraryCardApplet`, the wire contract in `smart-card/card-spec.md` | Built, 17 jCardSim tests |
 | `server/` | Spring Boot REST API + PostgreSQL. The wire contract is `server/API.md`, and run steps are in `server/README.md` | Barebone |
 | `android/` | Kotlin + Jetpack Compose member app, run steps in `android/README.md` | Barebone |
-| `desktop/` | JavaFX 21 librarian + kiosk app over `CardService` (jCardSim, PC/SC) and `LibraryApi` (REST). Run steps in `lab/lab2/smart-card/README.md` | In progress (checkpoint 1) |
+| `desktop/` | JavaFX 21 librarian + kiosk app over `CardService` (jCardSim, PC/SC) and `LibraryApi` (REST). Run steps in `smart-card/checkpoint-1.md` | In progress (checkpoint 1) |
 
 The API contract is `server/API.md`. Change it there first, then change the server and the clients. The security mechanisms built into each function are listed in `security/README.md`.
 
