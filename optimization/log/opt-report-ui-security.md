@@ -15,3 +15,14 @@
 - **AI:** Claude Code (Opus 5.5), theo yêu cầu của người dùng. Người dùng chọn chỉ viết lại commit chưa đẩy.
 - **Kiểm thử:** quét lại mọi blob nhật ký trong các commit chưa đẩy: 0 dòng còn trường Prompt khác "yêu cầu của người dùng"; `gradlew :server:compileJava :server:compileTestJava :desktop:compileJava`; `:server:test --tests '*UnitTest'`, `:desktop:test`, `:card:test` qua. Test server dùng Testcontainers chưa chạy (Docker không chạy trên máy lúc này).
 - **Ghi chú cho báo cáo:** phần tài khoản nhân viên mới của main trong `API.md` còn ghi "Decree 13/2023"; căn cứ hiện hành là Luật 91/2025 và Nghị định 356/2025.
+
+## 2026-12-02 17:15 · Sửa lỗi điều hướng từ Cài đặt sang Lịch sử đọc không quay lại được
+
+- **Vấn đề:** từ màn Tài khoản / Cài đặt (`AccountScreen`) bấm "Lịch sử đọc" rồi chọn lại "Tài khoản" (qua menu ☰ hoặc dòng quản lý ở cuối `HistoryScreen`) không quay lại được trang Cài đặt mà luôn ở lại màn "Lịch sử đọc". Nguyên nhân: `"history"` là mục top-level trong `memberMenu` nhưng `AccountScreen` mở nó bằng `nav.navigate("history")` (đẩy chồng lên `"account"`), khiến `nav.goTo("account")` lưu rồi khôi phục lại chính stack `[account, history]`.
+- **Thay đổi:** `android/app/src/main/kotlin/shelftap/android/ui/AppRoot.kt`:
+  - `AccountScreen`: đổi `onHistory = { nav.navigate("history") }` thành `onHistory = { nav.goTo("history") }`.
+  - `NavHostController.goTo(route)`: gọi `if (popBackStack(route, inclusive = false)) return` trước khi `navigate` có `saveState`/`restoreState`, để khi tab đích đang nằm dưới màn con thì quay về đúng gốc tab đó thay vì lưu cả màn con lên trên.
+- **Đo trước → sau:** chưa đo hiệu năng: đây là bản sửa lỗi điều hướng, không đổi đường dẫn vẽ khung hình.
+- **AI:** Antigravity (Gemini 4 Neon High). Prompt: yêu cầu của người dùng. AI phân tích stack `NavHost` và đề xuất sửa hai chỗ trong `AppRoot.kt`; người dùng duyệt.
+- **Kiểm thử:** `cd android && ./gradlew testDebugUnitTest assembleDebug` qua (`BUILD SUCCESSFUL`).
+- **Ghi chú cho báo cáo:** không ảnh hưởng số đo giao diện hay cơ chế bảo mật (`FLAG_SECURE` giữ nguyên trong mã nguồn; bản APK tắt `FLAG_SECURE` chỉ dựng tạm ngoài git để trình chiếu qua Microsoft Teams).

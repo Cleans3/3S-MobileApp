@@ -247,10 +247,14 @@ private fun AnimatedContentScope.Screen(rounded: Boolean = false, content: @Comp
     ) { content() }
 }
 
-private fun NavHostController.goTo(route: String) = navigate(route) {
-    popUpTo(graph.findStartDestination().id) { saveState = true }
-    launchSingleTop = true
-    restoreState = true
+private fun NavHostController.goTo(route: String) {
+    // If the target top-level route is already underneath a nested screen on the current stack, pop back to it instead of saving the nested screen on top of it.
+    if (popBackStack(route, inclusive = false)) return
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
 }
 
 @Composable
@@ -421,7 +425,7 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
             composable("loans") { Screen { LoansScreen() } }
                             composable(CHECKOUT) { Screen { CheckoutScreen(onLoans = { nav.goTo("loans") }) } }
                             composable("reservations") { Screen { ReservationsScreen() } }
-                            composable("account") { Screen { AccountScreen(onHistory = { nav.navigate("history") }, onChangePassword = { nav.navigate("password") }, onSessions = { nav.navigate("sessions") }, onMyData = { nav.navigate("mydata") }) } }
+                            composable("account") { Screen { AccountScreen(onHistory = { nav.goTo("history") }, onChangePassword = { nav.navigate("password") }, onSessions = { nav.navigate("sessions") }, onMyData = { nav.navigate("mydata") }) } }
                             composable("history") { Screen { HistoryScreen(onAccount = { nav.goTo("account") }) } }
                             composable("mydata") { Screen(rounded = true) { MyDataScreen() } }
                             composable("sessions") { Screen(rounded = true) { SessionsScreen() } }
