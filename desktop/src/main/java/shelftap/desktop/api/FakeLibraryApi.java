@@ -1,5 +1,6 @@
 package shelftap.desktop.api;
 
+import javax.crypto.Cipher;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.math.BigInteger;
@@ -29,9 +30,9 @@ import java.util.regex.Pattern;
 
 /**
  * In-memory {@link LibraryApi} for UI work and tests, following the server's rules in {@code server/API.md}: staff
- * login required, search semantics, card issue revoking the member's other live cards, admin key only for ACTIVE or
- * BLOCKED cards, circulation and fine policy, and the same error codes. Admin keys are derived like the server's
- * (HMAC-SHA256 over {@code "ShelfTap-admin" ‖ cardId}) from a fixed fake master key, so they are deterministic.
+ * login required, search semantics, card issue revoking the member's other live cards, C4 admin responses only for
+ * ACTIVE or BLOCKED cards, circulation and fine policy, and the same error codes. Admin keys are derived like the
+ * server's (HMAC-SHA256 over {@code "ShelfTap-admin" ‖ cardId}) from a fixed fake master key, so they are deterministic.
  *
  * <p>Seeded with librarian {@value #LIBRARIAN_USERNAME} / {@value #LIBRARIAN_PASSWORD}, the dev profile's sample
  * members (no cards), and the 24 dev catalog copies from {@code V100__dev_catalog.sql}. Thread-safe.
@@ -345,20 +346,32 @@ public final class FakeLibraryApi implements LibraryApi {
     }
 
     @Override
-    public synchronized byte[] adminKey(String cardId) {
+    public synchronized byte[] adminResponse(String cardId, byte[] challenge) {
         requireLogin();
         String id = cardId(cardId);
+        if (challenge == null || challenge.length != 16) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
         Card c = cards.get(id);
         if (c == null) {
-            audit.add("CARD_ADMIN_KEY " + id + " NOT_FOUND");
+            audit.add("CARD_ADMIN_AUTH " + id + " NOT_FOUND");
             throw new ApiException(404, "NOT_FOUND");
         }
         if (!c.status.equals(CARD_ACTIVE) && !c.status.equals(CARD_BLOCKED)) {
-            audit.add("CARD_ADMIN_KEY " + id + " CARD_" + c.status);
+            audit.add("CARD_ADMIN_AUTH " + id + " CARD_" + c.status);
             throw new ApiException(403, "CARD_NOT_ACTIVE");
         }
-        audit.add("CARD_ADMIN_KEY " + id + " OK");
-        return deriveAdminKey(id);
+        audit.add("CARD_ADMIN_AUTH " + id + " OK");
+        byte[] key = deriveAdminKey(id);
+        try {
+            Cipher aes = Cipher.getInstance("AES/ECB/NoPadding");
+            aes.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"));
+            return aes.doFinal(challenge);
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        } finally {
+            Arrays.fill(key, (byte) 0);
+        }
     }
 
     @Override

@@ -52,8 +52,11 @@ public interface LibraryApi {
     /** {@code POST /api/cards}: registers a new card for the member (revoking their other active/blocked cards). */
     IssuedCard createCard(String memberId);
 
-    /** {@code POST /api/cards/{cardId}/admin-key}: the 16-byte K_admin of an ACTIVE or BLOCKED card, for unlocking it. */
-    byte[] adminKey(String cardId);
+    /**
+     * {@code POST /api/cards/{cardId}/admin-response}: the server's answer to the card's 16-byte C4 challenge,
+     * AES-128-ECB(K_admin, challenge), for an ACTIVE or BLOCKED card. K_admin itself never reaches the desktop.
+     */
+    byte[] adminResponse(String cardId, byte[] challenge);
 
     /**
      * {@code PUT /api/cards/{cardId}/public-key}: stores the card's RSA-2048 public key (C7 GET PUBLIC KEY, card-spec

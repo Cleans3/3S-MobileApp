@@ -277,14 +277,14 @@ class HttpLibraryApiTest {
     void problemJsonMapsToItsCode() {
         loggedIn("A1", "R1", 900);
         server.on("POST /api/members", r -> Response.problem(400, "VALIDATION_FAILED"));
-        server.on("POST /api/cards/" + CARD_ID + "/admin-key", r -> Response.problem(403, "CARD_NOT_ACTIVE"));
+        server.on("POST /api/cards/" + CARD_ID + "/admin-response", r -> Response.problem(403, "CARD_NOT_ACTIVE"));
         server.on("PUT /api/cards/" + CARD_ID + "/status", r -> Response.problem(429, "RATE_LIMITED"));
         server.on("POST /api/cards", r -> new Response(500, "text/html", "<html>oops</html>"));
         server.on("GET /api/members/" + MEMBER_ID, r -> Response.problem(500, "INTERNAL_ERROR"));
 
         NewMember m = new NewMember("A", "a@x.test", LocalDate.of(2000, 1, 1), "079204000101", "0912000101", "STUDENT", "initial-pass-1");
         assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> api.createMember(m)).code());
-        ApiException blocked = assertThrows(ApiException.class, () -> api.adminKey(CARD_ID));
+        ApiException blocked = assertThrows(ApiException.class, () -> api.adminResponse(CARD_ID, new byte[16]));
         assertEquals("CARD_NOT_ACTIVE", blocked.code());
         assertEquals(403, blocked.status());
         assertEquals(ApiException.messageFor("CARD_NOT_ACTIVE"), blocked.getMessage());
@@ -302,7 +302,8 @@ class HttpLibraryApiTest {
         loggedIn("A1", "R1", 900);
         int before = server.requests.size();
         assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> api.member("../cards")).code());
-        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> api.adminKey("12/../34")).code());
+        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> api.adminResponse("12/../34", new byte[16])).code());
+        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> api.adminResponse(CARD_ID, new byte[15])).code());
         assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> api.setCardStatus(CARD_ID, "GONE")).code());
         assertEquals(before, server.requests.size());
     }
@@ -334,7 +335,9 @@ class HttpLibraryApiTest {
         }
         String b64 = Base64.getEncoder().encodeToString(key);
         server.on("POST /api/cards", r -> Response.json(201, "{\"cardId\":\"" + CARD_ID + "\",\"adminKey\":\"" + b64 + "\"}"));
-        server.on("POST /api/cards/" + CARD_ID + "/admin-key", r -> Response.json(200, "{\"adminKey\":\"" + b64 + "\"}"));
+        byte[] challenge = new byte[16];
+        challenge[15] = 9;
+        server.on("POST /api/cards/" + CARD_ID + "/admin-response", r -> Response.json(200, "{\"response\":\"" + b64 + "\"}"));
         server.on("PUT /api/cards/" + CARD_ID + "/status", r -> Response.empty(204));
 
         IssuedCard issued = api.createCard(MEMBER_ID);
@@ -343,7 +346,9 @@ class HttpLibraryApiTest {
         assertFalse(issued.toString().contains(b64));
         assertEquals(MEMBER_ID, JSON.readTree(server.requests("POST /api/cards").get(0).body()).get("memberId").asText());
 
-        assertArrayEquals(key, api.adminKey(CARD_ID.toLowerCase()));
+        assertArrayEquals(key, api.adminResponse(CARD_ID.toLowerCase(), challenge));
+        assertEquals("{\"challenge\":\"" + Base64.getEncoder().encodeToString(challenge) + "\"}",
+                server.requests("POST /api/cards/" + CARD_ID + "/admin-response").get(0).body(), "only the challenge is sent");
         api.setCardStatus(CARD_ID, LibraryApi.CARD_ACTIVE);
         assertEquals("{\"status\":\"ACTIVE\"}", server.requests("PUT /api/cards/" + CARD_ID + "/status").get(0).body());
     }
@@ -387,11 +392,11 @@ class HttpLibraryApiTest {
     }
 
     @Test
-    void anAdminKeyOfTheWrongLengthIsRejected() {
+    void anAdminResponseOfTheWrongLengthIsRejected() {
         loggedIn("A1", "R1", 900);
-        server.on("POST /api/cards/" + CARD_ID + "/admin-key",
-                r -> Response.json(200, "{\"adminKey\":\"" + Base64.getEncoder().encodeToString(new byte[15]) + "\"}"));
-        assertEquals(ApiException.UNEXPECTED_RESPONSE, assertThrows(ApiException.class, () -> api.adminKey(CARD_ID)).code());
+        server.on("POST /api/cards/" + CARD_ID + "/admin-response",
+                r -> Response.json(200, "{\"response\":\"" + Base64.getEncoder().encodeToString(new byte[15]) + "\"}"));
+        assertEquals(ApiException.UNEXPECTED_RESPONSE, assertThrows(ApiException.class, () -> api.adminResponse(CARD_ID, new byte[16])).code());
     }
 
     // ---- TLS ----
@@ -452,6 +457,16 @@ class HttpLibraryApiTest {
     void plainHttpIsRefused() {
         assertThrows(IllegalArgumentException.class,
                 () -> new HttpLibraryApi(URI.create("http://localhost:8080"), DevTrust.defaultsOnly()));
+    }
+
+    @Test
+    void theDevCertificateIsOnlyPickedUpForALoopbackServer() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("shelftap.api.cert") == null
+                && System.getenv("SHELFTAP_API_CERT") == null, "an explicit certificate setting overrides the lookup");
+        assertEquals(null, LibraryApis.certPath(URI.create("https://library.example:8443")));
+        assertTrue(LibraryApis.isLoopback("localhost"));
+        assertTrue(LibraryApis.isLoopback("127.0.0.1"));
+        assertFalse(LibraryApis.isLoopback("10.0.0.5"));
     }
 
     // ---- helpers ----

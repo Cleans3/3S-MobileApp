@@ -25,11 +25,11 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
     boolean existsByCccd(String cccd);
 
     /**
-     * Staff search. {@code p} is a lower-cased {@code %q%} with LIKE wildcards escaped by {@code !}; the CCCD only matches whole,
-     * so a partial national ID cannot be probed. Empty {@code q} matches all.
+     * Staff search. {@code p} is a lower-cased {@code %q%} with LIKE wildcards escaped by {@code !}; the CCCD and the phone
+     * only match whole, so a partial national ID or phone number cannot be probed. Empty {@code q} matches all.
      */
     @Query("select m from Member m where :q = '' or lower(m.fullName) like :p escape '!' or lower(m.email) like :p escape '!'"
-            + " or m.phone like :p escape '!' or m.cccd = :q")
+            + " or m.phone = :q or m.cccd = :q")
     Page<Member> search(String q, String p, Pageable pageable);
 
     @Query("select m.id from Member m where m.feePaidUntil < :today and m.status = shelftap.server.member.Member$Status.ACTIVE")

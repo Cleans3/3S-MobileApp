@@ -244,7 +244,7 @@ class CardFlowsTest {
         assertEquals(CardStatus.State.ACTIVE, s.state());
         assertEquals(3, s.triesLeft());
         assertEquals(LibraryApi.CARD_ACTIVE, api.member(memberId).cards().get(0).status());
-        assertTrue(api.auditLog().contains("CARD_ADMIN_KEY " + cardId + " OK"));
+        assertTrue(api.auditLog().contains("CARD_ADMIN_AUTH " + cardId + " OK"));
 
         card.reinsert();
         assertEquals(PinResult.Outcome.WRONG, flows.verifyPin(PIN).result().outcome(), "old PIN gone");
