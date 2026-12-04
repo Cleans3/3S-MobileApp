@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TitledPane?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+            fx:id="root" fx:controller="shelftap.desktop.ui.KioskMemberController">
+    <top>
+        <HBox styleClass="top-bar" spacing="12" alignment="CENTER_LEFT">
+            <Label text="ShelfTap – Thành viên" styleClass="section"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="idleLabel"/>
+            <Button fx:id="endButton" text="Kết thúc" onAction="#onEnd"/>
+        </HBox>
+    </top>
+    <center>
+        <StackPane>
+            <ScrollPane fx:id="sessionPane" fitToWidth="true">
+                <VBox spacing="10">
+                    <padding><Insets top="12" right="14" bottom="12" left="14"/></padding>
+
+                    <Label text="Hồ sơ trên thẻ" styleClass="section"/>
+                    <HBox spacing="16">
+                        <StackPane styleClass="photo-frame" prefWidth="120" prefHeight="155" minWidth="120" minHeight="155">
+                            <ImageView fx:id="photoView" fitWidth="110" fitHeight="145" preserveRatio="true"/>
+                        </StackPane>
+                        <GridPane hgap="10" vgap="4">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="120"/>
+                                <ColumnConstraints/>
+                            </columnConstraints>
+                            <Label text="Mã thành viên" GridPane.rowIndex="0"/>
+                            <Label fx:id="pCode" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+                            <Label text="Họ tên" GridPane.rowIndex="1"/>
+                            <Label fx:id="pName" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                            <Label text="Ngày sinh" GridPane.rowIndex="2"/>
+                            <Label fx:id="pDob" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                            <Label text="CCCD" GridPane.rowIndex="3"/>
+                            <Label fx:id="pCccd" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+                            <Label text="Số điện thoại" GridPane.rowIndex="4"/>
+                            <Label fx:id="pPhone" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+                            <Label text="Loại thành viên" GridPane.rowIndex="5"/>
+                            <Label fx:id="pType" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+                            <Label text="Hạn thẻ" GridPane.rowIndex="6"/>
+                            <Label fx:id="pExpiry" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
+                        </GridPane>
+                    </HBox>
+
+                    <Separator/>
+
+                    <Label text="Ví" styleClass="section"/>
+                    <Label fx:id="balanceLabel" styleClass="kiosk-balance"/>
+                    <Label fx:id="feeLabel" wrapText="true"/>
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Button fx:id="topupButton" text="Nạp tiền bằng QR" onAction="#onTopup"/>
+                        <Button fx:id="historyButton" text="Lịch sử giao dịch" onAction="#onHistory"/>
+                    </HBox>
+
+                    <Separator/>
+
+                    <Label text="Tiền phạt" styleClass="section"/>
+                    <Label fx:id="unpaidFineLabel" text="Tiền phạt chưa trả: 0 đ" styleClass="fine-clear"/>
+                    <TableView fx:id="finesTable" prefHeight="110">
+                        <columns>
+                            <TableColumn fx:id="fineAmountCol" text="Số tiền" prefWidth="110"/>
+                            <TableColumn fx:id="fineStatusCol" text="Trạng thái" prefWidth="190"/>
+                            <TableColumn fx:id="fineActionCol" text="Thao tác" prefWidth="170"/>
+                        </columns>
+                        <placeholder><Label text="Không có khoản phạt."/></placeholder>
+                    </TableView>
+
+                    <Separator/>
+
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Button fx:id="borrowButton" text="Quét sách để mượn" onAction="#onBorrow"/>
+                        <Button fx:id="returnButton" text="Trả sách" onAction="#onReturn"/>
+                        <Button fx:id="refreshButton" text="Làm mới" onAction="#onRefresh"/>
+                    </HBox>
+                    <Label fx:id="actionMessage" wrapText="true"/>
+
+                    <Label text="Sách đang mượn" styleClass="section"/>
+                    <TableView fx:id="loansTable" prefHeight="200">
+                        <columns>
+                            <TableColumn fx:id="loanTitleCol" text="Tên sách" prefWidth="240"/>
+                            <TableColumn fx:id="loanBarcodeCol" text="Mã vạch" prefWidth="110"/>
+                            <TableColumn fx:id="loanOutCol" text="Ngày mượn" prefWidth="105"/>
+                            <TableColumn fx:id="loanDueCol" text="Hạn trả" prefWidth="105"/>
+                            <TableColumn fx:id="loanActionCol" text="Gia hạn" prefWidth="95"/>
+                        </columns>
+                        <placeholder><Label text="Không có sách đang mượn."/></placeholder>
+                    </TableView>
+
+                    <TitledPane text="Đổi PIN" expanded="false">
+                        <fx:include source="kiosk-change-pin.fxml"/>
+                    </TitledPane>
+                </VBox>
+            </ScrollPane>
+            <VBox fx:id="endedPane" alignment="CENTER" spacing="16" visible="false" styleClass="kiosk-ended">
+                <Label fx:id="endedLabel" text="Phiên đã kết thúc, vui lòng lấy thẻ" styleClass="kiosk-prompt"
+                       wrapText="true" textAlignment="CENTER"/>
+            </VBox>
+        </StackPane>
+    </center>
+    <bottom>
+        <HBox styleClass="status-bar" spacing="10" alignment="CENTER_LEFT">
+            <fx:include source="simbar.fxml"/>
+        </HBox>
+    </bottom>
+</BorderPane>

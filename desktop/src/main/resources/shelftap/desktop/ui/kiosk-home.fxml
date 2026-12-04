@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+            fx:id="root" fx:controller="shelftap.desktop.ui.KioskHomeController" styleClass="kiosk-home">
+    <top>
+        <HBox alignment="CENTER_RIGHT">
+            <padding><Insets top="10" right="14" bottom="0" left="14"/></padding>
+            <Button fx:id="librarianButton" text="Đăng nhập thủ thư" onAction="#onLibrarianLogin"/>
+        </HBox>
+    </top>
+    <center>
+        <VBox alignment="CENTER" spacing="18">
+            <padding><Insets top="20" right="40" bottom="20" left="40"/></padding>
+            <Label text="ShelfTap" styleClass="kiosk-brand"/>
+            <Label fx:id="prompt" text="Mời đặt thẻ thư viện vào đầu đọc" styleClass="kiosk-prompt" wrapText="true"
+                   textAlignment="CENTER"/>
+            <Label fx:id="message" wrapText="true" styleClass="kiosk-message" textAlignment="CENTER" maxWidth="760"/>
+            <VBox fx:id="pinBox" alignment="CENTER" spacing="10" visible="false" managed="false">
+                <PasswordField fx:id="pinField" promptText="PIN 6 chữ số" maxWidth="250" onAction="#onOk"/>
+                <GridPane fx:id="keypad" styleClass="keypad" hgap="6" vgap="6" alignment="CENTER"/>
+            </VBox>
+        </VBox>
+    </center>
+    <bottom>
+        <HBox alignment="CENTER_LEFT" spacing="10">
+            <padding><Insets top="8" right="14" bottom="8" left="14"/></padding>
+            <fx:include source="simbar.fxml"/>
+            <Region HBox.hgrow="ALWAYS"/>
+        </HBox>
+    </bottom>
+</BorderPane>

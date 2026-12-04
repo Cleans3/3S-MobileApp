@@ -10,9 +10,13 @@ import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 import shelftap.desktop.api.LibraryApi;
+import shelftap.desktop.api.LibraryApis;
+import shelftap.desktop.api.MemberSession;
 import shelftap.desktop.api.MemberSummary;
 import shelftap.desktop.card.CardService;
 import shelftap.desktop.card.CardStatus;
+import shelftap.desktop.tag.TagReader;
+import shelftap.desktop.tag.TagReaders;
 import shelftap.desktop.ui.flow.CardFlows;
 
 import java.util.concurrent.Callable;
@@ -21,13 +25,16 @@ import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 /**
- * State shared by every screen: the one {@link CardService} and {@link LibraryApi} of the process, the flows built on
- * them, and a single background thread that runs every card and server call in order, off the JavaFX thread.
+ * State shared by every screen: the one {@link CardService}, {@link LibraryApi}, {@link MemberSession} and
+ * {@link TagReader} of the process, the flows built on them, and a single background thread that runs every card,
+ * tag and server call in order, off the JavaFX thread.
  * After each background job the card status (C8) is read again and published in {@link #cardStatus()}.
  */
 public final class AppContext {
     private final CardService card;
     private final LibraryApi api;
+    private final MemberSession memberSession;
+    private final TagReader tagReader;
     private final CardFlows flows;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "shelftap-worker");
@@ -42,19 +49,36 @@ public final class AppContext {
     private final BooleanProperty busy = new SimpleBooleanProperty();
     private final ObjectProperty<MemberSummary> selectedMember = new SimpleObjectProperty<>();
     private int running;
+    private boolean polling;
+    private boolean deskMode;
+    private boolean kioskNeedsRemoval;
 
     private Navigator navigator;
 
     /** Screen switching, implemented by {@link shelftap.desktop.App}. */
     public interface Navigator {
+        /** Librarian login. */
         void showLogin();
 
+        /** Librarian main window. */
         void showMain();
+
+        /** The waiting screen of the kiosk ("Mời đặt thẻ thư viện vào đầu đọc"). */
+        void showKioskHome();
+
+        /** The member screen of a kiosk session (shown after the PIN was verified). */
+        void showKioskMember();
     }
 
     public AppContext(CardService card, LibraryApi api) {
+        this(card, api, LibraryApis.createMemberSession(api), TagReaders.create());
+    }
+
+    public AppContext(CardService card, LibraryApi api, MemberSession memberSession, TagReader tagReader) {
         this.card = card;
         this.api = api;
+        this.memberSession = memberSession;
+        this.tagReader = tagReader;
         this.flows = new CardFlows(card, api);
     }
 
@@ -66,8 +90,46 @@ public final class AppContext {
         return api;
     }
 
+    public MemberSession memberSession() {
+        return memberSession;
+    }
+
+    public TagReader tagReader() {
+        return tagReader;
+    }
+
     public CardFlows flows() {
         return flows;
+    }
+
+    /** True when started with {@code SHELFTAP_MODE=desk}: librarian login first, and logout returns to it. */
+    public boolean deskMode() {
+        return deskMode;
+    }
+
+    public void setDeskMode(boolean deskMode) {
+        this.deskMode = deskMode;
+    }
+
+    /**
+     * True after a kiosk session ended while the card was still in the reader: the waiting screen then ignores the
+     * card until it was taken out once, so the same card does not start a new session by itself. Used on the FX thread.
+     */
+    public boolean kioskNeedsRemoval() {
+        return kioskNeedsRemoval;
+    }
+
+    public void setKioskNeedsRemoval(boolean kioskNeedsRemoval) {
+        this.kioskNeedsRemoval = kioskNeedsRemoval;
+    }
+
+    /** Where to go after a librarian logs out: the kiosk waiting screen, or the login again in desk mode. */
+    public void showAfterLogout() {
+        if (deskMode) {
+            navigator.showLogin();
+        } else {
+            navigator.showKioskHome();
+        }
     }
 
     public Navigator navigator() {
@@ -92,7 +154,7 @@ public final class AppContext {
         return cardGeneration;
     }
 
-    /** Bumped after a screen changed member/card rows on the server, so the member detail reloads. */
+    /** Bumped after a screen changed member/card/loan/fine rows on the server, so screens reload. */
     public IntegerProperty serverDataVersion() {
         return serverDataVersion;
     }
@@ -153,6 +215,33 @@ public final class AppContext {
         });
     }
 
+    /**
+     * A background check that must not flood the single worker: runs {@code work} on the worker thread unless a job or
+     * another poll is already running, in which case this call is skipped (returns false). It marks nothing busy and
+     * does not re-read the card status. {@code onResult} runs on the FX thread; a failed {@code work} gives
+     * {@code onResult(null)}. Call from the FX thread only.
+     */
+    public <T> boolean poll(Callable<T> work, Consumer<T> onResult) {
+        if (polling || running > 0) {
+            return false;
+        }
+        polling = true;
+        worker.execute(() -> {
+            T result = null;
+            try {
+                result = work.call();
+            } catch (Throwable ignored) {
+                // a failed check counts as "no answer"
+            }
+            T r = result;
+            Platform.runLater(() -> {
+                polling = false;
+                onResult.accept(r);
+            });
+        });
+        return true;
+    }
+
     /** {@link #run} for work with no result. */
     public void runVoid(ThrowingRunnable work, Runnable onSuccess, Consumer<Throwable> onError) {
         run(() -> {
@@ -170,9 +259,16 @@ public final class AppContext {
         run(() -> null, null, null);
     }
 
-    /** "Rút thẻ / cắm lại": re-select the applet, which ends the PIN/admin session. */
+    /** "Rút thẻ / cắm lại": ends any kiosk member session and re-selects the applet (clearing PIN/admin session). */
     public void reinsertCard(Runnable after) {
-        runVoid(card::reinsert, () -> {
+        runVoid(() -> {
+            try {
+                memberSession.logout();
+            } catch (RuntimeException ignored) {
+                // always proceed with card reinsert
+            }
+            card.reinsert();
+        }, () -> {
             cardGeneration.set(cardGeneration.get() + 1);
             if (after != null) {
                 after.run();

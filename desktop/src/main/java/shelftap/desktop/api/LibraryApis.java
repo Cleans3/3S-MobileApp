@@ -36,6 +36,17 @@ public final class LibraryApis {
         };
     }
 
+    /** Creates the matching {@link MemberSession} for the given {@link LibraryApi} (reusing TLS trust or fake store). */
+    public static MemberSession createMemberSession(LibraryApi api) {
+        if (api instanceof FakeLibraryApi fake) {
+            return new FakeMemberSession(fake);
+        }
+        if (api instanceof HttpLibraryApi http) {
+            return http.newMemberSession();
+        }
+        return http().newMemberSession();
+    }
+
     /** {@link HttpLibraryApi} from the URL and certificate settings. */
     public static HttpLibraryApi http() {
         String url = setting("shelftap.api.url", "SHELFTAP_API_URL");

@@ -61,7 +61,7 @@ public class KioskChangePinController {
             Ui.status(message, weak, false);
             return;
         }
-        ctx.run(() -> ctx.flows().changePin(o, n1, n2), pc -> {
+        ctx.run(() -> ctx.flows().changePin(o, n1, n2, ctx.memberSession()), pc -> {
             PinResult r = pc.result();
             switch (r.outcome()) {
                 case OK -> Ui.status(message, "Đã đổi PIN. Lần sau hãy dùng PIN mới.", true);

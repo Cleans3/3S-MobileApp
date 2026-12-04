@@ -4,6 +4,8 @@ package shelftap.desktop.card;
 public class CardException extends RuntimeException {
     public static final int NO_SW = -1;
 
+    public static final String NO_CARD_MESSAGE = "Chưa có thẻ";
+
     private final int sw;
 
     public CardException(int sw) {
@@ -19,6 +21,11 @@ public class CardException extends RuntimeException {
     public CardException(String message, Throwable cause) {
         super(message, cause);
         this.sw = NO_SW;
+    }
+
+    /** What every card command throws while no card is in the reader. */
+    public static CardException noCard() {
+        return new CardException(NO_SW, NO_CARD_MESSAGE);
     }
 
     public int sw() {

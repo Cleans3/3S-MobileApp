@@ -1,6 +1,9 @@
 spring:
   flyway:
     locations: classpath:db/migration,classpath:db/dev
+    # The dev catalog is V100, so a schema migration added later (V2, V3...) sorts below it. Existing dev
+    # databases already ran V100; allow the new schema migration to apply after it. Production has no V100.
+    out-of-order: true
 
 server:
   ssl:
