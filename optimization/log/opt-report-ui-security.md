@@ -52,3 +52,10 @@
 - **Đo trước → sau:** không áp dụng, chỉ tài liệu.
 - **AI:** Claude Code. Tệp do một phiên trước soạn và để lại chưa commit; phiên này kiểm (không có tên thành viên, không có bí mật) rồi commit nguyên văn. Prompt: yêu cầu của người dùng.
 - **Kiểm thử:** không áp dụng (chỉ tài liệu).
+
+## 2026-12-06 16:22 · Thêm nguồn deck ShelfTap NFC
+
+- **Thay đổi:** thêm `smart-card/deck/slides.js` và `cfg.json`, nguồn dựng deck giới thiệu ShelfTap NFC bằng skill `retro-it-slides` (`build.py` + `embed_fonts.py`). Bản dựng `deck-offline.html` và ảnh `grid.png` để ngoài git như các deck khác.
+- **Đo trước → sau:** không áp dụng, chỉ nguồn slide.
+- **AI:** Claude Code. Tệp do một phiên trước soạn và để lại chưa commit; phiên này kiểm (không có tên thành viên, không có bí mật) rồi commit nguyên văn. Prompt: yêu cầu của người dùng.
+- **Kiểm thử:** không dựng lại deck trong phiên này.
