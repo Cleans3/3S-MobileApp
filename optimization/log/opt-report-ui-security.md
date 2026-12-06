@@ -38,3 +38,10 @@
 - **Đo trước → sau:** chưa đo hiệu năng: bản sửa điều hướng, không đổi đường vẽ khung hình. Chưa thử trên emulator (cần server dev, Docker đang tắt).
 - **AI:** Claude Code soạn đặc tả lỗi; mã hàm `goTo` do Antigravity (Gemini 4 Neon High) viết, Claude Code đọc lại và áp vào. Prompt: yêu cầu của người dùng.
 - **Kiểm thử:** `cd android && ./gradlew testDebugUnitTest assembleDebug` qua (`BUILD SUCCESSFUL`). Chưa có test tự động cho điều hướng.
+
+## 2026-12-06 16:20 · Thêm threat model bảo mật
+
+- **Thay đổi:** thêm `security/threat-model.md` (bản nháp 1, 2026-11-28): tài sản, kẻ tấn công, 36 mối đe doạ kèm trạng thái và việc cần sửa tiếp. `security/README.md` thêm một dòng trỏ tới tệp này.
+- **Đo trước → sau:** không áp dụng, chỉ tài liệu.
+- **AI:** Claude Code. Tệp do một phiên trước soạn và để lại chưa commit; phiên này kiểm (không có tên thành viên, không có bí mật) rồi commit nguyên văn. Prompt: yêu cầu của người dùng.
+- **Kiểm thử:** không áp dụng (chỉ tài liệu).

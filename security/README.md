@@ -2,6 +2,8 @@
 
 Everything about protecting ShelfTap lives here: threat model, docs, key management, privacy, hardening notes, findings.
 
+The threat model (assets, attackers, 36 threats with their status, and what to fix next) is in [threat-model.md](threat-model.md).
+
 ## Group links
 
 - Group sheet (function description and security mechanisms): https://docs.google.com/spreadsheets/d/158fRTBiC3M0qO0SwRn_-uhCzyg1NfNPU/edit?usp=sharing&ouid=116178545089263203221&rtpof=true&sd=true
