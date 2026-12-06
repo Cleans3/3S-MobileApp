@@ -45,3 +45,10 @@
 - **Đo trước → sau:** không áp dụng, chỉ tài liệu.
 - **AI:** Claude Code. Tệp do một phiên trước soạn và để lại chưa commit; phiên này kiểm (không có tên thành viên, không có bí mật) rồi commit nguyên văn. Prompt: yêu cầu của người dùng.
 - **Kiểm thử:** không áp dụng (chỉ tài liệu).
+
+## 2026-12-06 16:21 · Thêm tài liệu demo của study
+
+- **Thay đổi:** thêm `optimization/study/demo/CODE-MAP.md` (bản đồ mã để demo) và `optimization/study/demo/SECURITY-DEMO.md` (kịch bản demo bảo mật), soạn ngày 2026-11-28.
+- **Đo trước → sau:** không áp dụng, chỉ tài liệu.
+- **AI:** Claude Code. Tệp do một phiên trước soạn và để lại chưa commit; phiên này kiểm (không có tên thành viên, không có bí mật) rồi commit nguyên văn. Prompt: yêu cầu của người dùng.
+- **Kiểm thử:** không áp dụng (chỉ tài liệu).
