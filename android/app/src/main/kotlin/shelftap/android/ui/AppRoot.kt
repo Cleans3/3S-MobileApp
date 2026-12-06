@@ -248,10 +248,15 @@ private fun AnimatedContentScope.Screen(rounded: Boolean = false, content: @Comp
 }
 
 private fun NavHostController.goTo(route: String) {
-    // If the target top-level route is already underneath a nested screen on the current stack, pop back to it instead of saving the nested screen on top of it.
-    if (popBackStack(route, inclusive = false)) return
+    if (currentDestination?.route == route) return
+    val start = graph.findStartDestination()
+    // When re-selecting an active non-start top-level tab that has child screens on top,
+    // pop back to its root so the child screens are discarded instead of saved and restored.
+    // Never popBackStack directly to the start destination, because it always stays at the
+    // bottom of the back stack and popping to it would drop the current tab without saveState.
+    if (route != start.route && popBackStack(route, inclusive = false)) return
     navigate(route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
+        popUpTo(start.id) { saveState = true }
         launchSingleTop = true
         restoreState = true
     }

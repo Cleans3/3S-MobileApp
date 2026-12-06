@@ -26,3 +26,15 @@
 - **AI:** Antigravity (Gemini 4 Neon High). Prompt: yêu cầu của người dùng. AI phân tích stack `NavHost` và đề xuất sửa hai chỗ trong `AppRoot.kt`; người dùng duyệt.
 - **Kiểm thử:** `cd android && ./gradlew testDebugUnitTest assembleDebug` qua (`BUILD SUCCESSFUL`).
 - **Ghi chú cho báo cáo:** không ảnh hưởng số đo giao diện hay cơ chế bảo mật (`FLAG_SECURE` giữ nguyên trong mã nguồn; bản APK tắt `FLAG_SECURE` chỉ dựng tạm ngoài git để trình chiếu qua Microsoft Teams).
+
+## 2026-12-06 15:55 · Giữ trạng thái tab khi chuyển về Danh mục
+
+- **Vấn đề:** bản sửa ngày 2026-12-02 17:15 thêm `popBackStack(route, inclusive = false)` vào đầu `goTo`. `CATALOG` là start destination nên luôn nằm dưới cùng back stack: đang ở tab khác (Đang mượn, Tài khoản có màn Đổi mật khẩu…) mà chọn Danh mục thì tab đó bị gỡ ra không qua `saveState`, quay lại thì mất vị trí cuộn và màn con.
+- **Thay đổi:** `android/app/src/main/kotlin/shelftap/android/ui/AppRoot.kt`, hàm `NavHostController.goTo`:
+  - đang ở đúng route đích thì không làm gì;
+  - chỉ `popBackStack` về route đích khi route đó không phải start destination (chọn lại tab đang mở có màn con thì về gốc tab);
+  - còn lại `navigate` với `popUpTo(start) { saveState = true }`, `launchSingleTop`, `restoreState` như trước 2026-12-02.
+  - Giữ `onHistory = { nav.goTo("history") }` của bản sửa trước.
+- **Đo trước → sau:** chưa đo hiệu năng: bản sửa điều hướng, không đổi đường vẽ khung hình. Chưa thử trên emulator (cần server dev, Docker đang tắt).
+- **AI:** Claude Code soạn đặc tả lỗi; mã hàm `goTo` do Antigravity (Gemini 4 Neon High) viết, Claude Code đọc lại và áp vào. Prompt: yêu cầu của người dùng.
+- **Kiểm thử:** `cd android && ./gradlew testDebugUnitTest assembleDebug` qua (`BUILD SUCCESSFUL`). Chưa có test tự động cho điều hướng.
