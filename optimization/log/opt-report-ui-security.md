@@ -99,3 +99,16 @@
 - **Đo trước → sau:** không áp dụng, chỉ tài liệu.
 - **AI:** Claude Code (Opus 5.5), theo yêu cầu của người dùng.
 - **Kiểm thử:** `git grep` không còn chỗ nào trỏ tới hai script.
+
+## 2026-12-08 16:10 · Threat model bản nháp 2 sau khi gộp main
+
+- **Vấn đề:** `security/threat-model.md` còn ở bản nháp 1 (2026-11-28): ghi app desktop chưa có, chưa có ví và kiosk, T5 còn nói access token sống thêm 15 phút, tài sản lịch sử đọc còn dẫn Nghị định 13/2023 đã hết hiệu lực.
+- **Thay đổi:**
+  - Bản nháp 2: thêm ranh giới B8 (xác nhận nạp tiền) và B9 (thư viện, CI), tài sản ví, kẻ tấn công A9 (người dùng kiosk kế tiếp) và A10 (chuỗi cung ứng).
+  - Cập nhật T1, T4, T5, T7, T9, T16, T18, T19, T20, T26, T28, T29, T35, T36 theo SEC-84..SEC-99 và chức năng desktop; T5 chuyển sang Mitigated.
+  - Thêm T37..T47: giới hạn phiên, lạm dụng xoá tài khoản, export, ví (thẻ giả, nạp chưa trả tiền, chi hai lần, sửa sổ cái, nạp tiền mặt giả), phiên bỏ quên ở kiosk, tạm ngưng thành viên, chuỗi cung ứng.
+  - Mỗi biện pháp ghi mã SEC để tra trong `security/EVIDENCE.md`. Tổng 47 mối đe doạ: 20 Mitigated, 20 Partial, 3 Open, 4 Accepted. Danh sách việc tiếp theo viết lại, đứng đầu là nút báo mất thẻ và tạm ngưng thành viên trên desktop (API đã có).
+  - `security/README.md` sửa số mối đe doạ.
+- **Đo trước → sau:** không áp dụng, chỉ tài liệu.
+- **AI:** Claude Code (Opus 5.5), theo yêu cầu của người dùng. AI đối chiếu từng dòng với README, EVIDENCE.md và mã (desktop chưa có nút báo mất thẻ, workflow ghim action theo tag); con người chưa duyệt.
+- **Kiểm thử:** đếm lại trạng thái bằng script (47 dòng, khớp bảng tổng); không đổi mã.

@@ -2,7 +2,7 @@
 
 Everything about protecting ShelfTap lives here. `EVIDENCE.md` is the proof file: every mechanism has an id (SEC-nn), a status, a code path:line at `main@6da6f4d`, the tests that prove it, the threat it stops, the reason it was chosen and how it works. This README summarises it and adds nothing that is not there.
 
-The threat model (assets, attackers, 36 threats with their status, and what to fix next) is in [threat-model.md](threat-model.md).
+The threat model (assets, attackers, 47 threats with their status, draft 2 of 2026-12-08, and what to fix next) is in [threat-model.md](threat-model.md).
 
 ## Group links
 
