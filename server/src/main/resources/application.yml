@@ -43,9 +43,16 @@ management:
 
 # Secrets are env vars only. An empty or short value stops the server from starting (ShelfTapProperties).
 shelftap:
+  # Time zone for the library's calendar date (annual fee due date). The server clock itself stays UTC.
+  library-zone: ${SHELFTAP_LIBRARY_ZONE:Asia/Ho_Chi_Minh}
   jwt:
     key: ${SHELFTAP_JWT_KEY:}
   master:
     key: ${SHELFTAP_MASTER_KEY:}
   gate:
     key: ${SHELFTAP_GATE_KEY:}
+  fees:
+    annual:
+      STUDENT: 50000
+      STAFF: 0
+      PUBLIC: 100000

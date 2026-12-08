@@ -48,9 +48,11 @@ public class MemberService {
     private final Retention retention;
     private final AuditService audit;
     private final Clock clock;
+    private final shelftap.server.config.LibraryCalendar calendar;
 
     MemberService(MemberRepository members, CardRepository cards, Passwords passwords, Retention retention, AuditService audit,
-                  Clock clock) {
+                  Clock clock, shelftap.server.config.LibraryCalendar calendar) {
+        this.calendar = calendar;
         this.members = members;
         this.cards = cards;
         this.passwords = passwords;
@@ -78,6 +80,13 @@ public class MemberService {
         audit.log("MEMBER_VIEW", memberId.toString(), "OK");
         return new MemberDetail(m.id, m.fullName, m.email, m.dateOfBirth, m.cccd, m.phone, m.memberType.name(), m.status.name(),
                 m.mustChangePassword, m.createdAt, memberCards);
+    }
+
+    /** Verifies the member exists and records a staff read in the audit log (e.g. MEMBER_LOANS_VIEW, MEMBER_FINES_VIEW). */
+    @Transactional
+    public void auditView(UUID memberId, String action) {
+        get(memberId);
+        audit.log(action, memberId.toString(), "OK");
     }
 
     /** {@code ********1234}: enough for the desk to tell two namesakes apart in a list, not enough to reuse the number. */
@@ -111,6 +120,7 @@ public class MemberService {
         member.mustChangePassword = true;
         member.historyEnabled = true;
         member.createdAt = clock.instant();
+        member.feePaidUntil = calendar.today().plusYears(1);
         members.save(member);
         audit.log("MEMBER_REGISTER", member.id.toString(), "OK");
         return member.id;

@@ -11,6 +11,7 @@ import shelftap.server.auth.TokenPair;
 import shelftap.server.auth.TokenService;
 import shelftap.server.member.Member;
 import shelftap.server.member.MemberRepository;
+import shelftap.server.wallet.FeeService;
 import shelftap.server.web.ApiException;
 import shelftap.server.web.ErrorCode;
 
@@ -42,9 +43,11 @@ public class CardService {
     private final CardCrypto crypto;
     private final AuditService audit;
     private final Clock clock;
+    private final FeeService fees;
 
     CardService(CardRepository cards, CardChallengeRepository challenges, MemberRepository members,
-                RefreshTokenRepository refreshTokens, TokenService tokens, CardCrypto crypto, AuditService audit, Clock clock) {
+                RefreshTokenRepository refreshTokens, TokenService tokens, CardCrypto crypto, AuditService audit, Clock clock, FeeService fees) {
+        this.fees = fees;
         this.cards = cards;
         this.challenges = challenges;
         this.members = members;
@@ -93,6 +96,9 @@ public class CardService {
             audit.log(Actor.ANON, deviceId, "CARD_AUTH", cardId, "BAD_SIGNATURE");
             throw new ApiException(ErrorCode.CARD_AUTH_FAILED, "signature does not verify");
         }
+        // The fee check locks and loads the member row first. Loading the member unlocked before it would leave a stale
+        // balance in the persistence context, which the locking query does not refresh (lost update on the wallet).
+        fees.chargeIfDue(card.memberId);
         Member member = members.findById(card.memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
         audit.log(Actor.member(member.id), deviceId, "CARD_AUTH", cardId, "OK");
         return tokens.issue(AuthService.memberSubject(member), deviceId, RefreshToken.Method.CARD, cardId, null);
@@ -186,6 +192,28 @@ public class CardService {
         }
         applyStatus(cardId, card, status);
         audit.log(Actor.staff(staffId), null, "CARD_STATUS", cardId, status.name());
+    }
+
+    /**
+     * Member reports a card as blocked (3 wrong PINs at the kiosk). The card comes from the session's refresh family,
+     * never from client input. Only an ACTIVE card changes; a password session has no card (403).
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public void blockOwnCard(UUID memberId, UUID familyId) {
+        String cardId = familyId == null ? null : refreshTokens.findFirstByFamilyIdAndCardIdIsNotNull(familyId)
+                .map(t -> t.cardId).orElse(null);
+        if (cardId == null) {
+            audit.log(Actor.member(memberId), null, "CARD_STATUS", "-", "DENIED_NO_CARD_SESSION");
+            throw new ApiException(ErrorCode.FORBIDDEN, "this session was not opened with a card");
+        }
+        Card card = cards.findById(cardId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "card not found"));
+        if (!memberId.equals(card.memberId)) {
+            throw new ApiException(ErrorCode.FORBIDDEN, "not your card");
+        }
+        if (card.status == Card.Status.ACTIVE) {
+            applyStatus(cardId, card, Card.Status.BLOCKED);
+            audit.log(Actor.member(memberId), null, "CARD_STATUS", cardId, "BLOCKED");
+        }
     }
 
     private void applyStatus(String cardId, Card card, Card.Status status) {

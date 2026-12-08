@@ -25,6 +25,9 @@ dependencies {
     implementation 'com.fasterxml.jackson.core:jackson-databind'
     implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
 
+    // QR code of the simulated top-up (TopupDialog): only the encoder from zxing-core, drawn into a JavaFX image.
+    implementation 'com.google.zxing:core:3.5.3'
+
     testImplementation platform('org.junit:junit-bom:6.1.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

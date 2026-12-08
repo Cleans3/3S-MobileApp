@@ -16,14 +16,24 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URL;
+import java.text.NumberFormat;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
+import shelftap.desktop.api.Fine;
 
 /** Small JavaFX helpers shared by the controllers. */
 public final class Ui {
     public static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    public static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+            .withZone(ZoneId.systemDefault());
+    private static final DateTimeFormatter INSTANT_DATE = DATE.withZone(ZoneId.systemDefault());
+    private static final Locale VI = Locale.forLanguageTag("vi-VN");
     private static final System.Logger LOG = System.getLogger(Ui.class.getName());
 
     private Ui() {
@@ -117,6 +127,81 @@ public final class Ui {
 
     public static String date(LocalDate d) {
         return d == null ? "" : DATE.format(d);
+    }
+
+    public static String date(Instant instant) {
+        return instant == null ? "" : INSTANT_DATE.format(instant);
+    }
+
+    public static String dateTime(Instant instant) {
+        return instant == null ? "" : DATE_TIME.format(instant);
+    }
+
+    /** Formats an integer amount in VND, e.g. {@code 5.000 đ}. */
+    public static String vnd(int amountVnd) {
+        return NumberFormat.getIntegerInstance(VI).format(amountVnd) + " đ";
+    }
+
+    /** Formats an amount in VND, e.g. {@code 100.000 đ} (also negative: {@code -50.000 đ}). */
+    public static String vnd(long amountVnd) {
+        return NumberFormat.getIntegerInstance(VI).format(amountVnd) + " đ";
+    }
+
+    /**
+     * True while {@code node} is on the scene a showing stage currently displays. Screens that run a timer use it to
+     * stop themselves once the stage switched to another scene (the old scene object stays reachable from the node).
+     */
+    public static boolean isActive(javafx.scene.Node node) {
+        javafx.scene.Scene scene = node == null ? null : node.getScene();
+        return scene != null && scene.getWindow() instanceof javafx.stage.Stage st && st.isShowing() && st.getScene() == scene;
+    }
+
+    /** Parses an amount typed as {@code 100000}, {@code 100.000} or {@code 100 000}; null when it is not a whole number. */
+    public static Long parseVnd(String text) {
+        if (text == null) {
+            return null;
+        }
+        String digits = text.replaceAll("[\\s.,đ]", "");
+        if (digits.isEmpty() || digits.length() > 12 || !digits.chars().allMatch(c -> c >= '0' && c <= '9')) {
+            return null;
+        }
+        return Long.parseLong(digits);
+    }
+
+    /** Vietnamese label of a {@code WalletTx.kind}. */
+    public static String walletKindLabel(String kind) {
+        if (kind == null) {
+            return "";
+        }
+        return switch (kind) {
+            case "TOPUP_QR" -> "Nạp tiền bằng QR";
+            case "TOPUP_CASH" -> "Nạp tiền mặt";
+            case "ANNUAL_FEE" -> "Phí thường niên";
+            case "FINE_PAYMENT" -> "Trả tiền phạt";
+            default -> kind;
+        };
+    }
+
+    /** "Phí thường niên: đã đóng đến dd/MM/yyyy (Y đ/năm)", or the overdue wording; used by kiosk and desk. */
+    public static String feeText(shelftap.desktop.api.Wallet w, java.time.LocalDate today) {
+        if (w.feeDue(today)) {
+            return "Phí thường niên: Chưa đóng, cần " + vnd(w.annualFeeVnd());
+        }
+        return "Phí thường niên: đã đóng đến " + date(w.feePaidUntil()) + " (" + vnd(w.annualFeeVnd()) + "/năm)";
+    }
+
+    /** Total unpaid fine amount in VND (SPEC.md §8: never a balance). */
+    public static int unpaidFineTotal(List<Fine> fines) {
+        if (fines == null) {
+            return 0;
+        }
+        int total = 0;
+        for (Fine f : fines) {
+            if (f != null && f.isUnpaid()) {
+                total += f.amountVnd();
+            }
+        }
+        return total;
     }
 
     public static Image image(byte[] jpeg) {

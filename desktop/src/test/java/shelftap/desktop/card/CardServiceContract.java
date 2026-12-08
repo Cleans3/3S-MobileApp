@@ -28,6 +28,32 @@ abstract class CardServiceContract {
     @BeforeEach
     void freshCard() {
         card = newCard();
+        assertFalse(card.isPresent(), "a simulated reader starts empty");
+        card.setPresent(true);
+    }
+
+    @Test
+    void noCardInTheReaderRefusesEveryCommand() {
+        card.issue(CARD_ID, PIN, K_ADMIN);
+        card.setPresent(false);
+        assertFalse(card.isPresent());
+        for (org.junit.jupiter.api.function.Executable cmd : new org.junit.jupiter.api.function.Executable[]{
+                card::status, () -> card.verifyPin(PIN), card::reinsert, card::adminChallenge, card::readProfile,
+                card::publicKey, () -> card.authenticate(new byte[32])}) {
+            CardException e = assertThrows(CardException.class, cmd);
+            assertEquals("Chưa có thẻ", e.getMessage());
+        }
+        card.setPresent(true);
+        assertEquals(CardStatus.State.ACTIVE, card.status().state()); // the card kept its state while out
+    }
+
+    @Test
+    void newBlankCardWorksWithNothingInTheReader() {
+        card.issue(CARD_ID, PIN, K_ADMIN);
+        card.setPresent(false);
+        card.newBlankCard();
+        card.setPresent(true);
+        assertEquals(CardStatus.State.BLANK, card.status().state());
     }
 
     @Test

@@ -66,7 +66,7 @@
                 <Label fx:id="dId" GridPane.rowIndex="7" GridPane.columnIndex="1"/>
             </GridPane>
             <Label text="Thẻ đã phát hành" styleClass="section"/>
-            <TableView fx:id="cardsTable" prefHeight="150">
+            <TableView fx:id="cardsTable" prefHeight="120">
                 <columns>
                     <TableColumn fx:id="cardIdCol" text="Số thẻ" prefWidth="150"/>
                     <TableColumn fx:id="cardStatusCol" text="Trạng thái" prefWidth="90"/>
@@ -75,6 +75,33 @@
                 </columns>
                 <placeholder><Label text="Chưa có thẻ"/></placeholder>
             </TableView>
+
+            <Label text="Sách đang mượn" styleClass="section"/>
+            <TableView fx:id="loansTable" prefHeight="135">
+                <columns>
+                    <TableColumn fx:id="loanTitleCol" text="Tên sách" prefWidth="200"/>
+                    <TableColumn fx:id="loanBarcodeCol" text="Mã vạch" prefWidth="95"/>
+                    <TableColumn fx:id="loanOutCol" text="Ngày mượn" prefWidth="90"/>
+                    <TableColumn fx:id="loanDueCol" text="Hạn trả" prefWidth="90"/>
+                </columns>
+                <placeholder><Label text="Không có sách đang mượn"/></placeholder>
+            </TableView>
+
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Label text="Tiền phạt chưa trả" styleClass="section"/>
+                <Label fx:id="fineTotalLabel" text="Tiền phạt chưa trả: 0 đ" styleClass="fine-clear"/>
+            </HBox>
+            <TableView fx:id="finesTable" prefHeight="125">
+                <columns>
+                    <TableColumn fx:id="fineAmountCol" text="Số tiền" prefWidth="110"/>
+                    <TableColumn fx:id="fineStatusCol" text="Trạng thái" prefWidth="170"/>
+                    <TableColumn fx:id="fineActionCol" text="Thao tác" prefWidth="140"/>
+                </columns>
+                <placeholder><Label text="Không có khoản phạt"/></placeholder>
+            </TableView>
+
+            <fx:include fx:id="walletPane" source="wallet-pane.fxml"/>
+
             <Label fx:id="detailMessage" wrapText="true"/>
 
             <TitledPane text="Đăng ký thành viên mới" expanded="false">

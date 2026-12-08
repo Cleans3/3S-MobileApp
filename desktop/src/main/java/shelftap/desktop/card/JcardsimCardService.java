@@ -33,6 +33,7 @@ public final class JcardsimCardService extends ApduCardService implements Simula
     private final AID aid = new AID(Apdu.AID, (short) 0, (byte) Apdu.AID.length);
     private static volatile JcardsimCardService current; // the instance that owns jCardSim's static runtime
     private Simulator simulator;
+    private volatile boolean present; // the simulated reader starts empty
 
     public JcardsimCardService() {
         install();
@@ -48,21 +49,43 @@ public final class JcardsimCardService extends ApduCardService implements Simula
         sim.installApplet(aid, LibraryCardApplet.class, params, (short) 0, (byte) params.length);
         simulator = sim;
         current = this;
-        select();
+        selectApplet();
     }
 
     @Override
     protected byte[] transmit(byte[] command) {
+        requirePresent();
         requireCurrent();
         return simulator.transmitCommand(command);
     }
 
     @Override
     protected void select() {
+        requirePresent();
+        selectApplet();
+    }
+
+    private void selectApplet() {
         requireCurrent();
         if (!simulator.selectApplet(aid)) {
             throw new CardException(CardException.NO_SW, "Không chọn được applet ShelfTap trên thẻ giả lập");
         }
+    }
+
+    private void requirePresent() {
+        if (!present) {
+            throw CardException.noCard();
+        }
+    }
+
+    @Override
+    public boolean isPresent() {
+        return present;
+    }
+
+    @Override
+    public void setPresent(boolean present) {
+        this.present = present;
     }
 
     private void requireCurrent() {

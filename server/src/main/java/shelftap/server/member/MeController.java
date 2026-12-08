@@ -15,12 +15,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import shelftap.server.auth.AuthService;
-import shelftap.server.loan.Fine;
+import shelftap.server.card.CardService;
 import shelftap.server.loan.FineRepository;
+import shelftap.server.loan.FineService;
+import shelftap.server.wallet.TopupService;
+import shelftap.server.wallet.WalletService;
+import shelftap.server.loan.LoanService;
 import shelftap.server.loan.LoanViews;
 import shelftap.server.security.JwtService.Caller;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -29,9 +32,10 @@ import java.util.UUID;
 @RequestMapping("/api/me")
 class MeController {
     record Me(UUID memberId, String fullName, String email, String memberType, String status, boolean historyEnabled,
-              boolean mustChangePassword) {
-        static Me of(Member m) {
-            return new Me(m.id, m.fullName, m.email, m.memberType.name(), m.status.name(), m.historyEnabled, m.mustChangePassword);
+              boolean mustChangePassword, long balanceVnd, java.time.LocalDate feePaidUntil, long annualFeeVnd) {
+        static Me of(Member m, long annualFeeVnd) {
+            return new Me(m.id, m.fullName, m.email, m.memberType.name(), m.status.name(), m.historyEnabled, m.mustChangePassword,
+                    m.balanceVnd, m.feePaidUntil, annualFeeVnd);
         }
     }
 
@@ -41,24 +45,39 @@ class MeController {
     record PrivacyRequest(@NotNull Boolean historyEnabled) {
     }
 
-    record FineDto(UUID fineId, UUID loanId, int amountVnd, Instant paidAt) {
+    record TopupRequest(@NotNull Long amountVnd) {
+    }
+
+    record ReturnRequest(@NotBlank @Size(max = 16) String tagId) {
     }
 
     private final MemberService members;
     private final AuthService auth;
+    private final LoanService loans;
     private final LoanViews views;
     private final FineRepository fines;
+    private final WalletService wallet;
+    private final TopupService topups;
+    private final FineService fineService;
+    private final CardService cards;
 
-    MeController(MemberService members, AuthService auth, LoanViews views, FineRepository fines) {
+    MeController(MemberService members, AuthService auth, LoanService loans, LoanViews views, FineRepository fines,
+                 WalletService wallet, TopupService topups, FineService fineService, CardService cards) {
+        this.wallet = wallet;
+        this.topups = topups;
+        this.fineService = fineService;
+        this.cards = cards;
         this.members = members;
         this.auth = auth;
+        this.loans = loans;
         this.views = views;
         this.fines = fines;
     }
 
     @GetMapping
     Me me(@AuthenticationPrincipal Jwt jwt) {
-        return Me.of(members.get(Caller.from(jwt).id()));
+        Member m = members.get(Caller.from(jwt).id());
+        return Me.of(m, wallet.annualFeeFor(m.memberType));
     }
 
     @PostMapping("/password")
@@ -70,12 +89,21 @@ class MeController {
 
     @PutMapping("/privacy")
     Me privacy(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PrivacyRequest request) {
-        return Me.of(members.setHistoryEnabled(Caller.from(jwt).requirePasswordLogin().id(), request.historyEnabled()));
+        Member m = members.setHistoryEnabled(Caller.from(jwt).requirePasswordLogin().id(), request.historyEnabled());
+        return Me.of(m, wallet.annualFeeFor(m.memberType));
     }
 
     @GetMapping("/loans")
     List<LoanViews.LoanDto> loans(@AuthenticationPrincipal Jwt jwt) {
         return views.current(Caller.from(jwt).id());
+    }
+
+    @PostMapping("/returns")
+    LoanViews.ReturnResultDto returnBook(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ReturnRequest request) {
+        LoanService.ReturnedLoan returned = loans.returnByTag(request.tagId(), Caller.from(jwt).id());
+        return new LoanViews.ReturnResultDto(
+                views.loan(returned.loanId()).orElseThrow(),
+                returned.fine() == null ? null : LoanViews.FineDto.of(returned.fine()));
     }
 
     @GetMapping("/history")
@@ -90,8 +118,36 @@ class MeController {
     }
 
     @GetMapping("/fines")
-    List<FineDto> fines(@AuthenticationPrincipal Jwt jwt) {
+    List<LoanViews.FineDto> fines(@AuthenticationPrincipal Jwt jwt) {
         return fines.findByMemberIdOrderByAssessedAtDesc(Caller.from(jwt).id()).stream()
-                .map((Fine f) -> new FineDto(f.id, f.loanId, f.amountVnd, f.paidAt)).toList();
+                .map(LoanViews.FineDto::of).toList();
+    }
+
+    @PostMapping("/card/blocked")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void cardBlocked(@AuthenticationPrincipal Jwt jwt) {
+        Caller caller = Caller.from(jwt);
+        cards.blockOwnCard(caller.id(), caller.familyId());
+    }
+
+    @GetMapping("/wallet")
+    WalletService.WalletDto wallet(@AuthenticationPrincipal Jwt jwt) {
+        return wallet.walletFor(Caller.from(jwt).id());
+    }
+
+    @PostMapping("/topups")
+    @ResponseStatus(HttpStatus.CREATED)
+    TopupService.TopupDto createTopup(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody TopupRequest request) {
+        return topups.create(Caller.from(jwt).id(), request.amountVnd());
+    }
+
+    @GetMapping("/topups/{topupId}")
+    TopupService.TopupDto topup(@AuthenticationPrincipal Jwt jwt, @org.springframework.web.bind.annotation.PathVariable UUID topupId) {
+        return topups.getForMember(Caller.from(jwt).id(), topupId);
+    }
+
+    @PostMapping("/fines/{fineId}/pay-from-balance")
+    LoanViews.FineDto payFromBalance(@AuthenticationPrincipal Jwt jwt, @org.springframework.web.bind.annotation.PathVariable UUID fineId) {
+        return LoanViews.FineDto.of(fineService.payFromBalance(Caller.from(jwt).id(), fineId));
     }
 }

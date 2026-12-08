@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="shelftap.desktop.ui.WalletPaneController" spacing="6">
+    <Label text="Ví" styleClass="section"/>
+    <Label fx:id="balanceLabel" text="Số dư: –"/>
+    <Label fx:id="feeLabel" wrapText="true"/>
+    <HBox spacing="6" alignment="CENTER_LEFT">
+        <TextField fx:id="amountField" promptText="Số tiền mặt nhận (10.000 đến 2.000.000)" prefColumnCount="22"
+                   onAction="#onCashTopup"/>
+        <Button fx:id="cashButton" text="Nạp tiền mặt" onAction="#onCashTopup"/>
+    </HBox>
+    <Label fx:id="message" wrapText="true"/>
+    <TableView fx:id="txTable" prefHeight="150">
+        <columns>
+            <TableColumn fx:id="atCol" text="Thời gian" prefWidth="120"/>
+            <TableColumn fx:id="kindCol" text="Loại" prefWidth="130"/>
+            <TableColumn fx:id="amountCol" text="Số tiền" prefWidth="100"/>
+            <TableColumn fx:id="afterCol" text="Số dư sau" prefWidth="100"/>
+        </columns>
+        <placeholder><Label text="Chưa có giao dịch"/></placeholder>
+    </TableView>
+</VBox>
