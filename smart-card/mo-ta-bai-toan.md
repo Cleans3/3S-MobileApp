@@ -352,7 +352,7 @@ Các ràng buộc đáng chú ý:
 | `login_attempt` | Khóa tạm tài khoản sau nhiều lần đăng nhập sai |
 | `refresh_token` | Phiên đăng nhập của thủ thư |
 
-Các bảng và cột của ví (`V2__wallet.sql`, xem §8.5) dùng từ lần 3: `wallet_tx`, `topup`, `member.balance_vnd`, `member.fee_paid_until`.
+Các bảng và cột của ví (`V7__wallet.sql`, xem §8.5) dùng từ lần 3: `wallet_tx`, `topup`, `member.balance_vnd`, `member.fee_paid_until`.
 
 Các bảng `title`, `copy`, `loan`, `reservation`, `fine`, `card_challenge` đã có trong lược đồ nhưng chỉ được dùng ở lần 2 và 3.
 
@@ -383,7 +383,7 @@ Các bảng `title`, `copy`, `loan`, `reservation`, `fine`, `card_challenge` đ�
 
 Kiểm tra được: không có cột nào trong `V1__schema.sql` chứa PIN.
 
-### 8.5 Ví và phí thường niên (`V2__wallet.sql`)
+### 8.5 Ví và phí thường niên (`V7__wallet.sql`)
 
 | Thành phần | Nội dung |
 |---|---|

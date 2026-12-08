@@ -82,3 +82,19 @@ SEC-80	Thẻ thật: file CAP, JCOP, luật contactless trên phần cứng	C	PL
 SEC-81	Chức năng quản trị: tài khoản thủ thư, chính sách, khoá thẻ	S	AUTH
 SEC-82	Chứng chỉ TLS, pin và server production	A	NETWORK
 SEC-83	Trích dẫn pháp lý trong mã, giao diện và đặc tả dẫn tới luật hiện hành, không còn Nghị định 13/2023 đã hết hiệu lực	S	PRIVACY
+SEC-84	Access token của phiên bị thu hồi bị từ chối ngay	S	AUTH
+SEC-85	Thành viên xem và kết thúc phiên đăng nhập	S	AUTH
+SEC-86	Giới hạn phiên: tối đa 5 mỗi thành viên, sống tối đa 90 ngày	S	AUTH
+SEC-87	Step-up có độ mới: đăng nhập mật khẩu trong 15 phút gần nhất	S	AUTH
+SEC-88	Access token có kiểu at+jwt và gắn audience	S	AUTH
+SEC-89	Giới hạn tần suất theo người gọi đã đăng nhập	S	AUTH
+SEC-90	Chính sách mật khẩu: 15 đến 128 ký tự và danh sách chặn	S	AUTH
+SEC-91	Nhân viên tạm ngưng thành viên, xem và kết thúc phiên của thành viên	S	AUTH
+SEC-92	Quyền truy cập dữ liệu: thành viên tải xuống mọi thứ server giữ	S	PRIVACY
+SEC-93	Quyền xoá dữ liệu, từ chối khi thư viện hoặc thành viên còn khoản chưa xong	S	PRIVACY
+SEC-94	Thời hạn lưu nhật ký kiểm toán: xoá thông tin ai và ở đâu	S	PRIVACY
+SEC-95	Tự mượn: Idempotency-Key, ALREADY_BORROWED_BY_YOU và kiểm thử song song	S	CODE
+SEC-96	Giới hạn không hoạt động vẫn đúng sau khi app bị tắt hẳn	A	AUTH
+SEC-97	Bản release phải có hai certificate pin; thử ghim bằng bắt tay TLS thật	A	NETWORK
+SEC-98	Certificate Transparency từ Android 16	A	NETWORK
+SEC-99	CI và Dependabot	S	CODE

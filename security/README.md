@@ -2,6 +2,8 @@
 
 Everything about protecting ShelfTap lives here. `EVIDENCE.md` is the proof file: every mechanism has an id (SEC-nn), a status, a code path:line at `main@6da6f4d`, the tests that prove it, the threat it stops, the reason it was chosen and how it works. This README summarises it and adds nothing that is not there.
 
+The threat model (assets, attackers, 47 threats with their status, draft 2 of 2026-12-08, and what to fix next) is in [threat-model.md](threat-model.md).
+
 ## Group links
 
 - Group sheet (function description and security mechanisms): https://docs.google.com/spreadsheets/d/158fRTBiC3M0qO0SwRn_-uhCzyg1NfNPU/edit?usp=sharing&ouid=116178545089263203221&rtpof=true&sd=true
@@ -14,18 +16,18 @@ Everything about protecting ShelfTap lives here. `EVIDENCE.md` is the proof file
 
 ## Status of the evidence
 
-Audit of 2026-12-08 at `main@6da6f4d`. Status words: VERIFIED (code plus a named test that ran green), IMPLEMENTED (code, no test), PARTIAL, PLANNED, KNOWN LIMIT.
+Audit of 2026-12-08 at `main@6da6f4d`. The security-hardening branch was merged after this audit; `EVIDENCE.md` lists what it added as SEC-84 to SEC-99 in an addendum, with its own test run. Status words: VERIFIED (code plus a named test that ran green), IMPLEMENTED (code, no test), PARTIAL, PLANNED, KNOWN LIMIT.
 
 | Status | Rows |
 |---|---|
-| VERIFIED | 54 |
-| IMPLEMENTED | 20 |
-| PARTIAL | 3 |
+| VERIFIED | 67 (54 audited + 13 in the addendum) |
+| IMPLEMENTED | 22 (20 + 2) |
+| PARTIAL | 4 (3 + 1) |
 | KNOWN LIMIT | 1 |
 | PLANNED | 5 |
-| **Total** | **83** |
+| **Total** | **99** (83 + 16) |
 
-Test runs, all fresh and green: card 17/17, server 123/123, desktop 155/162 (7 UI tests skipped: headless JRE), Android unit 127/127. Logs: `evidence/test-runs/`. Android instrumented tests were not run. Re-run commands are at the end of this file.
+Test runs, all fresh and green: card 17/17, server 123/123, desktop 155/162 (7 UI tests skipped: headless JRE), Android unit 127/127. Logs: `evidence/test-runs/`. Addendum run after the merge: server 198/198, Android unit 167/167. Android instrumented tests were not run. Re-run commands are at the end of this file.
 
 ## Functions and their mechanisms
 
@@ -56,6 +58,9 @@ One row per function, ready to copy into the group sheet. The two columns match 
 | **ATM-style kiosk session (desktop).** The session starts when the card is inserted and ends when it is removed. | Ends on card removal, **Kết thúc**, 60 s idle, card blocked or replaced; then logs out on the server and wipes profile, photo, wallet and loan tables from the screen. Fine payment asks for confirmation first. Only the QR top-up dialog pauses the idle timer. This is IMPLEMENTED, not VERIFIED: its UI tests were skipped on this headless JRE. The idle end and the confirmation are client behaviour. Evidence: SEC-76 (IMPLEMENTED), SEC-41 (VERIFIED). |
 | **Smart card (applet).** The library card. | PIN with 3 tries (`63Cx`, then `6983`), 6 digits only, weak PINs rejected by the desktop. Profile and photo are stored AES-128-CBC encrypted and readable only after the PIN; the random data key exists only as two wrapped copies (under a PIN-derived key and under the admin key). The RSA-2048 key pair is generated on the card and no command exports the private key. Session state is cleared on select and deselect. Encryption at rest is IMPLEMENTED (jCardSim cannot dump EEPROM). Evidence: SEC-44 (VERIFIED), SEC-45 (VERIFIED), SEC-46 (VERIFIED), SEC-47 (VERIFIED), SEC-48 (IMPLEMENTED), SEC-49 (VERIFIED), SEC-50 (VERIFIED), SEC-51 (VERIFIED). |
 | **App protection (whole Android app).** Hardening that covers every screen. | Backups and device transfer disabled, cleartext off, only the launcher activity exported, NFC read only in the foreground, `FLAG_SECURE`, tapjacking filter, R8 shrink and log stripping. Certificate pinning is built but no pins are configured, so no release build is pinned (KNOWN LIMIT). Root, emulator, debugger and signature checks produce flags that are shown and sent in `X-Device-Integrity` on login, refresh and card-auth; the app warns and never decides on them. Evidence: SEC-61 (IMPLEMENTED), SEC-62 (IMPLEMENTED), SEC-63 (IMPLEMENTED), SEC-64 (IMPLEMENTED), SEC-65 (KNOWN LIMIT), SEC-66 (IMPLEMENTED), SEC-67 (VERIFIED), SEC-71 (IMPLEMENTED). |
+| **Signed-in devices (Android).** The member sees every session and ends one or all others. | The list shows device name, login method and times; ending a session refuses its access token at once, not after 15 minutes. At most 5 sessions per member, and a session ends 90 days after login. Ending sessions needs a password login from the last 15 minutes; a card session may only look. Staff can list and end a member's sessions. Evidence: SEC-84 (VERIFIED), SEC-85 (VERIFIED), SEC-86 (VERIFIED), SEC-87 (VERIFIED). |
+| **My data (Android).** The member downloads everything the server keeps and can erase the account. | The export holds profile, loans, history (when on), reservations, fines, the whole wallet ledger, top-ups, sessions and cards, and is audited. Erasure needs the password and a fresh login, and is refused while a book is out, a fine is unpaid, or the wallet has a balance or any transaction. Evidence: SEC-92 (VERIFIED), SEC-93 (VERIFIED). |
+| **Staff: suspend or reactivate a member.** | Staff only; suspending ends every session at once and blocks borrowing, renewing and reserving; audited (`MEMBER_STATUS`). Evidence: SEC-91 (VERIFIED). |
 | **Server platform (backs every function).** | HTTPS only on 8443, TLS 1.3/1.2. HSTS, `nosniff`, frame deny, `default-src 'none'` CSP, no-referrer, no-store; CORS and CSRF off because the API is stateless bearer-token; actuator exposes health only. Secrets come from environment variables and the server refuses to start without them. Every auth, card, circulation, wallet and staff-read action is written to an append-only audit log. Evidence: SEC-26 (VERIFIED), SEC-29 (VERIFIED), SEC-30 (VERIFIED), SEC-31 (VERIFIED), SEC-32 (VERIFIED), SEC-33 (VERIFIED), SEC-34 (IMPLEMENTED). |
 
 ## Where each mechanism lives
@@ -98,10 +103,10 @@ Generated from `EVIDENCE.md`; paths are relative to the repo root and lines are 
 | SEC-32 | Actuator health only | VERIFIED | `server/src/main/resources/application.yml:39` |
 | SEC-33 | Secrets from the environment, startup refusal | VERIFIED | `server/src/main/java/shelftap/server/config/Secrets.java:7` |
 | SEC-34 | TLS only on the server | IMPLEMENTED | `server/src/main/resources/application.yml:27` |
-| SEC-35 | Money lives on the server, not on the card | IMPLEMENTED | `server/src/main/resources/db/migration/V2__wallet.sql:5` |
+| SEC-35 | Money lives on the server, not on the card | IMPLEMENTED | `server/src/main/resources/db/migration/V7__wallet.sql:5` |
 | SEC-36 | Wallet debit and credit rules (application level) | VERIFIED | `server/src/main/java/shelftap/server/wallet/WalletService.java:72` |
 | SEC-37 | Wallet concurrency: row lock | PARTIAL | `server/src/main/java/shelftap/server/member/MemberRepository.java:18` |
-| SEC-38 | Wallet database constraints and append-only ledger | IMPLEMENTED | `server/src/main/resources/db/migration/V2__wallet.sql:5` |
+| SEC-38 | Wallet database constraints and append-only ledger | IMPLEMENTED | `server/src/main/resources/db/migration/V7__wallet.sql:5` |
 | SEC-39 | QR top-up rules | VERIFIED | `server/src/main/java/shelftap/server/wallet/TopupService.java:21` |
 | SEC-40 | Annual membership fee | VERIFIED | `server/src/main/java/shelftap/server/wallet/AnnualFeeJob.java:25` |
 | SEC-41 | Pay a fine from the balance | VERIFIED | `server/src/main/java/shelftap/server/loan/FineService.java:47` |
@@ -147,16 +152,32 @@ Generated from `EVIDENCE.md`; paths are relative to the repo root and lines are 
 | SEC-81 | Admin functions: manage librarian accounts, loan policy, card keys | PLANNED | `server/src/main/java/shelftap/server/member/Staff.java:17` |
 | SEC-82 | Production TLS certificate, pins and server | PLANNED | `server/scripts/dev-tls.sh:18` |
 | SEC-83 | Legal citations point to the current law, not the expired Decree 13/2023 | IMPLEMENTED | `server/src/main/java/shelftap/server/loan/Retention.java:18` |
+| SEC-84 | A revoked session's access token is refused at once | VERIFIED | `server/src/main/java/shelftap/server/security/SessionRevokedFilter.java:24` |
+| SEC-85 | Session list and revocation for the member | VERIFIED | `server/src/main/java/shelftap/server/auth/SessionService.java:42` |
+| SEC-86 | Session limits: at most 5 per member, 90-day absolute life | VERIFIED | `server/src/main/java/shelftap/server/auth/SessionService.java:81` |
+| SEC-87 | Step-up with freshness: a password login from the last 15 minutes | VERIFIED | `server/src/main/java/shelftap/server/security/JwtService.java:98` |
+| SEC-88 | Access tokens are typed (`at+jwt`) and audience-bound | VERIFIED | `server/src/main/java/shelftap/server/security/JwtService.java:54` |
+| SEC-89 | Per-caller rate limit for signed-in requests | VERIFIED | `server/src/main/java/shelftap/server/web/UserRateLimitFilter.java:20` |
+| SEC-90 | Password policy: 15 to 128 characters and a blocklist | VERIFIED | `server/src/main/java/shelftap/server/security/PasswordPolicy.java:28` |
+| SEC-91 | Staff suspend a member and see or end the member's sessions | VERIFIED | `server/src/main/java/shelftap/server/member/MemberService.java:137` |
+| SEC-92 | Right of access: export | VERIFIED | `server/src/main/java/shelftap/server/member/DataRightsService.java:89` |
+| SEC-93 | Right to erasure, refused while a claim is open | VERIFIED | `server/src/main/java/shelftap/server/member/DataRightsService.java:126` |
+| SEC-94 | Audit retention: who-and-where cleared | VERIFIED | `server/src/main/java/shelftap/server/loan/Retention.java:73` |
+| SEC-95 | Self-checkout Idempotency-Key and concurrency tests | VERIFIED | `server/src/main/java/shelftap/server/loan/LoanService.java:81` |
+| SEC-96 | Inactivity limit survives a killed process | PARTIAL | `android/app/src/main/kotlin/shelftap/android/data/ActivityStore.kt:14` |
+| SEC-97 | A release build needs two certificate pins | VERIFIED | `android/app/build.gradle.kts:27` |
+| SEC-98 | Certificate Transparency from Android 16 | IMPLEMENTED | `android/app/src/main/res/xml-v36/network_security_config.xml:10` |
+| SEC-99 | CI and Dependabot | IMPLEMENTED | `.github/workflows/ci.yml:1` |
 
 ## Known limits
 
 Full list with sources in `EVIDENCE.md` (Known limits and gaps). The ones to state out loud:
 
-- Access token stays valid up to 15 minutes after a block, suspension or password change; refresh tokens are revoked at once (SEC-06, SEC-15).
-- Rate limiter is in memory on one node and keys on the socket address (behind a proxy all clients share one IP) (SEC-05).
+- ~~Access token stays valid up to 15 minutes after a block, suspension or password change~~: since the merge an access token is refused at once when its session is revoked (SEC-06, SEC-15, SEC-84).
+- Rate limiter is in memory on one node and keys on the socket address (behind a proxy all clients share one IP unless the two settings commented in `application.yml` are set, untried); the per-caller limit for signed-in callers has the same single-node limit (SEC-05, SEC-89).
 - Lockout keys on the login name, so an attacker can lock a victim out for 15 minutes (SEC-04).
 - Member CCCD, date of birth and phone are stored in clear in PostgreSQL; the DB connection has no TLS by default (SEC-79).
-- A release build without `shelftap.apiPins` is not pinned; there is no production server (SEC-65, SEC-82).
+- There is no production server, so no release with real pins exists; a release build without two pins fails unless explicitly opted out (SEC-65, SEC-82, SEC-97).
 - Biometric lock never run on a phone with an enrolled fingerprint (SEC-55).
 - For card sessions the server verifies possession only; the PIN is checked on the chip, so history and privacy need a password login (SEC-13).
 - Wallet is demo-grade: dev-only QR confirmation, nightly fee job on one node, no refund flow, only a per-request cap on librarian cash top-ups (SEC-42, SEC-40, SEC-43, SEC-78).
@@ -165,13 +186,16 @@ Full list with sources in `EVIDENCE.md` (Known limits and gaps). The ones to sta
 - KEK = SHA-256(salt ‖ 6-digit PIN): someone who dumps the chip can brute-force 10^6 PINs offline; protection rests on chip tamper resistance and the 3-try limit (SEC-48).
 - Card signing needs no PIN and works while the PIN is blocked; a relay of a live nonce is not prevented by the protocol (SEC-14, SEC-49).
 - Audit and ledger triggers fire on row UPDATE/DELETE only: TRUNCATE, a dropped trigger or a superuser bypass them (SEC-26, SEC-38).
-- Password minimum length is 10 (ASVS 4.0.3 V2.1.1 asks 12); no breached-password check (V2.1.7) (SEC-09).
+- Since the merge a member's new password has 15 to 128 characters and a short hand-made blocklist (not a breach corpus); one-time passwords issued by staff still need only 10 (SEC-09, SEC-90).
 - One shared HS256 key for access tokens, no key rotation (SEC-06).
 - Device-integrity checks run on the client and can be bypassed on a rooted phone; no server-verified attestation (SEC-67).
 - The `measure` build type trusts user CAs and is signed with the debug key; it must never be shipped (SEC-66).
 - The PIN passes through a Java `String` on the desktop and cannot be wiped (SEC-77).
 - Real card not available: contactless refusal (`6986`), EEPROM contents and RSA timing are untested on hardware (SEC-52, SEC-48, SEC-80).
 - Desktop UI tests are skipped on a headless JRE; Android instrumented tests were not run (SEC-76, SEC-54, SEC-55, SEC-62).
+- A session lives up to 90 days from login, a choice; NIST SP 800-63B-4 advises at most 30 days at AAL1 (SEC-86).
+- A member who ever had a wallet transaction cannot erase the account online; the desk settles it by hand, with no flow for that yet (SEC-93).
+- The cold-start inactivity wiring, Certificate Transparency and CI have not run on a phone or on GitHub (SEC-96, SEC-98, SEC-99).
 
 ## Not done
 
@@ -192,6 +216,10 @@ Also open: run the Android instrumented tests on a phone (SEC-54, SEC-55, SEC-62
 - "The sum of amount_vnd always equals the balance": true by construction, not enforced or tested (F-5).
 - "Release builds pin the server certificate": the mechanism exists, but no pins are configured (F-6).
 - New in this version: wallet database constraints and ledger trigger, on-device recommendations, card applet rows, desktop TLS trust, planned items, and the status of every row.
+
+## Merge notes
+
+The security-hardening branch was merged with main at `d68dd2a` on 2026-12-08 (SEC-84 to SEC-99 come from it). The wallet migration from `main` is `V7__wallet.sql` here (it was `V2__wallet.sql`, which clashed with `V2__audit_scrub.sql`); the SEC-35 and SEC-38 references were renamed with it, their line numbers are unchanged. A dev database that already ran the old V2 wallet migration has to be recreated. Background for the branch: `security/standards-check.md` (Vietnamese).
 
 ## Re-run the tests
 

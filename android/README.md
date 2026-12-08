@@ -2,7 +2,7 @@
 
 Kotlin + Jetpack Compose. Barebone on purpose: plain UI, real security. It is the base the security course integrates on. Wire contract: `../server/API.md`. Card contract: `../smart-card/card-spec.md` §8 ("Android card login").
 
-Screens: password login, card login (NFC), forced password change, biometric unlock, catalog search and title detail (reserve), my loans (renew), self-checkout (tap a book tag), reservations, reading history, account (privacy toggle, biometric lock, change password, logout).
+Screens: password login, card login (NFC), forced password change, biometric unlock, catalog search and title detail (reserve), my loans (renew), self-checkout (tap a book tag), reservations, reading history, account (privacy toggle, biometric lock, change password, signed-in devices with sign-out, logout).
 
 ## Build
 
@@ -34,9 +34,9 @@ Set with `-P` or in `~/.gradle/gradle.properties`. They end up in `BuildConfig`.
 | Property | Default | Meaning |
 |---|---|---|
 | `shelftap.apiBaseUrl` | debug `https://10.0.2.2:8443/`, release a placeholder host | API base URL. Must be `https://` and end with `/`. A real release build must set it. |
-| `shelftap.apiPins` | empty | Comma list of `sha256/<base64>` SPKI pins for the API host. **Release only**; debug never pins. Empty means no pinning, and the build prints a warning. |
+| `shelftap.apiPins` | empty | Comma list of `sha256/<base64>` SPKI pins for the API host. **Release only**; debug never pins. A release build (`assembleRelease`) needs **two different pins** (current and backup) and stops otherwise; `-Pshelftap.allowUnpinnedRelease=true` builds an unpinned one with a warning. |
 | `shelftap.signingCertSha256` | empty | SHA-256 (hex) of the release signing certificate. Empty skips the tamper check. |
-| `shelftap.inactivityMinutes` | 5 | Idle minutes before auto-logout. |
+| `shelftap.inactivityMinutes` | 5 | Idle minutes before auto-logout. The time of the last touch is saved on the phone, so killing and restarting the app does not give a new 5 minutes. |
 
 A pin, from the server certificate: `openssl s_client -connect HOST:443 -servername HOST </dev/null 2>/dev/null | openssl x509 -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64`, prefixed with `sha256/`. Pin a backup key too, so a certificate rotation does not lock every installed app out.
 The signing certificate digest: `apksigner verify --print-certs app-release.apk`.

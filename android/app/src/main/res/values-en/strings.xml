@@ -18,6 +18,17 @@
 
     <!-- Errors (branch on the server error code, never on its text) -->
     <string name="err_validation">Check the details you entered.</string>
+    <string name="err_open_items">You still have books out or a fine to pay. Return the books and pay at the desk, then try again.</string>
+    <string name="account_my_data">My data</string>
+    <string name="mydata_notice">ShelfTap keeps your name, email, date of birth, phone, ID number and your loans, reservations and fines so it can lend you books. Reading history (returned books) is recorded only while it is on, and is taken off your name after 12 months. The security log (logins, devices, network address) loses your name after 12 months. Here you can see, download and erase your data.</string>
+    <string name="mydata_export">Download my data</string>
+    <string name="mydata_export_caption">One JSON file with everything the library keeps about you. Needs your password.</string>
+    <string name="mydata_saved">The data file was saved.</string>
+    <string name="mydata_erase">Erase my account</string>
+    <string name="mydata_erase_caption">This cannot be undone. Only possible once all books are returned and fines paid.</string>
+    <string name="mydata_erase_title">Erase your account?</string>
+    <string name="mydata_erase_body">Your name, email, ID number, reservations, fines and card are deleted and every device is signed out. Enter your password to confirm.</string>
+    <string name="err_password_weak">That password is too easy to guess (it is on a list of common passwords, a repeating pattern, or contains your name or email). Choose a different long phrase.</string>
     <string name="err_invalid_credentials">Wrong email or password.</string>
     <string name="err_account_locked">Too many failed logins. Try again later.</string>
     <string name="err_token_invalid">Your session expired. Try again.</string>
@@ -29,6 +40,7 @@
     <string name="err_card_auth_failed">The card could not be verified.</string>
     <string name="err_challenge_expired">Took too long. Hold the card on the phone and try again.</string>
     <string name="err_copy_not_available">This copy is already on loan or cannot be lent.</string>
+    <string name="err_already_yours">You already have this book on loan.</string>
     <string name="err_loan_limit">You have reached the maximum number of loans.</string>
     <string name="err_unpaid_fine">You have an unpaid fine. Pay it at the desk first.</string>
     <string name="err_renewal_not_allowed">This loan cannot be renewed (already renewed, overdue or reserved).</string>
@@ -104,7 +116,7 @@
     <string name="pw_forced_body">The password the library issued works once. When you change it, your other signed-in devices are signed out.</string>
     <string name="pw_body">When you change it, your other signed-in devices are signed out.</string>
     <string name="pw_current_issued">Password issued by the library</string>
-    <string name="pw_new_hint">Enter a new password</string>
+    <string name="pw_new_hint">At least 15 characters; a long phrase is fine</string>
     <string name="pw_again_hint">Enter it again</string>
     <string name="pw_rule_length">At least %1$d characters</string>
     <string name="pw_rule_differs">Different from the current password</string>
@@ -125,7 +137,7 @@
     <string name="pw_mismatch">The new passwords do not match.</string>
     <string name="pw_saving">Saving...</string>
     <string name="stepup_title">Password needed</string>
-    <string name="stepup_text">You logged in with your card. Your reading history is personal data, so this needs your password.</string>
+    <string name="stepup_text">This needs your password (you logged in with your card, or a while ago). Your reading history is personal data.</string>
 
     <!-- Loans, checkout, reservations, history -->
     <string name="loans_empty">No books on loan.</string>
@@ -162,7 +174,7 @@
     <string name="res_expired">Expired</string>
     <string name="history_step_title">A password is needed to see this</string>
     <string name="history_manage">Reading history settings</string>
-    <string name="history_needs_password">Reading history needs your password. You logged in with your card.</string>
+    <string name="history_needs_password">Reading history is personal data, so it needs your password again (you logged in with your card, or a while ago).</string>
     <string name="history_login_password">Enter password</string>
     <string name="history_empty">Nothing here. Reading history is empty, or switched off in Account.</string>
     <string name="history_returned">Out %1$s · returned %2$s</string>
@@ -187,6 +199,18 @@
     <string name="account_session_key">Session key: %1$s</string>
     <string name="account_auto_logout">Auto-logout after %1$d min idle</string>
     <string name="account_change_password">Change password</string>
+    <string name="account_sessions">Signed-in devices</string>
+    <string name="sessions_this_device">This device</string>
+    <string name="sessions_unnamed">Unnamed device</string>
+    <string name="sessions_method_pwd">Signed in with password</string>
+    <string name="sessions_method_card">Signed in with card</string>
+    <string name="sessions_dates">Signed in %1$s · last used %2$s</string>
+    <string name="sessions_end">Sign out</string>
+    <string name="sessions_end_for">Sign out %1$s</string>
+    <string name="sessions_end_others">Sign out all other devices</string>
+    <string name="sessions_confirm_one">Sign out %1$s? It will need your password again.</string>
+    <string name="sessions_confirm_all">Sign out all other devices? They will need your password again. This device stays signed in.</string>
+    <string name="sessions_only_this">Only this device is signed in.</string>
 
     <!-- Catalog and title detail -->
     <string name="catalog_search_label">Title, author, ISBN, subject</string>

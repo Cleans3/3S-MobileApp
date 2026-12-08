@@ -1,3 +1,4 @@
 shelftap:
   rate-limit:
     max-requests: 100000
+    user-max-requests: 100000

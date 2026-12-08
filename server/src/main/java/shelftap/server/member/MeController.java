@@ -7,7 +7,9 @@ import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import shelftap.server.auth.AuthService;
+import shelftap.server.auth.SessionService;
 import shelftap.server.card.CardService;
 import shelftap.server.loan.FineRepository;
 import shelftap.server.loan.FineService;
@@ -22,8 +25,10 @@ import shelftap.server.wallet.TopupService;
 import shelftap.server.wallet.WalletService;
 import shelftap.server.loan.LoanService;
 import shelftap.server.loan.LoanViews;
+import shelftap.server.config.ShelfTapProperties;
 import shelftap.server.security.JwtService.Caller;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 
@@ -39,10 +44,13 @@ class MeController {
         }
     }
 
-    record PasswordRequest(@NotBlank @Size(max = 128) String currentPassword, @NotBlank @Size(min = 10, max = 128) String newPassword) {
+    record PasswordRequest(@NotBlank @Size(max = 128) String currentPassword, @NotBlank @Size(min = 15, max = 128) String newPassword) {
     }
 
     record PrivacyRequest(@NotNull Boolean historyEnabled) {
+    }
+
+    record ErasureRequest(@NotBlank @Size(max = 128) String password) {
     }
 
     record TopupRequest(@NotNull Long amountVnd) {
@@ -53,6 +61,7 @@ class MeController {
 
     private final MemberService members;
     private final AuthService auth;
+    private final SessionService sessions;
     private final LoanService loans;
     private final LoanViews views;
     private final FineRepository fines;
@@ -60,18 +69,31 @@ class MeController {
     private final TopupService topups;
     private final FineService fineService;
     private final CardService cards;
+    private final Clock clock;
+    private final ShelfTapProperties props;
+    private final DataRightsService dataRights;
 
-    MeController(MemberService members, AuthService auth, LoanService loans, LoanViews views, FineRepository fines,
-                 WalletService wallet, TopupService topups, FineService fineService, CardService cards) {
+    MeController(MemberService members, AuthService auth, SessionService sessions, LoanService loans, LoanViews views, FineRepository fines,
+                 WalletService wallet, TopupService topups, FineService fineService, CardService cards, Clock clock, ShelfTapProperties props,
+                 DataRightsService dataRights) {
+        this.members = members;
+        this.auth = auth;
+        this.sessions = sessions;
+        this.loans = loans;
         this.wallet = wallet;
         this.topups = topups;
         this.fineService = fineService;
         this.cards = cards;
-        this.members = members;
-        this.auth = auth;
-        this.loans = loans;
         this.views = views;
         this.fines = fines;
+        this.clock = clock;
+        this.props = props;
+        this.dataRights = dataRights;
+    }
+
+    /** A password login that is recent enough for the actions that expose or change personal data. */
+    private Caller fresh(Jwt jwt) {
+        return Caller.from(jwt).requireFreshPasswordLogin(clock.instant(), props.auth().stepUpAge());
     }
 
     @GetMapping
@@ -87,9 +109,40 @@ class MeController {
         auth.changePassword(caller.id(), caller.familyId(), request.currentPassword(), request.newPassword());
     }
 
+    @GetMapping("/sessions")
+    List<SessionService.SessionItem> sessions(@AuthenticationPrincipal Jwt jwt) {
+        Caller caller = Caller.from(jwt);
+        return sessions.list(caller.id(), caller.familyId());
+    }
+
+    @DeleteMapping("/sessions/{sessionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void endSession(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID sessionId) {
+        sessions.revoke(fresh(jwt).id(), sessionId);
+    }
+
+    @DeleteMapping("/sessions")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void endOtherSessions(@AuthenticationPrincipal Jwt jwt) {
+        Caller caller = fresh(jwt);
+        sessions.revokeOthers(caller.id(), caller.familyId());
+    }
+
+    @GetMapping("/export")
+    DataRightsService.Export export(@AuthenticationPrincipal Jwt jwt) {
+        Caller caller = fresh(jwt);
+        return dataRights.export(caller.id(), caller.familyId());
+    }
+
+    @PostMapping("/erasure")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void erase(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ErasureRequest request) {
+        dataRights.erase(fresh(jwt).id(), request.password());
+    }
+
     @PutMapping("/privacy")
     Me privacy(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PrivacyRequest request) {
-        Member m = members.setHistoryEnabled(Caller.from(jwt).requirePasswordLogin().id(), request.historyEnabled());
+        Member m = members.setHistoryEnabled(fresh(jwt).id(), request.historyEnabled());
         return Me.of(m, wallet.annualFeeFor(m.memberType));
     }
 
@@ -108,7 +161,7 @@ class MeController {
 
     @GetMapping("/history")
     List<LoanViews.HistoryItem> history(@AuthenticationPrincipal Jwt jwt) {
-        UUID memberId = Caller.from(jwt).requirePasswordLogin().id();
+        UUID memberId = fresh(jwt).id();
         return members.get(memberId).historyEnabled ? views.history(memberId) : List.of();
     }
 

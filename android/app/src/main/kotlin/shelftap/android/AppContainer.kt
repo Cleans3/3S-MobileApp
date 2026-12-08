@@ -11,6 +11,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import shelftap.android.api.AuthApi
 import shelftap.android.api.Net
 import shelftap.android.api.ShelfTapApi
+import shelftap.android.data.ActivityStore
 import shelftap.android.data.DeviceIdStore
 import shelftap.android.data.RecommendPrefs
 import shelftap.android.data.Repository
@@ -35,10 +36,12 @@ class AppContainer(private val context: Context) {
 
     private val dataStore = PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("shelftap") }
     val vault: RefreshTokenVault = KeystoreRefreshTokenVault(dataStore)
+    val inactivity = InactivityTracker(BuildConfig.INACTIVITY_LIMIT_MS, android.os.SystemClock::elapsedRealtime)
     val integrity = IntegrityChecker(context)
     val themeStore = ThemeStore(dataStore)
     val recommendPrefs = RecommendPrefs(dataStore)
     val reminderPrefs = ReminderPrefs(dataStore)
+    val activity = ActivityStore(dataStore)
 
     val baseClient = Net.baseClient(baseUrl, BuildConfig.API_PINS.split(',').filter { it.isNotBlank() })
     val session = SessionManager(
@@ -46,6 +49,8 @@ class AppContainer(private val context: Context) {
         vault = vault,
         deviceIds = DeviceIdStore(dataStore),
         integrity = integrity,
+        onSignedIn = inactivity::touch,
+        deviceName = { android.os.Build.MODEL },
     )
     val repository = Repository(
         Net.retrofit(Net.authedClient(baseClient, session), baseUrl).create(ShelfTapApi::class.java),
@@ -84,6 +89,4 @@ class AppContainer(private val context: Context) {
 
     /** A subject picked on a book's page: the catalog takes it as its search the next time it is on screen, then clears it. */
     val subjectSearch = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
-
-    val inactivity = InactivityTracker(BuildConfig.INACTIVITY_LIMIT_MS, android.os.SystemClock::elapsedRealtime)
 }

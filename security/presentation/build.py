@@ -69,6 +69,9 @@ STATUSES = ['VERIFIED', 'IMPLEMENTED', 'PARTIAL', 'KNOWN LIMIT', 'PLANNED']
 COMPONENTS = {'A': 'Ứng dụng Android', 'S': 'Server', 'C': 'Thẻ + xác thực thẻ', 'D': 'Desktop / kiosk'}
 GROUPS = ['AUTH', 'STORAGE', 'CRYPTO', 'NETWORK', 'PLATFORM', 'CODE', 'RESILIENCE', 'PRIVACY']
 TEST_RUNS = REPO / 'security' / 'evidence' / 'test-runs'
+# audit: main @ 6da6f4d (EVIDENCE.md §Test runs); merge: after the hardening branch was merged (test-runs/after-merge/README.md)
+RUNS = {'audit': TEST_RUNS, 'merge': TEST_RUNS / 'after-merge'}
+RUN_VI = {'audit': 'kiểm tra (6da6f4d)', 'merge': 'sau khi gộp'}
 COCHE_TSV = HERE / 'co-che.tsv'
 DETAIL_TSV = HERE / 'co-che-chi-tiet.tsv'
 MACRO = re.compile(r'\[\[([A-Z]+)((?: [^\[\]]*)?)\]\]')
@@ -85,10 +88,12 @@ def load_data():
     rows = {}
     for sid, body in re.findall(r'\n### (SEC-\d+)\n(.*?)(?=\n### SEC-|\n## )', text, re.S):
         st = re.search(r'status \*\*([A-Z ]+)\*\*', body).group(1)
-        tests = re.search(r'\*\*Tests \(green in this audit\):\*\* (.*)', body).group(1)
+        tests = re.search(r'\*\*Tests \(green in (?:this audit|the addendum run)\):\*\* (.*)', body).group(1)
         code = re.search(r'\*\*Code:\*\* (.*)', body)
         refs = re.findall(r'`([^`]+)`', code.group(1)) if code else []
         rows[sid] = {'id': sid, 'status': st, 'tests': 0 if tests.strip().startswith('none') else tests.count('#'),
+                     # audit: SEC-01..83, checked at main @ 6da6f4d; merge: addendum rows added by the merged hardening branch
+                     'batch': 'merge' if 'green in the addendum run' in body else 'audit',
                      'test_names': re.findall(r'`([A-Za-z0-9_]+#[^`]+)`', tests),
                      'code_refs': [r.rsplit('/', 1)[-1] for r in refs],
                      'fn_en': re.search(r'\n\*\*(.+?)\*\*: status', '\n' + body).group(1)}
@@ -115,9 +120,10 @@ def load_data():
     for sid, (how, why) in detail.items():
         rows[sid].update(how=how, why=why)
     runs = {}
-    for mod in ('card', 'server', 'desktop', 'android'):
-        head = re.search(r'total (\d+)\s+pass (\d+)\s+fail (\d+)\s+error (\d+)\s+skip (\d+)', (TEST_RUNS / f'{mod}.txt').read_text(encoding='utf-8'))
-        runs[mod] = dict(zip(('total', 'pass', 'fail', 'error', 'skip'), map(int, head.groups())))
+    for run, folder in RUNS.items():
+        for mod in ('card', 'server', 'desktop', 'android'):
+            head = re.search(r'total (\d+)\s+pass (\d+)\s+fail (\d+)\s+error (\d+)\s+skip (\d+)', (folder / f'{mod}.txt').read_text(encoding='utf-8'))
+            runs.setdefault(run, {})[mod] = dict(zip(('total', 'pass', 'fail', 'error', 'skip'), map(int, head.groups())))
     _DATA.update(rows=rows, runs=runs, order=sorted(rows, key=lambda s: int(s[4:])))
     return _DATA
 
@@ -164,10 +170,13 @@ def macro_table(kind, f):
             cells = [str(len(pick(rows, {'comp': c, 'status': s}))) for s in STATUSES]
             out.append(f'| {label} | ' + ' | '.join(cells) + f" | {len(pick(rows, {'comp': c}))} |")
     elif kind == 'tests':
-        out = ['| Bộ kiểm thử | Lệnh | Số ca | Đạt | Bỏ qua | Lỗi | Log |', '|---|---|---|---|---|---|---|']
+        out = ['| Lần chạy | Bộ kiểm thử | Lệnh | Số ca | Đạt | Bỏ qua | Lỗi | Log |', '|---|---|---|---|---|---|---|---|']
         cmd = {'card': ':card:test', 'server': ':server:test', 'desktop': ':desktop:test', 'android': 'android: testDebugUnitTest'}
-        for mod, r in d['runs'].items():
-            out.append(f"| {mod} | `{cmd[mod]}` | {r['total']} | {r['pass']} | {r['skip']} | {r['fail'] + r['error']} | `test-runs/{mod}.txt` |")
+        runs = [f['run']] if f.get('run') else list(d['runs'])
+        for run in runs:
+            log = 'test-runs/' if run == 'audit' else 'test-runs/after-merge/'
+            for mod, r in d['runs'][run].items():
+                out.append(f"| {RUN_VI[run]} | {mod} | `{cmd[mod]}` | {r['total']} | {r['pass']} | {r['skip']} | {r['fail'] + r['error']} | `{log}{mod}.txt` |")
     elif kind == 'feat':
         sel = pick(rows, f)
         out = ['| Mã | Cơ chế | Cách hoạt động | Vì sao chọn | Trạng thái | Bằng chứng |', '|---|---|---|---|---|---|']
@@ -196,7 +205,7 @@ def expand_macros(text, name):
         if op == 'N':
             return str(len(pick(d['rows'], f)))
         if op == 'T':
-            return str(d['runs'][f['module']][f['field']])
+            return str(d['runs'][f.get('run', 'audit')][f['module']][f['field']])
         if op == 'ST':
             return d['rows'][pos[0]]['status']
         if op == 'NAME':

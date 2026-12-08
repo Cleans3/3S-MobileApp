@@ -52,7 +52,8 @@ class LoanServiceReturnUnitTest {
         audit = mock(AuditService.class);
         ShelfTapProperties props = mock(ShelfTapProperties.class);
         when(props.loan()).thenReturn(new ShelfTapProperties.Loan(14, 5, 1, 1000, Duration.ofDays(3)));
-        service = new LoanService(members, copies, loans, fines, reservations, reservationService, audit,
+        service = new LoanService(members, copies, loans, fines, reservations, reservationService, mock(Retention.class),
+                mock(org.springframework.jdbc.core.simple.JdbcClient.class), audit,
                 Clock.fixed(NOW, ZoneOffset.UTC), props,
                 new shelftap.server.config.LibraryCalendar(Clock.fixed(NOW, ZoneOffset.UTC), java.time.ZoneId.of("Asia/Ho_Chi_Minh")));
     }
