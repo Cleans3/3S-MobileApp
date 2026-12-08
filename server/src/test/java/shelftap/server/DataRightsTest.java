@@ -45,6 +45,12 @@ class DataRightsTest extends IntegrationTest {
         borrow(s, out);
         loanService.checkIn(borrow(s, returned));
         post("/api/reservations", Map.of("titleId", reserved.titleId().toString()), s.access());
+        assertEquals(201, post("/api/me/topups", Map.of("amountVnd", 20_000), s.access()).status());
+        Session librarian = staffLogin(newStaff(shelftap.server.member.Staff.Role.LIBRARIAN));
+        for (int i = 0; i < 21; i++) {
+            assertEquals(200, post("/api/members/" + me.id() + "/wallet/cash-topup", Map.of("amountVnd", 10_000), librarian.access()).status());
+            clock.advance(Duration.ofSeconds(1)); // the test clock stands still otherwise, and the ledger is ordered by time
+        }
 
         Res res = get("/api/me/export", s.access());
         assertEquals(200, res.status());
@@ -57,6 +63,13 @@ class DataRightsTest extends IntegrationTest {
         assertEquals(1, body.get("reservations").size());
         assertEquals(1, body.get("sessions").size());
         assertEquals(0, body.get("fines").size());
+        JsonNode wallet = body.get("wallet");
+        assertEquals(210_000, wallet.get("balanceVnd").asLong());
+        assertEquals(21, wallet.get("transactions").size(), "the whole ledger, not the 20 most recent");
+        assertEquals(10_000, wallet.get("transactions").get(0).get("balanceAfter").asLong(), "oldest first");
+        assertEquals(1, wallet.get("topups").size());
+        assertEquals("PENDING", wallet.get("topups").get(0).get("status").asString());
+        assertTrue(wallet.get("topups").get(0).get("paidAt").isNull());
         assertEquals(1, count("select count(*) from audit_log where action = 'DATA_EXPORT' and actor_id = :p0", me.id().toString()));
     }
 

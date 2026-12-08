@@ -38,9 +38,19 @@ public class DataRightsService {
     public record CardItem(String cardId, String status, Instant issuedAt) {
     }
 
+    public record WalletTxItem(UUID txId, long amountVnd, String kind, UUID refId, long balanceAfter, Instant at) {
+    }
+
+    public record TopupItem(UUID topupId, long amountVnd, String status, Instant createdAt, Instant expiresAt, Instant paidAt) {
+    }
+
+    /** The whole ledger, oldest first (`GET /api/me/wallet` shows only the 20 most recent), and every top-up order. */
+    public record WalletItem(long balanceVnd, LocalDate feePaidUntil, List<WalletTxItem> transactions, List<TopupItem> topups) {
+    }
+
     public record Export(Instant exportedAt, Profile member, List<LoanViews.LoanDto> currentLoans, List<LoanViews.HistoryItem> history,
-                         List<LoanViews.ReservationDto> reservations, List<FineItem> fines, List<SessionService.SessionItem> sessions,
-                         List<CardItem> cards) {
+                         List<LoanViews.ReservationDto> reservations, List<FineItem> fines, WalletItem wallet,
+                         List<SessionService.SessionItem> sessions, List<CardItem> cards) {
     }
 
     private final MemberRepository members;
@@ -83,11 +93,24 @@ public class DataRightsService {
         List<CardItem> cards = jdbc.sql("select card_id, status, issued_at from card where member_id = :m order by issued_at")
                 .param("m", memberId)
                 .query((rs, n) -> new CardItem(rs.getString("card_id"), rs.getString("status"), rs.getObject("issued_at", OffsetDateTime.class).toInstant())).list();
+        List<WalletTxItem> ledger = jdbc.sql("select id, amount_vnd, kind, ref_id, balance_after, at from wallet_tx where member_id = :m order by at, id")
+                .param("m", memberId)
+                .query((rs, n) -> new WalletTxItem(rs.getObject("id", UUID.class), rs.getLong("amount_vnd"), rs.getString("kind"),
+                        rs.getObject("ref_id", UUID.class), rs.getLong("balance_after"), rs.getObject("at", OffsetDateTime.class).toInstant())).list();
+        List<TopupItem> topups = jdbc.sql("select id, amount_vnd, status, created_at, expires_at, paid_at from topup where member_id = :m order by created_at, id")
+                .param("m", memberId)
+                .query((rs, n) -> new TopupItem(rs.getObject("id", UUID.class), rs.getLong("amount_vnd"), rs.getString("status"),
+                        rs.getObject("created_at", OffsetDateTime.class).toInstant(), rs.getObject("expires_at", OffsetDateTime.class).toInstant(),
+                        instantOrNull(rs.getObject("paid_at", OffsetDateTime.class)))).list();
         audit.log("DATA_EXPORT", memberId.toString(), "OK");
         return new Export(clock.instant(),
                 new Profile(m.id, m.fullName, m.email, m.dateOfBirth, m.phone, m.cccd, m.memberType.name(), m.status.name(), m.historyEnabled, m.createdAt),
                 views.current(memberId), m.historyEnabled ? views.history(memberId) : List.of(), views.reservations(memberId), fineItems,
-                sessions.list(memberId, currentSession), cards);
+                new WalletItem(m.balanceVnd, m.feePaidUntil, ledger, topups), sessions.list(memberId, currentSession), cards);
+    }
+
+    private static Instant instantOrNull(OffsetDateTime t) {
+        return t == null ? null : t.toInstant();
     }
 
     /**

@@ -73,3 +73,13 @@
 - **AI:** Claude Code gỡ xung đột, đổi số migration và sửa hai lỗi ghép sau khi người dùng chọn "gỡ xung đột". Prompt: yêu cầu của người dùng.
 - **Kiểm thử:** `./gradlew :server:test` 198/198 qua (Testcontainers, Docker), `./gradlew :card:test :desktop:test` qua. Android chỉ đổi một dòng chú thích nên không build lại.
 - **Ghi chú cho báo cáo:** CSDL dev nào đã chạy `V2__wallet` cũ phải tạo lại. File export dữ liệu chưa có sổ cái ví. Các cơ chế của nhánh này cần thêm dòng SEC trong `security/EVIDENCE.md`.
+
+## 2026-12-08 14:10 · Export có sổ cái ví, SEC-84..SEC-99 trong EVIDENCE.md
+
+- **Vấn đề:** sau merge với main còn hai việc: file export dữ liệu (`GET /api/me/export`) chưa có ví; các cơ chế bảo mật của nhánh này chưa có dòng SEC trong `security/EVIDENCE.md`.
+- **Thay đổi:**
+  - `DataRightsService.export` thêm `wallet { balanceVnd, feePaidUntil, transactions (cả sổ cái, cũ trước), topups }`; `server/API.md` ghi theo. `DataRightsTest.theExportHoldsEverythingKeptAboutTheMember` nạp 21 lần để chắc export không bị cắt ở 20 dòng như `GET /api/me/wallet`.
+  - `security/EVIDENCE.md`: phụ lục cho nhánh merge sau audit, 16 dòng SEC-84..SEC-99 (13 VERIFIED, 1 PARTIAL, 2 IMPLEMENTED) với tên test thật và `path:line` tại bản merge; bảng giới hạn đã biết sửa các dòng merge đã đóng và thêm giới hạn mới. `security/README.md` thêm ba dòng chức năng, 16 dòng SEC, cập nhật bảng đếm và giới hạn.
+- **Đo trước → sau:** không áp dụng (tính năng quyền riêng tư và tài liệu).
+- **AI:** Claude Code (Opus 5.5), theo yêu cầu của người dùng. AI chọn trạng thái từng dòng SEC theo quy tắc của EVIDENCE.md; con người chưa duyệt.
+- **Kiểm thử:** `./gradlew :server:test --rerun` 198/198 qua; `cd android && ./gradlew testDebugUnitTest` 167/167 (kết quả up-to-date trên cùng mã nguồn).

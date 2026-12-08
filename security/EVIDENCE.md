@@ -30,18 +30,27 @@ No test failed. Two caveats for the presentation:
 - **7 desktop UI tests were skipped**: `KioskFlowTest` (5) and `FxmlLoadTest` (2). They call `assumeFalse(GraphicsEnvironment.isHeadless())`, and the JRE on this machine is headless (`libawt_xawt.so` is missing; `DISPLAY=:0` did not help). Behaviour that only these tests cover (kiosk screen sequence, session end) is therefore IMPLEMENTED, not VERIFIED (SEC-76).
 - **Android instrumented tests were not run** (`android/app/src/androidTest`, they need a phone or emulator): `KeystoreRefreshTokenVaultTest`, `NfcGateTest`, `UiAuditTest`. Keystore, StrongBox, biometric and NFC-gate behaviour is therefore IMPLEMENTED or PARTIAL (SEC-54, SEC-55, SEC-62).
 
+### Addendum: the security-hardening branch merged after the audit (2026-12-08)
+
+The branch `opt/report-ui-security` (continued as `claude/kind-shannon-0e111b`) was merged with main at `d68dd2a` after this audit. Rows SEC-84 to SEC-99 describe what it added; their `path:line` references are at that merge, not at `6da6f4d`. The rows SEC-01 to SEC-83 were not re-audited; where the merge changed one of their known limits, the Known limits table below says so. Runs for the addendum, on Windows 11 with JDK 21 and Docker 29:
+
+| Module | Command | Tests | Pass | Fail | Skip |
+|---|---|---|---|---|---|
+| server | `./gradlew :server:test --rerun` | 198 | 198 | 0 | 0 |
+| android | `cd android && ./gradlew testDebugUnitTest` (results up to date from a green run on the same sources) | 167 | 167 | 0 | 0 |
+
 Server tests use Testcontainers PostgreSQL (Docker 29), so SQL constraints and triggers covered by a test ran against a real database. `WalletUnitTest` and the other `*UnitTest` classes use mocks and prove Java rules only.
 
 ## Count by status
 
 | Status | Rows |
 |---|---|
-| VERIFIED | 54 |
-| IMPLEMENTED | 20 |
-| PARTIAL | 3 |
+| VERIFIED | 67 (54 audited + 13 in the addendum) |
+| IMPLEMENTED | 22 (20 + 2) |
+| PARTIAL | 4 (3 + 1) |
 | KNOWN LIMIT | 1 |
 | PLANNED | 5 |
-| **Total** | **83** |
+| **Total** | **99** (83 + 16) |
 
 ## Index
 
@@ -130,6 +139,22 @@ Server tests use Testcontainers PostgreSQL (Docker 29), so SQL constraints and t
 | [SEC-81](#sec-81) | Not done | Admin functions: manage librarian accounts, loan policy, card keys | PLANNED | 0 |
 | [SEC-82](#sec-82) | Not done | Production TLS certificate, pins and server | PLANNED | 0 |
 | [SEC-83](#sec-83) | Legal basis | Legal citations point to the current law, not the expired Decree 13/2023 | IMPLEMENTED | 0 |
+| [SEC-84](#sec-84) | Server session | A revoked session's access token is refused at once | VERIFIED | 4 |
+| [SEC-85](#sec-85) | Server session | Session list and revocation for the member | VERIFIED | 9 |
+| [SEC-86](#sec-86) | Server session | Session limits: at most 5 per member, 90-day absolute life | VERIFIED | 5 |
+| [SEC-87](#sec-87) | Server session | Step-up with freshness: a password login from the last 15 minutes | VERIFIED | 5 |
+| [SEC-88](#sec-88) | Server tokens | Access tokens are typed (`at+jwt`) and audience-bound | VERIFIED | 2 |
+| [SEC-89](#sec-89) | Server platform | Per-caller rate limit for signed-in requests | VERIFIED | 2 |
+| [SEC-90](#sec-90) | Server auth | Password policy: 15 to 128 characters and a blocklist, with the reason returned | VERIFIED | 7 |
+| [SEC-91](#sec-91) | Server staff | Staff suspend and reactivate a member and see or end the member's sessions | VERIFIED | 6 |
+| [SEC-92](#sec-92) | Server privacy | Right of access: the member downloads everything the server keeps | VERIFIED | 3 |
+| [SEC-93](#sec-93) | Server privacy | Right to erasure, refused while the library or the member still has a claim | VERIFIED | 8 |
+| [SEC-94](#sec-94) | Server privacy | Audit retention: who-and-where cleared on history-off, erasure and after 365 days | VERIFIED | 6 |
+| [SEC-95](#sec-95) | Server circulation | Self-checkout `Idempotency-Key`, `ALREADY_BORROWED_BY_YOU` and concurrency tests | VERIFIED | 9 |
+| [SEC-96](#sec-96) | Android session | Inactivity limit survives the app process being killed; sign-in counts as activity | PARTIAL | 5 |
+| [SEC-97](#sec-97) | Android network | A release build needs two certificate pins; pinning tested with a real TLS handshake | VERIFIED | 3 |
+| [SEC-98](#sec-98) | Android network | Certificate Transparency from Android 16 | IMPLEMENTED | 0 |
+| [SEC-99](#sec-99) | Supply chain | CI and Dependabot | IMPLEMENTED | 0 |
 
 ## Mechanisms
 
@@ -200,7 +225,7 @@ Server tests use Testcontainers PostgreSQL (Docker 29), so SQL constraints and t
 - **Threat stopped / standard:** Forged or replayed access tokens, algorithm-confusion (RFC 8725 §3.1-3.2; MASVS-AUTH-1).
 - **Reason chosen (source):** Comment `JwtService.java:27-30`: "The decoder accepts HS256 only, so `alg: none` and key-confusion tokens are rejected." Why HS256 and not RS256: not documented.
 - **How it works:** `JwtService.issue` builds the claims and signs with the key from `SHELFTAP_JWT_KEY`; `NimbusJwtDecoder.withSecretKey(key).macAlgorithm(HS256)` plus timestamp and issuer validators verify. The test forges (wrong key), tampers and expires tokens and expects 401.
-- **Note:** KNOWN LIMIT (README): an access token stays valid up to 15 minutes after a block, suspension or password change; refresh tokens are revoked at once. One shared HMAC key, no key rotation (code: single `jwt.key`).
+- **Note:** KNOWN LIMIT (README): an access token stays valid up to 15 minutes after a block, suspension or password change; refresh tokens are revoked at once. Closed after the merge by SEC-84. One shared HMAC key, no key rotation (code: single `jwt.key`).
 
 ### SEC-07
 
@@ -1070,15 +1095,204 @@ Server tests use Testcontainers PostgreSQL (Docker 29), so SQL constraints and t
 - **Reason chosen (source):** Law 91/2025/QH15 Điều 38 khoản 1 (effective 2026-01-01) and NĐ 356/2025/NĐ-CP Điều 42 khoản 1 and 2, texts in https://vbpl.vn/van-ban/chi-tiet/luat-bao-ve-du-lieu-ca-nhan-so-91-2025-qh15--179252 and https://vbpl.vn/van-ban/chi-tiet/nghi-dinh-so-356-2025-nd-cp-quy-dinh-chi-tiet-mot-so-dieu-va-bien-phap-thi-hanh-luat-bao-ve-du-lieu-ca-nhan--187276. vbpl.vn lists Decree 13/2023 as "Hết hiệu lực toàn bộ". The UI string uses the law number only ("Luật 91/2025/QH15" / "Law 91/2025/QH15"), the same length class as the old "(Nghị định 13/2023)", so the caption wraps as before.
 - **How it works:** Each citation was replaced in place on the same line, so the `path:line` references in other rows still hold. The behaviour behind them (history opt-out, 365-day anonymisation) is unchanged and is covered by SEC-27 and SEC-28. To show it by hand: `git grep -nE '13/2023|Decree 13|Nghị định 13'` finds only the files named above as left unchanged and the `security/` lines that say the decree expired.
 
+### SEC-84
+
+**A revoked session's access token is refused at once**: status **VERIFIED**
+
+- **Mechanism:** A revoked session's access token is refused at once. Merged after the audit; `path:line` at the merge with main (see the addendum).
+- **Code:** `server/src/main/java/shelftap/server/security/SessionRevokedFilter.java:24`, `server/src/main/java/shelftap/server/security/SecurityConfig.java:91`
+- **Tests (green in the addendum run):** `SessionListTest#endingAnotherSessionRefusesItsTokensAtOnce` (server); `SessionListTest#aLogoutEndsTheAccessTokenAtOnceToo` (server); `SessionListTest#endingTheCurrentSessionSignsThisDeviceOutAtOnce` (server); `MemberStatusTest#suspendingEndsEverySessionAtOnceAndRefreshFails` (server)
+- **Threat stopped / standard:** A stolen or left-behind access token keeps working for up to 15 minutes after logout, password change, card block, suspension or erasure (ASVS 4.0.3 V3.3.1, V3.5.2; RFC 9700 §4.14).
+- **Reason chosen (source):** `security/standards-check.md` (finding on the 15-minute window) and `security/report-after-hardening.md`.
+- **How it works:** After the bearer token is validated, `SessionRevokedFilter` looks up the token's refresh family (`sid`) with one indexed query; a family that is revoked answers 401 `TOKEN_INVALID`. Every path that ends a session revokes the family, so the access token dies with it.
+- **Note:** This removes the audit's known limit "access token stays valid up to 15 minutes after a block" (SEC-06, SEC-15).
+
+### SEC-85
+
+**Session list and revocation for the member**: status **VERIFIED**
+
+- **Mechanism:** Session list and revocation for the member. Merged after the audit; `path:line` at the merge with main (see the addendum).
+- **Code:** `server/src/main/java/shelftap/server/auth/SessionService.java:42`, `server/src/main/java/shelftap/server/auth/SessionService.java:96`, `server/src/main/java/shelftap/server/auth/SessionService.java:109`, `server/src/main/java/shelftap/server/member/MeController.java:112`
+- **Tests (green in the addendum run):** `SessionListTest#theListShowsMyLoginsNewestFirstWithNamesAndMarksTheCurrentOne` (server); `SessionListTest#aRefreshKeepsTheSameSessionAndItsNameAndMovesLastUsed` (server); `SessionListTest#deviceNamesAreCleanedAndBounded` (server); `SessionListTest#endingSomeoneElsesSessionLooksLikeEndingAnUnknownOne` (server); `SessionListTest#signingOutEverywhereElseKeepsOnlyTheCurrentSession` (server); `SessionListTest#aCardSessionMayLookButNotEnd` (server); `SessionListTest#staffTokensDoNotReachTheMemberSessionEndpoints` (server); `SessionsApiTest#endingOneSessionIsADeleteOnItsId` (android); `SessionsViewModelTest#aCardSessionIsAskedForThePasswordAndTheActionRunsAgain` (android)
+- **Threat stopped / standard:** A member cannot see or end a session on a lost phone or a shared device (ASVS 4.0.3 V3.3.1; MASVS-AUTH-2).
+- **Reason chosen (source):** `security/standards-check.md` (no session list) and the API contract `server/API.md` (`/api/me/sessions`).
+- **How it works:** `GET /api/me/sessions` lists live refresh families with device name, method and times; `DELETE /api/me/sessions/{id}` and `DELETE /api/me/sessions` revoke one or all others. Another member's session id answers like an unknown one. A card session may list but not end (step-up, SEC-87). The Android "Signed-in devices" screen calls these routes.
+
+### SEC-86
+
+**Session limits: at most 5 per member, 90-day absolute life**: status **VERIFIED**
+
+- **Mechanism:** Session limits: at most 5 per member, 90-day absolute life. Merged after the audit; `path:line` at the merge with main (see the addendum).
+- **Code:** `server/src/main/java/shelftap/server/auth/SessionService.java:81`, `server/src/main/java/shelftap/server/auth/TokenService.java:64`, `server/src/main/java/shelftap/server/config/ShelfTapProperties.java:32`, `server/src/main/java/shelftap/server/config/ShelfTapProperties.java:73`
+- **Tests (green in the addendum run):** `SessionListTest#aSixthLoginEndsTheLeastRecentlyUsedSession` (server); `SessionListTest#expiredSessionsDoNotCountTowardsTheLimit` (server); `SessionListTest#theLimitIsPerMember` (server); `SessionGapsTest#aSessionUsedEvery29DaysEndsAtTheAbsoluteLimit` (server); `SessionGapsTest#theAbsoluteLimitCountsFromTheLoginNotFromTheLastRefresh` (server)
+- **Threat stopped / standard:** A refresh token used at least once every 30 days lives for ever; unbounded parallel sessions (ASVS 4.0.3 V3.3.2; NIST SP 800-63B-4 reauthentication).
+- **Reason chosen (source):** 90 days is the owner's choice, recorded in the branch docs; NIST SP 800-63B-4 advises at most 30 days at AAL1. 5 sessions: not documented why 5.
+- **How it works:** Every rotation keeps the family's login time; a token's expiry is the earlier of the 30-day sliding limit and login + 90 days (`shelftap.jwt.refresh-absolute-ttl`). Before a new member session is created, the least recently used live sessions beyond 4 are revoked.
+- **Note:** 90 days is longer than the NIST AAL1 advice.
+
+### SEC-87
+
+**Step-up with freshness: a password login from the last 15 minutes**: status **VERIFIED**
+
+- **Mechanism:** Step-up with freshness: a password login from the last 15 minutes. Merged after the audit; `path:line` at the merge with main (see the addendum).
+- **Code:** `server/src/main/java/shelftap/server/security/JwtService.java:78`, `server/src/main/java/shelftap/server/security/JwtService.java:98`, `server/src/main/java/shelftap/server/config/ShelfTapProperties.java:75`
+- **Tests (green in the addendum run):** `StepUpFreshnessTest#theTokenCarriesTheLoginTimeAndARefreshKeepsIt` (server); `StepUpFreshnessTest#aFreshPasswordLoginMayReadHistoryAndAnOldOneMustTypeThePasswordAgain` (server); `StepUpFreshnessTest#privacyAndEndingSessionsNeedAFreshLoginToo` (server); `StepUpFreshnessTest#aTokenWithoutAuthTimeCountsAsOld` (server); `DataRightsTest#anOldPasswordLoginOrACardSessionMustTypeThePasswordAgain` (server)
+- **Threat stopped / standard:** Someone who picks up an unlocked phone with a weeks-old session reads the reading history, exports the data or erases the account (ASVS 4.0.3 V3.7.1).
+- **Reason chosen (source):** `security/standards-check.md` (step-up checked only `amr`, not age).
+- **How it works:** The access token carries `auth_time` (RFC 9068), the time of the password login; a refresh keeps it. `requireFreshPasswordLogin` refuses with `STEP_UP_REQUIRED` when the login is a card login, has no `auth_time`, or is older than `shelftap.auth.step-up-age` (15 minutes). Used by history, privacy, ending sessions, export and erasure.
+- **Note:** Extends SEC-13, which checks only that the login was a password login.
+
+### SEC-88
+
+**Access tokens are typed (`at+jwt`) and audience-bound**: status **VERIFIED**
+
+- **Mechanism:** Access tokens are typed (`at+jwt`) and audience-bound. Merged after the audit; `path:line` at the merge with main (see the addendum).
+- **Code:** `server/src/main/java/shelftap/server/security/JwtService.java:37`, `server/src/main/java/shelftap/server/security/JwtService.java:54`, `server/src/main/java/shelftap/server/security/JwtService.java:70`
+- **Tests (green in the addendum run):** `TokenShapeTest#theTokenTheServerIssuesIsTypedAndHasAnAudience` (server); `TokenShapeTest#onlyTheRightShapeIsAccepted` (server)
+- **Threat stopped / standard:** A JWT signed with the same key for another purpose is accepted as an access token (RFC 8725 §3.11, §3.9; RFC 9068 §2.1, §4).
+- **Reason chosen (source):** `security/standards-check.md` (no `typ`, no `aud`).
+- **How it works:** Issued tokens have header `typ: at+jwt` and claim `aud: shelftap-api`; the decoder refuses another type or a missing or different audience.
+- **Note:** Still one shared HS256 key (SEC-06).
+
+### SEC-89
+
+**Per-caller rate limit for signed-in requests**: status **VERIFIED**
+
+- **Mechanism:** Per-caller rate limit for signed-in requests. Merged after the audit; `path:line` at the merge with main (see the addendum).
+- **Code:** `server/src/main/java/shelftap/server/web/UserRateLimitFilter.java:20`, `server/src/main/java/shelftap/server/config/ShelfTapProperties.java:81`
+- **Tests (green in the addendum run):** `UserRateLimitTest#theSixthRequestInTheWindowIsRefusedWithRetryAfterAndTheBudgetComesBack` (server); `UserRateLimitTest#sessionsOfOneAccountShareTheBudget` (server)
+- **Threat stopped / standard:** One account floods the API (scraping, abuse of a stolen token) (ASVS 4.0.3 V11.1.4).
+- **Reason chosen (source):** `security/standards-check.md` (only credential endpoints were limited).
+- **How it works:** After authentication, each subject has a fixed window of 120 requests a minute (`shelftap.rate-limit.user-max-requests`; the test profile lowers it); over budget it answers 429 `RATE_LIMITED` with `Retry-After`. All sessions of one account share the budget.
+- **Note:** In memory on one node, like SEC-05.
+
+### SEC-90
+
+**Password policy: 15 to 128 characters and a blocklist, with the reason returned**: status **VERIFIED**
+
+- **Mechanism:** Password policy: 15 to 128 characters and a blocklist, with the reason returned. Merged after the audit; `path:line` at the merge with main (see the addendum).
+- **Code:** `server/src/main/java/shelftap/server/security/PasswordPolicy.java:28`, `server/src/main/java/shelftap/server/member/MeController.java:47`
+- **Tests (green in the addendum run):** `PasswordPolicyTest#aLongPhraseIsFine` (server); `PasswordPolicyTest#commonPasswordsAreRefusedWhateverTheCaseSpacesOrPunctuation` (server); `PasswordPolicyTest#trivialPatternsAreRefused` (server); `PasswordPolicyTest#contextWordsAreRefused` (server); `PasswordPolicyApiTest#fourteenCharactersAreTooShortAndFifteenAreEnough` (server); `PasswordPolicyApiTest#aWeakPasswordIsRefusedWithItsReason` (server); `PasswordPolicyApiTest#thePasswordIsStillCheckedForTheCurrentOneFirst` (server)
+- **Threat stopped / standard:** Short or common passwords fall to online guessing despite lockout (NIST SP 800-63B-4 §3.1.1.2; ASVS 4.0.3 V2.1.1, V2.1.7).
+- **Reason chosen (source):** NIST SP 800-63B-4 (single-factor password at least 15 characters, blocklist, no composition rules).
+- **How it works:** A member's new password must have 15 to 128 characters and is refused when, ignoring case, spaces and punctuation, it is on a short hand-made list, a trivial pattern, or contains the member's email or name; the reason is returned in the problem detail.
+- **Note:** The list is not a breach corpus. One-time passwords issued by staff still need only 10 characters (SEC-09).
+
+### SEC-91
+
+**Staff suspend and reactivate a member and see or end the member's sessions**: status **VERIFIED**
+
+- **Mechanism:** Staff suspend and reactivate a member and see or end the member's sessions. Merged after the audit; `path:line` at the merge with main (see the addendum).
+- **Code:** `server/src/main/java/shelftap/server/member/MemberService.java:137`, `server/src/main/java/shelftap/server/member/MemberController.java:67`, `server/src/main/java/shelftap/server/auth/SessionService.java:55`, `server/src/main/java/shelftap/server/auth/SessionService.java:62`
+- **Tests (green in the addendum run):** `MemberStatusTest#suspendingEndsEverySessionAtOnceAndRefreshFails` (server); `MemberStatusTest#aSuspendedMemberCanLogInButCannotBorrowAndIsServedAgainWhenReactivated` (server); `MemberStatusTest#anUnknownMemberABadStatusAndAMemberTokenAreRefused` (server); `SessionGapsTest#aSuspendedMemberCannotRefreshTheirSession` (server); `SessionListTest#staffSeesAndEndsEveryActiveSessionOfAMember` (server); `SessionListTest#aMemberTokenCannotUseTheStaffSessionEndpoints` (server)
+- **Threat stopped / standard:** A compromised or misbehaving account keeps borrowing; staff cannot end a session on a device the member lost (ASVS 4.0.3 V3.3.1, V4.1.1).
+- **Reason chosen (source):** `SPEC.md` (Suspended status) and `security/standards-check.md`.
+- **How it works:** `PUT /api/members/{id}/status` locks the member row, saves the status, audits `MEMBER_STATUS` and, when suspending, revokes every session. A suspended member may log in (to see fines) but cannot borrow, renew or reserve. `GET`/`DELETE /api/members/{id}/sessions` are staff-only.
+
+### SEC-92
+
+**Right of access: the member downloads everything the server keeps**: status **VERIFIED**
+
+- **Mechanism:** Right of access: the member downloads everything the server keeps. Merged after the audit; `path:line` at the merge with main (see the addendum).
+- **Code:** `server/src/main/java/shelftap/server/member/DataRightsService.java:89`, `server/src/main/java/shelftap/server/member/MeController.java:131`
+- **Tests (green in the addendum run):** `DataRightsTest#theExportHoldsEverythingKeptAboutTheMember` (server); `MyDataViewModelTest#theExportIsFetchedAndHandedToTheWriter` (android); `MyDataViewModelTest#anOldLoginIsAskedForThePasswordAndTheExportRunsAgain` (android)
+- **Threat stopped / standard:** The member cannot learn what is kept about them (Law 91/2025/QH15 right of access; MASVS-PRIVACY-3).
+- **Reason chosen (source):** Law 91/2025/QH15 (data subject rights), `server/API.md` (`GET /api/me/export`).
+- **How it works:** Returns profile, current loans, history (empty when off), reservations, fines, the whole wallet ledger and top-up orders, sessions and cards; audited `DATA_EXPORT`; needs a fresh password login (SEC-87). The Android "My data" screen writes it to a file the member picks.
+
+### SEC-93
+
+**Right to erasure, refused while the library or the member still has a claim**: status **VERIFIED**
+
+- **Mechanism:** Right to erasure, refused while the library or the member still has a claim. Merged after the audit; `path:line` at the merge with main (see the addendum).
+- **Code:** `server/src/main/java/shelftap/server/member/DataRightsService.java:126`, `server/src/main/java/shelftap/server/member/MeController.java:137`
+- **Tests (green in the addendum run):** `DataRightsTest#erasureRemovesTheMemberAndEverythingThatPointedAtThem` (server); `DataRightsTest#erasureIsRefusedWhileABookIsOutOrAFineIsUnpaidAndNothingChanges` (server); `DataRightsTest#erasureIsRefusedWhileTheWalletHasABalanceOrALedgerAndAnUnpaidTopupIsDeleted` (server); `DataRightsTest#aWrongPasswordErasesNothingAndCountsTowardsTheLockout` (server); `DataRightsTest#erasureDeletesTheMembersCards` (server); `DataRightsTest#theEmailAndCccdCanBeRegisteredAgainAfterErasure` (server); `MyDataViewModelTest#erasingSendsThePasswordAndSignsThisDeviceOut` (android); `MyDataViewModelTest#anAccountWithOpenItemsStaysAndTheMemberIsTold` (android)
+- **Threat stopped / standard:** Personal data kept after the member leaves (Law 91/2025/QH15 right to deletion, Điều 14).
+- **Reason chosen (source):** Law 91/2025/QH15 Điều 14; refusal rules: the library's open claims (books, fines) and, since the wallet merge, the member's money and the append-only ledger.
+- **How it works:** Needs the password (counted by the lockout) and a fresh login. Refused with `ACCOUNT_HAS_OPEN_ITEMS` while a book is out, a fine is unpaid, or the wallet has a balance or any ledger row. Otherwise returned loans lose the member link, reservations are cancelled and deleted, fines, unpaid top-ups and cards are deleted, sessions end, the reading audit rows lose their actor and the member row goes.
+- **Note:** A member who ever had a wallet transaction cannot erase online; the desk settles it by hand (no flow for that yet).
+
+### SEC-94
+
+**Audit retention: who-and-where cleared on history-off, erasure and after 365 days**: status **VERIFIED**
+
+- **Mechanism:** Audit retention: who-and-where cleared on history-off, erasure and after 365 days. Merged after the audit; `path:line` at the merge with main (see the addendum).
+- **Code:** `server/src/main/java/shelftap/server/loan/Retention.java:63`, `server/src/main/java/shelftap/server/loan/Retention.java:73`, `server/src/main/resources/db/migration/V5__audit_retention.sql:7`, `server/src/main/java/shelftap/server/config/ShelfTapProperties.java:87`
+- **Tests (green in the addendum run):** `AuditRetentionTest#historyOffAlsoClearsTheRefusedAttemptsAndTheReservationRowsOfTheMember` (server); `AuditRetentionTest#afterTheRetentionPeriodEveryRowLosesWhoAndWhereAndAMemberIdTarget` (server); `AuditRetentionTest#theDatabaseRefusesToClearARecentSecurityRowOrToChangeAnythingElse` (server); `AuditRetentionTest#theRetentionPeriodHasAFloorOfThirtyDays` (server); `SessionGapsTest#turningHistoryOffLeavesNoAuditRowThatTiesTheMemberToTheBook` (server); `SessionGapsTest#theAuditLogStaysAppendOnlyForEverythingElse` (server)
+- **Threat stopped / standard:** The append-only audit log keeps the member-to-book link that history-off and retention remove elsewhere (Law 91/2025/QH15 storage limitation, Điều 3 khoản 3).
+- **Reason chosen (source):** `security/standards-check.md` (audit rows defeated history-off).
+- **How it works:** The trigger allows one kind of update only: actor, IP and device to NULL (and a member-id target after 30 days), for borrowing and reservation rows at any time and for every row older than 30 days. History-off and erasure clear the member's reading rows; a nightly job clears every row older than `shelftap.privacy.audit-retention` (365 days, not below 30). DELETE stays blocked.
+- **Note:** TRUNCATE and a dropped trigger still bypass it (SEC-26).
+
+### SEC-95
+
+**Self-checkout `Idempotency-Key`, `ALREADY_BORROWED_BY_YOU` and concurrency tests**: status **VERIFIED**
+
+- **Mechanism:** Self-checkout `Idempotency-Key`, `ALREADY_BORROWED_BY_YOU` and concurrency tests. Merged after the audit; `path:line` at the merge with main (see the addendum).
+- **Code:** `server/src/main/java/shelftap/server/loan/LoanController.java:41`, `server/src/main/java/shelftap/server/loan/LoanService.java:81`, `server/src/main/java/shelftap/server/loan/LoanService.java:141`, `server/src/main/resources/db/migration/V6__idempotency_key.sql:1`, `android/app/src/main/kotlin/shelftap/android/api/Apis.kt:79`
+- **Tests (green in the addendum run):** `IdempotencyTest#aRetryWithTheSameKeyReturnsTheSameLoanAndDoesNothingElse` (server); `IdempotencyTest#twoRequestsWithOneKeyAtOnceMakeOneLoan` (server); `IdempotencyTest#aKeyUsedForAnotherTagIsRefused` (server); `IdempotencyTest#aRefusedAttemptStoresNoKeySoALaterRetryCanSucceed` (server); `IdempotencyTest#oldKeysAreDeletedByTheMaintenanceJob` (server); `LoanConcurrencyTest#twoMembersTappingOneTagExactlyOneWins` (server); `LoanConcurrencyTest#oneSlotLeftAndTwoBooksAtOnceNeverExceedsTheLimit` (server); `LoanConcurrencyTest#twoDesksReturningTheSameOverdueLoanChargeOneFine` (server); `CheckoutKeyTest#everyTapCarriesItsOwnKey` (android)
+- **Threat stopped / standard:** A retried request after a lost answer, or two taps at once, creates a second loan, a wrong denial or a double fine (ASVS 4.0.3 V11.1.2 business logic).
+- **Reason chosen (source):** `security/standards-check.md` (concurrency) and `server/API.md`.
+- **How it works:** One key per tap (1 to 64 of `A-Z a-z 0-9 _ -`); a retry with the same key and tag by the same member within 48 hours returns the original loan; the member row lock serialises two calls with one key; keys are deleted after 48 hours. Concurrency tests run real parallel transactions against PostgreSQL.
+- **Note:** Covers SEC-22's race claims with tests.
+
+### SEC-96
+
+**Inactivity limit survives the app process being killed; sign-in counts as activity**: status **PARTIAL**
+
+- **Mechanism:** Inactivity limit survives the app process being killed; sign-in counts as activity. Merged after the audit; `path:line` at the merge with main (see the addendum).
+- **Code:** `android/app/src/main/kotlin/shelftap/android/data/ActivityStore.kt:14`, `android/app/src/main/kotlin/shelftap/android/session/InactivityTracker.kt:4`
+- **Tests (green in the addendum run):** `ActivityStoreTest#aClockSetBackCountsAsIdleForEver` (android); `ColdStartIdleTest#restoreAfterTheIdleLimitEndsTheSessionInsteadOfRenewingIt` (android); `ColdStartIdleTest#aBiometricLockedVaultStaysLockedWhateverTheIdleTime` (android); `UnlockIdleTest#aCardTapIsActivityEvenThoughNoTouchReachesTheScreen` (android); `UnlockIdleTest#aTokenRenewalIsNotActivity` (android)
+- **Threat stopped / standard:** Killing and reopening the app resets the 5-minute idle timer (MASVS-AUTH-2).
+- **Reason chosen (source):** `security/standards-check.md` (idle limit lost on cold start).
+- **How it works:** The time of the last interaction is saved (`ActivityStore`); on cold start a session idle past the limit is wiped instead of refreshed. Password, card and fingerprint sign-in count as activity; a token renewal does not.
+- **Note:** PARTIAL: the parts are unit-tested; the wiring in the activity has run on an emulator only, not on a phone (extends SEC-57).
+
+### SEC-97
+
+**A release build needs two certificate pins; pinning tested with a real TLS handshake**: status **VERIFIED**
+
+- **Mechanism:** A release build needs two certificate pins; pinning tested with a real TLS handshake. Merged after the audit; `path:line` at the merge with main (see the addendum).
+- **Code:** `android/app/build.gradle.kts:27`, `android/app/src/main/kotlin/shelftap/android/api/Net.kt:52`
+- **Tests (green in the addendum run):** `PinningTest#theCurrentKeyAsOnePinOfTwoIsAccepted` (android); `PinningTest#whenOnlyOtherKeysArePinnedTheConnectionIsRefusedEvenThoughTheCertificateIsTrusted` (android); `PinningTest#withoutPinsNothingIsPinned` (android)
+- **Threat stopped / standard:** A release is shipped without pins by accident; a pin set with one key locks every installed app out at the next certificate change (MASVS-NETWORK-2).
+- **Reason chosen (source):** `security/standards-check.md` (pinning built but unconfigured); comment at `android/app/build.gradle.kts:25`.
+- **How it works:** The Gradle build fails a release unless `shelftap.apiPins` has two distinct `sha256/...` pins, or `-Pshelftap.allowUnpinnedRelease=true` is passed. The test runs a local TLS server: the current key as one of two pins connects; only other keys refuse even a trusted certificate.
+- **Note:** The build gate itself has no test. No production server, so no release with real pins exists (SEC-65, SEC-82).
+
+### SEC-98
+
+**Certificate Transparency from Android 16**: status **IMPLEMENTED**
+
+- **Mechanism:** Certificate Transparency from Android 16. Merged after the audit; `path:line` at the merge with main (see the addendum).
+- **Code:** `android/app/src/main/res/xml-v36/network_security_config.xml:10`
+- **Tests (green in the addendum run):** none
+- **Threat stopped / standard:** A mis-issued certificate for the API host is accepted (MASVS-NETWORK-1).
+- **Reason chosen (source):** Android 16 network security config adds `<certificateTransparency>`.
+- **How it works:** The `xml-v36` config turns CT on for API 36 and up. By hand: install a build on an Android 16 device and point it at a server with a certificate missing from CT logs; the connection must fail.
+- **Note:** Not tried on a device.
+
+### SEC-99
+
+**CI and Dependabot**: status **IMPLEMENTED**
+
+- **Mechanism:** CI and Dependabot. Merged after the audit; `path:line` at the merge with main (see the addendum).
+- **Code:** `.github/workflows/ci.yml:1`, `.github/dependabot.yml:1`
+- **Tests (green in the addendum run):** none
+- **Threat stopped / standard:** A change that breaks a security test, or a vulnerable dependency, goes unnoticed (ASVS 4.0.3 V14.2.1).
+- **Reason chosen (source):** `security/standards-check.md`.
+- **How it works:** The workflow runs the card, server, desktop and Android unit tests; Dependabot proposes Gradle and Actions updates. By hand: push a branch to GitHub and check the Actions tab.
+- **Note:** Neither has run anywhere yet.
+
 ## Known limits and gaps
 
 | Limit | SEC | Source |
 |---|---|---|
-| Access token stays valid up to 15 minutes after a block, suspension or password change; refresh tokens are revoked at once | SEC-06, SEC-15 | README |
-| Rate limiter is in memory on one node and keys on the socket address (behind a proxy all clients share one IP) | SEC-05 | README; `RateLimiter.java:10` |
+| ~~Access token stays valid up to 15 minutes after a block, suspension or password change~~. Closed by the merge: a revoked session's access token is refused at once | SEC-06, SEC-15, SEC-84 | README; addendum |
+| Rate limiter is in memory on one node and keys on the socket address (behind a proxy all clients share one IP unless the two settings commented in `application.yml` are set, untried); the per-caller limit (SEC-89) has the same single-node limit | SEC-05, SEC-89 | README; `RateLimiter.java:10` |
 | Lockout keys on the login name, so an attacker can lock a victim out for 15 minutes | SEC-04 | README |
 | Member CCCD, date of birth and phone are stored in clear in PostgreSQL; the DB connection has no TLS by default | SEC-79 | README (column encryption "a candidate next step"); `application.yml` datasource URL (audit) |
-| A release build without `shelftap.apiPins` is not pinned; there is no production server | SEC-65, SEC-82 | README; Gradle warning at `android/app/build.gradle.kts:24` |
+| There is no production server, so no release with real pins exists. Since the merge a release build without two pins fails unless `-Pshelftap.allowUnpinnedRelease=true` is passed | SEC-65, SEC-82, SEC-97 | README; `android/app/build.gradle.kts:27` |
 | Biometric lock never run on a phone with an enrolled fingerprint | SEC-55 | README |
 | For card sessions the server verifies possession only; the PIN is checked on the chip, so history and privacy need a password login | SEC-13 | README |
 | Wallet is demo-grade: dev-only QR confirmation, nightly fee job on one node, no refund flow, only a per-request cap on librarian cash top-ups | SEC-42, SEC-40, SEC-43, SEC-78 | README |
@@ -1087,13 +1301,16 @@ Server tests use Testcontainers PostgreSQL (Docker 29), so SQL constraints and t
 | KEK = SHA-256(salt ‖ 6-digit PIN): someone who dumps the chip can brute-force 10^6 PINs offline; protection rests on chip tamper resistance and the 3-try limit | SEC-48 | `SPEC.md` §7; `card-spec.md:30` |
 | Card signing needs no PIN and works while the PIN is blocked; a relay of a live nonce is not prevented by the protocol | SEC-14, SEC-49 | Audit note (not documented in the repo) |
 | Audit and ledger triggers fire on row UPDATE/DELETE only: TRUNCATE, a dropped trigger or a superuser bypass them | SEC-26, SEC-38 | Audit; `V1__schema.sql:148` says "SQL row operations" |
-| Password minimum length is 10 (ASVS 4.0.3 V2.1.1 asks 12); no breached-password check (V2.1.7) | SEC-09 | Audit |
+| Since the merge a member's new password needs 15 characters and passes a short hand-made blocklist (not a breach corpus); one-time passwords issued by staff still need only 10 | SEC-09, SEC-90 | Audit; addendum |
 | One shared HS256 key for access tokens, no key rotation | SEC-06 | Audit |
 | Device-integrity checks run on the client and can be bypassed on a rooted phone; no server-verified attestation | SEC-67 | Audit |
 | The `measure` build type trusts user CAs and is signed with the debug key; it must never be shipped | SEC-66 | Audit; comment in `src/measure/.../network_security_config.xml` |
 | The PIN passes through a Java `String` on the desktop and cannot be wiped | SEC-77 | Audit |
 | Real card not available: contactless refusal (`6986`), EEPROM contents and RSA timing are untested on hardware | SEC-52, SEC-48, SEC-80 | `card-spec.md:152,157` |
 | Desktop UI tests are skipped on a headless JRE; Android instrumented tests were not run | SEC-76, SEC-54, SEC-55, SEC-62 | Audit environment |
+| A session lives up to 90 days from login (owner's choice; NIST SP 800-63B-4 advises at most 30 days at AAL1) | SEC-86 | Addendum |
+| A member who ever had a wallet transaction cannot erase the account online; the desk settles it by hand, with no flow for that yet | SEC-93 | Addendum |
+| The cold-start inactivity wiring, Certificate Transparency and CI have not run on a phone or on GitHub | SEC-96, SEC-98, SEC-99 | Addendum |
 
 ## Not done (PLANNED)
 
