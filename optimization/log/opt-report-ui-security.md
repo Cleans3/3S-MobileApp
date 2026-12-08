@@ -91,3 +91,11 @@
 - **Đo trước → sau:** không áp dụng, chỉ tài liệu.
 - **AI:** Claude Code (Opus 5.5), theo yêu cầu của người dùng.
 - **Kiểm thử:** `./gradlew :server:compileTestJava :desktop:compileJava` qua.
+
+## 2026-12-08 15:20 · README công cụ quay UI chỉ còn các công cụ có trong repo
+
+- **Vấn đề:** `optimization/ui-ux/tools/README.md` liệt kê hai script chỉ giữ trên máy và trỏ tới thư mục kết quả không có trong git.
+- **Thay đổi:** bỏ hai dòng đó và lệnh chạy tương ứng; câu mở đầu nói clip và số đo nằm trên máy quay.
+- **Đo trước → sau:** không áp dụng, chỉ tài liệu.
+- **AI:** Claude Code (Opus 5.5), theo yêu cầu của người dùng.
+- **Kiểm thử:** `git grep` không còn chỗ nào trỏ tới hai script.
