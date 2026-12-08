@@ -219,7 +219,7 @@ Also open: run the Android instrumented tests on a phone (SEC-54, SEC-55, SEC-62
 
 ## Merge notes
 
-The security-hardening branch was merged with main at `d68dd2a` on 2026-12-08 (SEC-84 to SEC-99 come from it). The wallet migration from `main` is `V7__wallet.sql` here (it was `V2__wallet.sql`, which clashed with `V2__audit_scrub.sql`); the SEC-35 and SEC-38 references were renamed with it, their line numbers are unchanged. A dev database that already ran the old V2 wallet migration has to be recreated. Background for the branch: `security/standards-check.md` and `security/report-after-hardening.md` (Vietnamese).
+The security-hardening branch was merged with main at `d68dd2a` on 2026-12-08 (SEC-84 to SEC-99 come from it). The wallet migration from `main` is `V7__wallet.sql` here (it was `V2__wallet.sql`, which clashed with `V2__audit_scrub.sql`); the SEC-35 and SEC-38 references were renamed with it, their line numbers are unchanged. A dev database that already ran the old V2 wallet migration has to be recreated. Background for the branch: `security/standards-check.md` (Vietnamese).
 
 ## Re-run the tests
 

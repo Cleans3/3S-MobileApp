@@ -83,3 +83,11 @@
 - **Đo trước → sau:** không áp dụng (tính năng quyền riêng tư và tài liệu).
 - **AI:** Claude Code (Opus 5.5), theo yêu cầu của người dùng. AI chọn trạng thái từng dòng SEC theo quy tắc của EVIDENCE.md; con người chưa duyệt.
 - **Kiểm thử:** `./gradlew :server:test --rerun` 198/198 qua; `cd android && ./gradlew testDebugUnitTest` 167/167 (kết quả up-to-date trên cùng mã nguồn).
+
+## 2026-12-08 14:40 · Bỏ liên kết tới tài liệu không có trong repo
+
+- **Vấn đề:** `security/EVIDENCE.md` và `security/README.md` trỏ tới một tài liệu chỉ giữ trên máy, không có trong repo.
+- **Thay đổi:** bỏ hai chỗ trỏ đó; nguồn tham khảo còn lại là `security/standards-check.md`.
+- **Đo trước → sau:** không áp dụng, chỉ tài liệu.
+- **AI:** Claude Code (Opus 5.5), theo yêu cầu của người dùng.
+- **Kiểm thử:** `./gradlew :server:compileTestJava :desktop:compileJava` qua.

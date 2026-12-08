@@ -1103,7 +1103,7 @@ Server tests use Testcontainers PostgreSQL (Docker 29), so SQL constraints and t
 - **Code:** `server/src/main/java/shelftap/server/security/SessionRevokedFilter.java:24`, `server/src/main/java/shelftap/server/security/SecurityConfig.java:91`
 - **Tests (green in the addendum run):** `SessionListTest#endingAnotherSessionRefusesItsTokensAtOnce` (server); `SessionListTest#aLogoutEndsTheAccessTokenAtOnceToo` (server); `SessionListTest#endingTheCurrentSessionSignsThisDeviceOutAtOnce` (server); `MemberStatusTest#suspendingEndsEverySessionAtOnceAndRefreshFails` (server)
 - **Threat stopped / standard:** A stolen or left-behind access token keeps working for up to 15 minutes after logout, password change, card block, suspension or erasure (ASVS 4.0.3 V3.3.1, V3.5.2; RFC 9700 §4.14).
-- **Reason chosen (source):** `security/standards-check.md` (finding on the 15-minute window) and `security/report-after-hardening.md`.
+- **Reason chosen (source):** `security/standards-check.md` (finding on the 15-minute window).
 - **How it works:** After the bearer token is validated, `SessionRevokedFilter` looks up the token's refresh family (`sid`) with one indexed query; a family that is revoked answers 401 `TOKEN_INVALID`. Every path that ends a session revokes the family, so the access token dies with it.
 - **Note:** This removes the audit's known limit "access token stays valid up to 15 minutes after a block" (SEC-06, SEC-15).
 
