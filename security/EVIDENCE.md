@@ -41,6 +41,8 @@ The branch `opt/report-ui-security` (continued as `claude/kind-shannon-0e111b`) 
 
 Server tests use Testcontainers PostgreSQL (Docker 29), so SQL constraints and triggers covered by a test ran against a real database. `WalletUnitTest` and the other `*UnitTest` classes use mocks and prove Java rules only.
 
+Re-run of all four suites at `ed509eb8` (the merge plus documentation commits), fresh with `--rerun --no-build-cache`, logs in `security/evidence/test-runs/after-merge/`: card 17/17, server 198/198, desktop 162/162, Android unit 167/167. That machine has a display, so the 7 desktop UI tests skipped in the audit (`KioskFlowTest`, `FxmlLoadTest`) ran green. Statuses were not re-assessed from this run: SEC-76 stays IMPLEMENTED until someone checks which of its parts those tests cover.
+
 ## Count by status
 
 | Status | Rows |

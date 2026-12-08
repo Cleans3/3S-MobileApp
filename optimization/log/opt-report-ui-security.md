@@ -112,3 +112,16 @@
 - **Đo trước → sau:** không áp dụng, chỉ tài liệu.
 - **AI:** Claude Code (Opus 5.5), theo yêu cầu của người dùng. AI đối chiếu từng dòng với README, EVIDENCE.md và mã (desktop chưa có nút báo mất thẻ, workflow ghim action theo tag); con người chưa duyệt.
 - **Kiểm thử:** đếm lại trạng thái bằng script (47 dòng, khớp bảng tổng); không đổi mã.
+
+## 2026-12-08 17:30 · Gói thuyết trình bảo mật theo bản gộp, log kiểm thử sau khi gộp
+
+- **Vấn đề:** `security/presentation/` còn ở mốc `main @ 6da6f4d`: chỉ có SEC-01..SEC-83, `build.py` không đọc được các dòng phụ lục SEC-84..SEC-99 (nhãn kiểm thử khác), slide và báo cáo tiến độ còn nói access token sống thêm 15 phút, chưa nhắc threat model; lần chạy kiểm thử sau khi gộp chưa có log trong repo.
+- **Thay đổi:**
+  - Chạy lại bốn bộ kiểm thử ở `ed509eb8` (`--rerun --no-build-cache`), log ở `security/evidence/test-runs/after-merge/` kèm README: card 17/17, server 198/198, desktop 162/162 (7 ca giao diện bị bỏ qua ở đợt kiểm tra nay chạy xanh vì máy có màn hình), Android unit 167/167. Tên thư mục người dùng trong đường dẫn cache được thay bằng `<user>`. `EVIDENCE.md` §Addendum trỏ tới các log này; trạng thái SEC không đánh giá lại.
+  - `build.py`: đọc nhãn "green in the addendum run", trường `batch` (audit hoặc merge) cho macro N, hai lần chạy cho macro T và bảng kiểm thử. `diagrams.py`: dùng Arial khi không có DejaVu.
+  - `co-che.tsv`, `co-che-chi-tiet.tsv`: 16 dòng tiếng Việt cho SEC-84..SEC-99.
+  - Slide, kịch bản, báo cáo tiến độ, playbook: các slide 10, 12, 14, 16, 17, 18, 20, 21, 22 và D3, D4 cập nhật theo bản gộp; kế hoạch thành bảy việc (thêm nút báo mất thẻ và tạm ngưng thành viên trên desktop); hai câu hỏi dự kiến mới (threat model, xoá tài khoản khi còn tiền). Phần chính 19:40 thành 20:50.
+  - Dựng lại `out/`; PDF xuất bằng Word và PowerPoint vì máy không có LibreOffice.
+- **Đo trước → sau:** không áp dụng (tài liệu và log kiểm thử).
+- **AI:** Claude Code (Opus 5.5), theo yêu cầu của người dùng. AI viết câu văn tiếng Việt cho các dòng SEC mới và lời nói; con người chưa duyệt.
+- **Kiểm thử:** `build.py --strict` thoát 0, không cảnh báo thời lượng; xem ảnh slide 2, 10, 12, 18, 20, 22; quét tên người dùng và email trong log, docx, pptx, PDF: không có.

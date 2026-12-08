@@ -10,8 +10,10 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-FONT = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
-FONT_B = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+# DejaVu Sans on Linux; on a machine without it (Windows) Arial, which also covers Vietnamese.
+_FONTS = [('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'),
+          ('C:/Windows/Fonts/arial.ttf', 'C:/Windows/Fonts/arialbd.ttf')]
+FONT, FONT_B = next((r, b) for r, b in _FONTS if Path(r).is_file() and Path(b).is_file())
 INK, MUTED, ACCENT, LINE = (27, 31, 36), (70, 77, 88), (30, 70, 209), (110, 118, 130)
 SOFT, WARN, OK = (243, 245, 250), (239, 108, 0), (46, 125, 50)
 STATUS_COLOR = {'VERIFIED': (46, 125, 50), 'IMPLEMENTED': (30, 70, 209), 'PARTIAL': (249, 168, 37),
