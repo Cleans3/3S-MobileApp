@@ -81,4 +81,4 @@ SEC-79	Mã hoá cột CCCD, ngày sinh, số điện thoại	S	STORAGE
 SEC-80	Thẻ thật: file CAP, JCOP, luật contactless trên phần cứng	C	PLATFORM
 SEC-81	Chức năng quản trị: tài khoản thủ thư, chính sách, khoá thẻ	S	AUTH
 SEC-82	Chứng chỉ TLS, pin và server production	A	NETWORK
-SEC-83	Mã, giao diện và đặc tả còn trích Nghị định 13/2023 đã hết hiệu lực	S	PRIVACY
+SEC-83	Trích dẫn pháp lý trong mã, giao diện và đặc tả dẫn tới luật hiện hành, không còn Nghị định 13/2023 đã hết hiệu lực	S	PRIVACY

@@ -13,7 +13,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-/** Decree 13/2023: history opt-out and retention (SPEC.md §7). */
+/** Law 91/2025/QH15: history opt-out and retention (SPEC.md §7). */
 class PrivacyTest extends IntegrationTest {
     @Autowired
     LoanService loanService;

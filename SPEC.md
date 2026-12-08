@@ -140,7 +140,7 @@ One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on t
 
 ## 7. Privacy and security constraints
 
-- Reading history is personal data under Decree 13/2023: the member can turn it off, and returned loans lose their member link after a retention period.
+- Reading history is personal data (Law 91/2025/QH15, Decree 356/2025/NĐ-CP) that this project protects at the sensitive level by choice: the member can turn it off, and returned loans lose their member link after a retention period.
 - The card's personal data is useless without the PIN; its admin key and the server's database never travel to a member device.
 - The 6-digit PIN-derived key could be brute-forced from a dumped chip; that protection rests on the chip's tamper resistance and the 3-try limit. The threat model lives in `security/`.
 

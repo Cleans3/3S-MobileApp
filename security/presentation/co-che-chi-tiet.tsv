@@ -81,4 +81,4 @@ SEC-79	CCCD, ngày sinh, số điện thoại đang lưu rõ trong PostgreSQL, C
 SEC-80	Chưa có file CAP, chưa cài Oracle Java Card SDK và ant-javacard; applet chỉ chạy trong jCardSim nên SEC-52 và thời gian sinh khoá RSA chưa kiểm	Thẻ thật chưa có (CLAUDE.md; card-spec.md:157)
 SEC-81	SPEC giao cho Admin quản lý tài khoản thủ thư, chính sách mượn, khoá thẻ; server có vai trò ADMIN nhưng chưa có endpoint hay màn hình quản trị	SPEC.md §1 (bảng tác nhân)
 SEC-82	Chưa có server production, chứng chỉ hay giá trị apiPins; môi trường dev dùng chứng chỉ tự ký từ server/scripts/dev-tls.sh	README: chưa có server production
-SEC-83	Mã, giao diện và đặc tả còn trích Nghị định 13/2023 đã hết hiệu lực từ 01/01/2026; cần thay bằng Luật 91/2025/QH15 và NĐ 356/2025/NĐ-CP	Luật 91/2025/QH15 Điều 38 khoản 1; NĐ 356/2025/NĐ-CP Điều 42 khoản 1 và 2
+SEC-83	Mã, giao diện và đặc tả từng trích Nghị định 13/2023 đã hết hiệu lực từ 01/01/2026; đã thay bằng Luật 91/2025/QH15 và NĐ 356/2025/NĐ-CP (comment trong migration V1__schema.sql đã áp dụng giữ nguyên vì checksum Flyway)	Luật 91/2025/QH15 Điều 38 khoản 1; NĐ 356/2025/NĐ-CP Điều 42 khoản 1 và 2

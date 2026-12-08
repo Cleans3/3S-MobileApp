@@ -37,10 +37,10 @@ Server tests use Testcontainers PostgreSQL (Docker 29), so SQL constraints and t
 | Status | Rows |
 |---|---|
 | VERIFIED | 54 |
-| IMPLEMENTED | 19 |
+| IMPLEMENTED | 20 |
 | PARTIAL | 3 |
 | KNOWN LIMIT | 1 |
-| PLANNED | 6 |
+| PLANNED | 5 |
 | **Total** | **83** |
 
 ## Index
@@ -129,7 +129,7 @@ Server tests use Testcontainers PostgreSQL (Docker 29), so SQL constraints and t
 | [SEC-80](#sec-80) | Not done | Real card: CAP file, JCOP install, contactless rule on hardware | PLANNED | 0 |
 | [SEC-81](#sec-81) | Not done | Admin functions: manage librarian accounts, loan policy, card keys | PLANNED | 0 |
 | [SEC-82](#sec-82) | Not done | Production TLS certificate, pins and server | PLANNED | 0 |
-| [SEC-83](#sec-83) | Not done | Code, UI and spec still cite the expired Decree 13/2023 | PLANNED | 0 |
+| [SEC-83](#sec-83) | Legal basis | Legal citations point to the current law, not the expired Decree 13/2023 | IMPLEMENTED | 0 |
 
 ## Mechanisms
 
@@ -438,9 +438,9 @@ Server tests use Testcontainers PostgreSQL (Docker 29), so SQL constraints and t
 - **Code:** `server/src/main/java/shelftap/server/loan/Retention.java:49`, `server/src/main/java/shelftap/server/config/ShelfTapProperties.java:75`, `server/src/main/java/shelftap/server/member/MemberService.java:138`, `server/src/main/java/shelftap/server/member/MeController.java:112`
 - **Tests (green in this audit):** `PrivacyTest#turningHistoryOffHidesItAndUnlinksWhatIsStored` (server); `PrivacyTest#withHistoryOffAReturnNeverLinksTheLoanToTheMember` (server); `PrivacyTest#retentionUnlinksReturnedLoansAfterTheRetentionPeriod` (server); `PrivacyTest#anUnpaidFineKeepsTheLinkUntilItIsPaidThenTheFineLosesTheBook` (server); `PrivacyTest#historyListsReturnedLoansOnly` (server)
 - **Threat stopped / standard:** Long-term profiling of what a member reads (Law 91/2025/QH15 Điều 3 khoản 3: keep data only as long as the purpose needs; Điều 14 khoản 1 điểm b: delete when the purpose is done; reading history is assessed against NĐ 356/2025 Điều 4 khoản 1, see `security/phan-tich-du-lieu-ma-hoa.md` §2; MASVS-PRIVACY-1).
-- **Reason chosen (source):** Code comment `ShelfTapProperties.java:74`: "Decree 13/2023: returned loans lose their member link after this long." The decree it names expired on 2026-01-01 (SEC-83). Why 365 days: not documented.
+- **Reason chosen (source):** Code comment `ShelfTapProperties.java:74`: "De-identification (Law 91/2025/QH15 Điều 2 khoản 11): returned loans lose their member link after this long." (It named Decree 13/2023, which expired on 2026-01-01; replaced under SEC-83.) Why 365 days: not documented.
 - **How it works:** `Retention.anonymise` sets `loan.member_id = null` for returned loans past the cutoff (hourly scheduled run `@Scheduled`, plus `run()` in tests) and detaches paid fines.
-- **Note:** LEGAL BASIS CHANGED (audit finding F-1): the earlier README, `CLAUDE.md` and `SPEC.md` cite Decree 13/2023. That decree expired on 2026-01-01 (NĐ 356/2025/NĐ-CP Điều 42 khoản 2). Current basis: Law 91/2025/QH15 and NĐ 356/2025/NĐ-CP. Reading history is assessed against NĐ 356/2025 Điều 4 khoản 1 (sensitive personal data) and protected under khoản 2; the clause-by-clause analysis is in `security/phan-tich-du-lieu-ma-hoa.md` §2. Stale citations in code, UI and spec: SEC-83.
+- **Note:** LEGAL BASIS CHANGED (audit finding F-1): the earlier README, `CLAUDE.md` and `SPEC.md` cite Decree 13/2023. That decree expired on 2026-01-01 (NĐ 356/2025/NĐ-CP Điều 42 khoản 2). Current basis: Law 91/2025/QH15 and NĐ 356/2025/NĐ-CP. Reading history is assessed against NĐ 356/2025 Điều 4 khoản 1 (sensitive personal data) and protected under khoản 2; the clause-by-clause analysis is in `security/phan-tich-du-lieu-ma-hoa.md` §2. The stale citations in code, UI and spec were replaced (SEC-83).
 
 ### SEC-28
 
@@ -1061,14 +1061,14 @@ Server tests use Testcontainers PostgreSQL (Docker 29), so SQL constraints and t
 
 ### SEC-83
 
-**Code, UI and spec still cite the expired Decree 13/2023**: status **PLANNED**
+**Legal citations point to the current law, not the expired Decree 13/2023**: status **IMPLEMENTED**
 
-- **Mechanism:** Not a security mechanism: a legal-basis reference that is out of date. Decree 13/2023/NĐ-CP expired on 2026-01-01 (NĐ 356/2025/NĐ-CP Điều 42 khoản 2). The current basis is Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 and NĐ 356/2025/NĐ-CP, both in force from 2026-01-01. Code comments, a SQL comment, a test comment, a spec line and two UI strings still name the old decree.
-- **Code:** `CLAUDE.md:16`, `SPEC.md:143`, `server/src/main/java/shelftap/server/loan/Retention.java:18`, `server/src/main/java/shelftap/server/config/ShelfTapProperties.java:74`, `server/src/main/resources/db/migration/V1__schema.sql:59`, `server/src/test/java/shelftap/server/PrivacyTest.java:16`, `android/app/src/main/kotlin/shelftap/android/reminder/ReminderPrefs.kt:15`, `android/app/src/main/res/values/strings.xml:174` (vi), `android/app/src/main/res/values-en/strings.xml:175` (en)
-- **Tests (green in this audit):** none (comments and strings; no behaviour changes)
-- **Threat stopped / standard:** None. Risk if left: the app shows members a legal citation that no longer applies (`strings.xml` `account_history_keep_caption`), and the spec and code comments give a wrong legal reason for history opt-out and retention (SEC-27, SEC-28).
-- **Reason chosen (source):** Law 91/2025/QH15 Điều 38 khoản 1 (effective 2026-01-01) and NĐ 356/2025/NĐ-CP Điều 42 khoản 1 and 2, texts in https://vbpl.vn/van-ban/chi-tiet/luat-bao-ve-du-lieu-ca-nhan-so-91-2025-qh15--179252 and https://vbpl.vn/van-ban/chi-tiet/nghi-dinh-so-356-2025-nd-cp-quy-dinh-chi-tiet-mot-so-dieu-va-bien-phap-thi-hanh-luat-bao-ve-du-lieu-ca-nhan--187276. Per the orchestrator, vbpl.vn lists Decree 13/2023 as "Hết hiệu lực toàn bộ".
-- **How it works:** Replace each citation with the current basis (reading history: NĐ 356/2025 Điều 4 khoản 1, see `security/phan-tich-du-lieu-ma-hoa.md` §2). The audit did not edit these files (write scope is `security/` only). The behaviour behind them (history opt-out, 365-day anonymisation) is unchanged and is covered by SEC-27 and SEC-28.
+- **Mechanism:** Not a security mechanism: a legal-basis reference kept current. Decree 13/2023/NĐ-CP expired on 2026-01-01 (NĐ 356/2025/NĐ-CP Điều 42 khoản 2). Every live citation of it (spec lines, API contract, code comments, a test comment, two UI strings, two optimization docs) now names the current basis: Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 and NĐ 356/2025/NĐ-CP, both in force from 2026-01-01. Wording follows `security/phan-tich-du-lieu-ma-hoa.md` §2: reading history is not asserted as sensitive data under a specific clause; the project protects it at the sensitive level by choice, assessed against NĐ 356/2025 Điều 4 khoản 1, access limits per khoản 2; de-identification of returned loans is Luật 91/2025/QH15 Điều 2 khoản 11. Left unchanged on purpose: `server/src/main/resources/db/migration/V1__schema.sql:59` (an applied Flyway migration: any byte change breaks checksum validation on every existing database), and recorded artefacts that capture a past state (`optimization/ui-ux/audit/**/*.tsv` screen captures, `optimization/study/**`, and the teammate's design mockups `optimization/ui-ux-mockup/**`; none was updated).
+- **Code:** `CLAUDE.md:16`, `SPEC.md:143`, `server/API.md:65`, `server/API.md:121`, `server/src/main/java/shelftap/server/loan/Retention.java:18`, `server/src/main/java/shelftap/server/config/ShelfTapProperties.java:74`, `server/src/main/java/shelftap/server/member/MemberService.java:75`, `server/src/test/java/shelftap/server/PrivacyTest.java:16`, `android/app/src/main/kotlin/shelftap/android/reminder/ReminderPrefs.kt:15`, `android/app/src/main/res/values/strings.xml:174` (vi, now "Luật 91/2025/QH15"), `android/app/src/main/res/values-en/strings.xml:175` (en, now "Law 91/2025/QH15"), `optimization/ux-test.md:18`, `optimization/ui-ux-plan.md:168`, `optimization/ui-ux-plan.md:434`
+- **Tests (green in this audit):** none (comments, strings and docs only; no behaviour changes). The Android caption text is not asserted by any unit test. Proof is the grep in `security/evidence/static-checks.txt` (section SEC-83); the server and Android unit suites were re-run after the edit and stay green.
+- **Threat stopped / standard:** None. Risk removed: the app showed members a legal citation that no longer applies (`account_history_keep_caption`), and the spec and code comments gave a wrong legal reason for history opt-out and retention (SEC-27, SEC-28).
+- **Reason chosen (source):** Law 91/2025/QH15 Điều 38 khoản 1 (effective 2026-01-01) and NĐ 356/2025/NĐ-CP Điều 42 khoản 1 and 2, texts in https://vbpl.vn/van-ban/chi-tiet/luat-bao-ve-du-lieu-ca-nhan-so-91-2025-qh15--179252 and https://vbpl.vn/van-ban/chi-tiet/nghi-dinh-so-356-2025-nd-cp-quy-dinh-chi-tiet-mot-so-dieu-va-bien-phap-thi-hanh-luat-bao-ve-du-lieu-ca-nhan--187276. vbpl.vn lists Decree 13/2023 as "Hết hiệu lực toàn bộ". The UI string uses the law number only ("Luật 91/2025/QH15" / "Law 91/2025/QH15"), the same length class as the old "(Nghị định 13/2023)", so the caption wraps as before.
+- **How it works:** Each citation was replaced in place on the same line, so the `path:line` references in other rows still hold. The behaviour behind them (history opt-out, 365-day anonymisation) is unchanged and is covered by SEC-27 and SEC-28. To show it by hand: `git grep -nE '13/2023|Decree 13|Nghị định 13'` finds only the files named above as left unchanged and the `security/` lines that say the decree expired.
 
 ## Known limits and gaps
 
@@ -1104,7 +1104,6 @@ Server tests use Testcontainers PostgreSQL (Docker 29), so SQL constraints and t
 | SEC-80 | Real card: CAP file, JCOP install, contactless rule on hardware | `CLAUDE.md` (Card code rules): "A CAP file for the real card is not built yet"; `SPEC.md` §2.1 hardware; card-spec.md:157 "Check on the real card when it arrives". |
 | SEC-81 | Admin functions: manage librarian accounts, loan policy, card keys | `SPEC.md` §1 actors table ("Admin | Desktop app | Manages librarian accounts, loan policy and card keys"). |
 | SEC-82 | Production TLS certificate, pins and server | README known limit: "There is no production server yet."; default release URL is `https://api.shelftap.example/` (`android/app/build.gradle.kts:11`). |
-| SEC-83 | Code, UI and spec still cite the expired Decree 13/2023 | NĐ 356/2025/NĐ-CP Điều 42 khoản 2 (Decree 13/2023 expired 2026-01-01); stale citations listed in the SEC-83 block. |
 
 Other items in `SPEC.md` and `smart-card/requirements.md` (catalog management screens, librarian reports, notifications for ready reservations) are product features, not security mechanisms, and are not tracked here. Checkpoint 3 of `smart-card/requirements.md` (desktop software with a database) is met by the `desktop/` and `server/` modules.
 
@@ -1139,7 +1138,7 @@ Each row of the pre-audit `security/README.md` was checked against the code and 
 
 ## Audit findings that change what you can say
 
-- **F-1 (legal basis).** The README, `CLAUDE.md` and `SPEC.md` call reading history personal data "under Decree 13/2023". Decree 13/2023 expired on 2026-01-01 (NĐ 356/2025/NĐ-CP Điều 42 khoản 2). Current basis: Law 91/2025/QH15 (Điều 38 khoản 1, in force 2026-01-01) and NĐ 356/2025/NĐ-CP (Điều 42 khoản 1). Reading history is assessed against NĐ 356/2025 Điều 4 khoản 1 (sensitive personal data list); see `security/phan-tich-du-lieu-ma-hoa.md` §2 for the clause analysis. Stale citations are tracked as SEC-83.
+- **F-1 (legal basis).** The README, `CLAUDE.md` and `SPEC.md` call reading history personal data "under Decree 13/2023". Decree 13/2023 expired on 2026-01-01 (NĐ 356/2025/NĐ-CP Điều 42 khoản 2). Current basis: Law 91/2025/QH15 (Điều 38 khoản 1, in force 2026-01-01) and NĐ 356/2025/NĐ-CP (Điều 42 khoản 1). Reading history is assessed against NĐ 356/2025 Điều 4 khoản 1 (sensitive personal data list); see `security/phan-tich-du-lieu-ma-hoa.md` §2 for the clause analysis. The stale citations were replaced in code, UI and spec (SEC-83); `V1__schema.sql:59` keeps its old comment because it is an applied Flyway migration.
 - **F-2 (audit log).** Integrity flags are stored on the auth audit rows, not on app-originated loan rows (SEC-26).
 - **F-3 (kiosk idle).** Only the QR top-up dialog pauses the 60 s timer (SEC-76).
 - **F-4 (FLAG_SECURE).** Whole window, not only personal-data screens (SEC-63).
@@ -1156,7 +1155,7 @@ All fetched on 2026-12-08. Standards are cited by control id; the text of each c
 |---|---|---|
 | Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15, Điều 2 (definitions), Điều 3 (principles: khoản 2 scope and purpose, khoản 3 storage period, khoản 4 protection measures), Điều 12 (encryption), Điều 14 (deletion, de-identification), Điều 38 (effect) | SEC-24, SEC-27, SEC-28, SEC-47, SEC-79, F-1, SEC-83 | https://vbpl.vn/van-ban/chi-tiet/luat-bao-ve-du-lieu-ca-nhan-so-91-2025-qh15--179252 (official national legal database; text saved by the orchestrator, fetched 2026-12-08) |
 | Nghị định 356/2025/NĐ-CP, Điều 3 (basic data), Điều 4 (sensitive data; khoản 2 access limits), Điều 42 (effect; khoản 2: Decree 13/2023 expires) | SEC-27, SEC-28, SEC-79, F-1, SEC-83 | https://vbpl.vn/van-ban/chi-tiet/nghi-dinh-so-356-2025-nd-cp-quy-dinh-chi-tiet-mot-so-dieu-va-bien-phap-thi-hanh-luat-bao-ve-du-lieu-ca-nhan--187276 |
-| Nghị định 13/2023/NĐ-CP (expired 2026-01-01; named only because code, spec and UI still cite it) | SEC-83 | superseded, no source used for any claim |
+| Nghị định 13/2023/NĐ-CP (expired 2026-01-01; named only as the superseded text, and because `V1__schema.sql:59` still cites it; SEC-83) | SEC-83 | superseded, no source used for any claim |
 | OWASP ASVS 4.0.3 (V2.1.1, V2.1.7, V2.2.1, V2.4.1, V2.5.1, V3.3.1, V3.5.2, V3.7.1, V4.1.1, V4.1.3, V4.2.1, V5.1.3, V5.3.4, V7.1.1, V7.4.1, V9.1.1, V9.1.2, V11.1.4, V11.1.6, V14.4.3-5) | SEC rows | https://github.com/OWASP/ASVS/tree/v4.0.3/4.0/en |
 | OWASP MASVS v2 controls (STORAGE-1/2, CRYPTO-1/2, AUTH-1/2/3, NETWORK-1/2, PLATFORM-1/3, CODE-4, RESILIENCE-1/2/3, PRIVACY-1/2) | SEC rows | https://github.com/OWASP/owasp-masvs/tree/master/controls |
 | OWASP Password Storage Cheat Sheet (Argon2id: m=19456 (19 MiB), t=2, p=1) | SEC-01 | https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html |

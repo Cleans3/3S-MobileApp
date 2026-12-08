@@ -4,7 +4,7 @@
 
 ## 1. Câu chuyện trong một đoạn
 
-ShelfTap là ứng dụng thư viện NFC; phần bảo mật theo nguyên tắc ứng dụng chỉ yêu cầu, server quyết định. Nhóm theo dõi 83 cơ chế bảo mật trong `security/EVIDENCE.md`: 54 đã kiểm chứng bằng kiểm thử tự động, 19 đã cài đặt chưa có kiểm thử tự động, 3 làm một phần, 1 hạn chế đã biết, 6 mới lên kế hoạch. Dữ liệu được kiểm kê thành 27 mục, phân loại theo Luật 91/2025/QH15 và NĐ 356/2025/NĐ-CP, mỗi loại có nơi lưu và phương án mã hoá kèm lý do chọn và loại. Một khoảng trống cần nói thẳng: CCCD, ngày sinh, số điện thoại còn lưu rõ trong PostgreSQL (SEC-79, kế hoạch việc số 1). Chưa có quét MobSF hay JADX, chưa có video demo, chưa thử trên thẻ thật.
+ShelfTap là ứng dụng thư viện NFC; phần bảo mật theo nguyên tắc ứng dụng chỉ yêu cầu, server quyết định. Nhóm theo dõi 83 cơ chế bảo mật trong `security/EVIDENCE.md`: 54 đã kiểm chứng bằng kiểm thử tự động, 20 đã cài đặt chưa có kiểm thử tự động, 3 làm một phần, 1 hạn chế đã biết, 5 mới lên kế hoạch. Dữ liệu được kiểm kê thành 27 mục, phân loại theo Luật 91/2025/QH15 và NĐ 356/2025/NĐ-CP, mỗi loại có nơi lưu và phương án mã hoá kèm lý do chọn và loại. Một khoảng trống cần nói thẳng: CCCD, ngày sinh, số điện thoại còn lưu rõ trong PostgreSQL (SEC-79, kế hoạch việc số 1). Chưa có quét MobSF hay JADX, chưa có video demo, chưa thử trên thẻ thật.
 
 ## 2. Sản phẩm và cách build
 
@@ -188,13 +188,13 @@ Danh sách đầy đủ câu hỏi dự kiến và câu trả lời có nguồn 
 
 | Câu hỏi | Trả lời ngắn | Slide, nguồn |
 |---|---|---|
-| Chưa quét MobSF, JADX sao? | chưa làm, là việc số 4; sẽ quét rồi xác minh từng phát hiện, không dựa riêng vào cảnh báo | 22, D5; R4, R8 |
+| Chưa quét MobSF, JADX sao? | chưa làm, là việc số 3; sẽ quét rồi xác minh từng phát hiện, không dựa riêng vào cảnh báo | 22, D5; R4, R8 |
 | VERIFIED có nghĩa là an toàn? | không: chỉ là có mã và kiểm thử tự động xanh cho một hành vi cụ thể | 3, 23; Bảng 16 |
 | CCCD lưu rõ sao không mã hoá? | đúng, SEC-79 PLANNED; đề xuất AES-256-GCM và blind index HMAC | 9, 22; phan-tich §5.2 |
 | Vì sao tiền không nằm trên thẻ? | thẻ có thể bị khôi phục trạng thái cũ; server là nguồn chân lý | 7, 16; SPEC.md §8 |
 | PIN sáu số có dò được không? | thẻ khoá sau ba lần sai; nhưng dump chip thì dò được ngoại tuyến (SEC-48) | 15, D3 |
 | Máy root thì sao? | chỉ cảnh báo; server quyết định | 17, D3; SEC-67 |
-| Sao còn nhắc Nghị định 13? | còn trích trong mã (F-1), đã hết hiệu lực; việc thay là SEC-83 | 6, 21; NĐ 356 Điều 42 |
+| Sao slide nhắc Nghị định 13? | mã từng trích (F-1), đã hết hiệu lực; đã thay bằng Luật 91 và NĐ 356 (SEC-83) | 6, 21; NĐ 356 Điều 42 |
 | Số trên slide lấy ở đâu? | build.py đếm từ EVIDENCE.md và test-runs | D1, D4; README.md |
 
 Nguyên tắc trả lời:

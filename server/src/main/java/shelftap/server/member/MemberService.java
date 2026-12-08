@@ -72,7 +72,7 @@ public class MemberService {
         return new PageDto<>(result.getContent().stream().map(MemberSummary::of).toList(), page, size, result.getTotalElements());
     }
 
-    /** Staff reads one member's full record with every card. The read is audited: it exposes the national ID (Decree 13/2023). */
+    /** Staff reads one member's full record with every card. The read is audited: it exposes the national ID (Law 91/2025/QH15, Decree 356/2025/NĐ-CP). */
     @Transactional
     public MemberDetail detail(UUID memberId) {
         Member m = get(memberId);

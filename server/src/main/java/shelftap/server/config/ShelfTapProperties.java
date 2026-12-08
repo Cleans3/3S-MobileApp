@@ -71,7 +71,7 @@ public record ShelfTapProperties(
                             @DefaultValue("PT1M") Duration window) {
     }
 
-    /** Decree 13/2023: returned loans lose their member link after this long. */
+    /** De-identification (Law 91/2025/QH15 Điều 2 khoản 11): returned loans lose their member link after this long. */
     public record Privacy(@DefaultValue("P365D") Duration historyRetention) {
     }
 

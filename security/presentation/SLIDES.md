@@ -205,11 +205,11 @@ Phần: D · Bằng chứng và tiến độ
 | Webhook cổng thanh toán, mã hoá cột CCCD, thẻ thật | SEC-78 · [[ST SEC-78]]; SEC-79 · [[ST SEC-79]]; SEC-80 · [[ST SEC-80]] | chưa có mã |
 | Chức năng quản trị, TLS production | SEC-81 · [[ST SEC-81]]; SEC-82 · [[ST SEC-82]] | chưa có mã |
 - Tổng: [[N status=PARTIAL]] PARTIAL, [[N status="KNOWN LIMIT"]] KNOWN LIMIT, [[N status=PLANNED]] PLANNED
-Nguồn: security/EVIDENCE.md, mục SEC-37, 55, 57, 65, 78 đến 83 và "Not done (PLANNED)"
+Nguồn: security/EVIDENCE.md, mục SEC-37, 55, 57, 65, 78 đến 82 và "Not done (PLANNED)"
 
 ## 21. Phát hiện từ đợt kiểm tra · 0:45
 Phần: D · Bằng chứng và tiến độ
-- F-1: mã, giao diện và đặc tả còn trích Nghị định 13/2023 đã hết hiệu lực; căn cứ hiện hành là Luật 91/2025/QH15 và NĐ 356/2025 (SEC-83 · [[ST SEC-83]])
+- F-1: mã, giao diện và đặc tả từng trích Nghị định 13/2023 đã hết hiệu lực; đã thay bằng Luật 91/2025/QH15 và NĐ 356/2025 (SEC-83 · [[ST SEC-83]])
 - F-2, F-3, F-4: cờ toàn vẹn chỉ ghi ở nhật ký đăng nhập; chỉ hộp thoại nạp QR tạm dừng đồng hồ 60 giây; FLAG_SECURE áp dụng cho cả cửa sổ (SEC-26 · [[ST SEC-26]]; SEC-76 · [[ST SEC-76]]; SEC-63 · [[ST SEC-63]])
 - F-5, F-6: ví chưa có kiểm thử cho ràng buộc, trigger và khoá dòng; chưa cấu hình pin (SEC-38 · [[ST SEC-38]]; SEC-65 · [[ST SEC-65]])
 - F-7, F-8: [[T module=desktop field=skip]] ca desktop bị bỏ qua, Android instrumented chưa chạy; dịch vụ gợi ý sách trên máy chưa có trong README cũ (SEC-70 · [[ST SEC-70]])
@@ -221,12 +221,11 @@ Phần: D · Bằng chứng và tiến độ
 | Thứ tự | Việc | Gắn với |
 |---|---|---|
 | 1 | Mã hoá cột CCCD, ngày sinh, số điện thoại bằng AES-256-GCM và blind index | SEC-79 · [[ST SEC-79]]; phan-tich §5.2 |
-| 2 | Thay các trích dẫn Nghị định 13/2023 (đã hết hiệu lực) trong mã, giao diện, đặc tả | SEC-83 · [[ST SEC-83]] |
-| 3 | Kiểm thử song song cho ví; chạy test instrumented và test giao diện desktop | SEC-37 · [[ST SEC-37]]; SEC-55 · [[ST SEC-55]]; SEC-76 · [[ST SEC-76]] |
-| 4 | Quét độc lập bằng MobSF và JADX, xác minh từng phát hiện | đề cương R4, R8 |
-| 5 | Webhook cổng thanh toán thật có chữ ký HMAC | SEC-78 · [[ST SEC-78]] |
-| 6 | Thẻ thật: file CAP, thử contactless trên phần cứng | SEC-80 · [[ST SEC-80]] |
-| 7 | Production: chứng chỉ TLS, pin, chức năng quản trị | SEC-82 · [[ST SEC-82]]; SEC-81 · [[ST SEC-81]] |
+| 2 | Kiểm thử song song cho ví; chạy test instrumented và test giao diện desktop | SEC-37 · [[ST SEC-37]]; SEC-55 · [[ST SEC-55]]; SEC-76 · [[ST SEC-76]] |
+| 3 | Quét độc lập bằng MobSF và JADX, xác minh từng phát hiện | đề cương R4, R8 |
+| 4 | Webhook cổng thanh toán thật có chữ ký HMAC | SEC-78 · [[ST SEC-78]] |
+| 5 | Thẻ thật: file CAP, thử contactless trên phần cứng | SEC-80 · [[ST SEC-80]] |
+| 6 | Production: chứng chỉ TLS, pin, chức năng quản trị | SEC-82 · [[ST SEC-82]]; SEC-81 · [[ST SEC-81]] |
 - Mốc thời gian: {{NHÓM: nhóm chốt ngày cho từng việc}}
 Nguồn: security/EVIDENCE.md §Not done; phan-tich-du-lieu-ma-hoa.md §5; đề cương nhóm (README.md §Yêu cầu, R4 và R8)
 

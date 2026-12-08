@@ -15,7 +15,7 @@ Không điền số dự kiến vào bảng kết quả như thể đó là kế
 | Người tham gia | 5 người cho A, 5 người khác cho B. Sinh viên chưa dùng ShelfTap. Mỗi người chỉ dùng một phiên bản. |
 | Điện thoại | Một máy Android có NFC, dùng cho cả A và B, cùng cỡ chữ và độ sáng. Ghi tên máy và bản Android vào phiếu. Nhóm chốt (§11, mục 3). |
 | Thẻ sách | Cần thẻ NFC ISO 15693 thật cho T2 (§11, mục 4). Nếu chưa có, T2 chỉ chạy được tới bước "giữ sách lên máy" và phải ghi rõ là không đo T2. |
-| Tài khoản | Tài khoản dev của server thử. Không dùng thẻ, CCCD hay email thật (Nghị định 13/2023). Mỗi người một tài khoản, đặt lại dữ liệu trước mỗi người (sách chưa mượn, một sách đang mượn cho T3). |
+| Tài khoản | Tài khoản dev của server thử. Không dùng thẻ, CCCD hay email thật (Luật 91/2025/QH15). Mỗi người một tài khoản, đặt lại dữ liệu trước mỗi người (sách chưa mượn, một sách đang mượn cho T3). |
 | Dữ liệu | Sách cần tìm cho T1 có ít nhất hai bản, một bản đang cho mượn. Danh mục đủ lớn để phải tìm chứ không lướt hết được. |
 | Ghi hình | `FLAG_SECURE` bật nên `adb screenrecord` ra màn đen. **Không tắt `FLAG_SECURE`.** Ghi bằng người quan sát cầm đồng hồ và phiếu, hoặc quay bằng camera ngoài, không quay mặt người tham gia. |
 | Dữ liệu cá nhân | Phiếu không ghi tên. Dùng mã `A1`…`A5`, `B1`…`B5`. |

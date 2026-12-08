@@ -10,7 +10,7 @@ Everything about protecting ShelfTap lives here. `EVIDENCE.md` is the proof file
 
 - Secure storage (Keystore/Keychain), transport security, platform hardening, anti-tampering.
 - Key rule: the member app never holds a tag password and never decides whether a book may leave. It only requests a loan; the server records it, and the gate or staff kiosk checks loan status with the server.
-- Legal basis: Law 91/2025/QH15 and NĐ 356/2025/NĐ-CP, in force from 2026-01-01; Decree 13/2023 expired on that date. Reading history is assessed against NĐ 356/2025 Điều 4 khoản 1 (sensitive personal data); clause analysis in `security/phan-tich-du-lieu-ma-hoa.md` §2 (EVIDENCE finding F-1). Code, UI and spec still cite the old decree (SEC-83).
+- Legal basis: Law 91/2025/QH15 and NĐ 356/2025/NĐ-CP, in force from 2026-01-01; Decree 13/2023 expired on that date. Reading history is assessed against NĐ 356/2025 Điều 4 khoản 1 (sensitive personal data); clause analysis in `security/phan-tich-du-lieu-ma-hoa.md` §2 (EVIDENCE finding F-1). The live citations of the old decree in code, UI and spec were replaced (SEC-83); only the applied migration `V1__schema.sql:59` keeps its old comment.
 
 ## Status of the evidence
 
@@ -19,10 +19,10 @@ Audit of 2026-12-08 at `main@6da6f4d`. Status words: VERIFIED (code plus a named
 | Status | Rows |
 |---|---|
 | VERIFIED | 54 |
-| IMPLEMENTED | 19 |
+| IMPLEMENTED | 20 |
 | PARTIAL | 3 |
 | KNOWN LIMIT | 1 |
-| PLANNED | 6 |
+| PLANNED | 5 |
 | **Total** | **83** |
 
 Test runs, all fresh and green: card 17/17, server 123/123, desktop 155/162 (7 UI tests skipped: headless JRE), Android unit 127/127. Logs: `evidence/test-runs/`. Android instrumented tests were not run. Re-run commands are at the end of this file.
@@ -146,7 +146,7 @@ Generated from `EVIDENCE.md`; paths are relative to the repo root and lines are 
 | SEC-80 | Real card: CAP file, JCOP install, contactless rule on hardware | PLANNED | `card/src/main/java/shelftap/card/LibraryCardApplet.java:22` |
 | SEC-81 | Admin functions: manage librarian accounts, loan policy, card keys | PLANNED | `server/src/main/java/shelftap/server/member/Staff.java:17` |
 | SEC-82 | Production TLS certificate, pins and server | PLANNED | `server/scripts/dev-tls.sh:18` |
-| SEC-83 | Code, UI and spec still cite the expired Decree 13/2023 | PLANNED | `server/src/main/java/shelftap/server/loan/Retention.java:18` |
+| SEC-83 | Legal citations point to the current law, not the expired Decree 13/2023 | IMPLEMENTED | `server/src/main/java/shelftap/server/loan/Retention.java:18` |
 
 ## Known limits
 
@@ -180,13 +180,12 @@ Full list with sources in `EVIDENCE.md` (Known limits and gaps). The ones to sta
 - **SEC-80** Real card: CAP file, JCOP install, contactless rule on hardware: No CAP file is built.
 - **SEC-81** Admin functions: manage librarian accounts, loan policy, card keys: `SPEC.md` §1 gives the Admin actor these duties.
 - **SEC-82** Production TLS certificate, pins and server: No production server, certificate or `shelftap.apiPins` value exists.
-- **SEC-83** Code, UI and spec still cite the expired Decree 13/2023: replace with Law 91/2025/QH15 and NĐ 356/2025/NĐ-CP (files and lines in EVIDENCE SEC-83). Not edited by this audit.
 
 Also open: run the Android instrumented tests on a phone (SEC-54, SEC-55, SEC-62) and the desktop UI tests on a machine with a display (SEC-76); add a parallel-payment race test for the wallet (SEC-37).
 
 ## Corrections to the previous README
 
-- Reading history was called "sensitive personal data under Decree 13/2023". That decree expired on 2026-01-01; the basis is now Law 91/2025/QH15 and NĐ 356/2025/NĐ-CP (F-1, SEC-83).
+- Reading history was called "sensitive personal data under Decree 13/2023". That decree expired on 2026-01-01; the basis is now Law 91/2025/QH15 and NĐ 356/2025/NĐ-CP (F-1, SEC-83: citations replaced in code, UI and spec).
 - "Every loan is audited with device-integrity flags": the flags are sent only on login, refresh and card-auth (F-2).
 - "Time in an open dialog is not counted" is true only for the QR top-up dialog (F-3).
 - "Screens with personal data set FLAG_SECURE": it is the whole window (F-4).

@@ -171,7 +171,7 @@
     <string name="account_line">%1$s · %2$s · %3$s</string>
     <string name="account_privacy">Quyền riêng tư</string>
     <string name="account_history_keep">Lưu lịch sử đọc của tôi</string>
-    <string name="account_history_keep_caption">Tắt: các lượt mượn đã trả sẽ không được ghi vào lịch sử (Nghị định 13/2023).</string>
+    <string name="account_history_keep_caption">Tắt: các lượt mượn đã trả sẽ không được ghi vào lịch sử (Luật 91/2025/QH15).</string>
     <string name="account_history">Lịch sử đọc</string>
     <string name="account_theme">Giao diện</string>
     <string name="theme_system">Theo hệ thống</string>

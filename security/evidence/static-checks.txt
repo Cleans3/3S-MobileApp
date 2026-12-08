@@ -52,6 +52,26 @@ $ grep -n "static final byte INS_" card/src/main/java/shelftap/card/LibraryCardA
 ## SEC-81: routes that name ADMIN only (expect none)
 $ grep -rn "hasRole(\"ADMIN\")" server/src/main/java
 
+## SEC-83: remaining citations of the expired Decree 13/2023 (run after the replacement)
+$ git grep -nE '13/2023|Decree 13|Nghị định 13' -- . ':!optimization/ui-ux/audit' ':!optimization/ui-ux-mockup' ':!optimization/study' ':!security'
+server/src/main/resources/db/migration/V1__schema.sql:59:-- member_id becomes null when a returned loan is anonymised (Decree 13/2023).
+(only the applied Flyway migration: any byte change breaks checksum validation on existing databases)
+
+$ git grep -lE '13/2023|Decree 13|Nghị định 13' -- optimization/ui-ux/audit optimization/ui-ux-mockup optimization/study | sed -E 's#(optimization/[a-z-]+/[A-Za-z0-9-]+)/.*#\1/**#' | sort | uniq -c
+(recorded artefacts, not updated on purpose: captured screen runs, study data, teammate's design mockups; files per top-level folder)
+48 optimization/ui-ux/audit/**
+      1 optimization/ui-ux-mockup/Account.dc.html
+      1 optimization/ui-ux-mockup/MidAccount.dc.html
+      1 optimization/ui-ux-mockup/Notifications.dc.html
+      1 optimization/ui-ux-mockup/tools/**
+      1 optimization/ui-ux-mockup/WideAccount.dc.html
+
+$ git grep -nE '13/2023|Decree 13|Nghị định 13' -- security | grep -viE 'expired|hết hiệu lực|đã hết|SEC-83|superseded|lỗi thời|từng trích|cũ'
+(security/ lines that do not state the decree expired: the migration-note bullet, the repeal quotation of NĐ 356 Điều 42, and the build.py lint regex; no live citation)
+security/phan-tich-du-lieu-ma-hoa.md:214:   - Đã cập nhật đồng bộ các vị trí từng ghi `Decree 13/2023` 
+security/phan-tich-du-lieu-ma-hoa.md:226:2. **Nghị định số 356/2025/NĐ-CP** ngày 31/12/2025 của Chính phủ 
+security/presentation/build.py:846:OLD_DECREE = re.compile(r'13/2023')
+
 ## Scope check: tracked files modified by the audit (expect none)
 $ git status --short -uno
 $ git rev-parse --short HEAD

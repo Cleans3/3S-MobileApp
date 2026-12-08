@@ -240,17 +240,17 @@ Slide dự phòng (không tính giờ): D1 Thành phần và trạng thái, D2 C
 
 *D · Bằng chứng và tiến độ · 55 giây*
 
-**Lời nói.** Phần đã xong và chưa xong, nói như nhau. Có [[N status=PARTIAL]] cơ chế PARTIAL: ví khoá dòng chưa có kiểm thử song song, khoá sinh trắc chưa chạy trên máy có vân tay, tự đăng xuất chưa kiểm thử phần nối vào MainActivity. Có [[N status="KNOWN LIMIT"]] hạn chế đã biết: ghim chứng chỉ chưa cấu hình pin. Có [[N status=PLANNED]] mục PLANNED: webhook thanh toán thật, mã hoá cột CCCD, thẻ thật, chức năng quản trị, TLS production, và thay trích dẫn Nghị định 13.
+**Lời nói.** Phần đã xong và chưa xong, nói như nhau. Có [[N status=PARTIAL]] cơ chế PARTIAL: ví khoá dòng chưa có kiểm thử song song, khoá sinh trắc chưa chạy trên máy có vân tay, tự đăng xuất chưa kiểm thử phần nối vào MainActivity. Có [[N status="KNOWN LIMIT"]] hạn chế đã biết: ghim chứng chỉ chưa cấu hình pin. Có [[N status=PLANNED]] mục PLANNED: webhook thanh toán thật, mã hoá cột CCCD, thẻ thật, chức năng quản trị và TLS production.
 
 **Thao tác.** [Chỉ cột "Còn thiếu".]
 
-**Lưu ý.** EVIDENCE.md SEC-37, 55, 57 (PARTIAL), SEC-65 (KNOWN LIMIT), SEC-78 đến SEC-83 (PLANNED). Không cắt slide này khi thiếu giờ (PLAYBOOK §3).
+**Lưu ý.** EVIDENCE.md SEC-37, 55, 57 (PARTIAL), SEC-65 (KNOWN LIMIT), SEC-78 đến SEC-82 (PLANNED). Không cắt slide này khi thiếu giờ (PLAYBOOK §3).
 
 ## Slide 21. Phát hiện từ đợt kiểm tra (17:35–18:20)
 
 *D · Bằng chứng và tiến độ · 45 giây*
 
-**Lời nói.** Đợt kiểm tra lại toàn bộ tài liệu cũ ra tám phát hiện, F-1 đến F-8. F-1 là về pháp lý: mã, giao diện và đặc tả còn trích Nghị định 13 đã hết hiệu lực; SEC-83 ghi việc thay. Các phát hiện khác: cờ toàn vẹn chỉ ghi ở nhật ký đăng nhập, đồng hồ sáu mươi giây chỉ tạm dừng ở hộp thoại nạp QR, ví chưa có kiểm thử cho ràng buộc, chưa cấu hình pin, [[T module=desktop field=skip]] ca desktop bị bỏ qua. Chỗ sai trong README cũ đã được sửa hoặc hạ trạng thái.
+**Lời nói.** Đợt kiểm tra lại toàn bộ tài liệu cũ ra tám phát hiện, F-1 đến F-8. F-1 là về pháp lý: mã, giao diện và đặc tả từng trích Nghị định 13 đã hết hiệu lực; SEC-83 ghi việc đã thay. Các phát hiện khác: cờ toàn vẹn chỉ ghi ở nhật ký đăng nhập, đồng hồ sáu mươi giây chỉ tạm dừng ở hộp thoại nạp QR, ví chưa có kiểm thử cho ràng buộc, chưa cấu hình pin, [[T module=desktop field=skip]] ca desktop bị bỏ qua. Chỗ sai trong README cũ đã được sửa hoặc hạ trạng thái.
 
 **Thao tác.** [Không thao tác.]
 
@@ -260,7 +260,7 @@ Slide dự phòng (không tính giờ): D1 Thành phần và trạng thái, D2 C
 
 *D · Bằng chứng và tiến độ · 50 giây*
 
-**Lời nói.** Kế hoạch có bảy việc theo thứ tự, mỗi việc gắn với một khoảng trống. Một: mã hoá cột CCCD, ngày sinh, số điện thoại bằng AES-256-GCM và blind index. Hai: thay các trích dẫn Nghị định 13 trong mã. Ba: kiểm thử song song cho ví, chạy test instrumented và test giao diện desktop. Bốn: quét độc lập bằng MobSF và JADX rồi xác minh từng phát hiện. Năm: webhook thanh toán thật. Sáu: thẻ thật. Bảy: production. {{NHÓM: ngày cho từng việc}}
+**Lời nói.** Kế hoạch có sáu việc theo thứ tự, mỗi việc gắn với một khoảng trống. Một: mã hoá cột CCCD, ngày sinh, số điện thoại bằng AES-256-GCM và blind index. Hai: kiểm thử song song cho ví, chạy test instrumented và test giao diện desktop. Ba: quét độc lập bằng MobSF và JADX rồi xác minh từng phát hiện. Bốn: webhook thanh toán thật. Năm: thẻ thật. Sáu: production. {{NHÓM: ngày cho từng việc}}
 
 **Thao tác.** [Chỉ cột "Gắn với" khi nói từng việc.]
 
@@ -282,7 +282,7 @@ Mỗi câu trả lời dựa trên mã SEC-nn hoặc mục nguồn; nếu cần 
 
 ### Câu 1. Vì sao chưa có kết quả quét MobSF hay JADX?
 
-**Trả lời.** Chưa làm. Đây là việc số 4 của kế hoạch (slide 22). Đề cương không cho dựa riêng vào cảnh báo của MobSF, nên nhóm sẽ quét rồi xác minh thủ công từng phát hiện, không chép cảnh báo sang báo cáo. Hiện toàn bộ bằng chứng là mã nguồn và kiểm thử tự động.
+**Trả lời.** Chưa làm. Đây là việc số 3 của kế hoạch (slide 22). Đề cương không cho dựa riêng vào cảnh báo của MobSF, nên nhóm sẽ quét rồi xác minh thủ công từng phát hiện, không chép cảnh báo sang báo cáo. Hiện toàn bộ bằng chứng là mã nguồn và kiểm thử tự động.
 
 **Nguồn.** slide 18, 22, D5; README.md §Yêu cầu, R4 và R8; đề cương P117, P185.
 
@@ -348,7 +348,7 @@ Mỗi câu trả lời dựa trên mã SEC-nn hoặc mục nguồn; nếu cần 
 
 ### Câu 12. Vì sao slide có nhắc Nghị định 13 mà lại nói hết hiệu lực?
 
-**Trả lời.** Vì mã, giao diện và đặc tả của dự án còn trích Nghị định 13/2023 (phát hiện F-1), trong khi khung hiện hành từ 01/01/2026 là Luật 91/2025/QH15 và Nghị định 356/2025/NĐ-CP. Việc thay các trích dẫn là SEC-83, PLANNED. Nhóm không dùng Nghị định 13 làm căn cứ.
+**Trả lời.** Vì mã, giao diện và đặc tả của dự án từng trích Nghị định 13/2023 (phát hiện F-1), trong khi khung hiện hành từ 01/01/2026 là Luật 91/2025/QH15 và Nghị định 356/2025/NĐ-CP. Các trích dẫn đã được thay (SEC-83, IMPLEMENTED); chỉ còn một comment trong migration cũ đã áp dụng. Nhóm không dùng Nghị định 13 làm căn cứ.
 
 **Nguồn.** slide 6, 21, 22, D2; phan-tich §2.1, §5.1 điểm 2; NĐ 356 Điều 42 khoản 2.
 

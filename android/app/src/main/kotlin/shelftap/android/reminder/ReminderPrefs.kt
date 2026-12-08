@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.map
 /**
  * The member's notification settings, kept on this phone only (settings, not personal data; nothing here is sent anywhere).
  * [dueReminder] is off until the member turns it on (and Android has allowed notifications); [hideTitles] is on by default, because what
- * a member borrows is sensitive (Decree 13/2023) and a lock screen can be read by anyone nearby.
+ * a member borrows is protected here at the sensitive level (Decree 356/2025/NĐ-CP Điều 4) and a lock screen can be read by anyone nearby.
  */
 class ReminderPrefs(private val store: DataStore<Preferences>) : ReminderSettings {
     val dueReminder: Flow<Boolean> = store.data.map { it[DUE_REMINDER] ?: false }

@@ -114,7 +114,7 @@ Kiểm kê có [[PT sec=all]] mục dữ liệu, chia bốn nhóm. Mỗi mục g
 
 ### 2.2. Phân loại theo Luật 91/2025/QH15 và NĐ 356/2025/NĐ-CP
 
-Khung pháp lý hiện hành là Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Nghị định 356/2025/NĐ-CP, cùng có hiệu lực từ 01/01/2026. Nghị định 13/2023/NĐ-CP đã hết hiệu lực toàn bộ từ 01/01/2026 (NĐ 356 Điều 42 khoản 2) và không còn được dùng làm căn cứ; việc thay các trích dẫn cũ trong mã là SEC-83 · [[ST SEC-83]].
+Khung pháp lý hiện hành là Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Nghị định 356/2025/NĐ-CP, cùng có hiệu lực từ 01/01/2026. Nghị định 13/2023/NĐ-CP đã hết hiệu lực toàn bộ từ 01/01/2026 (NĐ 356 Điều 42 khoản 2) và không còn được dùng làm căn cứ; các trích dẫn cũ trong mã, giao diện và đặc tả đã được thay bằng căn cứ hiện hành (SEC-83 · [[ST SEC-83]]); chỉ còn một comment trong migration `V1__schema.sql` đã áp dụng, giữ nguyên vì đổi một byte làm hỏng checksum Flyway.
 
 | Dữ liệu | Phân loại | Căn cứ |
 |---|---|---|
@@ -170,7 +170,7 @@ Nguồn: `phan-tich` §4.1, §4.2; OWASP Password Storage Cheat Sheet [8]; NIST 
 
 Đề xuất: phương án 3 cho CCCD và số điện thoại, AES-256-GCM thuần cho ngày sinh (không cần tìm kiếm). IV 96 bit ngẫu nhiên, thẻ 128 bit, AAD gắn `member.id` để chống tráo bản mã giữa hai dòng (NIST SP 800-38D [5]); blind index theo HMAC (FIPS 198-1 [7]). Đây là đề xuất, chưa có mã. Mã hoá xong vẫn cần phân quyền và kiểm toán (Luật 91 Điều 12 khoản 1).
 
-**Các việc khác khi lên production** (`phan-tich` §5.2, đều chưa làm): thay trích dẫn pháp lý cũ trong mã (SEC-83 · [[ST SEC-83]]); thay endpoint nạp tiền dùng cho dev bằng webhook cổng thanh toán có chữ ký HMAC (SEC-78 · [[ST SEC-78]]); cấu hình pin chứng chỉ và bắt TLS cho kết nối CSDL nếu tách khỏi localhost (SEC-65, SEC-82); chuyển bộ giới hạn tần suất ra kho dùng chung nếu chạy nhiều node (SEC-05); dọn trường IP và mã thiết bị trong nhật ký kiểm toán theo chính sách lưu vết định kỳ.
+**Các việc khác khi lên production** (`phan-tich` §5.2, đều chưa làm): thay endpoint nạp tiền dùng cho dev bằng webhook cổng thanh toán có chữ ký HMAC (SEC-78 · [[ST SEC-78]]); cấu hình pin chứng chỉ và bắt TLS cho kết nối CSDL nếu tách khỏi localhost (SEC-65, SEC-82); chuyển bộ giới hạn tần suất ra kho dùng chung nếu chạy nhiều node (SEC-05); dọn trường IP và mã thiết bị trong nhật ký kiểm toán theo chính sách lưu vết định kỳ.
 
 ## Chương 3. MÔ HÌNH ĐE DOẠ
 
@@ -317,7 +317,7 @@ Trong [[T module=desktop field=total]] ca desktop có [[T module=desktop field=s
 
 ### 6.3. Công cụ kiểm tra độc lập
 
-Chưa có. Nhóm chưa chạy MobSF, JADX hay MASTG trên bản APK, nên chưa có kết quả độc lập nào để xác minh từng phát hiện và loại cảnh báo sai (đề cương P117, P185; yêu cầu R4 và R8 ở Phụ lục C). Đây là việc số 4 của kế hoạch (Chương 8). Đề cương cũng khuyên quay video demo và chụp sẵn kết quả công cụ (P127); gói hiện có log của ba lệnh demo đã chạy ở `security/presentation/demo-log/` thay cho video, và video chưa được quay.
+Chưa có. Nhóm chưa chạy MobSF, JADX hay MASTG trên bản APK, nên chưa có kết quả độc lập nào để xác minh từng phát hiện và loại cảnh báo sai (đề cương P117, P185; yêu cầu R4 và R8 ở Phụ lục C). Đây là việc số 3 của kế hoạch (Chương 8). Đề cương cũng khuyên quay video demo và chụp sẵn kết quả công cụ (P127); gói hiện có log của ba lệnh demo đã chạy ở `security/presentation/demo-log/` thay cho video, và video chưa được quay.
 
 ### 6.4. Đánh giá theo năm tiêu chí của đề cương nhóm
 
@@ -341,7 +341,7 @@ Chưa có. Nhóm chưa chạy MobSF, JADX hay MASTG trên bản APK, nên chưa 
 
 Đợt kiểm tra cũng rà lại từng dòng của README bảo mật cũ và ghi tám phát hiện F-1 đến F-8 (`EVIDENCE.md` §Audit findings, §Old README check):
 
-- **F-1:** mã, giao diện và đặc tả còn trích Nghị định 13/2023 đã hết hiệu lực; căn cứ hiện hành là Luật 91/2025/QH15 và NĐ 356/2025/NĐ-CP (SEC-83 · [[ST SEC-83]]).
+- **F-1:** mã, giao diện và đặc tả từng trích Nghị định 13/2023 đã hết hiệu lực; đã thay bằng Luật 91/2025/QH15 và NĐ 356/2025/NĐ-CP (SEC-83 · [[ST SEC-83]]).
 - **F-2:** cờ toàn vẹn thiết bị chỉ ghi ở nhật ký đăng nhập (SEC-26 · [[ST SEC-26]]).
 - **F-3:** chỉ hộp thoại nạp QR tạm dừng đồng hồ 60 giây của kiosk (SEC-76 · [[ST SEC-76]]).
 - **F-4:** FLAG_SECURE áp dụng cho cả cửa sổ chứ không chỉ màn hình dữ liệu cá nhân (SEC-63 · [[ST SEC-63]]).
@@ -356,7 +356,7 @@ Các cơ chế PARTIAL: ví khoá dòng chống tranh chấp (SEC-37 · [[ST SEC
 
 ### 7.3. Chưa thực hiện
 
-[[N status=PLANNED]] mục PLANNED, chưa có mã: webhook cổng thanh toán thật (SEC-78 · [[ST SEC-78]]); mã hoá cột CCCD, ngày sinh, số điện thoại (SEC-79 · [[ST SEC-79]]); thẻ thật với file CAP và thử trên phần cứng (SEC-80 · [[ST SEC-80]]); chức năng quản trị (SEC-81 · [[ST SEC-81]]); chứng chỉ TLS, pin và server production (SEC-82 · [[ST SEC-82]]); thay các trích dẫn pháp lý cũ (SEC-83 · [[ST SEC-83]]). Ngoài ra chưa quét độc lập bằng MobSF và JADX, chưa quay video demo, chưa đối chiếu MASTG và MASWE từng cơ chế.
+[[N status=PLANNED]] mục PLANNED, chưa có mã: webhook cổng thanh toán thật (SEC-78 · [[ST SEC-78]]); mã hoá cột CCCD, ngày sinh, số điện thoại (SEC-79 · [[ST SEC-79]]); thẻ thật với file CAP và thử trên phần cứng (SEC-80 · [[ST SEC-80]]); chức năng quản trị (SEC-81 · [[ST SEC-81]]); chứng chỉ TLS, pin và server production (SEC-82 · [[ST SEC-82]]). Ngoài ra chưa quét độc lập bằng MobSF và JADX, chưa quay video demo, chưa đối chiếu MASTG và MASWE từng cơ chế.
 
 ### 7.4. Hạn chế đã biết
 
@@ -379,17 +379,16 @@ Về SEC-79: cơ chế mã hoá cột CCCD, ngày sinh, số điện thoại ch�
 
 ## Chương 8. KẾ HOẠCH TIẾP THEO
 
-Kế hoạch có bảy việc, xếp theo thứ tự ưu tiên; mỗi việc gắn với một khoảng trống ở Chương 7. Thứ tự: việc 1 và 2 đóng khoảng trống dữ liệu và pháp lý ở mức mã hiện có; việc 3 và 4 biến IMPLEMENTED và PARTIAL thành kiểm chứng được và cho kết quả độc lập; việc 5 đến 7 cần hạ tầng bên ngoài (cổng thanh toán, thẻ thật, server production) nên xếp sau.
+Kế hoạch có sáu việc, xếp theo thứ tự ưu tiên; mỗi việc gắn với một khoảng trống ở Chương 7. Thứ tự: việc 1 đóng khoảng trống dữ liệu ở mức mã hiện có; việc 2 và 3 biến IMPLEMENTED và PARTIAL thành kiểm chứng được và cho kết quả độc lập; việc 4 đến 6 cần hạ tầng bên ngoài (cổng thanh toán, thẻ thật, server production) nên xếp sau.
 
 | Thứ tự | Việc | Gắn với | Kết quả cần có để coi là xong |
 |---|---|---|---|
 | 1 | Mã hoá cột CCCD, ngày sinh, số điện thoại bằng AES-256-GCM và blind index | SEC-79 · [[ST SEC-79]]; phan-tich §5.2 | kiểm thử chứng minh bản sao CSDL không chứa CCCD rõ; tìm kiếm và UNIQUE vẫn đúng |
-| 2 | Thay các trích dẫn Nghị định 13/2023 đã hết hiệu lực trong mã, giao diện, đặc tả bằng Luật 91 và NĐ 356 | SEC-83 · [[ST SEC-83]] | grep không còn trích dẫn cũ (trừ ghi chú rằng nghị định đã hết hiệu lực) |
-| 3 | Kiểm thử song song cho ví; chạy test instrumented và test giao diện desktop | SEC-37 · [[ST SEC-37]]; SEC-55 · [[ST SEC-55]]; SEC-76 · [[ST SEC-76]] | các cơ chế PARTIAL lên VERIFIED hoặc ghi lý do không lên được |
-| 4 | Quét độc lập bằng MobSF và JADX, xác minh từng phát hiện | đề cương R4, R8 | bảng phát hiện đã xác minh, loại cảnh báo sai |
-| 5 | Webhook cổng thanh toán thật có chữ ký HMAC | SEC-78 · [[ST SEC-78]] | kiểm thử chữ ký sai bị từ chối, xác nhận hai lần chỉ cộng một lần |
-| 6 | Thẻ thật: file CAP, thử contactless trên phần cứng | SEC-80 · [[ST SEC-80]] | mã 6986 và thời gian RSA đo trên thẻ thật |
-| 7 | Production: chứng chỉ TLS, pin, chức năng quản trị | SEC-82 · [[ST SEC-82]]; SEC-81 · [[ST SEC-81]] | bản release có pin; màn hình và endpoint quản trị có kiểm thử |
+| 2 | Kiểm thử song song cho ví; chạy test instrumented và test giao diện desktop | SEC-37 · [[ST SEC-37]]; SEC-55 · [[ST SEC-55]]; SEC-76 · [[ST SEC-76]] | các cơ chế PARTIAL lên VERIFIED hoặc ghi lý do không lên được |
+| 3 | Quét độc lập bằng MobSF và JADX, xác minh từng phát hiện | đề cương R4, R8 | bảng phát hiện đã xác minh, loại cảnh báo sai |
+| 4 | Webhook cổng thanh toán thật có chữ ký HMAC | SEC-78 · [[ST SEC-78]] | kiểm thử chữ ký sai bị từ chối, xác nhận hai lần chỉ cộng một lần |
+| 5 | Thẻ thật: file CAP, thử contactless trên phần cứng | SEC-80 · [[ST SEC-80]] | mã 6986 và thời gian RSA đo trên thẻ thật |
+| 6 | Production: chứng chỉ TLS, pin, chức năng quản trị | SEC-82 · [[ST SEC-82]]; SEC-81 · [[ST SEC-81]] | bản release có pin; màn hình và endpoint quản trị có kiểm thử |
 
 Mốc thời gian: {{NHÓM: nhóm chốt ngày cho từng việc}}
 
