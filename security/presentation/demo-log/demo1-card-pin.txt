@@ -1,0 +1,18 @@
+$ ./gradlew :card:test --rerun --tests 'shelftap.card.LibraryCardAppletTest.threeWrongPinsBlockTheCard' --console=plain && grep -h -E '<testsuite |<testcase ' card/build/test-results/test/TEST-shelftap.card.LibraryCardAppletTest.xml | sed -E 's/ (timestamp|hostname|time)="[^"]*"//g'
+(cwd: <repo>)
+
+> Task :card:compileJava UP-TO-DATE
+> Task :card:processResources NO-SOURCE
+> Task :card:classes UP-TO-DATE
+> Task :card:compileTestJava UP-TO-DATE
+> Task :card:processTestResources NO-SOURCE
+> Task :card:testClasses UP-TO-DATE
+> Task :card:test
+
+BUILD SUCCESSFUL in 1s
+3 actionable tasks: 1 executed, 2 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.4.1/userguide/configuration_cache_enabling.html
+<testsuite name="shelftap.card.LibraryCardAppletTest" tests="1" skipped="0" failures="0" errors="0">
+  <testcase name="threeWrongPinsBlockTheCard()" classname="shelftap.card.LibraryCardAppletTest"/>
+
+[exit 0, 1.5 s, 2026-12-08]

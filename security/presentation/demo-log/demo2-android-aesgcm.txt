@@ -1,0 +1,77 @@
+$ ./gradlew testDebugUnitTest --rerun --tests 'shelftap.android.security.AesGcmTest' --console=plain && grep -h -E '<testsuite |<testcase ' app/build/test-results/testDebugUnitTest/TEST-shelftap.android.security.AesGcmTest.xml | sed -E 's/ (timestamp|hostname|time)="[^"]*"//g'
+(cwd: <repo>/android)
+
+> Task :optlab:preBuild UP-TO-DATE
+> Task :app:preBuild UP-TO-DATE
+> Task :optlab:preDebugBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :optlab:generateDebugResources UP-TO-DATE
+> Task :app:generateDebugBuildConfig UP-TO-DATE
+> Task :optlab:packageDebugResources UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :optlab:processDebugNavigationResources UP-TO-DATE
+> Task :optlab:parseDebugLocalResources UP-TO-DATE
+> Task :optlab:generateDebugRFile UP-TO-DATE
+> Task :app:processDebugNavigationResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:generateDebugRFile UP-TO-DATE
+> Task :optlab:compileDebugKotlin UP-TO-DATE
+> Task :optlab:javaPreCompileDebug UP-TO-DATE
+> Task :optlab:compileDebugJavaWithJavac NO-SOURCE
+> Task :optlab:checkDebugAarMetadata UP-TO-DATE
+> Task :optlab:mapDebugSourceSetPaths UP-TO-DATE
+> Task :optlab:compileDebugNavigationResources UP-TO-DATE
+> Task :optlab:mergeDebugResources UP-TO-DATE
+> Task :app:compileDebugKotlin UP-TO-DATE
+> Task :optlab:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :optlab:extractDeepLinksDebug UP-TO-DATE
+> Task :app:compileDebugJavaWithJavac UP-TO-DATE
+> Task :optlab:processDebugMainManifest UP-TO-DATE
+> Task :optlab:processDebugManifest UP-TO-DATE
+> Task :optlab:processDebugManifestForPackage UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:compileDebugNavigationResources UP-TO-DATE
+> Task :optlab:processDebugResources UP-TO-DATE
+> Task :optlab:bundleDebugClassesToRuntimeJar UP-TO-DATE
+> Task :optlab:bundleDebugClassesToCompileJar UP-TO-DATE
+> Task :optlab:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :optlab:compileDebugUnitTestKotlin NO-SOURCE
+> Task :optlab:javaPreCompileDebugUnitTest UP-TO-DATE
+> Task :optlab:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :optlab:compressDebugJavaRes UP-TO-DATE
+> Task :optlab:compressDebugUnitTestJavaRes NO-SOURCE
+> Task :optlab:extractDebugUnitTestJavaRes UP-TO-DATE
+> Task :optlab:testDebugUnitTest NO-SOURCE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+> Task :app:bundleDebugClassesToRuntimeJar UP-TO-DATE
+> Task :app:bundleDebugClassesToCompileJar UP-TO-DATE
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:compileDebugUnitTestKotlin UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest UP-TO-DATE
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:compressDebugJavaRes UP-TO-DATE
+> Task :app:compressDebugUnitTestJavaRes UP-TO-DATE
+> Task :app:extractDebugUnitTestJavaRes UP-TO-DATE
+> Task :app:testDebugUnitTest
+
+BUILD SUCCESSFUL in 1s
+49 actionable tasks: 1 executed, 48 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.6.0/userguide/configuration_cache_enabling.html
+<testsuite name="shelftap.android.security.AesGcmTest" tests="6" skipped="0" failures="0" errors="0">
+  <testcase name="blobIsVersionIvCiphertextAndEveryEncryptionUsesAFreshIv" classname="shelftap.android.security.AesGcmTest"/>
+  <testcase name="aChangedBlobIsRejected" classname="shelftap.android.security.AesGcmTest"/>
+  <testcase name="rejectsABlobThatIsNotOurs" classname="shelftap.android.security.AesGcmTest"/>
+  <testcase name="roundTrips" classname="shelftap.android.security.AesGcmTest"/>
+  <testcase name="packAndUnpackAreInverse" classname="shelftap.android.security.AesGcmTest"/>
+  <testcase name="aDifferentKeyOrAadIsRejected" classname="shelftap.android.security.AesGcmTest"/>
+
+[exit 0, 1.9 s, 2026-12-08]
