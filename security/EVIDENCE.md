@@ -1,0 +1,1169 @@
+# Security evidence: ShelfTap at `main@6da6f4d`
+
+Audit date: 2026-12-08. Source of truth for every security mechanism: what it is, where it lives (`path:line` at commit `6da6f4d`), whether an automated test proves it, why it was chosen and what it stops. `security/README.md` summarises this file and cites the same SEC ids. Nothing here was taken from the old README without checking the code.
+
+## Status vocabulary
+
+| Status | Meaning |
+|---|---|
+| VERIFIED | Code `path:line` plus an automated test (`Class#method`) that ran green in this audit. Logs: `security/evidence/test-runs/<module>.txt`. |
+| IMPLEMENTED | Code `path:line`, no automated test exercises it. The row says how to show it by hand. |
+| PARTIAL | Some of it is built or tested; the row names the missing part. |
+| PLANNED | Named in `SPEC.md`, a doc or a known limit, but no code. |
+| KNOWN LIMIT | Built, with a documented gap. |
+
+A row is VERIFIED only when a named test asserts that behaviour. Where a mechanism has a part no test covers, the row says so in its "How it works" text.
+
+## Test runs (this audit)
+
+All four runs executed fresh (`--rerun --no-build-cache`, nothing served from cache) on 2026-12-08, JDK 21, main at `6da6f4d`, working tree clean for tracked files. Each log holds the Gradle output followed by a per-test list generated from `build/test-results/**/*.xml`.
+
+| Module | Command | Tests | Pass | Fail | Skip | Log |
+|---|---|---|---|---|---|---|
+| card | `./gradlew :card:test --rerun --no-build-cache` | 17 | 17 | 0 | 0 | `security/evidence/test-runs/card.txt` |
+| server | `./gradlew :server:test --rerun --no-build-cache` | 123 | 123 | 0 | 0 | `security/evidence/test-runs/server.txt` |
+| desktop | `./gradlew :desktop:test --rerun --no-build-cache` | 162 | 155 | 0 | 7 | `security/evidence/test-runs/desktop.txt` |
+| android | `cd android && ./gradlew testDebugUnitTest --rerun --no-build-cache` | 127 | 127 | 0 | 0 | `security/evidence/test-runs/android.txt` |
+
+No test failed. Two caveats for the presentation:
+
+- **7 desktop UI tests were skipped**: `KioskFlowTest` (5) and `FxmlLoadTest` (2). They call `assumeFalse(GraphicsEnvironment.isHeadless())`, and the JRE on this machine is headless (`libawt_xawt.so` is missing; `DISPLAY=:0` did not help). Behaviour that only these tests cover (kiosk screen sequence, session end) is therefore IMPLEMENTED, not VERIFIED (SEC-76).
+- **Android instrumented tests were not run** (`android/app/src/androidTest`, they need a phone or emulator): `KeystoreRefreshTokenVaultTest`, `NfcGateTest`, `UiAuditTest`. Keystore, StrongBox, biometric and NFC-gate behaviour is therefore IMPLEMENTED or PARTIAL (SEC-54, SEC-55, SEC-62).
+
+Server tests use Testcontainers PostgreSQL (Docker 29), so SQL constraints and triggers covered by a test ran against a real database. `WalletUnitTest` and the other `*UnitTest` classes use mocks and prove Java rules only.
+
+## Count by status
+
+| Status | Rows |
+|---|---|
+| VERIFIED | 54 |
+| IMPLEMENTED | 20 |
+| PARTIAL | 3 |
+| KNOWN LIMIT | 1 |
+| PLANNED | 5 |
+| **Total** | **83** |
+
+## Index
+
+| Id | Group | Function | Status | Green tests |
+|---|---|---|---|---|
+| [SEC-01](#sec-01) | Server auth | Password login: password storage | VERIFIED | 1 |
+| [SEC-02](#sec-02) | Server auth | Password login: no account enumeration | VERIFIED | 2 |
+| [SEC-03](#sec-03) | Server auth | Password login: equal work for unknown accounts | IMPLEMENTED | 0 |
+| [SEC-04](#sec-04) | Server auth | Password login: account lockout | VERIFIED | 2 |
+| [SEC-05](#sec-05) | Server auth | Rate limit on credential endpoints | VERIFIED | 3 |
+| [SEC-06](#sec-06) | Server auth | Access token (JWT) | VERIFIED | 2 |
+| [SEC-07](#sec-07) | Server auth | Session tokens: refresh token rotation | VERIFIED | 3 |
+| [SEC-08](#sec-08) | Server auth | Logout | VERIFIED | 1 |
+| [SEC-09](#sec-09) | Server auth | First login and password change | VERIFIED | 4 |
+| [SEC-10](#sec-10) | Server auth | Staff login (desktop) | VERIFIED | 2 |
+| [SEC-11](#sec-11) | Server access control | Role-based access, deny by default | VERIFIED | 6 |
+| [SEC-12](#sec-12) | Server access control | Object ownership (IDOR) | VERIFIED | 5 |
+| [SEC-13](#sec-13) | Server access control | Step-up for history and privacy | VERIFIED | 5 |
+| [SEC-14](#sec-14) | Card login | Card login over NFC/desk: C7 challenge-response | VERIFIED | 8 |
+| [SEC-15](#sec-15) | Card login | Card status checks and session end | VERIFIED | 3 |
+| [SEC-16](#sec-16) | Card login | Card public key is write-once | VERIFIED | 1 |
+| [SEC-17](#sec-17) | Card login | One live card per member | VERIFIED | 2 |
+| [SEC-18](#sec-18) | Card admin | Card admin key derivation | VERIFIED | 2 |
+| [SEC-19](#sec-19) | Card admin | Unlock and reset PIN: C4 admin response | VERIFIED | 4 |
+| [SEC-20](#sec-20) | Card admin | The PIN never reaches the server | VERIFIED | 2 |
+| [SEC-21](#sec-21) | Card admin | Kiosk reports a blocked card | VERIFIED | 3 |
+| [SEC-22](#sec-22) | Circulation | Self-checkout and desk checkout: the server decides | VERIFIED | 7 |
+| [SEC-23](#sec-23) | Circulation | Renewals and reservations | VERIFIED | 5 |
+| [SEC-24](#sec-24) | Circulation | Desk circulation, member loans/fines views, desk fine payment | VERIFIED | 4 |
+| [SEC-25](#sec-25) | Circulation | Gate check (simulated gate) | VERIFIED | 1 |
+| [SEC-26](#sec-26) | Audit | Audit log | VERIFIED | 5 |
+| [SEC-27](#sec-27) | Privacy | Reading history: opt-out and retention | VERIFIED | 5 |
+| [SEC-28](#sec-28) | Privacy | Staff member search and detail: data minimisation | VERIFIED | 5 |
+| [SEC-29](#sec-29) | Server platform | Input validation and SQL injection | VERIFIED | 4 |
+| [SEC-30](#sec-30) | Server platform | Uniform errors, no internals | VERIFIED | 2 |
+| [SEC-31](#sec-31) | Server platform | Security headers, no CORS, no CSRF cookie | VERIFIED | 2 |
+| [SEC-32](#sec-32) | Server platform | Actuator health only | VERIFIED | 1 |
+| [SEC-33](#sec-33) | Server platform | Secrets from the environment, startup refusal | VERIFIED | 2 |
+| [SEC-34](#sec-34) | Server platform | TLS only on the server | IMPLEMENTED | 0 |
+| [SEC-35](#sec-35) | Wallet | Money lives on the server, not on the card | IMPLEMENTED | 0 |
+| [SEC-36](#sec-36) | Wallet | Wallet debit and credit rules (application level) | VERIFIED | 5 |
+| [SEC-37](#sec-37) | Wallet | Wallet concurrency: row lock | PARTIAL | 1 |
+| [SEC-38](#sec-38) | Wallet | Wallet database constraints and append-only ledger | IMPLEMENTED | 0 |
+| [SEC-39](#sec-39) | Wallet | QR top-up rules | VERIFIED | 5 |
+| [SEC-40](#sec-40) | Wallet | Annual membership fee | VERIFIED | 7 |
+| [SEC-41](#sec-41) | Wallet | Pay a fine from the balance | VERIFIED | 5 |
+| [SEC-42](#sec-42) | Wallet | Simulated QR confirmation endpoint is dev only | IMPLEMENTED | 0 |
+| [SEC-43](#sec-43) | Wallet | Librarian cash top-up | VERIFIED | 1 |
+| [SEC-44](#sec-44) | Smart card | PIN with try limit (C2) | VERIFIED | 4 |
+| [SEC-45](#sec-45) | Smart card | PIN format and weak-PIN rules | VERIFIED | 6 |
+| [SEC-46](#sec-46) | Smart card | Change PIN and reset PIN keep data readable | VERIFIED | 5 |
+| [SEC-47](#sec-47) | Smart card | Profile and photo readable only after PIN | VERIFIED | 6 |
+| [SEC-48](#sec-48) | Smart card | AES encryption at rest on the card and key wrapping | IMPLEMENTED | 0 |
+| [SEC-49](#sec-49) | Smart card | On-card RSA key pair and signature (C7 on the card) | VERIFIED | 6 |
+| [SEC-50](#sec-50) | Smart card | Admin login on the card (C4 side) | VERIFIED | 3 |
+| [SEC-51](#sec-51) | Smart card | Session state cleared on select and deselect | VERIFIED | 2 |
+| [SEC-52](#sec-52) | Smart card | Contactless refusal: NFC cannot read or change personal data | IMPLEMENTED | 0 |
+| [SEC-53](#sec-53) | Android storage | Refresh token at rest: AES-256-GCM blob | VERIFIED | 5 |
+| [SEC-54](#sec-54) | Android storage | Refresh token key in the Android Keystore (StrongBox when present) | IMPLEMENTED | 0 |
+| [SEC-55](#sec-55) | Android storage | Optional biometric lock on the stored token | PARTIAL | 7 |
+| [SEC-56](#sec-56) | Android session | Token refresh, reuse handling and sign-out | VERIFIED | 8 |
+| [SEC-57](#sec-57) | Android session | Automatic sign-out after inactivity | PARTIAL | 1 |
+| [SEC-58](#sec-58) | Android session | Per-install device ID | IMPLEMENTED | 0 |
+| [SEC-59](#sec-59) | Android NFC | Card login over NFC (phone side) | VERIFIED | 6 |
+| [SEC-60](#sec-60) | Android NFC | Book tags: read the UID only, no tag password, no tag write | IMPLEMENTED | 2 |
+| [SEC-61](#sec-61) | Android hardening | Manifest and platform hardening | IMPLEMENTED | 0 |
+| [SEC-62](#sec-62) | Android hardening | NFC read only in the foreground | IMPLEMENTED | 0 |
+| [SEC-63](#sec-63) | Android hardening | Screenshot and overlay protection | IMPLEMENTED | 0 |
+| [SEC-64](#sec-64) | Android hardening | R8 shrink and log stripping | IMPLEMENTED | 0 |
+| [SEC-65](#sec-65) | Android network | Certificate pinning (release) | KNOWN LIMIT | 0 |
+| [SEC-66](#sec-66) | Android network | TLS only in the app | IMPLEMENTED | 0 |
+| [SEC-67](#sec-67) | Android hardening | Device integrity signals (warn, never decide) | VERIFIED | 7 |
+| [SEC-68](#sec-68) | Android privacy | Due-date reminders: scheduling logic | VERIFIED | 8 |
+| [SEC-69](#sec-69) | Android privacy | Due-date notification: lock-screen privacy and non-exported receiver | IMPLEMENTED | 0 |
+| [SEC-70](#sec-70) | Android privacy | Recommendations computed on the phone; history setting respected | VERIFIED | 4 |
+| [SEC-71](#sec-71) | Android privacy | No sensitive logging; stable error mapping | IMPLEMENTED | 2 |
+| [SEC-72](#sec-72) | Desktop network | Desktop TLS trust and hostname verification | VERIFIED | 8 |
+| [SEC-73](#sec-73) | Desktop session | Desktop tokens in memory only; refresh and logout | VERIFIED | 6 |
+| [SEC-74](#sec-74) | Desktop kiosk | Kiosk: card is authenticated before the PIN is asked | VERIFIED | 3 |
+| [SEC-75](#sec-75) | Desktop kiosk | Kiosk: three wrong PINs block the card and report it | VERIFIED | 6 |
+| [SEC-76](#sec-76) | Desktop kiosk | Kiosk session end: card removal, 60 s idle, wipe, logout, confirmation before paying | IMPLEMENTED | 0 |
+| [SEC-77](#sec-77) | Desktop kiosk | Secrets wiped from memory after use on the desktop | IMPLEMENTED | 0 |
+| [SEC-78](#sec-78) | Not done | Real payment gateway callback | PLANNED | 0 |
+| [SEC-79](#sec-79) | Not done | Column encryption for CCCD, date of birth and phone | PLANNED | 0 |
+| [SEC-80](#sec-80) | Not done | Real card: CAP file, JCOP install, contactless rule on hardware | PLANNED | 0 |
+| [SEC-81](#sec-81) | Not done | Admin functions: manage librarian accounts, loan policy, card keys | PLANNED | 0 |
+| [SEC-82](#sec-82) | Not done | Production TLS certificate, pins and server | PLANNED | 0 |
+| [SEC-83](#sec-83) | Legal basis | Legal citations point to the current law, not the expired Decree 13/2023 | IMPLEMENTED | 0 |
+
+## Mechanisms
+
+### SEC-01
+
+**Password login: password storage**: status **VERIFIED**
+
+- **Mechanism:** Argon2id hash, random salt per hash, parameters m=19456 KiB, t=2, p=1 (OWASP minimum)
+- **Code:** `server/src/main/java/shelftap/server/security/Passwords.java:11`
+- **Tests (green in this audit):** `SecurityTest#secretsAreStoredOnlyAsHashes` (server)
+- **Threat stopped / standard:** Offline cracking of passwords after a database leak. ASVS 4.0.3 V2.4.1; OWASP Password Storage Cheat Sheet (Argon2id minimum m=19456, t=2, p=1).
+- **Reason chosen (source):** Code comment `Passwords.java:8`: "Argon2id with the OWASP minimum (19 MiB, 2 passes, 1 lane)". Why not a stronger setting: not documented.
+- **How it works:** `Passwords.hash` encodes with Spring Security `Argon2PasswordEncoder(16, 32, 1, 19_456, 2)` (16-byte salt, 32-byte hash, 1 lane, 19456 KiB, 2 passes). The test logs in and reads `member.password_hash`: it starts with `$argon2id$` and does not contain the password. Only the parameters are asserted by reading the code, not by a test.
+
+### SEC-02
+
+**Password login: no account enumeration**: status **VERIFIED**
+
+- **Mechanism:** Same error code and message for a wrong password and an unknown email; an unknown email is locked after 5 tries exactly like a known one
+- **Code:** `server/src/main/java/shelftap/server/auth/AuthService.java:66`, `server/src/main/java/shelftap/server/auth/LockoutService.java:36`
+- **Tests (green in this audit):** `AuthTest#unknownEmailAndWrongPasswordLookTheSame` (server); `AuthTest#unknownEmailLocksExactlyLikeAKnownOne` (server)
+- **Threat stopped / standard:** Attacker learns which emails have accounts (ASVS 4.0.3 V2.2.1 anti-automation; OWASP Authentication Cheat Sheet, "Authentication Responses").
+- **Reason chosen (source):** Comment `LockoutService.java:15`: "locks the login name, known or not, so a locked account and an unknown one answer alike". Wider reason: not documented.
+- **How it works:** Login failures return `INVALID_CREDENTIALS` for both cases. Lockout is keyed by SHA-256 of the login name (table `login_attempt`, `V1__schema.sql`), so unknown names are counted the same way.
+
+### SEC-03
+
+**Password login: equal work for unknown accounts**: status **IMPLEMENTED**
+
+- **Mechanism:** A dummy Argon2id hash is verified when the email does not exist, so the time of a miss matches the time of a wrong password
+- **Code:** `server/src/main/java/shelftap/server/security/Passwords.java:13`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Timing side channel that reveals existing accounts (ASVS 4.0.3 V2.2.1).
+- **Reason chosen (source):** Code comment `Passwords.java:12`: "so an unknown email costs the same time as a wrong password". Wider reason: not documented.
+- **How it works:** `Passwords.matches(raw, null)` still runs one full verification against `dummyHash`. No test measures time. Manual: log in 50 times with an unknown email and 50 times with a wrong password for a known email against the dev server; the two median latencies should be within a few ms.
+
+### SEC-04
+
+**Password login: account lockout**: status **VERIFIED**
+
+- **Mechanism:** 5 failed logins inside 15 minutes lock the login name (HTTP 423 `ACCOUNT_LOCKED`, `Retry-After`); a per-key PostgreSQL advisory lock serialises parallel guesses
+- **Code:** `server/src/main/java/shelftap/server/auth/LockoutService.java:38`, `server/src/main/java/shelftap/server/config/ShelfTapProperties.java:66`, `server/src/main/java/shelftap/server/auth/LockoutService.java:41`
+- **Tests (green in this audit):** `AuthTest#fiveFailuresLockTheAccountForTheWindow` (server); `AuthTest#unknownEmailLocksExactlyLikeAKnownOne` (server)
+- **Threat stopped / standard:** Online password guessing (ASVS 4.0.3 V2.2.1; MASVS-AUTH-1).
+- **Reason chosen (source):** Defaults 5 tries / 15 minutes are in `ShelfTapProperties.java` (`Auth`); why these numbers: not documented. Advisory-lock comment `LockoutService.java:37`: parallel guesses queue so they cannot all pass the count first.
+- **How it works:** `assertNotLocked` counts attempts since `now - window` for the key hash; at 5 it throws `ACCOUNT_LOCKED` with the seconds until the oldest attempt expires. The test makes 5 wrong logins, sees 423, advances the clock 16 minutes and logs in. The parallel-guess behaviour of the advisory lock is not tested.
+- **Note:** KNOWN LIMIT (README): lockout keys on the login name, so an attacker can lock a victim out for 15 minutes; the per-IP limit (SEC-05) slows this.
+
+### SEC-05
+
+**Rate limit on credential endpoints**: status **VERIFIED**
+
+- **Mechanism:** Fixed window per client IP on password login, refresh, staff login and card challenge/auth: default 20 requests per minute, HTTP 429 `RATE_LIMITED` with `Retry-After`
+- **Code:** `server/src/main/java/shelftap/server/web/RateLimitFilter.java:15`, `server/src/main/java/shelftap/server/web/RateLimiter.java:28`, `server/src/main/java/shelftap/server/config/ShelfTapProperties.java:70`, `server/src/main/java/shelftap/server/web/RateLimitFilter.java:35`
+- **Tests (green in this audit):** `RateLimitTest#theSixthCredentialRequestFromOneIpIsRefusedWithRetryAfter` (server); `RateLimitTest#refreshStaffLoginAndCardEndpointsShareTheSameBudget` (server); `RateLimitTest#theBudgetComesBackWhenTheWindowPasses` (server)
+- **Threat stopped / standard:** Credential stuffing and brute force from one source (ASVS 4.0.3 V2.2.1, V11.1.4).
+- **Reason chosen (source):** Not documented why 20/min (default in `ShelfTapProperties.java`; the test profile sets 5, `server/src/test/resources/application-test.yml`).
+- **How it works:** `RateLimitFilter` matches the decoded path and calls `RateLimiter.hit(remoteAddr)`; over the budget it answers 429 with the seconds left. The test sends 5 logins from one IP (401), the 6th gets 429, another IP is unaffected.
+- **Note:** KNOWN LIMIT (README): the counter is in memory on one node (`RateLimiter.java:10` comment) and keys on the socket address, so behind a reverse proxy every client shares one IP.
+
+### SEC-06
+
+**Access token (JWT)**: status **VERIFIED**
+
+- **Mechanism:** HS256 JWT, 15 minutes, decoder accepts HS256 only (rejects `alg:none`), claims sub, role, amr (pwd|card), sid (refresh family), did (device), issuer checked
+- **Code:** `server/src/main/java/shelftap/server/security/JwtService.java:43`, `server/src/main/java/shelftap/server/security/JwtService.java:54`, `server/src/main/java/shelftap/server/config/ShelfTapProperties.java:29`
+- **Tests (green in this audit):** `AuthTest#loginReturnsTokenPairWithPwdAmr` (server); `AuthTest#expiredTamperedAndForgedAccessTokensAreRejected` (server)
+- **Threat stopped / standard:** Forged or replayed access tokens, algorithm-confusion (RFC 8725 §3.1-3.2; MASVS-AUTH-1).
+- **Reason chosen (source):** Comment `JwtService.java:27-30`: "The decoder accepts HS256 only, so `alg: none` and key-confusion tokens are rejected." Why HS256 and not RS256: not documented.
+- **How it works:** `JwtService.issue` builds the claims and signs with the key from `SHELFTAP_JWT_KEY`; `NimbusJwtDecoder.withSecretKey(key).macAlgorithm(HS256)` plus timestamp and issuer validators verify. The test forges (wrong key), tampers and expires tokens and expects 401.
+- **Note:** KNOWN LIMIT (README): an access token stays valid up to 15 minutes after a block, suspension or password change; refresh tokens are revoked at once. One shared HMAC key, no key rotation (code: single `jwt.key`).
+
+### SEC-07
+
+**Session tokens: refresh token rotation**: status **VERIFIED**
+
+- **Mechanism:** Opaque 256-bit random refresh token (30 days), only its SHA-256 stored; rotated on every use; reuse of a retired token revokes the whole family; token bound to the device ID (wrong device revokes the family)
+- **Code:** `server/src/main/java/shelftap/server/auth/TokenService.java:39`, `server/src/main/java/shelftap/server/auth/TokenService.java:46`, `server/src/main/java/shelftap/server/auth/AuthService.java:103`, `server/src/main/java/shelftap/server/auth/AuthService.java:108`, `server/src/main/java/shelftap/server/config/ShelfTapProperties.java:30`
+- **Tests (green in this audit):** `AuthTest#refreshRotatesAndReuseRevokesTheFamily` (server); `AuthTest#refreshTokenIsBoundToItsDevice` (server); `SecurityTest#secretsAreStoredOnlyAsHashes` (server)
+- **Threat stopped / standard:** Stolen refresh token replayed from another device (OAuth 2.0 Security BCP, RFC 9700, refresh-token protection; MASVS-AUTH-1; ASVS 4.0.3 V3.5.2).
+- **Reason chosen (source):** Comment `AuthService.java:~99`: "A retired token came back: someone holds a copy. Kill the whole family, the thief and the owner both." Why 30 days: not documented.
+- **How it works:** `TokenService.issue` makes 32 random bytes (Base64url) and stores `sha256Hex`. `AuthService.refresh` locks the row, rejects used/revoked/expired, and on a used token revokes the family and answers `TOKEN_REUSED`. The tests replay a token, check the family is dead and the audit row `REUSE_FAMILY_REVOKED` exists, then present the token from another device ID.
+
+### SEC-08
+
+**Logout**: status **VERIFIED**
+
+- **Mechanism:** Logout revokes the refresh family and always answers 204 so a probe learns nothing about token validity
+- **Code:** `server/src/main/java/shelftap/server/auth/AuthService.java:124`
+- **Tests (green in this audit):** `AuthTest#logoutRevokesTheFamilyAndNeverLeaksTokenValidity` (server)
+- **Threat stopped / standard:** Session kept alive after logout (ASVS 4.0.3 V3.3.1).
+- **Reason chosen (source):** Comment `AuthService.java:122`: "Always 204 for the caller: a probe learns nothing about which tokens exist."
+- **How it works:** `logout` hashes the presented token, revokes its family if found, audits `LOGOUT`. The test logs out, then refresh fails with `TOKEN_INVALID`; logging out with a garbage token still returns 204.
+- **Note:** The 15-minute access token outlives logout (SEC-06 limit).
+
+### SEC-09
+
+**First login and password change**: status **VERIFIED**
+
+- **Mechanism:** Staff create the account with a one-time password; `mustChangePassword` gate answers 403 `PASSWORD_CHANGE_REQUIRED` for password tokens except GET /api/me and POST /api/me/password (flag read from the database per request); change needs the current password (counted by lockout), min length 10, must differ, ends every other session
+- **Code:** `server/src/main/java/shelftap/server/security/PasswordChangeGateFilter.java:44`, `server/src/main/java/shelftap/server/auth/AuthService.java:133`, `server/src/main/java/shelftap/server/auth/AuthService.java:149`, `server/src/main/java/shelftap/server/member/MeController.java:42`
+- **Tests (green in this audit):** `AuthTest#mustChangePasswordGatesEveryMemberEndpointButTheThreeAllowed` (server); `AuthTest#passwordChangeEndsOtherSessionsButKeepsTheCurrentOne` (server); `PasswordChangeGateFilterUnitTest#passwordTokenStillBlockedOnAllRoutesExceptMeAndChangePassword` (server); `SecurityTest#staffRegistersAMemberWhoMustChangeTheOneTimePassword` (server)
+- **Threat stopped / standard:** Reuse of the one-time password chosen by staff; session persistence after a password change (ASVS 4.0.3 V2.1.1, V2.5.1, V3.3.1).
+- **Reason chosen (source):** Comment `PasswordChangeGateFilter.java:27`: flag is read from the database on each call, "so the gate lifts the moment the password changes". SPEC.md §9 (2026-11-16): members do not self-register; staff create the account after the ID check.
+- **How it works:** `PasswordChangeGateFilter` runs after bearer authentication and blocks member routes while `member.mustChangePassword`. `changePassword` checks the current password, rejects reuse, rehashes, clears the flag and calls `revokeAllExcept(currentFamily)`.
+- **Note:** Gap: minimum length is 10 (`MeController.java:42`, `MemberController.java:42`); ASVS 4.0.3 V2.1.1 asks for 12. No breached-password check (ASVS V2.1.7). Not in the plan.
+
+### SEC-10
+
+**Staff login (desktop)**: status **VERIFIED**
+
+- **Mechanism:** Separate `/api/staff/login`, roles LIBRARIAN/ADMIN, device ID required, refresh token bound to it, inactive staff cannot refresh
+- **Code:** `server/src/main/java/shelftap/server/auth/AuthController.java:55`, `server/src/main/java/shelftap/server/auth/AuthService.java:78`
+- **Tests (green in this audit):** `AuthTest#staffLoginRolesAndSeparation` (server); `AuthTest#staffLoginNeedsADeviceAndItsRefreshTokenIsBoundToIt` (server)
+- **Threat stopped / standard:** Member token used on staff routes and the reverse (ASVS 4.0.3 V4.1.3).
+- **Reason chosen (source):** SPEC.md §1 actors table: staff and member are different actors. Why a separate endpoint: not documented.
+- **How it works:** Staff tokens carry `role` LIBRARIAN or ADMIN; `resubject` refuses a refresh when the staff row is inactive.
+
+### SEC-11
+
+**Role-based access, deny by default**: status **VERIFIED**
+
+- **Mechanism:** Route table in `SecurityConfig`: public (login, card challenge/auth, catalog, gate, health), MEMBER (`/api/me/**`, `/api/loans/**`, `/api/reservations/**`), LIBRARIAN/ADMIN (members, cards, desk, fines, cash top-up), everything else `denyAll()`
+- **Code:** `server/src/main/java/shelftap/server/security/SecurityConfig.java:77`, `server/src/main/java/shelftap/server/security/SecurityConfig.java:83`, `server/src/main/java/shelftap/server/security/SecurityConfig.java:79`
+- **Tests (green in this audit):** `SecurityTest#anUnauthenticatedCallGetsProblemJsonWithAStableCode` (server); `SecurityTest#errorsNeverLeakInternals` (server); `StaffMemberTest#memberEndpointsNeedAStaffToken` (server); `CardLoginTest#staffEndpointsNeedAStaffToken` (server); `DeskCirculationTest#staffCirculationEndpointsRejectMembers` (server); `WalletFlowTest#cashTopupByLibrarianIsAuditedAndMembersCannotUseStaffRoutes` (server)
+- **Threat stopped / standard:** Privilege escalation, forgotten endpoint left open (ASVS 4.0.3 V4.1.1, V4.1.3; MASVS-AUTH-1).
+- **Reason chosen (source):** Comment `SecurityConfig.java:29-32`: stateless bearer API, "every route not listed below is denied".
+- **How it works:** `authorizeHttpRequests` lists method+path matchers and ends with `anyRequest().denyAll()`. `errorsNeverLeakInternals` asserts an unknown route answers 403 with a member token and 401 without. Members and anonymous callers are refused on staff routes in the other named tests.
+
+### SEC-12
+
+**Object ownership (IDOR)**: status **VERIFIED**
+
+- **Mechanism:** Every loan, reservation, fine and top-up is looked up with the caller ID; someone else's object answers 404, not 403, so IDs cannot be probed
+- **Code:** `server/src/main/java/shelftap/server/loan/LoanService.java:110`, `server/src/main/java/shelftap/server/loan/FineService.java:48`, `server/src/main/java/shelftap/server/loan/ReservationService.java:75`, `server/src/main/java/shelftap/server/wallet/TopupService.java:75`
+- **Tests (green in this audit):** `LoanTest#anotherMembersLoanLooksLikeAnUnknownOne` (server); `DeskCirculationTest#memberSelfReturnOnlyReturnsOwnLoan` (server); `LoanServiceReturnUnitTest#memberCannotReturnAnotherMembersLoan` (server); `FineAndFeeCheckoutUnitTest#rejectsAnotherMembersFine` (server); `WalletFlowTest#qrTopupLifecycleAndOwnershipChecks` (server)
+- **Threat stopped / standard:** Reading or acting on another member's records (ASVS 4.0.3 V4.2.1).
+- **Reason chosen (source):** Why 404 instead of 403: not documented in code; the behaviour is asserted by `LoanTest#anotherMembersLoanLooksLikeAnUnknownOne`.
+- **How it works:** The service layer filters by `memberId` taken from the verified token (`Caller.from(jwt).id()`), never from the request body.
+
+### SEC-13
+
+**Step-up for history and privacy**: status **VERIFIED**
+
+- **Mechanism:** A card-login token (`amr=card`, possession only) is refused on `GET /api/me/history` and `PUT /api/me/privacy` with 403 `STEP_UP_REQUIRED` until the member logs in with a password; a refreshed card session stays a card session
+- **Code:** `server/src/main/java/shelftap/server/security/JwtService.java:81`, `server/src/main/java/shelftap/server/member/MeController.java:92`, `server/src/main/java/shelftap/server/member/MeController.java:111`
+- **Tests (green in this audit):** `CardLoginTest#aCardSessionLendsButCannotReadHistoryOrChangePrivacy` (server); `DeskCirculationTest#cardSessionWithMustChangePasswordCanCirculateButStillNeedsStepUpForHistory` (server); `StepUpTest#historyAndPrivacyStepUpErrorsKeepTheCardSession` (android); `StepUpTest#stepUpLoginSwapsInThePasswordSessionAndRevokesTheCardOne` (android); `StepUpTest#aWrongPasswordLeavesTheCardSessionUntouched` (android)
+- **Threat stopped / standard:** A stolen or borrowed card exposes reading history (ASVS 4.0.3 V3.7.1; MASVS-AUTH-3).
+- **Reason chosen (source):** Comment `JwtService.java:80`: "A card tap proves possession only." The server cannot check the card PIN (README limit below).
+- **How it works:** `Caller.requirePasswordLogin()` throws `STEP_UP_REQUIRED` unless `amr` contains `pwd`. The Android app swaps the card session for a password session after that error and revokes the card session.
+- **Note:** KNOWN LIMIT (README): for `amr=card` the server verifies only possession (C7); the PIN is checked on the chip by the kiosk and cannot be independently verified by the server.
+
+### SEC-14
+
+**Card login over NFC/desk: C7 challenge-response**: status **VERIFIED**
+
+- **Mechanism:** Server issues a 32-byte `SecureRandom` nonce, single use, bound to the card ID, valid 60 s; the card signs SHA-256(cardId ‖ nonce) with RSASSA-PKCS1-v1_5; the server verifies with the public key registered at issue. The nonce is spent before anything else is checked, so a bad signature burns it
+- **Code:** `server/src/main/java/shelftap/server/card/CardService.java:33`, `server/src/main/java/shelftap/server/card/CardService.java:70`, `server/src/main/java/shelftap/server/card/CardService.java:86`, `server/src/main/java/shelftap/server/card/CardCrypto.java:60`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:437`
+- **Tests (green in this audit):** `CardLoginTest#realAppletSignatureLogsTheMemberIn` (server); `CardLoginTest#aNonceWorksOnceOnly` (server); `CardLoginTest#aBadSignatureFailsAndBurnsTheNonce` (server); `CardLoginTest#aSignatureOverTheWrongNonceFails` (server); `CardLoginTest#aNonceIsBoundToItsCard` (server); `CardLoginTest#aNonceExpiresAfterSixtySeconds` (server); `CardLoginTest#aCardWithoutARegisteredKeyCannotLogIn` (server); `CardLoginTest#cardEndpointsRejectBadAndUnknownIds` (server)
+- **Threat stopped / standard:** Card cloning from the public card ID, replay of a recorded signature (MASVS-AUTH-1; RFC 8017 §8.2 RSASSA-PKCS1-v1_5).
+- **Reason chosen (source):** `smart-card/card-spec.md` §2 row "Card signature (C7)": RSASSA-PKCS1-v1_5 with SHA-256 over `cardId ‖ nonce`; `SPEC.md` §3.2 C7. Why the card builds the padded block itself: card-spec §9 quirk 3 (`ALG_RSA_SHA_256_PKCS1` missing in the 2.2.2 API).
+- **How it works:** `CardService.authenticate` consumes the nonce row (`consume` returns 0 for unknown, used or expired), checks the card is ACTIVE, then `CardCrypto.verify`. `realAppletSignatureLogsTheMemberIn` signs with the real applet in jCardSim (`JCardSimCard`).
+- **Note:** Auditor note (not documented): signing needs no PIN and works while the PIN is blocked (`LibraryCardAppletTest#signingWorksWhilePinIsBlocked`), by design. A relay (reader near the card forwarding a live nonce from a server session the attacker started) is not prevented by the protocol; see SEC-13 for what the resulting token can do.
+
+### SEC-15
+
+**Card status checks and session end**: status **VERIFIED**
+
+- **Mechanism:** Only an ACTIVE card gets a challenge or a token; leaving ACTIVE (blocked, lost, revoked) revokes every refresh family opened by that card; REVOKED is final; a revoked card fails C7
+- **Code:** `server/src/main/java/shelftap/server/card/CardService.java:67`, `server/src/main/java/shelftap/server/card/CardService.java:223`, `server/src/main/java/shelftap/server/card/CardService.java:191`, `server/src/main/java/shelftap/server/auth/AuthService.java:165`
+- **Tests (green in this audit):** `CardLoginTest#aBlockedCardIsRefusedAndItsSessionsEnd` (server); `CardLoginTest#aRevokedCardStaysRevoked` (server); `StaffMemberTest#everyStatusChangeIsAuditedWithTheStaffActor` (server)
+- **Threat stopped / standard:** A lost or stolen card keeps working (MASVS-AUTH-1).
+- **Reason chosen (source):** `SPEC.md` §3.2: revoking a lost card happens on the server, "A revoked card fails at C7 because the server refuses its card ID".
+- **How it works:** `applyStatus` revokes tokens for the card when the new status is not ACTIVE. Refresh also re-checks `cardActive` (`AuthService.resubject`).
+- **Note:** A token already issued stays valid up to 15 minutes (SEC-06 limit).
+
+### SEC-16
+
+**Card public key is write-once**: status **VERIFIED**
+
+- **Mechanism:** `PUT /api/cards/{id}/public-key` accepts the same key again (no-op) but a different key answers 409 `KEY_ALREADY_REGISTERED`; a revoked card refuses it
+- **Code:** `server/src/main/java/shelftap/server/card/CardService.java:175`
+- **Tests (green in this audit):** `CardLoginTest#theRegisteredKeyIsWriteOnce` (server)
+- **Threat stopped / standard:** A rogue librarian swaps in their own key to impersonate a member's card (MASVS-AUTH-1).
+- **Reason chosen (source):** Not documented beyond the README and the test name; behaviour asserted by the test.
+- **How it works:** `registerPublicKey` compares modulus and exponent with the stored key before writing.
+
+### SEC-17
+
+**One live card per member**: status **VERIFIED**
+
+- **Mechanism:** Issuing a new card revokes the member's ACTIVE and BLOCKED cards; a LOST card stays as recorded; every revocation is audited
+- **Code:** `server/src/main/java/shelftap/server/card/CardService.java:113`
+- **Tests (green in this audit):** `CardLoginTest#issuingANewCardRevokesTheMembersOldOne` (server); `CardLoginTest#issuingRevokesActiveAndBlockedCardsButLeavesALostOneAsRecorded` (server)
+- **Threat stopped / standard:** Old card keeps working after replacement.
+- **Reason chosen (source):** Comment `server/src/main/java/shelftap/server/card/CardService.java:107`: "one live card per member, card-spec §5.1".
+- **How it works:** `issue` loops over `findByMemberIdAndStatusIn(ACTIVE, BLOCKED)` and sets REVOKED.
+
+### SEC-18
+
+**Card admin key derivation**: status **VERIFIED**
+
+- **Mechanism:** K_admin = first 16 bytes of HMAC-SHA256(K_master, "ShelfTap-admin" ‖ cardId), derived on demand, never stored; K_master only in the server environment
+- **Code:** `server/src/main/java/shelftap/server/card/CardCrypto.java:29`, `server/src/main/java/shelftap/server/config/ShelfTapProperties.java:42`
+- **Tests (green in this audit):** `StaffMemberTest#theAdminResponseAnswersTheCardsChallengeAndEveryRequestIsAudited` (server); `StartupTest#missingKeyStopsStartup` (server)
+- **Threat stopped / standard:** One leaked card key opens every card; a database dump reveals admin keys (MASVS-CRYPTO-2).
+- **Reason chosen (source):** `smart-card/card-spec.md` §2 and §5.1 (admin key derived on the server); why HMAC-SHA256 over a random per-card key table: not documented.
+- **How it works:** The test computes the expected response with the documented formula (`expectedAdminResponse`) and asserts the server output equals it, and the response never contains the key. `K_admin` is returned to the desk once, at issue (`IssuedCard`), then wiped (SEC-77).
+- **Note:** The unit test uses the same formula as the code, so it proves consistency with card-spec, not that the formula is strong.
+
+### SEC-19
+
+**Unlock and reset PIN: C4 admin response**: status **VERIFIED**
+
+- **Mechanism:** Card gives a single-use 16-byte challenge; the server answers AES-128-ECB(K_admin, challenge) only to a LIBRARIAN/ADMIN, only for an ACTIVE or BLOCKED card; each request is audited with the staff ID, denials included (`CARD_ADMIN_AUTH`)
+- **Code:** `server/src/main/java/shelftap/server/card/CardService.java:137`, `server/src/main/java/shelftap/server/card/CardService.java:145`, `server/src/main/java/shelftap/server/security/SecurityConfig.java:78`
+- **Tests (green in this audit):** `StaffMemberTest#theAdminResponseAnswersTheCardsChallengeAndEveryRequestIsAudited` (server); `StaffMemberTest#theAdminResponseNeedsAStaffToken` (server); `LibraryCardAppletTest#adminResponseIsCheckedAndChallengeIsSingleUse` (card); `LibraryCardAppletTest#adminResetUnblocksAndKeepsDataReadable` (card)
+- **Threat stopped / standard:** Anyone resetting a member's PIN without the librarian's identity check (`SPEC.md` §3.2 C4).
+- **Reason chosen (source):** `SPEC.md` §3.2 C4: "Unblock and reset PIN with the admin key, after the librarian checks the member's ID". `card-spec.md` §5.1 "Admin login (C4)".
+- **How it works:** The test asserts: 200 for ACTIVE and BLOCKED, 403 `CARD_NOT_ACTIVE` for LOST, 404 for unknown, 400 for a lower-case ID, and one `CARD_ADMIN_AUTH` audit row per outcome (OK, CARD_LOST, NOT_FOUND).
+
+### SEC-20
+
+**The PIN never reaches the server**: status **VERIFIED**
+
+- **Mechanism:** No database column holds a PIN; the PIN is entered on the kiosk/desk and checked on the chip; the Android card login sends no PIN
+- **Code:** `server/src/main/java/shelftap/server/card/CardService.java:133`
+- **Tests (green in this audit):** `StaffMemberTest#noColumnAnywhereHoldsAPin` (server); `CardLoginTest#cardLoginRunsChallengeAuthenticateAuthAndSendsNoPin` (android)
+- **Threat stopped / standard:** PIN theft from a server breach (`SPEC.md` §7).
+- **Reason chosen (source):** `SPEC.md` §7 and README: the PIN lives only on the card.
+- **How it works:** The test queries `information_schema.columns` for any column whose name contains `pin`. Not covered by a test: the desktop sending a PIN to the server (code has no such call; `HttpLibraryApi` has no PIN field).
+
+### SEC-21
+
+**Kiosk reports a blocked card**: status **VERIFIED**
+
+- **Mechanism:** `POST /api/me/card/blocked`: the card is resolved from the session's refresh family (`refresh_token.card_id`), never from client input; only `amr=card` tokens; only an ACTIVE card changes to BLOCKED; tokens of the card are revoked; audited `CARD_STATUS` actor MEMBER; it cannot unblock
+- **Code:** `server/src/main/java/shelftap/server/member/MeController.java:126`, `server/src/main/java/shelftap/server/card/CardService.java:206`, `server/src/main/java/shelftap/server/card/CardService.java:215`
+- **Tests (green in this audit):** `CardBlockedUnitTest#blocksTheCardOfThisSessionAndRevokesItsTokens` (server); `CardBlockedUnitTest#passwordSessionWithoutACardIsForbidden` (server); `CardBlockedUnitTest#cannotBlockSomeoneElsesCard` (server)
+- **Threat stopped / standard:** A member blocks someone else's card; unblocking without a librarian.
+- **Reason chosen (source):** Not documented beyond the README row.
+- **How it works:** Mockito unit tests on `CardService`; there is no HTTP-level test of this route (only the unit level is covered).
+
+### SEC-22
+
+**Self-checkout and desk checkout: the server decides**: status **VERIFIED**
+
+- **Mechanism:** One transaction locks the member row then the copy row (fixed order); policy checked: copy lendable, membership active, annual fee not due, no unpaid fine, loan limit 5, reservation hold; a unique partial index allows one open loan per copy
+- **Code:** `server/src/main/java/shelftap/server/loan/LoanService.java:65`, `server/src/main/java/shelftap/server/loan/LoanService.java:75`, `server/src/main/java/shelftap/server/loan/LoanService.java:78`, `server/src/main/java/shelftap/server/loan/LoanService.java:81`, `server/src/main/resources/db/migration/V1__schema.sql:70`
+- **Tests (green in this audit):** `LoanTest#twoMembersTappingTheSameTagNeverBothWin` (server); `LoanTest#oneMemberTappingManyTagsAtOnceCannotBeatTheLimit` (server); `LoanTest#theSixthLoanHitsTheLimit` (server); `LoanTest#anUnpaidFineBlocksNewLoansUntilPaid` (server); `LoanTest#aSuspendedMemberCannotBorrowOrReserve` (server); `LoanTest#aCopyOnLoanCannotBeTakenAgain` (server); `FineAndFeeCheckoutUnitTest#checkoutIsBlockedWhenAnnualFeeIsDue` (server)
+- **Threat stopped / standard:** Double-borrow race (ASVS 4.0.3 V11.1.6), client deciding a loan (`CLAUDE.md` key rule: the app never decides whether a book may leave).
+- **Reason chosen (source):** Comment `LoanService.java:57`: "Locks the member row, then the copy row (always in that order, so no deadlock)"; schema comment `V1__schema.sql:69`: database backstop for the row lock.
+- **How it works:** The race tests fire 4 parallel taps on one tag (exactly one 201, three 409) and 9 parallel taps by one member against the limit. The app sends only a tag UID (SEC-60).
+
+### SEC-23
+
+**Renewals and reservations**: status **VERIFIED**
+
+- **Mechanism:** Policy on the server: one renewal, none if overdue or reserved by someone else; one open reservation per member and title (unique index); holds expire and pass on
+- **Code:** `server/src/main/java/shelftap/server/loan/LoanService.java:120`, `server/src/main/java/shelftap/server/loan/LoanService.java:122`, `server/src/main/resources/db/migration/V1__schema.sql:84`
+- **Tests (green in this audit):** `LoanTest#renewExtendsOnceThenRefuses` (server); `LoanTest#anOverdueLoanCannotBeRenewed` (server); `LoanTest#renewIsRefusedWhileAnotherMemberWaitsForTheTitle` (server); `LoanTest#reserveAndCancel` (server); `LoanTest#aMemberCannotReserveATitleTheyAlreadyHaveOut` (server)
+- **Threat stopped / standard:** Client-side policy bypass.
+- **Reason chosen (source):** `SPEC.md` §6.2 loan policy defaults.
+- **How it works:** `LoanService.renew` and `ReservationService` evaluate policy under row locks.
+
+### SEC-24
+
+**Desk circulation, member loans/fines views, desk fine payment**: status **VERIFIED**
+
+- **Mechanism:** Staff-only routes; `MemberDetail` carries no loans or history; loans and fines are fetched through dedicated audited endpoints (`MEMBER_LOANS_VIEW`, `MEMBER_FINES_VIEW`); fine payment locks the fine row and refuses a second payment with 409
+- **Code:** `server/src/main/java/shelftap/server/member/MemberController.java:84`, `server/src/main/java/shelftap/server/member/MemberController.java:90`, `server/src/main/java/shelftap/server/loan/FineService.java:36`
+- **Tests (green in this audit):** `DeskCirculationTest#deskCheckoutReturnFinePaymentAndMemberLoanFineViewsWorkEndToEnd` (server); `DeskCirculationTest#staffCirculationEndpointsRejectMembers` (server); `FineServiceUnitTest#rejectsAlreadyPaidFineWithConflict` (server); `FineServiceUnitTest#paysAnUnpaidFineAndWritesAudit` (server)
+- **Threat stopped / standard:** Staff over-reach on personal data; double payment (Law 91/2025/QH15 Điều 3 khoản 2: process only within a specific, clear scope and purpose; see SEC-28).
+- **Reason chosen (source):** Not documented beyond the README row.
+- **How it works:** Dedicated `auditView` calls write the audit row before returning the list.
+
+### SEC-25
+
+**Gate check (simulated gate)**: status **VERIFIED**
+
+- **Mechanism:** `GET /api/gate/{tagId}` needs the `X-Gate-Key` header, compared in constant time (digest compare), key read from `SHELFTAP_GATE_KEY`; answer is only `{tagId, onLoan}`; bad keys are audited
+- **Code:** `server/src/main/java/shelftap/server/loan/GateController.java:43`, `server/src/main/java/shelftap/server/security/Hashing.java:26`, `server/src/main/java/shelftap/server/loan/GateController.java:44`
+- **Tests (green in this audit):** `LoanTest#theGateSeesLoanStatusWithItsDeviceKey` (server)
+- **Threat stopped / standard:** Gate endpoint used to probe loans; timing attack on the key.
+- **Reason chosen (source):** Comment `Hashing.java:24`: compares digests "so the comparison takes the same time whatever the lengths or the first differing byte".
+- **How it works:** The test checks correct key (200, yes/no only), wrong key, missing key, key one char short (all 403 `FORBIDDEN`), unknown tag (404), and that a member token is not a gate key.
+- **Note:** The gate itself is simulated (`SPEC.md` §8 out of scope). Constant-time is by code reading; no timing test.
+
+### SEC-26
+
+**Audit log**: status **VERIFIED**
+
+- **Mechanism:** Every auth, card, circulation, wallet and staff-read action writes who/what/target/outcome/IP/device ID; the `X-Device-Integrity` header is stored only if it holds known flags; a trigger rejects UPDATE and DELETE on `audit_log`; no foreign keys so the log survives its rows
+- **Code:** `server/src/main/java/shelftap/server/audit/AuditService.java:75`, `server/src/main/java/shelftap/server/audit/AuditService.java:93`, `server/src/main/resources/db/migration/V1__schema.sql:149`, `server/src/main/resources/db/migration/V1__schema.sql:155`
+- **Tests (green in this audit):** `SecurityTest#theAuditLogCannotBeChangedOrDeleted` (server); `LoanTest#everyCirculationActionAndDenialIsAudited` (server); `StaffMemberTest#everyStatusChangeIsAuditedWithTheStaffActor` (server); `StaffMemberTest#detailHasTheFullRecordAndEveryCardNewestFirstAndIsAudited` (server); `AuthTest#refreshRotatesAndReuseRevokesTheFamily` (server)
+- **Threat stopped / standard:** Repudiation and tampering with the trail (ASVS 4.0.3 V7.1; MASVS-n/a server side).
+- **Reason chosen (source):** Schema comment `V1__schema.sql:133`: "No foreign keys: the log must outlive and never block the rows it describes." Comment `V1__schema.sql:148`: append-only through SQL row operations.
+- **How it works:** `LoanTest#everyCirculationActionAndDenialIsAudited` asserts outcome, actor, device ID, IP and that `X-Device-Integrity: root, emulator, <script>` is stored as `root,emulator`. `SecurityTest` asserts DELETE and UPDATE fail with "append-only".
+- **Note:** KNOWN LIMIT (audit finding): the trigger is `before update or delete ... for each row`; it does not stop `TRUNCATE`, a table owner dropping the trigger, or a superuser. Correction to the old README: the Android app sends `X-Device-Integrity` only on login, refresh and card-auth (`Apis.kt:15,18,30`), not on loan calls, so integrity flags appear on the auth audit rows, not on app-originated `LOAN_OUT` rows; the device ID comes from the token on every row.
+
+### SEC-27
+
+**Reading history: opt-out and retention**: status **VERIFIED**
+
+- **Mechanism:** Member can turn history off (password session only, SEC-13); returned loans lose the member link after 365 days, or at once when history is off; loans with an unpaid fine keep the link until paid, then the fine loses the book; nothing personal in logs
+- **Code:** `server/src/main/java/shelftap/server/loan/Retention.java:49`, `server/src/main/java/shelftap/server/config/ShelfTapProperties.java:75`, `server/src/main/java/shelftap/server/member/MemberService.java:138`, `server/src/main/java/shelftap/server/member/MeController.java:112`
+- **Tests (green in this audit):** `PrivacyTest#turningHistoryOffHidesItAndUnlinksWhatIsStored` (server); `PrivacyTest#withHistoryOffAReturnNeverLinksTheLoanToTheMember` (server); `PrivacyTest#retentionUnlinksReturnedLoansAfterTheRetentionPeriod` (server); `PrivacyTest#anUnpaidFineKeepsTheLinkUntilItIsPaidThenTheFineLosesTheBook` (server); `PrivacyTest#historyListsReturnedLoansOnly` (server)
+- **Threat stopped / standard:** Long-term profiling of what a member reads (Law 91/2025/QH15 Điều 3 khoản 3: keep data only as long as the purpose needs; Điều 14 khoản 1 điểm b: delete when the purpose is done; reading history is assessed against NĐ 356/2025 Điều 4 khoản 1, see `security/phan-tich-du-lieu-ma-hoa.md` §2; MASVS-PRIVACY-1).
+- **Reason chosen (source):** Code comment `ShelfTapProperties.java:74`: "De-identification (Law 91/2025/QH15 Điều 2 khoản 11): returned loans lose their member link after this long." (It named Decree 13/2023, which expired on 2026-01-01; replaced under SEC-83.) Why 365 days: not documented.
+- **How it works:** `Retention.anonymise` sets `loan.member_id = null` for returned loans past the cutoff (hourly scheduled run `@Scheduled`, plus `run()` in tests) and detaches paid fines.
+- **Note:** LEGAL BASIS CHANGED (audit finding F-1): the earlier README, `CLAUDE.md` and `SPEC.md` cite Decree 13/2023. That decree expired on 2026-01-01 (NĐ 356/2025/NĐ-CP Điều 42 khoản 2). Current basis: Law 91/2025/QH15 and NĐ 356/2025/NĐ-CP. Reading history is assessed against NĐ 356/2025 Điều 4 khoản 1 (sensitive personal data) and protected under khoản 2; the clause-by-clause analysis is in `security/phan-tich-du-lieu-ma-hoa.md` §2. The stale citations in code, UI and spec were replaced (SEC-83).
+
+### SEC-28
+
+**Staff member search and detail: data minimisation**: status **VERIFIED**
+
+- **Mechanism:** Search list shows the national ID masked (`********1234`) and no phone or date of birth; a CCCD or phone matches only when typed whole; LIKE wildcards escaped and bound as parameters; page size and query length capped; the detail read (full record) is audited `MEMBER_VIEW`; loans/history never in the detail
+- **Code:** `server/src/main/java/shelftap/server/member/MemberService.java:93`, `server/src/main/java/shelftap/server/member/MemberService.java:100`, `server/src/main/java/shelftap/server/member/MemberRepository.java:32`, `server/src/main/java/shelftap/server/member/MemberService.java:80`
+- **Tests (green in this audit):** `MemberServiceUnitTest#aCccdIsMaskedToItsLastFourDigits` (server); `MemberServiceUnitTest#likeWildcardsAreEscaped` (server); `StaffMemberTest#searchMatchesNamePartsEmailAndOnlyAWholePhoneOrCccd` (server); `StaffMemberTest#searchValidatesItsParameters` (server); `StaffMemberTest#detailHasTheFullRecordAndEveryCardNewestFirstAndIsAudited` (server)
+- **Threat stopped / standard:** Staff enumerating national IDs or phone numbers; SQL wildcard abuse (Law 91/2025/QH15 Điều 3 khoản 2: scope and purpose; ASVS 4.0.3 V5.3.4).
+- **Reason chosen (source):** Repository comment `MemberRepository.java:28-29`: "the CCCD and the phone only match whole, so a partial national ID or phone number cannot be probed".
+- **How it works:** JPQL query with `escape '!'` on name and email, equality on phone and CCCD.
+
+### SEC-29
+
+**Input validation and SQL injection**: status **VERIFIED**
+
+- **Mechanism:** Bean Validation on request records (sizes, formats), JPA/JDBC bind parameters, request body cap 16 KB (413 before reading), page-size cap
+- **Code:** `server/src/main/java/shelftap/server/web/RequestSizeFilter.java:29`, `server/src/main/java/shelftap/server/config/ShelfTapProperties.java:25`, `server/src/main/java/shelftap/server/auth/AuthController.java:19`
+- **Tests (green in this audit):** `CatalogTest#likeWildcardsAndSqlInjectionAreInert` (server); `CatalogTest#pagingAndTheSizeCap` (server); `SecurityTest#anOversizedBodyIsRefusedBeforeItIsRead` (server); `SecurityTest#injectionAttemptsInCredentialsJustFail` (server)
+- **Threat stopped / standard:** SQL injection, oversized bodies (ASVS 4.0.3 V5.3.4, V5.1.3; MASVS-CODE-4 is the client counterpart).
+- **Reason chosen (source):** Comment `RequestSizeFilter.java:15`: a declared Content-Length over the limit is refused, and a chunked body is cut off while it is read. Why 16 KB: not documented.
+- **How it works:** The oversize test posts a 20 000-char password and expects 413 `VALIDATION_FAILED`.
+
+### SEC-30
+
+**Uniform errors, no internals**: status **VERIFIED**
+
+- **Mechanism:** Every error leaves as `application/problem+json` with a stable `code`; unexpected faults are logged server-side and never shown; Spring error attributes (message, stack trace, binding errors) disabled; IDs are random UUIDs
+- **Code:** `server/src/main/java/shelftap/server/web/GlobalExceptionHandler.java:27`, `server/src/main/resources/application.yml:31`, `server/src/main/java/shelftap/server/web/Problems.java:18`
+- **Tests (green in this audit):** `SecurityTest#errorsNeverLeakInternals` (server); `SecurityTest#anUnauthenticatedCallGetsProblemJsonWithAStableCode` (server)
+- **Threat stopped / standard:** Information disclosure through error pages (ASVS 4.0.3 V7.4.1).
+- **Reason chosen (source):** Comment `GlobalExceptionHandler.java:16`: "Unexpected faults are logged here and never shown to the client."
+- **How it works:** The test sends malformed JSON, missing fields, unknown routes and bad IDs and asserts the body never contains `Exception`, `at shelftap`, `org.springframework`, `SQL`, `jdbc` or `postgres`. Server log statements are listed in `evidence/static-checks.txt`: none logs a credential or token; `AnnualFeeJob.java:31` logs a member UUID and an exception message, and the dev seed logs the demo account e-mail (dev profile only).
+
+### SEC-31
+
+**Security headers, no CORS, no CSRF cookie**: status **VERIFIED**
+
+- **Mechanism:** HSTS (1 year, includeSubDomains), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`; CORS and CSRF off because the API is stateless bearer-token
+- **Code:** `server/src/main/java/shelftap/server/security/SecurityConfig.java:64`, `server/src/main/java/shelftap/server/security/SecurityConfig.java:66`, `server/src/main/java/shelftap/server/security/SecurityConfig.java:57`
+- **Tests (green in this audit):** `SecurityTest#securityHeadersAreOnSuccessAndErrorResponses` (server); `SecurityTest#thereIsNoCorsAndNoCsrfCookie` (server)
+- **Threat stopped / standard:** Clickjacking, MIME sniffing, downgrade (ASVS 4.0.3 V14.4.3, V14.4.4, V14.4.5).
+- **Reason chosen (source):** Comment `SecurityConfig.java:29-32`: "CSRF is off because there is no cookie session for a forged request to ride on, CORS is off because no browser client exists".
+- **How it works:** The test reads headers on public and error paths and checks no cookies are set and no `Access-Control-Allow-Origin` appears for a hostile `Origin`.
+
+### SEC-32
+
+**Actuator health only**: status **VERIFIED**
+
+- **Mechanism:** Only `/actuator/health` is exposed, no details; other actuator paths answer 401/403
+- **Code:** `server/src/main/resources/application.yml:39`, `server/src/main/resources/application.yml:42`
+- **Tests (green in this audit):** `SecurityTest#onlyHealthIsExposed` (server)
+- **Threat stopped / standard:** Information exposure through management endpoints (ASVS 4.0.3 V14.3).
+- **Reason chosen (source):** Not documented.
+- **How it works:** The test calls `/actuator/health` (200, no `components`) and `/actuator/env` (401 anonymous, 403 member).
+
+### SEC-33
+
+**Secrets from the environment, startup refusal**: status **VERIFIED**
+
+- **Mechanism:** JWT key, K_master, gate key and DB password come from environment variables; a missing, non-Base64 or under-32-byte key stops the server at startup; `.env` is git-ignored and `.env.example` has empty values
+- **Code:** `server/src/main/java/shelftap/server/config/Secrets.java:7`, `server/src/main/java/shelftap/server/config/ShelfTapProperties.java:33`, `server/.env.example:8`, `.gitignore:5`
+- **Tests (green in this audit):** `StartupTest#missingKeyStopsStartup` (server); `StartupTest#shortOrMalformedKeyStopsStartup` (server)
+- **Threat stopped / standard:** Hard-coded or weak secrets committed to a public repo (OWASP Secrets Management Cheat Sheet).
+- **Reason chosen (source):** Comment `Secrets.java:5`: "Messages name the variable, never the value." `.gitignore` comment: "Secrets and dev keys never enter this public repo".
+- **How it works:** `ShelfTapProperties` record constructors call `Secrets.check`, so Spring fails to bind and the context does not start.
+- **Note:** Dev profile seeds demo accounts only when `SHELFTAP_DEV_*_PASSWORD` variables are set (`DevSeed.java:69`).
+
+### SEC-34
+
+**TLS only on the server**: status **IMPLEMENTED**
+
+- **Mechanism:** HTTPS on 8443 with no plain-HTTP listener; `enabled-protocols: TLSv1.3,TLSv1.2`; keystore from the environment (PKCS12)
+- **Code:** `server/src/main/resources/application.yml:27`, `server/src/main/resources/application.yml:22`, `server/scripts/dev-tls.sh:18`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Traffic interception, downgrade (ASVS 4.0.3 V9.1.1, V9.1.2; MASVS-NETWORK-1).
+- **Reason chosen (source):** Comment `application.yml:21`: "TLS only: there is no plain HTTP listener."
+- **How it works:** Server tests use MockMvc and do not open a TLS socket, so no test asserts the protocol list. Manual: start the server with the dev profile, then `openssl s_client -connect localhost:8443 -tls1_1` must fail and `-tls1_3` succeed; `curl http://localhost:8443/` must fail.
+
+### SEC-35
+
+**Money lives on the server, not on the card**: status **IMPLEMENTED**
+
+- **Mechanism:** Balance is `member.balance_vnd` on the server; the applet has no balance command, so cloning or rolling back a chip cannot create or restore money
+- **Code:** `server/src/main/resources/db/migration/V7__wallet.sql:5`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:26`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Clone/rollback of stored value on a smart card (MASVS n/a; design decision).
+- **Reason chosen (source):** `SPEC.md` §8: "a stored-value balance on the card would be a second money ledger that has to resist cloning and rollback"; decision logged `SPEC.md` §9 (2026-11-12).
+- **How it works:** The applet's command set (`LibraryCardApplet.java` lines for `INS_*`) has issue, PIN, challenge, profile, photo, status, authenticate and public-key commands only. Show: list the INS constants; show `member.balance_vnd` in `V7__wallet.sql`.
+
+### SEC-36
+
+**Wallet debit and credit rules (application level)**: status **VERIFIED**
+
+- **Mechanism:** Credit needs amount > 0; debit refuses when balance < amount (409 `INSUFFICIENT_BALANCE`) before any write; exact-balance debit leaves 0; every change writes exactly one `wallet_tx` row with `balance_after`
+- **Code:** `server/src/main/java/shelftap/server/wallet/WalletService.java:72`, `server/src/main/java/shelftap/server/wallet/WalletService.java:71`, `server/src/main/java/shelftap/server/wallet/WalletService.java:65`
+- **Tests (green in this audit):** `WalletUnitTest#debitNeverMakesBalanceNegativeAndWritesNoTransaction` (server); `WalletUnitTest#debitOfExactBalanceLeavesZeroAndOneLedgerRow` (server); `WalletUnitTest#creditRejectsNonPositiveAmounts` (server); `WalletTransactionUnitTest#insufficientBalanceReachesTheCallerAsItselfAndItsTransactionCommits` (server); `WalletFlowTest#payFineFromBalanceRulesAndAnnualFeeCollection` (server)
+- **Threat stopped / standard:** Negative balances, silent balance changes (ASVS 4.0.3 V11.1; business-logic).
+- **Reason chosen (source):** Comment `WalletService.java:19`: "Every balance change locks the member row (PESSIMISTIC_WRITE), enforces balance >= 0".
+- **How it works:** `WalletUnitTest` uses Mockito repositories (no database): it proves the Java rules. `WalletFlowTest` runs the real database end to end.
+- **Note:** Correction to the old README: "the sum of `amount_vnd` per member always equals the balance" holds by construction (credits are stored positive, debits negative at `WalletService.java:87`, and every change goes through `WalletService`), but no constraint enforces it and no test asserts it. Show it with SQL: `select m.id from member m where m.balance_vnd <> coalesce((select sum(t.amount_vnd) from wallet_tx t where t.member_id = m.id), 0);` returns no rows on a database that only the server touched.
+
+### SEC-37
+
+**Wallet concurrency: row lock**: status **PARTIAL**
+
+- **Mechanism:** Each balance change takes `SELECT ... FOR UPDATE` on the member row (`PESSIMISTIC_WRITE`), so two parallel payments cannot spend the same money; a fine is locked first, then the member row
+- **Code:** `server/src/main/java/shelftap/server/member/MemberRepository.java:18`, `server/src/main/java/shelftap/server/wallet/WalletService.java:54`, `server/src/main/java/shelftap/server/loan/FineService.java:31`, `server/src/main/java/shelftap/server/wallet/TopupService.java:86`
+- **Tests (green in this audit):** `WalletTransactionUnitTest#insufficientBalanceReachesTheCallerAsItselfAndItsTransactionCommits` (server)
+- **Threat stopped / standard:** Double spend through parallel requests (ASVS 4.0.3 V11.1.6).
+- **Reason chosen (source):** Comment `WalletService.java:19` and `Member.java:20` (balance only changed under `MemberRepository.lockById`).
+- **How it works:** Built: the lock call. Missing: no test fires parallel debits at a real database (the loan race tests in SEC-22 do this for loans only). The unit test asserts `lockById` is called inside a transaction using a mock. Missing part to make it VERIFIED: a `WalletFlowTest`-style race test with 4 parallel `pay-from-balance` calls on a balance that covers one.
+
+### SEC-38
+
+**Wallet database constraints and append-only ledger**: status **IMPLEMENTED**
+
+- **Mechanism:** `CHECK (balance_vnd >= 0)`, `CHECK (balance_after >= 0)`, `CHECK (amount_vnd > 0)` on top-ups; trigger `wallet_tx_append_only` rejects UPDATE and DELETE on `wallet_tx`
+- **Code:** `server/src/main/resources/db/migration/V7__wallet.sql:5`, `server/src/main/resources/db/migration/V7__wallet.sql:23`, `server/src/main/resources/db/migration/V7__wallet.sql:35`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** A bug or a rogue SQL session rewriting history or driving a balance negative (database backstop to SEC-36).
+- **Reason chosen (source):** Comment `V7__wallet.sql:1-2` and README; why a trigger: same pattern as `audit_log` (`V1__schema.sql:148`).
+- **How it works:** No test attempts the SQL. Manual: with the dev database, `update wallet_tx set amount_vnd = 0;` fails with `wallet_tx is append-only`; `update member set balance_vnd = -1;` fails the check constraint. Same limit as SEC-26: TRUNCATE and owner/superuser bypass.
+
+### SEC-39
+
+**QR top-up rules**: status **VERIFIED**
+
+- **Mechanism:** Amount 10.000..2.000.000 VND; order expires after 10 minutes; confirming twice credits once; an expired order cannot be confirmed; someone else's top-up answers 404
+- **Code:** `server/src/main/java/shelftap/server/wallet/TopupService.java:21`, `server/src/main/java/shelftap/server/wallet/TopupService.java:23`, `server/src/main/java/shelftap/server/wallet/TopupService.java:86`
+- **Tests (green in this audit):** `WalletUnitTest#createRejectsAmountsOutsideTheRangeAndExpiresInTenMinutes` (server); `WalletUnitTest#confirmingATopupTwiceCreditsOnce` (server); `WalletUnitTest#expiredTopupCannotBeConfirmed` (server); `WalletFlowTest#qrTopupLifecycleAndOwnershipChecks` (server); `WalletFlowTest#expiredTopupReportsExpired` (server)
+- **Threat stopped / standard:** Replay of a payment confirmation; unlimited credit (a real gateway adds SEC-78).
+- **Reason chosen (source):** Limits and TTL are constants in `TopupService.java:21-23`; why those values: not documented.
+- **How it works:** `confirm` locks the top-up row and only a PENDING, unexpired order credits; the second call returns the PAID order without a second credit.
+
+### SEC-40
+
+**Annual membership fee**: status **VERIFIED**
+
+- **Mechanism:** Nightly job (00:05 library time) and checkout-time check charge the fee when due and funded; checkout is blocked with `MEMBERSHIP_FEE_DUE` while it is overdue; the due date uses the library time zone, not UTC
+- **Code:** `server/src/main/java/shelftap/server/wallet/AnnualFeeJob.java:25`, `server/src/main/java/shelftap/server/wallet/FeeService.java:54`, `server/src/main/java/shelftap/server/loan/LoanService.java:75`
+- **Tests (green in this audit):** `WalletUnitTest#chargeIfDueChargesExactlyOneYearWhenDueAndFunded` (server); `WalletUnitTest#chargeIfDueDoesNothingWhenNotDueOrNotFunded` (server); `WalletTransactionUnitTest#nightlyJobChargesEachMemberInATransaction` (server); `LibraryZoneFeeUnitTest#feeExpiredYesterdayInLibraryZoneIsChargedAndBlocksCheckout` (server); `LibraryZoneCheckoutUnitTest#feeExpiredYesterdayInLibraryZoneBlocksCheckout` (server); `FineAndFeeCheckoutUnitTest#checkoutIsBlockedWhenAnnualFeeIsDue` (server); `WalletFlowTest#payFineFromBalanceRulesAndAnnualFeeCollection` (server)
+- **Threat stopped / standard:** Money-handling integrity: double charge, wrong due date.
+- **Reason chosen (source):** `SPEC.md` §6.2 and §8; time-zone reason in `application.yml:46` comment ("The server clock itself stays UTC").
+- **How it works:** Per-member transactions in the job so one failure does not stop the rest (`WalletTransactionUnitTest`).
+- **Note:** KNOWN LIMIT (README): the nightly job runs on one node, no refund flow.
+
+### SEC-41
+
+**Pay a fine from the balance**: status **VERIFIED**
+
+- **Mechanism:** Member pays only their own unpaid fine: fine row locked first, then the member row inside `debit`; already paid answers 409 `CONFLICT`; insufficient balance leaves the fine unpaid; audited `FINE_PAY` (`OK_BALANCE`, denials included); the kiosk asks for confirmation first (client side)
+- **Code:** `server/src/main/java/shelftap/server/loan/FineService.java:47`, `server/src/main/java/shelftap/server/loan/FineService.java:66`, `server/src/main/java/shelftap/server/member/MeController.java:149`
+- **Tests (green in this audit):** `FineAndFeeCheckoutUnitTest#paysOwnFineFromBalance` (server); `FineAndFeeCheckoutUnitTest#rejectsAnotherMembersFine` (server); `FineAndFeeCheckoutUnitTest#rejectsAlreadyPaidFine` (server); `FineAndFeeCheckoutUnitTest#insufficientBalanceLeavesFineUnpaid` (server); `WalletFlowTest#payFineFromBalanceRulesAndAnnualFeeCollection` (server)
+- **Threat stopped / standard:** Paying another member's fine, double payment.
+- **Reason chosen (source):** Comment `FineService.java:45`: "Fine row is locked first, then the member row (inside debit)" (fixed lock order).
+- **How it works:** Server tests prove the server side. The confirmation dialog is client behaviour (`KioskMemberController.java:466-470`, SEC-76).
+
+### SEC-42
+
+**Simulated QR confirmation endpoint is dev only**: status **IMPLEMENTED**
+
+- **Mechanism:** `POST /api/dev/topups/{id}/confirm` exists only under Spring profile `dev` (`@Profile("dev")`); outside `dev` the security rules do not permit the path and `anyRequest().denyAll()` applies; QR content is a simulated string
+- **Code:** `server/src/main/java/shelftap/server/wallet/DevTopupController.java:16`, `server/src/main/java/shelftap/server/security/SecurityConfig.java:73`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Free money through an unauthenticated confirm endpoint in production.
+- **Reason chosen (source):** Class comment `DevTopupController.java:12`: "Dev-only simulated bank-transfer callback (returns 404 outside profile dev)". Real gateway: SEC-78.
+- **How it works:** `WalletFlowTest` (class comment lines 19-20) states it bypasses the endpoint and calls `TopupService.confirm`, so no test hits the route. Manual: run without `dev`: `curl -k -X POST https://localhost:8443/api/dev/topups/<uuid>/confirm` must not return 200; with `dev` it does.
+
+### SEC-43
+
+**Librarian cash top-up**: status **VERIFIED**
+
+- **Mechanism:** `POST /api/members/{id}/wallet/cash-topup` is LIBRARIAN/ADMIN only, audited `WALLET_CASH_TOPUP`, amount limited to 10.000..2.000.000 per request; the desk app asks for confirmation
+- **Code:** `server/src/main/java/shelftap/server/wallet/TopupService.java:113`, `server/src/main/java/shelftap/server/security/SecurityConfig.java:79`, `desktop/src/main/java/shelftap/desktop/ui/WalletPaneController.java:90`
+- **Tests (green in this audit):** `WalletFlowTest#cashTopupByLibrarianIsAuditedAndMembersCannotUseStaffRoutes` (server)
+- **Threat stopped / standard:** Insider credits money without trace.
+- **Reason chosen (source):** Not documented beyond README.
+- **How it works:** The test checks role refusal for members and the audit row.
+- **Note:** KNOWN LIMIT (README): no daily limit per librarian, only the per-request cap.
+
+### SEC-44
+
+**PIN with try limit (C2)**: status **VERIFIED**
+
+- **Mechanism:** `OwnerPIN` with 3 tries; wrong PIN answers `63Cx` (x tries left), a blocked card `6983`; a correct PIN resets the counter; 3 wrong PINs block the card
+- **Code:** `card/src/main/java/shelftap/card/LibraryCardApplet.java:49`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:76`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:253`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:45`
+- **Tests (green in this audit):** `LibraryCardAppletTest#threeWrongPinsBlockTheCard` (card); `LibraryCardAppletTest#correctPinResetsTheTryCounter` (card); `JcardsimCardServiceTest#threeWrongPinsBlock` (desktop); `ApduTest#pinStatusWords` (desktop)
+- **Threat stopped / standard:** PIN guessing on a card in a hostile reader (Java Card `OwnerPIN` API; ISO/IEC 7816-4 VERIFY).
+- **Reason chosen (source):** `smart-card/requirements.md` checkpoint 1: "PIN: create it, change it and verify it, with a limit on wrong attempts"; `SPEC.md` §3.2 C2 and card-spec §3.
+- **How it works:** `checkPin` refuses at 0 tries (`6983`), otherwise `pin.check`; the counter is the platform's persistent `OwnerPIN` counter.
+- **Note:** The desktop contract tests run the same cases against jCardSim and the fake; the real card is not available (SEC-80).
+
+### SEC-45
+
+**PIN format and weak-PIN rules**: status **VERIFIED**
+
+- **Mechanism:** Applet accepts only 6 ASCII digits (else `6A80`); the desktop additionally rejects six equal digits and straight runs at issue, change and reset (never on VERIFY); PIN fields cleared after use
+- **Code:** `card/src/main/java/shelftap/card/LibraryCardApplet.java:292`, `desktop/src/main/java/shelftap/desktop/util/PinRules.java:38`, `desktop/src/main/java/shelftap/desktop/ui/flow/CardFlows.java:83`
+- **Tests (green in this audit):** `LibraryCardAppletTest#issueRejectsNonDigitPinAndWrongLength` (card); `LibraryCardAppletTest#changePinRejectsBadNewPinWithoutUsingATry` (card); `PinRulesTest#requireThrowsWithReason` (desktop); `PinRulesTest#repeatMustMatch` (desktop); `PinRulesTest#rejectsNull` (desktop); `CardFlowsTest#issueRefusesWeakPinsBeforeTouchingServerOrCard` (desktop)
+- **Threat stopped / standard:** Trivial PINs; with a 10^6 key space the 3-try limit is the real defence (`SPEC.md` §7).
+- **Reason chosen (source):** `PinRules.java` class comment cites `smart-card/mo-ta-bai-toan.md` §6 (file path in comment; the audit did not open it).
+- **How it works:** `PinRules.problem` returns a Vietnamese message for each rule; `CardFlows` calls it before any APDU is sent. The parameterized cases `rejectsOneDigitSixTimes`, `rejectsStraightRuns`, `rejectsAnythingButSixAsciiDigits` and `acceptsOrdinaryPins` are logged as `PinRulesTest#[n] "<pin>"` lines (all PASS in `evidence/test-runs/desktop.txt`).
+
+### SEC-46
+
+**Change PIN and reset PIN keep data readable**: status **VERIFIED**
+
+- **Mechanism:** CHANGE PIN checks the old PIN (uses a try), rewraps the data key under the new PIN and updates the PIN inside one `JCSystem` transaction; RESET PIN needs the admin login
+- **Code:** `card/src/main/java/shelftap/card/LibraryCardApplet.java:236`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:267`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:337`
+- **Tests (green in this audit):** `LibraryCardAppletTest#changePinKeepsDataReadable` (card); `LibraryCardAppletTest#changePinRejectsBadNewPinWithoutUsingATry` (card); `LibraryCardAppletTest#adminResetUnblocksAndKeepsDataReadable` (card); `JcardsimCardServiceTest#changePin` (desktop); `JcardsimCardServiceTest#adminUnlockAndResetRestoresThreeTries` (desktop)
+- **Threat stopped / standard:** A card pulled mid-command left with a PIN and a wrapped key that disagree (card-spec §3).
+- **Reason chosen (source):** `smart-card/card-spec.md:38`: "CHANGE PIN and RESET PIN rewrap DK and update the PIN inside one `JCSystem` transaction".
+- **How it works:** Jcardsim does not simulate pulling the card mid-transaction; atomicity itself is by code reading.
+
+### SEC-47
+
+**Profile and photo readable only after PIN**: status **VERIFIED**
+
+- **Mechanism:** READ/UPDATE PROFILE and photo commands need `pin.isValidated()` (or admin session); photo chunks must arrive in order; lengths checked
+- **Code:** `card/src/main/java/shelftap/card/LibraryCardApplet.java:531`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:347`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:385`
+- **Tests (green in this audit):** `LibraryCardAppletTest#profileNeedsPinToReadAndRoundTrips` (card); `LibraryCardAppletTest#profileLengthIsChecked` (card); `LibraryCardAppletTest#eightKilobytePhotoRoundTrips` (card); `LibraryCardAppletTest#photoChunksMustArriveInOrder` (card); `JcardsimCardServiceTest#reinsertRequiresPinAgain` (desktop); `JcardsimCardServiceTest#issueThenReadProfileBack` (desktop)
+- **Threat stopped / standard:** Reading a member's name, ID number and photo from a lost card without the PIN (Law 91/2025/QH15 Điều 3 khoản 4: technical and organisational protection measures; name and photo are basic data, ID number is basic data under NĐ 356/2025 Điều 3 khoản 7).
+- **Reason chosen (source):** `SPEC.md` §3.1 table: profile and photo are AES-encrypted, readable "After a correct PIN"; §7: "The card's personal data is useless without the PIN".
+- **How it works:** Tests assert a read without PIN is refused and, after the PIN, the exact bytes come back.
+
+### SEC-48
+
+**AES encryption at rest on the card and key wrapping**: status **IMPLEMENTED**
+
+- **Mechanism:** Profile and photo stored as `IV ‖ AES-128-CBC(DK, IV, data)` with a fresh IV per write; the random 16-byte data key DK exists only as two wrapped copies: `wrapPin = AES-128-ECB(KEK_pin, DK)` with `KEK_pin = SHA-256(salt ‖ PIN)[0..16)`, and `wrapAdmin = AES-128-ECB(K_admin, DK)`; DK unwrapped into a transient key, cleared on select and deselect
+- **Code:** `card/src/main/java/shelftap/card/LibraryCardApplet.java:114`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:108`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:284`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:130`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Reading personal data from the chip memory (MASVS-CRYPTO-1/2 concept; NIST SP 800-38A for CBC).
+- **Reason chosen (source):** `smart-card/card-spec.md` §2 table; ECB for the key wrap: card-spec.md:21 "(one random block, so ECB leaks nothing)". Wrapping DK adds protection only if the PIN check is bypassed: card-spec.md:30.
+- **How it works:** jCardSim does not let a test read EEPROM, so no test shows the stored bytes are ciphertext; `profileNeedsPinToReadAndRoundTrips` shows the round trip only. Show on the real card: dump the applet memory (or use jCardSim reflection) and check that `profile` is not the plaintext TLV.
+- **Note:** KNOWN LIMIT (documented, `SPEC.md` §7 and card-spec.md:30): KEK is one SHA-256 over a 6-digit PIN, so someone who dumps the chip can brute-force 10^6 PINs offline; protection rests on chip tamper resistance and the 3-try limit.
+
+### SEC-49
+
+**On-card RSA key pair and signature (C7 on the card)**: status **VERIFIED**
+
+- **Mechanism:** RSA-2048 key pair generated on the card at ISSUE; only the public key is readable (`GET PUBLIC KEY`); AUTHENTICATE signs SHA-256(cardId ‖ nonce) in two 128-byte halves (the second only right after the first); no command returns the private key
+- **Code:** `card/src/main/java/shelftap/card/LibraryCardApplet.java:207`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:437`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:481`
+- **Tests (green in this audit):** `LibraryCardAppletTest#signatureVerifiesWithPublicKey` (card); `LibraryCardAppletTest#signaturePartTwoOnlyRightAfterPartOne` (card); `LibraryCardAppletTest#signingWorksWhilePinIsBlocked` (card); `LibraryCardAppletTest#unknownInstructionAndClass` (card); `JcardsimCardServiceTest#signatureVerifiesWithCardPublicKey` (desktop); `CardLoginTest#realAppletSignatureLogsTheMemberIn` (server)
+- **Threat stopped / standard:** Card cloning (the private key cannot be copied if it never leaves the chip).
+- **Reason chosen (source):** `smart-card/requirements.md` checkpoint 2: "Authenticate the card with RSA (public-key cryptography)"; card-spec §2.
+- **How it works:** "Never leaves the chip" is shown by the command table: the INS constants (`LibraryCardApplet.java:26-39`) contain no private-key export, and `unknownInstructionAndClass` shows other instructions are refused. jCardSim cannot prove tamper resistance of real hardware.
+
+### SEC-50
+
+**Admin login on the card (C4 side)**: status **VERIFIED**
+
+- **Mechanism:** `GET CHALLENGE` returns 16 random bytes and sets a pending flag; `ADMIN AUTH` clears the flag whatever the outcome, compares the answer without early exit, and only then unwraps DK from `wrapAdmin` and sets the admin flag
+- **Code:** `card/src/main/java/shelftap/card/LibraryCardApplet.java:303`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:316`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:324`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:334`
+- **Tests (green in this audit):** `LibraryCardAppletTest#adminResponseIsCheckedAndChallengeIsSingleUse` (card); `JcardsimCardServiceTest#adminChallengeIsSingleUse` (desktop); `JcardsimCardServiceTest#wrongLengthAdminResponseIsRejectedAndConsumesChallenge` (desktop)
+- **Threat stopped / standard:** Replay of an old admin response; timing leak of the comparison.
+- **Reason chosen (source):** Code comment `LibraryCardApplet.java:~318`: "single use, whatever the outcome". Constant-time compare: not documented; by code reading.
+- **How it works:** The XOR-accumulate loop is a constant-time comparison by code reading, not by a timing test.
+
+### SEC-51
+
+**Session state cleared on select and deselect**: status **VERIFIED**
+
+- **Mechanism:** `select()` and `deselect()` reset the PIN validation, DK, KEK, admin and challenge flags and zero the scratch buffer
+- **Code:** `card/src/main/java/shelftap/card/LibraryCardApplet.java:121`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:126`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:130`
+- **Tests (green in this audit):** `JcardsimCardServiceTest#reinsertRequiresPinAgain` (desktop); `JcardsimCardServiceTest#noCardInTheReaderRefusesEveryCommand` (desktop)
+- **Threat stopped / standard:** The next person at a kiosk reuses the previous member's validated session.
+- **Reason chosen (source):** Comment `LibraryCardApplet.java:122`: jCardSim does not clear transient-deselect keys on re-select (§9 quirk 6), so the applet clears them itself.
+- **How it works:** The contract test re-inserts the card and expects a PIN again.
+
+### SEC-52
+
+**Contactless refusal: NFC cannot read or change personal data**: status **IMPLEMENTED**
+
+- **Mechanism:** Over contactless type A/B the applet accepts only GET STATUS, AUTHENTICATE and GET PUBLIC KEY; every other command returns `6986`, so a phone can never issue, rewrite or read a card or send a PIN
+- **Code:** `card/src/main/java/shelftap/card/LibraryCardApplet.java:154`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:504`, `android/app/src/main/kotlin/shelftap/android/nfc/Apdu.kt:72`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** A hostile NFC reader (or the phone app) exchanging the PIN or reading the profile over the air (skimming).
+- **Reason chosen (source):** `smart-card/card-spec.md:49` "Contactless rule"; test limit stated in card-spec.md:152 (quirk 7: `APDU.getProtocol()` always reports contact in jCardSim) and :157 "Check on the real card when it arrives".
+- **How it works:** Cannot be automated with jCardSim. Manual on the real card: from an Android phone send `80 20 00 00 06 <PIN>` (VERIFY) over NFC; expected status `6986`. Also check the Android client only builds the allowed commands (`CardClientTest#apduBytesAreExactlyTheCardSpec` ran green).
+
+### SEC-53
+
+**Refresh token at rest: AES-256-GCM blob**: status **VERIFIED**
+
+- **Mechanism:** Blob format `version(1) | iv(12) | ciphertext+tag(128-bit)`, fresh random IV per encryption, AAD binding; a changed blob, wrong key or different AAD is rejected (`AEADBadTagException`)
+- **Code:** `android/app/src/main/kotlin/shelftap/android/security/AesGcm.kt:17`, `android/app/src/main/kotlin/shelftap/android/security/AesGcm.kt:15`, `android/app/src/main/kotlin/shelftap/android/security/AesGcm.kt:38`
+- **Tests (green in this audit):** `AesGcmTest#roundTrips` (android); `AesGcmTest#blobIsVersionIvCiphertextAndEveryEncryptionUsesAFreshIv` (android); `AesGcmTest#aChangedBlobIsRejected` (android); `AesGcmTest#aDifferentKeyOrAadIsRejected` (android); `AesGcmTest#rejectsABlobThatIsNotOurs` (android)
+- **Threat stopped / standard:** Token theft from app storage; tampering with the stored blob (NIST SP 800-38D GCM; MASVS-STORAGE-1, MASVS-CRYPTO-1).
+- **Reason chosen (source):** Comment `AesGcm.kt:10`: "AES-256-GCM blob format shared by the Keystore keys and the software lock secret". The 12-byte IV and 128-bit tag are the standard AES-GCM parameters; NIST SP 800-38D is the GCM specification (its text was not re-read in this audit).
+- **How it works:** Pure-JVM unit test with a software key; the Android Keystore binding is SEC-54.
+
+### SEC-54
+
+**Refresh token key in the Android Keystore (StrongBox when present)**: status **IMPLEMENTED**
+
+- **Mechanism:** AES-256-GCM key generated inside `AndroidKeyStore` (non-exportable), `setRandomizedEncryptionRequired(true)`, StrongBox requested and falling back to the TEE when absent; token kept in DataStore excluded from every backup
+- **Code:** `android/app/src/main/kotlin/shelftap/android/security/KeystoreRefreshTokenVault.kt:177`, `android/app/src/main/kotlin/shelftap/android/security/KeystoreRefreshTokenVault.kt:210`, `android/app/src/main/kotlin/shelftap/android/security/KeystoreRefreshTokenVault.kt:195`, `android/app/src/main/kotlin/shelftap/android/security/KeystoreRefreshTokenVault.kt:183`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Extracting the key from a rooted or imaged device (MASVS-STORAGE-1, MASVS-CRYPTO-2).
+- **Reason chosen (source):** Class comment `KeystoreRefreshTokenVault.kt:29-30`: "both AES-256-GCM, keys non-exportable in the Android Keystore, StrongBox when present". Why StrongBox with TEE fallback: not documented.
+- **How it works:** Instrumented tests exist in `android/app/src/androidTest/.../KeystoreRefreshTokenVaultTest.kt` (`theTokenIsNotOnDiskInPlaintext`, `theKeystoreKeyIsNonExportableAes256InHardware`, `aTamperedBlobIsReportedAsInvalidatedNotReturned`, `theLockKeyNeedsABiometricForEveryUse`) but need a device or emulator; they were not run in this audit (no device, JVM unit tests only), so they are not VERIFIED. Show: `cd android && ./gradlew connectedDebugAndroidTest --tests "*KeystoreRefreshTokenVaultTest"` on a phone.
+
+### SEC-55
+
+**Optional biometric lock on the stored token**: status **PARTIAL**
+
+- **Mechanism:** With the lock on, the token is sealed by a software secret S, and S is sealed by a Keystore key needing a fresh strong-biometric match (BiometricPrompt + CryptoObject, `BIOMETRIC_STRONG`, key invalidated on new enrolment); S lives in memory only while unlocked; backgrounding locks and drops the access token
+- **Code:** `android/app/src/main/kotlin/shelftap/android/security/BiometricLock.kt:15`, `android/app/src/main/kotlin/shelftap/android/security/BiometricLock.kt:38`, `android/app/src/main/kotlin/shelftap/android/security/KeystoreRefreshTokenVault.kt:197`, `android/app/src/main/kotlin/shelftap/android/security/KeystoreRefreshTokenVault.kt:197`
+- **Tests (green in this audit):** `BiometricLockFlowTest#aLockedVaultStartsLockedAndMakesNoNetworkCall` (android); `BiometricLockFlowTest#unlockThenRefreshRotatesTheTokenAndActivates` (android); `BiometricLockFlowTest#cancellingThePromptStaysLockedWithoutANetworkCall` (android); `BiometricLockFlowTest#aKilledLockKeyWipesEverythingAndTellsTheUser` (android); `BiometricLockFlowTest#goingToTheBackgroundLocksAndDropsTheAccessToken` (android); `BiometricLockFlowTest#withoutALockTheBackgroundDoesNothing` (android); `BiometricLockFlowTest#logoutWhileLockedStillWipesLocally` (android)
+- **Threat stopped / standard:** A thief with an unlocked phone opening the app (MASVS-AUTH-2).
+- **Reason chosen (source):** Comment `KeystoreRefreshTokenVault.kt:31-35` explains why S exists (token rotation re-seals without a prompt).
+- **How it works:** Built and verified with fakes: the lock/unlock/background/key-killed flow (`BiometricLockFlowTest` with fake vault). Missing: the real BiometricPrompt and key invalidation were never run on a phone with an enrolled fingerprint (README known limit; the `androidTest` for it was not run).
+
+### SEC-56
+
+**Token refresh, reuse handling and sign-out**: status **VERIFIED**
+
+- **Mechanism:** One refresh and one retry per 401, rotated token stored; `TOKEN_REUSED` wipes the vault and logs out with a red notice; expired refresh logs out; a server error during refresh keeps the session; sign-out revokes server-side then wipes local state, and still wipes when the server is unreachable; password is not saved in screen state
+- **Code:** `android/app/src/main/kotlin/shelftap/android/api/Net.kt:58`, `android/app/src/main/kotlin/shelftap/android/session/SessionManager.kt:186`, `android/app/src/main/kotlin/shelftap/android/session/SessionManager.kt:121`, `android/app/src/main/kotlin/shelftap/android/ui/LoginScreens.kt:184`
+- **Tests (green in this audit):** `AuthRefreshTest#tokenInvalidRefreshesOnceRetriesOnceAndRotatesTheStoredToken` (android); `AuthRefreshTest#aSecond401AfterTheRefreshIsFinalAndDoesNotLoop` (android); `AuthRefreshTest#tokenReusedOnRefreshWipesTheVaultAndLogsOut` (android); `AuthRefreshTest#expiredRefreshTokenLogsOutAsSessionExpired` (android); `AuthRefreshTest#aServerErrorDuringRefreshKeepsTheSessionAndTheStoredToken` (android); `AuthRefreshTest#logoutRevokesServerSideThenWipesLocalState` (android); `AuthRefreshTest#logoutStillWipesWhenTheServerIsUnreachable` (android); `AuthRefreshTest#loginSendsIntegrityAndDeviceIdAndStoresOnlyTheRefreshToken` (android)
+- **Threat stopped / standard:** Stolen token replay; leftover session on a shared phone (ASVS 4.0.3 V3.3.1; MASVS-AUTH-1).
+- **Reason chosen (source):** Server side reasons in SEC-07/08. The access token is held in memory only (README row; `SessionManager`).
+- **How it works:** The "password not in saved state" part is code reading (`LoginScreens.kt:177,184`: `remember`, not `rememberSaveable`), not a test.
+
+### SEC-57
+
+**Automatic sign-out after inactivity**: status **PARTIAL**
+
+- **Mechanism:** `InactivityTracker` with a build-time limit (`INACTIVITY_LIMIT_MS`); touched by user interaction, checked when the app returns to the foreground
+- **Code:** `android/app/src/main/kotlin/shelftap/android/session/InactivityTracker.kt:4`, `android/app/src/main/kotlin/shelftap/android/MainActivity.kt:78`, `android/app/src/main/kotlin/shelftap/android/AppContainer.kt:88`
+- **Tests (green in this audit):** `InactivityTrackerTest#expiresAfterTheLimitAndTouchResetsIt` (android)
+- **Threat stopped / standard:** Unattended unlocked phone (MASVS-AUTH-2).
+- **Reason chosen (source):** Limit comes from Gradle (`android/app/build.gradle.kts` `inactivityMinutes`); why that value: not documented.
+- **How it works:** The tracker logic is tested; the wiring in `MainActivity` (touch on input, check on resume, sign-out) is not covered by a unit test.
+
+### SEC-58
+
+**Per-install device ID**: status **IMPLEMENTED**
+
+- **Mechanism:** Random UUID created once, kept in DataStore, sent with login/refresh/card-auth; the server binds refresh tokens to it (SEC-07)
+- **Code:** `android/app/src/main/kotlin/shelftap/android/data/DeviceIdStore.kt:16`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Refresh-token replay from another device.
+- **Reason chosen (source):** Not documented beyond SEC-07.
+- **How it works:** No unit test of the store; `AuthRefreshTest#loginSendsIntegrityAndDeviceId...` asserts the ID is sent. Manual: clear app data, log in, compare `device_id` in the audit log.
+
+### SEC-59
+
+**Card login over NFC (phone side)**: status **VERIFIED**
+
+- **Mechanism:** SELECT applet, GET STATUS, server challenge, two AUTHENTICATE APDUs, server verifies; the phone sends no PIN and only builds the NFC-allowed commands; a refused card never reaches the server
+- **Code:** `android/app/src/main/kotlin/shelftap/android/nfc/Apdu.kt:30`, `android/app/src/main/kotlin/shelftap/android/nfc/Apdu.kt:39`, `android/app/src/main/kotlin/shelftap/android/session/SessionManager.kt:107`
+- **Tests (green in this audit):** `CardClientTest#apduBytesAreExactlyTheCardSpec` (android); `CardClientTest#nonceMustBe32Bytes` (android); `CardClientTest#signSendsTheNonceThenPart2AndConcatenatesTheTwoHalvesIn256Bytes` (android); `CardClientTest#aRefusedCommandSurfacesItsStatusWord` (android); `CardLoginTest#cardLoginRunsChallengeAuthenticateAuthAndSendsNoPin` (android); `CardLoginTest#aRefusedCardNeverReachesTheServer` (android)
+- **Threat stopped / standard:** PIN or profile exposed over the air (see SEC-52).
+- **Reason chosen (source):** `SPEC.md` §2.1: the phone reads the card only for its own login. Header comment `Apdu.kt:23`: "only the NFC-allowed commands".
+- **How it works:** Scripted fake `CardLink`; the real applet over real NFC was not run (SEC-80).
+
+### SEC-60
+
+**Book tags: read the UID only, no tag password, no tag write**: status **IMPLEMENTED**
+
+- **Mechanism:** The app reads the ISO 15693 tag UID (`NfcV`) and sends a loan request; the code has no write or password command for tags; the server decides (SEC-22)
+- **Code:** `android/app/src/main/kotlin/shelftap/android/nfc/TagReader.kt:40`, `android/app/src/main/kotlin/shelftap/android/nfc/TagId.kt:9`
+- **Tests (green in this audit):** `TagIdTest#formatsEightBytesAsSixteenUpperHexWithoutReversingThem` (android); `TagIdTest#rejectsAnythingThatIsNotAnEightByteUid` (android)
+- **Threat stopped / standard:** App-side tampering with tags; app deciding a loan (`CLAUDE.md` key security rule).
+- **Reason chosen (source):** `CLAUDE.md` Project section: "the member app never holds a tag password and never decides whether a book may leave".
+- **How it works:** Tests prove the UID formatting only. "No write/password" is shown by search: `grep -rn "transceive\|NfcV" android/app/src/main/kotlin` finds `transceive` only in the card `CardLink` (`Apdu.kt:20,95`) and `NfcV.get` only for the UID (`TagReader.kt:40`).
+
+### SEC-61
+
+**Manifest and platform hardening**: status **IMPLEMENTED**
+
+- **Mechanism:** `allowBackup=false`, data-extraction rules exclude cloud backup and device transfer (every domain), `usesCleartextTraffic=false`, only `MainActivity` exported, the exported `ProfileInstallReceiver` removed, the due-date receiver not exported
+- **Code:** `android/app/src/main/AndroidManifest.xml:25`, `android/app/src/main/AndroidManifest.xml:28`, `android/app/src/main/AndroidManifest.xml:35`, `android/app/src/main/AndroidManifest.xml:47`, `android/app/src/main/AndroidManifest.xml:53`, `android/app/src/main/res/xml/data_extraction_rules.xml:4`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Data extraction by adb backup or cloud restore; other apps launching components (MASVS-STORAGE-2, MASVS-PLATFORM-1).
+- **Reason chosen (source):** Manifest comments: "The only exported component. Book tags and cards are read in-app (reader mode); no tech/NDEF intent filters." and the ProfileInstall comment.
+- **How it works:** Static configuration, no test. Show: `apkanalyzer manifest print app-debug.apk` and check the five attributes; `adb backup` returns an empty archive.
+
+### SEC-62
+
+**NFC read only in the foreground**: status **IMPLEMENTED**
+
+- **Mechanism:** Reader mode is enabled for the card or book-tag flags while a scan screen is up and disabled otherwise; no NDEF/tech intent filters
+- **Code:** `android/app/src/main/kotlin/shelftap/android/nfc/TagReader.kt:29`, `android/app/src/main/kotlin/shelftap/android/nfc/TagReader.kt:33`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Another app or a tag launching ShelfTap, background reads.
+- **Reason chosen (source):** Manifest comment (see SEC-61).
+- **How it works:** The instrumented `NfcGateTest` (screen gating) exists under `androidTest` and was not run. Show on a phone: with the app in the background tap a tag; nothing opens.
+
+### SEC-63
+
+**Screenshot and overlay protection**: status **IMPLEMENTED**
+
+- **Mechanism:** `FLAG_SECURE` on the whole window (no screenshots, hidden in recents), `setRecentsScreenshotEnabled(false)` on Android 13+, `filterTouchesWhenObscured` on the root view
+- **Code:** `android/app/src/main/kotlin/shelftap/android/MainActivity.kt:42`, `android/app/src/main/kotlin/shelftap/android/MainActivity.kt:43`, `android/app/src/main/kotlin/shelftap/android/MainActivity.kt:55`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Screen capture of personal data; tapjacking (MASVS-PLATFORM-3, MASVS-STORAGE-2).
+- **Reason chosen (source):** Not documented. Correction to the old README: it said "Screens with personal data set FLAG_SECURE"; the code sets it on the whole window, i.e. every screen.
+- **How it works:** Show on a phone: take a screenshot on any screen (blocked); open recents (blank thumbnail).
+
+### SEC-64
+
+**R8 shrink and log stripping**: status **IMPLEMENTED**
+
+- **Mechanism:** Release build: `isMinifyEnabled`, `isShrinkResources`, R8 rule `-assumenosideeffects` removes `android.util.Log` v/d/i/w/e/wtf/println; app code has no `Log.` call at all
+- **Code:** `android/app/build.gradle.kts:53`, `android/app/proguard-rules.pro:2`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Reverse engineering, token or PII in logs (MASVS-RESILIENCE-3, MASVS-STORAGE-2; ASVS 4.0.3 V7.1.1).
+- **Reason chosen (source):** Comment `android/app/proguard-rules.pro:1`: "nothing the app or a library logs survives R8 (tokens and PII are never logged anyway)". See `evidence/static-checks.txt` for the grep showing no `Log.` calls.
+- **How it works:** Obfuscation raises effort only; it is not a security boundary. Show: build `assembleRelease`, decompile with jadx, check names are short and `Log` calls are gone.
+
+### SEC-65
+
+**Certificate pinning (release)**: status **KNOWN LIMIT**
+
+- **Mechanism:** OkHttp `CertificatePinner` with SPKI pins from `shelftap.apiPins` (format checked at build time); release builds without pins print a Gradle warning and are not pinned; debug builds are never pinned
+- **Code:** `android/app/src/main/kotlin/shelftap/android/api/Net.kt:52`, `android/app/build.gradle.kts:24`, `android/app/build.gradle.kts:12`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Man-in-the-middle with a rogue CA certificate (MASVS-NETWORK-2).
+- **Reason chosen (source):** Comment `android/app/src/main/kotlin/shelftap/android/api/Net.kt:36` and Gradle warning text: "release built WITHOUT certificate pinning (shelftap.apiPins is empty)".
+- **How it works:** Built: the mechanism. Gap: no pins are configured and there is no production server yet (README), so no shipped build is pinned. No test creates a pinned client against a wrong certificate.
+
+### SEC-66
+
+**TLS only in the app**: status **IMPLEMENTED**
+
+- **Mechanism:** `ConnectionSpec.RESTRICTED_TLS` (TLS 1.2/1.3 modern suites), no redirects, `cleartextTrafficPermitted=false`, system CAs only in release; user CAs trusted only through `debug-overrides` (debuggable builds) and in the `measure` timing build
+- **Code:** `android/app/src/main/kotlin/shelftap/android/api/Net.kt:42`, `android/app/src/main/res/xml/network_security_config.xml:4`, `android/app/src/main/res/xml/network_security_config.xml:10`, `android/app/src/measure/res/xml/network_security_config.xml:11`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Traffic interception and downgrade (MASVS-NETWORK-1; ASVS 4.0.3 V9.1.1).
+- **Reason chosen (source):** Comments in both `network_security_config.xml` files ("Release: TLS only, system CAs only"; measure build "Never ship this build").
+- **How it works:** No unit test of the OkHttp client TLS settings (`ApiHarness` uses a mock server). Manual: with a proxy CA installed as a user CA, the release build must refuse to connect.
+- **Note:** Risk to name in the report: the `measure` build type trusts user CAs and is signed with the debug key (`build.gradle.kts`, `create("measure")`); it must never be distributed.
+
+### SEC-67
+
+**Device integrity signals (warn, never decide)**: status **VERIFIED**
+
+- **Mechanism:** Root (su paths, root apps, `test-keys`), emulator, debugger/debuggable and signing-certificate mismatch are evaluated into flags, shown as a banner and sent in `X-Device-Integrity` on login, refresh and card-auth; the server stores only known flags; the app never blocks on them
+- **Code:** `android/app/src/main/kotlin/shelftap/android/security/Integrity.kt:27`, `android/app/src/main/kotlin/shelftap/android/security/IntegrityChecker.kt:20`, `android/app/src/main/kotlin/shelftap/android/api/Apis.kt:15`, `server/src/main/java/shelftap/server/audit/AuditService.java:93`
+- **Tests (green in this audit):** `IntegrityTest#aCleanDeviceIsOk` (android); `IntegrityTest#rootSignals` (android); `IntegrityTest#emulatorSignals` (android); `IntegrityTest#debuggerOrDebuggableBuild` (android); `IntegrityTest#tamperedWhenTheSigningCertDiffers` (android); `IntegrityTest#headerListsFlagsInApiOrder` (android); `LoanTest#everyCirculationActionAndDenialIsAudited` (server)
+- **Threat stopped / standard:** Running on a compromised platform or a repackaged APK (MASVS-RESILIENCE-1, MASVS-RESILIENCE-2).
+- **Reason chosen (source):** Comment `android/app/src/main/kotlin/shelftap/android/ui/Common.kt:128` "Warns, never blocks: the server is told the same flags". Why warn-only: not documented.
+- **How it works:** `IntegrityTest` covers the decision logic on supplied signals; reading the real device (file existence, package list, signing certificate) is `IntegrityChecker` and was not exercised on a device.
+- **Note:** KNOWN LIMIT: client-side checks can be hooked or bypassed on a rooted device; there is no server-verified attestation (no Play Integrity API in the code).
+
+### SEC-68
+
+**Due-date reminders: scheduling logic**: status **VERIFIED**
+
+- **Mechanism:** Computed on the phone from the loan list; one inexact alarm per due day, none for returned or overdue loans, titles only when one loan is due that day, off by default, cancelled on setting off, notification permission denied, sign-out or key loss; no push service
+- **Code:** `android/app/src/main/kotlin/shelftap/android/reminder/DueReminderPlanner.kt:14`, `android/app/src/main/kotlin/shelftap/android/reminder/DueNotification.kt:34`, `android/app/src/main/kotlin/shelftap/android/reminder/ReminderService.kt:19`
+- **Tests (green in this audit):** `ReminderTest#a loan due the day after tomorrow gets a reminder tomorrow at 7 30` (android); `ReminderTest#loans due the same day share one reminder and it names no book` (android); `ReminderTest#a single loan carries its title` (android); `ReminderTest#nothing is set while the setting is off, and what was set is cancelled` (android); `ReminderTest#nothing is set when Android does not allow notifications` (android); `ReminderTest#cancelAll cancels every alarm that was set` (android); `ReminderTest#bind sets alarms while active and cancels when the session ends but not when it is only paused` (android); `ReminderTest#turning the setting off cancels at once even while the session is active` (android)
+- **Threat stopped / standard:** Reading-habit data leaving the phone to a third-party push service (MASVS-PRIVACY-1).
+- **Reason chosen (source):** README row and `ReminderService` design: no server or third-party push, so nothing about loans leaves the app.
+- **How it works:** `setAndAllowWhileIdle` is an inexact alarm, so no exact-alarm permission is needed.
+- **Note:** KNOWN LIMIT (README): alarms are re-set only when the app opens and the loans load; after a reboot or a desk return a reminder can be missing or fire once for a returned book.
+
+### SEC-69
+
+**Due-date notification: lock-screen privacy and non-exported receiver**: status **IMPLEMENTED**
+
+- **Mechanism:** Notification visibility PRIVATE with a public version that says only that a book is due (default on); alarms go to a receiver that is not exported; `PendingIntent.FLAG_IMMUTABLE`
+- **Code:** `android/app/src/main/kotlin/shelftap/android/reminder/DueNotification.kt:95`, `android/app/src/main/kotlin/shelftap/android/reminder/DueNotification.kt:44`, `android/app/src/main/AndroidManifest.xml:47`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Shoulder-surfing a locked phone (MASVS-PRIVACY-1/-2, MASVS-PLATFORM-1).
+- **Reason chosen (source):** Not documented beyond the README row.
+- **How it works:** No automated test of the notification builder. Show on a phone: set a reminder, lock the phone, read the notification.
+
+### SEC-70
+
+**Recommendations computed on the phone; history setting respected**: status **VERIFIED**
+
+- **Mechanism:** Suggestions are built on the device from loans, reservations and (only when history is on and the login is a password login) history; with history off the history endpoint is never called; everything is cleared when the session ends
+- **Code:** `android/app/src/main/kotlin/shelftap/android/recommend/RecommendationService.kt:25`, `android/app/src/main/kotlin/shelftap/android/recommend/RecommendationService.kt:29`
+- **Tests (green in this audit):** `RecommendationServiceTest#withTheHistorySwitchedOffTheHistoryIsNeverRead` (android); `RecommendationServiceTest#aCardLoginSuggestsFromWhatIsOnLoanAndSaysSo` (android); `RecommendationServiceTest#leavingTheSessionClearsEverything` (android); `RecommendationServiceTest#aFirstLoadStaysInsideTheServersTwentyRequestsAMinute` (android)
+- **Threat stopped / standard:** Profiling of reading history; hitting the credential rate limit.
+- **Reason chosen (source):** Not in the old README (feature added by the optimization work). Behaviour stated in the test names; why on-device: not documented.
+- **How it works:** Pure Kotlin unit tests with a fake `RecommendSource`.
+
+### SEC-71
+
+**No sensitive logging; stable error mapping**: status **IMPLEMENTED**
+
+- **Mechanism:** The app has no `android.util.Log` call; API errors map to codes and the app shows server detail by code, never by the raw detail text
+- **Code:** `android/app/src/main/kotlin/shelftap/android/api/ApiException.kt:32`, `android/app/src/main/kotlin/shelftap/android/api/Net.kt:27`
+- **Tests (green in this audit):** `ErrorMappingTest#selfCheckoutShowsTheServersAnswerByCodeAndNeverByDetail` (android); `ErrorMappingTest#everyDocumentedCodeMapsAndNothingElseDoes` (android)
+- **Threat stopped / standard:** Tokens or personal data in logs (ASVS 4.0.3 V7.1.1; MASVS-STORAGE-2).
+- **Reason chosen (source):** See SEC-64.
+- **How it works:** Error mapping is tested; "no Log call" is a static check recorded in `evidence/static-checks.txt` (not a test).
+
+### SEC-72
+
+**Desktop TLS trust and hostname verification**: status **VERIFIED**
+
+- **Mechanism:** `HttpClient` with TLS and hostname verification on; trust = JDK default CAs plus exactly one extra certificate, only for a loopback server; only `https` base URLs; redirects never followed
+- **Code:** `desktop/src/main/java/shelftap/desktop/api/DevTrust.java:55`, `desktop/src/main/java/shelftap/desktop/api/HttpLibraryApi.java:122`, `desktop/src/main/java/shelftap/desktop/api/HttpLibraryApi.java:109`, `desktop/src/main/java/shelftap/desktop/api/DevTrust.java:47`
+- **Tests (green in this audit):** `HttpLibraryApiTest#aServerWithAnotherSelfSignedCertificateIsRejected` (desktop); `HttpLibraryApiTest#theTrustedCertificateOnTheWrongHostIsRejected` (desktop); `HttpLibraryApiTest#jdkDefaultsAloneRejectTheDevCertificate` (desktop); `HttpLibraryApiTest#theConfiguredCertificateIsTrustedThroughThePublicConstructor` (desktop); `HttpLibraryApiTest#aCertificateFileWithTwoCertificatesIsRefused` (desktop); `HttpLibraryApiTest#plainHttpIsRefused` (desktop); `HttpLibraryApiTest#theDevCertificateIsOnlyPickedUpForALoopbackServer` (desktop); `HttpMemberSessionTest#memberSessionEnforcesHttpsAndTlsTrust` (desktop)
+- **Threat stopped / standard:** Interception of staff and kiosk traffic (MASVS-NETWORK-1/-2 concept; ASVS 4.0.3 V9.1.1).
+- **Reason chosen (source):** Class comment `DevTrust.java:23-25`: trust = JDK default CAs plus exactly one extra certificate; the JDK trust managers do the hostname check.
+- **How it works:** Tests start a local TLS server (`TestTls`) and check wrong certificate, right certificate on the wrong host, JDK-only trust, two-certificate file, plain HTTP.
+- **Note:** Desktop pins one dev certificate by file; there is no production certificate yet.
+
+### SEC-73
+
+**Desktop tokens in memory only; refresh and logout**: status **VERIFIED**
+
+- **Mechanism:** Access and refresh tokens are fields of the API object, never written to disk or logs; one refresh on 401 (concurrent 401s share one refresh), early refresh near expiry; `logout()` revokes the refresh token server-side and wipes the fields even offline; `toString` hides secrets
+- **Code:** `desktop/src/main/java/shelftap/desktop/api/HttpLibraryApi.java:66`, `desktop/src/main/java/shelftap/desktop/api/HttpLibraryApi.java:169`, `desktop/src/main/java/shelftap/desktop/api/HttpMemberSession.java:40`, `desktop/src/main/java/shelftap/desktop/api/HttpMemberSession.java:168`
+- **Tests (green in this audit):** `HttpLibraryApiTest#logoutRevokesTheRefreshTokenAndForgetsTheSession` (desktop); `HttpLibraryApiTest#a401RefreshesOnceAndRetriesWithTheNewToken` (desktop); `HttpLibraryApiTest#concurrent401sShareOneRefresh` (desktop); `HttpLibraryApiTest#aRefusedRefreshEndsTheSession` (desktop); `HttpMemberSessionTest#cardAuthAndMemberCirculationLifecycleAndLogout` (desktop); `FakeLibraryApiTest#secretsStayOutOfToString` (desktop)
+- **Threat stopped / standard:** Token left behind on a shared kiosk or desk PC (MASVS-STORAGE-1; ASVS 4.0.3 V3.3.1).
+- **Reason chosen (source):** Class comments `HttpLibraryApi.java:40` and `HttpMemberSession.java:25`: "Tokens live strictly in RAM (never written to disk)".
+- **How it works:** The wipe/revoke behaviour is tested. "Never on disk" is a static check: `grep` for file-write APIs in `desktop/src/main` finds none (see `evidence/static-checks.txt`).
+
+### SEC-74
+
+**Kiosk: card is authenticated before the PIN is asked**: status **VERIFIED**
+
+- **Mechanism:** `authenticateCard` runs C8 status then C7 challenge-response through the member session before the PIN prompt; revoked or forged cards fail immediately
+- **Code:** `desktop/src/main/java/shelftap/desktop/ui/flow/CardFlows.java:203`
+- **Tests (green in this audit):** `CardFlowsTest#kioskAuthenticateCardRunsBeforePinAndRejectsRevokedCards` (desktop); `FakeMemberSessionTest#revokedOrBadSignatureCardFailsAuth` (desktop); `HttpMemberSessionTest#cardAuthAndMemberCirculationLifecycleAndLogout` (desktop)
+- **Threat stopped / standard:** A cloned or revoked card reaching the PIN stage (`SPEC.md` §3.3 step 2).
+- **Reason chosen (source):** `SPEC.md` §3.3: "Bad signature or revoked card: stop" before the PIN.
+- **How it works:** Flow-level tests with the fake card and fake session; the screen sequence itself is in the skipped UI test (SEC-76).
+
+### SEC-75
+
+**Kiosk: three wrong PINs block the card and report it**: status **VERIFIED**
+
+- **Mechanism:** On `BLOCKED` the kiosk calls `POST /api/me/card/blocked` (no librarian); a failed report is shown as a warning but the card stays blocked
+- **Code:** `desktop/src/main/java/shelftap/desktop/ui/flow/CardFlows.java:287`, `desktop/src/main/java/shelftap/desktop/api/HttpMemberSession.java:136`
+- **Tests (green in this audit):** `CardFlowsTest#kioskThreeWrongPinsReportBlockedThroughTheMemberSessionWithoutALibrarian` (desktop); `CardFlowsTest#kioskBlockedReportWithoutASessionIsAWarning` (desktop); `CardFlowsTest#blockedReportFailureIsAWarningNotACrash` (desktop); `CardFlowsTest#threeWrongPinsBlockTheCardAndTheServerCard` (desktop); `FakeMemberSessionTest#reportBlockedBlocksTheCardOfTheSessionAndEndsIt` (desktop); `CardBlockedUnitTest#blocksTheCardOfThisSessionAndRevokesItsTokens` (server)
+- **Threat stopped / standard:** Unlimited PIN guessing at an unattended kiosk.
+- **Reason chosen (source):** See SEC-21 and SEC-44.
+- **How it works:** Combined with SEC-44 (the chip itself blocks after 3).
+
+### SEC-76
+
+**Kiosk session end: card removal, 60 s idle, wipe, logout, confirmation before paying**: status **IMPLEMENTED**
+
+- **Mechanism:** Session ends on card removal, **Kết thúc**, 60 s idle, card blocked or replaced; then `POST /api/auth/logout`, profile, photo, wallet and loan tables cleared, open dialogs closed; fine payment asks for confirmation. Idle time is paused only while the QR top-up dialog is open
+- **Code:** `desktop/src/main/java/shelftap/desktop/ui/KioskMemberController.java:54`, `desktop/src/main/java/shelftap/desktop/ui/KioskMemberController.java:218`, `desktop/src/main/java/shelftap/desktop/ui/KioskMemberController.java:318`, `desktop/src/main/java/shelftap/desktop/ui/KioskMemberController.java:185`, `desktop/src/main/java/shelftap/desktop/ui/KioskMemberController.java:466`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Next person at the kiosk sees or uses the previous member's session (ATM-style session design).
+- **Reason chosen (source):** Class comment `KioskMemberController.java:47-49` and `SPEC.md` §4 ("Ends session automatically on card removal, Kết thúc, or 60 seconds of inactivity"). Why 60 s: not documented.
+- **How it works:** The UI tests `KioskFlowTest` (5) and `FxmlLoadTest` (2) exist but all 7 were SKIPPED in this audit: the JVM here is a headless JRE (no `libawt_xawt.so`) so `assumeFalse(GraphicsEnvironment.isHeadless())` skips them (see `evidence/test-runs/desktop.txt`). Show on a desktop with a display: `./gradlew :desktop:test` shows them passing, or run `SHELFTAP_API=fake ./gradlew :desktop:run`, insert the simulated card and wait 60 s.
+- **Note:** Correction to the old README: "time in an open dialog is not counted" is true only for the QR top-up dialog (`modalOpen`); the confirmation and history dialogs reset the timer on input but do not pause it (`KioskMemberController.java:539-540`). The idle end and the confirmation are client behaviour; the server checks every payment anyway (SEC-41).
+
+### SEC-77
+
+**Secrets wiped from memory after use on the desktop**: status **IMPLEMENTED**
+
+- **Mechanism:** APDU command buffers carrying a PIN or K_admin are zeroed after sending; the issued admin key is zeroed as soon as ISSUE is sent; PIN fields cleared
+- **Code:** `desktop/src/main/java/shelftap/desktop/card/ApduCardService.java:39`, `desktop/src/main/java/shelftap/desktop/ui/flow/CardFlows.java:108`, `desktop/src/main/java/shelftap/desktop/ui/KioskHomeController.java:142`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Secrets recovered from a memory dump of the desk PC.
+- **Reason chosen (source):** Comment `ApduCardService.java:34`: "Sends a command whose data holds a PIN or K_admin, then wipes the command and the given secret buffers." Java `String` PINs from text fields cannot be wiped; JavaFX `PasswordField` returns `String`.
+- **How it works:** No test checks buffer contents after use.
+- **Note:** Limit: the PIN passes through a Java `String` from the JavaFX text field and cannot be zeroed.
+
+### SEC-78
+
+**Real payment gateway callback**: status **PLANNED**
+
+- **Mechanism:** Replace the dev-only confirm endpoint with a gateway webhook that verifies an HMAC signature over the body with a shared secret, checks amount and order, and is idempotent
+- **Code:** `server/src/main/java/shelftap/server/wallet/DevTopupController.java:12`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Forged payment callbacks (SEC-42 is the placeholder).
+- **Reason chosen (source):** `SPEC.md` §8 lists "real payment gateway integration" as out of scope; README row on the simulated confirmation names the required design.
+- **How it works:** No code exists. Idempotency of confirm (SEC-39) is already in place.
+
+### SEC-79
+
+**Column encryption for CCCD, date of birth and phone**: status **PLANNED**
+
+- **Mechanism:** These member fields are stored in clear in PostgreSQL (`member.cccd`, `date_of_birth`, `phone`); the CCCD has a unique index
+- **Code:** `server/src/main/resources/db/migration/V1__schema.sql:8`, `server/src/main/resources/db/migration/V1__schema.sql:7`, `server/src/main/resources/db/migration/V1__schema.sql:18`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Database dump or SQL injection exposing identity data (Law 91/2025/QH15 Điều 3 khoản 4; phone and ID number are basic data, NĐ 356/2025 Điều 3 khoản 7; MASVS n/a).
+- **Reason chosen (source):** README known limit: "Column encryption is a candidate next step". The server search needs equality on whole CCCD/phone (SEC-28), so encryption would need a deterministic or blind-index scheme: not decided.
+- **How it works:** No code exists. The server-to-database connection also has no TLS by default (`application.yml` datasource url `jdbc:postgresql://localhost:5432`).
+
+### SEC-80
+
+**Real card: CAP file, JCOP install, contactless rule on hardware**: status **PLANNED**
+
+- **Mechanism:** No CAP file is built; Oracle Java Card SDK and ant-javacard are not set up; the applet runs only in jCardSim, so SEC-52 and the RSA key generation time are unchecked
+- **Code:** `card/src/main/java/shelftap/card/LibraryCardApplet.java:22`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Gap between simulator and chip.
+- **Reason chosen (source):** `CLAUDE.md` (Card code rules): "A CAP file for the real card is not built yet"; `SPEC.md` §2.1 hardware; card-spec.md:157 "Check on the real card when it arrives".
+- **How it works:** List to check on the card: RSA-2048 key generation time, 256-byte NOPAD signing, `6986` from a phone, EEPROM after ISSUE with an 8 KB photo.
+
+### SEC-81
+
+**Admin functions: manage librarian accounts, loan policy, card keys**: status **PLANNED**
+
+- **Mechanism:** `SPEC.md` §1 gives the Admin actor these duties; the server has role `ADMIN` but no endpoint or desktop screen manages staff accounts, policy or keys (policy is configuration; staff rows come from seed/DB)
+- **Code:** `server/src/main/java/shelftap/server/member/Staff.java:17`, `server/src/main/java/shelftap/server/security/SecurityConfig.java:79`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Account lifecycle depends on manual database work.
+- **Reason chosen (source):** `SPEC.md` §1 actors table ("Admin | Desktop app | Manages librarian accounts, loan policy and card keys").
+- **How it works:** Evidence of absence: `SecurityConfig.java` route table has no admin-only route; every staff route accepts LIBRARIAN or ADMIN.
+
+### SEC-82
+
+**Production TLS certificate, pins and server**: status **PLANNED**
+
+- **Mechanism:** No production server, certificate or `shelftap.apiPins` value exists; dev uses a self-signed certificate from `server/scripts/dev-tls.sh`
+- **Code:** `server/scripts/dev-tls.sh:18`, `android/app/build.gradle.kts:11`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Closes SEC-65 and gives SEC-72 a real certificate.
+- **Reason chosen (source):** README known limit: "There is no production server yet."; default release URL is `https://api.shelftap.example/` (`android/app/build.gradle.kts:11`).
+- **How it works:** No code change needed beyond configuration: generate the SPKI pins and pass `-Pshelftap.apiPins`.
+
+### SEC-83
+
+**Legal citations point to the current law, not the expired Decree 13/2023**: status **IMPLEMENTED**
+
+- **Mechanism:** Not a security mechanism: a legal-basis reference kept current. Decree 13/2023/NĐ-CP expired on 2026-01-01 (NĐ 356/2025/NĐ-CP Điều 42 khoản 2). Every live citation of it (spec lines, API contract, code comments, a test comment, two UI strings, two optimization docs) now names the current basis: Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 and NĐ 356/2025/NĐ-CP, both in force from 2026-01-01. Wording follows `security/phan-tich-du-lieu-ma-hoa.md` §2: reading history is not asserted as sensitive data under a specific clause; the project protects it at the sensitive level by choice, assessed against NĐ 356/2025 Điều 4 khoản 1, access limits per khoản 2; de-identification of returned loans is Luật 91/2025/QH15 Điều 2 khoản 11. Left unchanged on purpose: `server/src/main/resources/db/migration/V1__schema.sql:59` (an applied Flyway migration: any byte change breaks checksum validation on every existing database), and recorded artefacts that capture a past state (`optimization/ui-ux/audit/**/*.tsv` screen captures, `optimization/study/**`, and the teammate's design mockups `optimization/ui-ux-mockup/**`; none was updated).
+- **Code:** `CLAUDE.md:16`, `SPEC.md:143`, `server/API.md:65`, `server/API.md:121`, `server/src/main/java/shelftap/server/loan/Retention.java:18`, `server/src/main/java/shelftap/server/config/ShelfTapProperties.java:74`, `server/src/main/java/shelftap/server/member/MemberService.java:75`, `server/src/test/java/shelftap/server/PrivacyTest.java:16`, `android/app/src/main/kotlin/shelftap/android/reminder/ReminderPrefs.kt:15`, `android/app/src/main/res/values/strings.xml:174` (vi, now "Luật 91/2025/QH15"), `android/app/src/main/res/values-en/strings.xml:175` (en, now "Law 91/2025/QH15"), `optimization/ux-test.md:18`, `optimization/ui-ux-plan.md:168`, `optimization/ui-ux-plan.md:434`
+- **Tests (green in this audit):** none (comments, strings and docs only; no behaviour changes). The Android caption text is not asserted by any unit test. Proof is the grep in `security/evidence/static-checks.txt` (section SEC-83); the server and Android unit suites were re-run after the edit and stay green.
+- **Threat stopped / standard:** None. Risk removed: the app showed members a legal citation that no longer applies (`account_history_keep_caption`), and the spec and code comments gave a wrong legal reason for history opt-out and retention (SEC-27, SEC-28).
+- **Reason chosen (source):** Law 91/2025/QH15 Điều 38 khoản 1 (effective 2026-01-01) and NĐ 356/2025/NĐ-CP Điều 42 khoản 1 and 2, texts in https://vbpl.vn/van-ban/chi-tiet/luat-bao-ve-du-lieu-ca-nhan-so-91-2025-qh15--179252 and https://vbpl.vn/van-ban/chi-tiet/nghi-dinh-so-356-2025-nd-cp-quy-dinh-chi-tiet-mot-so-dieu-va-bien-phap-thi-hanh-luat-bao-ve-du-lieu-ca-nhan--187276. vbpl.vn lists Decree 13/2023 as "Hết hiệu lực toàn bộ". The UI string uses the law number only ("Luật 91/2025/QH15" / "Law 91/2025/QH15"), the same length class as the old "(Nghị định 13/2023)", so the caption wraps as before.
+- **How it works:** Each citation was replaced in place on the same line, so the `path:line` references in other rows still hold. The behaviour behind them (history opt-out, 365-day anonymisation) is unchanged and is covered by SEC-27 and SEC-28. To show it by hand: `git grep -nE '13/2023|Decree 13|Nghị định 13'` finds only the files named above as left unchanged and the `security/` lines that say the decree expired.
+
+## Known limits and gaps
+
+| Limit | SEC | Source |
+|---|---|---|
+| Access token stays valid up to 15 minutes after a block, suspension or password change; refresh tokens are revoked at once | SEC-06, SEC-15 | README |
+| Rate limiter is in memory on one node and keys on the socket address (behind a proxy all clients share one IP) | SEC-05 | README; `RateLimiter.java:10` |
+| Lockout keys on the login name, so an attacker can lock a victim out for 15 minutes | SEC-04 | README |
+| Member CCCD, date of birth and phone are stored in clear in PostgreSQL; the DB connection has no TLS by default | SEC-79 | README (column encryption "a candidate next step"); `application.yml` datasource URL (audit) |
+| A release build without `shelftap.apiPins` is not pinned; there is no production server | SEC-65, SEC-82 | README; Gradle warning at `android/app/build.gradle.kts:24` |
+| Biometric lock never run on a phone with an enrolled fingerprint | SEC-55 | README |
+| For card sessions the server verifies possession only; the PIN is checked on the chip, so history and privacy need a password login | SEC-13 | README |
+| Wallet is demo-grade: dev-only QR confirmation, nightly fee job on one node, no refund flow, only a per-request cap on librarian cash top-ups | SEC-42, SEC-40, SEC-43, SEC-78 | README |
+| The 60 s idle end and the fine-payment confirmation are desktop (client) behaviour; the server still checks every payment | SEC-76, SEC-41 | README |
+| Due-date reminders are re-set only when the app opens; after a reboot or a desk return one can be missing or fire once for a returned book | SEC-68 | README |
+| KEK = SHA-256(salt ‖ 6-digit PIN): someone who dumps the chip can brute-force 10^6 PINs offline; protection rests on chip tamper resistance and the 3-try limit | SEC-48 | `SPEC.md` §7; `card-spec.md:30` |
+| Card signing needs no PIN and works while the PIN is blocked; a relay of a live nonce is not prevented by the protocol | SEC-14, SEC-49 | Audit note (not documented in the repo) |
+| Audit and ledger triggers fire on row UPDATE/DELETE only: TRUNCATE, a dropped trigger or a superuser bypass them | SEC-26, SEC-38 | Audit; `V1__schema.sql:148` says "SQL row operations" |
+| Password minimum length is 10 (ASVS 4.0.3 V2.1.1 asks 12); no breached-password check (V2.1.7) | SEC-09 | Audit |
+| One shared HS256 key for access tokens, no key rotation | SEC-06 | Audit |
+| Device-integrity checks run on the client and can be bypassed on a rooted phone; no server-verified attestation | SEC-67 | Audit |
+| The `measure` build type trusts user CAs and is signed with the debug key; it must never be shipped | SEC-66 | Audit; comment in `src/measure/.../network_security_config.xml` |
+| The PIN passes through a Java `String` on the desktop and cannot be wiped | SEC-77 | Audit |
+| Real card not available: contactless refusal (`6986`), EEPROM contents and RSA timing are untested on hardware | SEC-52, SEC-48, SEC-80 | `card-spec.md:152,157` |
+| Desktop UI tests are skipped on a headless JRE; Android instrumented tests were not run | SEC-76, SEC-54, SEC-55, SEC-62 | Audit environment |
+
+## Not done (PLANNED)
+
+| Id | Item | Source |
+|---|---|---|
+| SEC-78 | Real payment gateway callback | `SPEC.md` §8 lists "real payment gateway integration" as out of scope; README row on the simulated confirmation names the required design. |
+| SEC-79 | Column encryption for CCCD, date of birth and phone | README known limit: "Column encryption is a candidate next step" |
+| SEC-80 | Real card: CAP file, JCOP install, contactless rule on hardware | `CLAUDE.md` (Card code rules): "A CAP file for the real card is not built yet"; `SPEC.md` §2.1 hardware; card-spec.md:157 "Check on the real card when it arrives". |
+| SEC-81 | Admin functions: manage librarian accounts, loan policy, card keys | `SPEC.md` §1 actors table ("Admin | Desktop app | Manages librarian accounts, loan policy and card keys"). |
+| SEC-82 | Production TLS certificate, pins and server | README known limit: "There is no production server yet."; default release URL is `https://api.shelftap.example/` (`android/app/build.gradle.kts:11`). |
+
+Other items in `SPEC.md` and `smart-card/requirements.md` (catalog management screens, librarian reports, notifications for ready reservations) are product features, not security mechanisms, and are not tracked here. Checkpoint 3 of `smart-card/requirements.md` (desktop software with a database) is met by the `desktop/` and `server/` modules.
+
+## Old README check
+
+Each row of the pre-audit `security/README.md` was checked against the code and the tests. The new README replaces it.
+
+| Old README row | Result | Evidence |
+|---|---|---|
+| Password login | Accurate | SEC-01..05, SEC-34, SEC-61, SEC-66 |
+| Session and tokens | Accurate; Keystore/StrongBox part is IMPLEMENTED (instrumented tests not run), biometric part PARTIAL | SEC-06..08, SEC-53..57 |
+| Card login over NFC | Accurate; `6986` is IMPLEMENTED only (jCardSim cannot simulate contactless) | SEC-14..17, SEC-52, SEC-59 |
+| First login and password change | Accurate; minimum length stated as 10, with the ASVS gap | SEC-09 |
+| Catalog search and title details | Accurate | SEC-29, SEC-30 |
+| Self-checkout by tapping a book tag | Corrected: integrity flags reach the audit log only from the auth calls (login, refresh, card-auth), not from loan calls | SEC-22, SEC-26, SEC-60, SEC-67 |
+| My loans, renewals and fines | Accurate | SEC-11, SEC-12, SEC-23 |
+| Reservations | Accurate | SEC-12, SEC-23 |
+| Reading history and privacy setting | Citation replaced: Decree 13/2023 expired 2026-01-01; reading history is assessed against NĐ 356/2025 Điều 4 khoản 1 (see F-1, SEC-83); `FLAG_SECURE` is set on the whole window, not only on personal-data screens | SEC-13, SEC-27, SEC-63 |
+| Due-date reminders | Accurate; scheduling logic VERIFIED, notification privacy IMPLEMENTED | SEC-68, SEC-69 |
+| Gate check | Accurate | SEC-25 |
+| Staff: register member, issue card, mark card lost/revoked | Accurate | SEC-15..18, SEC-26 |
+| Staff: search members and view detail | Accurate | SEC-28 |
+| Staff: unlock a card and reset its PIN (C4) | Accurate | SEC-19, SEC-20, SEC-50 |
+| Kiosk circulation | Accurate; TLS trust and RAM-only tokens VERIFIED | SEC-09, SEC-13, SEC-72..74 |
+| Staff: desk circulation and fine payment | Accurate | SEC-24 |
+| Wallet, annual fee and QR top-up | Corrected: "sum of amount_vnd always equals the balance" is by construction, not enforced or tested; DB constraints and the append-only trigger have no test; row lock has no race test (PARTIAL) | SEC-35..41, SEC-43 |
+| Simulated QR top-up confirmation | Accurate; IMPLEMENTED (no test hits the route) | SEC-42, SEC-78 |
+| Kiosk reports a blocked card | Accurate; unit tests only, no HTTP-level test | SEC-21, SEC-75 |
+| ATM-style kiosk session | Corrected: only the QR top-up dialog pauses the idle timer; IMPLEMENTED because the UI tests were skipped here | SEC-76 |
+| App protection (whole Android app) | Corrected: pinning is a KNOWN LIMIT (no pins configured); integrity flags are warn-only and bypassable | SEC-61..67 |
+| Server platform | Accurate | SEC-29..34 |
+
+## Audit findings that change what you can say
+
+- **F-1 (legal basis).** The README, `CLAUDE.md` and `SPEC.md` call reading history personal data "under Decree 13/2023". Decree 13/2023 expired on 2026-01-01 (NĐ 356/2025/NĐ-CP Điều 42 khoản 2). Current basis: Law 91/2025/QH15 (Điều 38 khoản 1, in force 2026-01-01) and NĐ 356/2025/NĐ-CP (Điều 42 khoản 1). Reading history is assessed against NĐ 356/2025 Điều 4 khoản 1 (sensitive personal data list); see `security/phan-tich-du-lieu-ma-hoa.md` §2 for the clause analysis. The stale citations were replaced in code, UI and spec (SEC-83); `V1__schema.sql:59` keeps its old comment because it is an applied Flyway migration.
+- **F-2 (audit log).** Integrity flags are stored on the auth audit rows, not on app-originated loan rows (SEC-26).
+- **F-3 (kiosk idle).** Only the QR top-up dialog pauses the 60 s timer (SEC-76).
+- **F-4 (FLAG_SECURE).** Whole window, not only personal-data screens (SEC-63).
+- **F-5 (wallet).** Ledger-sum claim, DB constraints, trigger and row lock have no test (SEC-36..38).
+- **F-6 (pinning).** No pins configured, so no release build is pinned (SEC-65).
+- **F-7 (tests).** 7 desktop UI tests skipped (headless JRE); Android instrumented tests not run (see Test runs).
+- **F-8 (undocumented feature).** The recommendation service (on-device, reads history only when allowed) was not in the old README (SEC-70).
+
+## Sources
+
+All fetched on 2026-12-08. Standards are cited by control id; the text of each cited control was read at the URL.
+
+| Source | Used for | URL |
+|---|---|---|
+| Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15, Điều 2 (definitions), Điều 3 (principles: khoản 2 scope and purpose, khoản 3 storage period, khoản 4 protection measures), Điều 12 (encryption), Điều 14 (deletion, de-identification), Điều 38 (effect) | SEC-24, SEC-27, SEC-28, SEC-47, SEC-79, F-1, SEC-83 | https://vbpl.vn/van-ban/chi-tiet/luat-bao-ve-du-lieu-ca-nhan-so-91-2025-qh15--179252 (official national legal database; text saved by the orchestrator, fetched 2026-12-08) |
+| Nghị định 356/2025/NĐ-CP, Điều 3 (basic data), Điều 4 (sensitive data; khoản 2 access limits), Điều 42 (effect; khoản 2: Decree 13/2023 expires) | SEC-27, SEC-28, SEC-79, F-1, SEC-83 | https://vbpl.vn/van-ban/chi-tiet/nghi-dinh-so-356-2025-nd-cp-quy-dinh-chi-tiet-mot-so-dieu-va-bien-phap-thi-hanh-luat-bao-ve-du-lieu-ca-nhan--187276 |
+| Nghị định 13/2023/NĐ-CP (expired 2026-01-01; named only as the superseded text, and because `V1__schema.sql:59` still cites it; SEC-83) | SEC-83 | superseded, no source used for any claim |
+| OWASP ASVS 4.0.3 (V2.1.1, V2.1.7, V2.2.1, V2.4.1, V2.5.1, V3.3.1, V3.5.2, V3.7.1, V4.1.1, V4.1.3, V4.2.1, V5.1.3, V5.3.4, V7.1.1, V7.4.1, V9.1.1, V9.1.2, V11.1.4, V11.1.6, V14.4.3-5) | SEC rows | https://github.com/OWASP/ASVS/tree/v4.0.3/4.0/en |
+| OWASP MASVS v2 controls (STORAGE-1/2, CRYPTO-1/2, AUTH-1/2/3, NETWORK-1/2, PLATFORM-1/3, CODE-4, RESILIENCE-1/2/3, PRIVACY-1/2) | SEC rows | https://github.com/OWASP/owasp-masvs/tree/master/controls |
+| OWASP Password Storage Cheat Sheet (Argon2id: m=19456 (19 MiB), t=2, p=1) | SEC-01 | https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html |
+| RFC 8725 JWT Best Current Practices §3.1, §3.2 | SEC-06 | https://www.rfc-editor.org/rfc/rfc8725 |
+| RFC 9700 OAuth 2.0 Security BCP §4.14 Refresh Token Protection | SEC-07 | https://www.rfc-editor.org/rfc/rfc9700 |
+| RFC 8017 PKCS #1 v2.2 §8.2 RSASSA-PKCS1-v1_5 | SEC-14 | https://www.rfc-editor.org/rfc/rfc8017 |
+| NIST SP 800-38D (GCM), SP 800-38A (CBC) | SEC-53, SEC-48 | https://csrc.nist.gov/pubs/sp/800/38/d/final ; https://csrc.nist.gov/pubs/sp/800/38/a/final |
+| OWASP Secrets Management Cheat Sheet | SEC-33 | https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html |
+| Project documents: `SPEC.md`, `smart-card/card-spec.md`, `smart-card/requirements.md`, `server/API.md`, `CLAUDE.md` | reasons and plan | repository |
+
+Access notes: the NIST, OWASP, RFC and GitHub URLs above returned HTTP 200. The Law and Decree 356 texts were read from the copies saved by the orchestrator at `~/work/.herdr/adhoc-1208-sec-report/sources/` (fetched from vbpl.vn on 2026-12-08); `thuvienphapluat.vn` returns 403 to automated clients and is not used. The text of NIST SP 800-38D/38A and the Secrets Management Cheat Sheet was not re-read; they are cited for the topic, not for a quoted figure.

@@ -92,6 +92,34 @@ class DataRightsTest extends IntegrationTest {
     }
 
     @Test
+    void erasureIsRefusedWhileTheWalletHasABalanceOrALedgerAndAnUnpaidTopupIsDeleted() throws Exception {
+        Account me = newMember();
+        Session s = login(me);
+        assertEquals(201, post("/api/me/topups", Map.of("amountVnd", 50_000), s.access()).status());
+        assertEquals(1, count("select count(*) from topup where member_id = :p0", me.id()));
+
+        Session librarian = staffLogin(newStaff(shelftap.server.member.Staff.Role.LIBRARIAN));
+        assertEquals(200, post("/api/members/" + me.id() + "/wallet/cash-topup", Map.of("amountVnd", 50_000), librarian.access()).status());
+        Res refused = erase(s, me.password());
+        assertEquals(409, refused.status());
+        assertEquals("ACCOUNT_HAS_OPEN_ITEMS", refused.code());
+        assertEquals(200, get("/api/me", s.access()).status(), "the account is untouched");
+
+        // Balance spent but the ledger row stays (append-only, points at the member row): still refused, nothing changes.
+        jdbc.sql("update member set balance_vnd = 0 where id = :m").param("m", me.id()).update();
+        assertEquals("ACCOUNT_HAS_OPEN_ITEMS", erase(s, me.password()).code());
+        assertEquals(1, count("select count(*) from member where id = :p0", me.id()));
+
+        // No ledger at all: the unpaid top-up order goes with the account.
+        Account other = newMember();
+        Session os = login(other);
+        assertEquals(201, post("/api/me/topups", Map.of("amountVnd", 50_000), os.access()).status());
+        assertEquals(204, erase(os, other.password()).status());
+        assertEquals(0, count("select count(*) from topup where member_id = :p0", other.id()));
+        assertEquals(0, count("select count(*) from member where id = :p0", other.id()));
+    }
+
+    @Test
     void aWrongPasswordErasesNothingAndCountsTowardsTheLockout() throws Exception {
         Account me = newMember();
         Session s = login(me);

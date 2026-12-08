@@ -165,7 +165,7 @@ Nhóm chọn (2026-11-23) phong cách "kính mờ dần" (progressive blur) cho 
 - **Lý do đăng xuất:** một thông báo cho mỗi giá trị `SESSION_EXPIRED`, `TOKEN_REUSED`, `INACTIVITY`, `LOCK_KEY_INVALIDATED`. `TOKEN_REUSED` khuyên đổi mật khẩu.
 - **Cảnh báo máy không an toàn:** giữ đúng hành vi hiện tại: chỉ cảnh báo, server cũng nhận cờ qua `X-Device-Integrity`.
 - **Chế độ khách:** phụ thuộc mục 2 ở §11. Không có nút tự mượn; nút nổi đổi thành "Đăng nhập để mượn sách"; đăng nhập xong quay lại đúng cuốn sách.
-- **Thông báo:** giải thích trước, rồi mới gọi hộp thoại xin quyền của hệ thống (`POST_NOTIFICATIONS`, Android 13 trở lên). Trên màn khóa dùng bản công khai không có tên sách (`VISIBILITY_PRIVATE` kèm `setPublicVersion`), vì sách đã mượn là dữ liệu nhạy cảm (`SPEC.md` §7, Nghị định 13/2023). Nhắc hạn trả tính trên máy từ `dueAt` của `Loan` (WorkManager), không cần API mới. Báo sách đặt trước đã sẵn sàng thì **`server/API.md` chưa có** cơ chế đẩy; cần sửa API trước (§11).
+- **Thông báo:** giải thích trước, rồi mới gọi hộp thoại xin quyền của hệ thống (`POST_NOTIFICATIONS`, Android 13 trở lên). Trên màn khóa dùng bản công khai không có tên sách (`VISIBILITY_PRIVATE` kèm `setPublicVersion`), vì sách đã mượn là dữ liệu nhạy cảm (`SPEC.md` §7, Luật 91/2025/QH15 và Nghị định 356/2025/NĐ-CP). Nhắc hạn trả tính trên máy từ `dueAt` của `Loan` (WorkManager), không cần API mới. Báo sách đặt trước đã sẵn sàng thì **`server/API.md` chưa có** cơ chế đẩy; cần sửa API trước (§11).
 - **Tìm khi không có mạng:** mở ngay, không có khung xương. Không hiện số bản còn vì bản lưu không chứa `copiesAvailable` (phần A2 của `optimization/search-recommend-plan.md`).
 - **Gợi ý cho bạn:** ba trạng thái theo phần B của kế hoạch tìm kiếm và gợi ý: đăng nhập bằng mật khẩu (theo lịch sử và sách đang mượn), đăng nhập bằng thẻ (chỉ theo sách đang mượn, kèm nút nhập mật khẩu), lịch sử tắt và không mượn gì (không có gợi ý). Mỗi gợi ý có lý do và nút "Không quan tâm". Lối vào chính là băng "Gợi ý cho bạn" trên Danh mục, ngay dưới banner chủ đề (theo phần B4 của kế hoạch tìm kiếm và gợi ý); "Xem tất cả" mở màn này, menu ☰ là lối vào thứ hai. Mỗi thẻ trong băng là bìa chữ (trang trí, cỡ cố định như ảnh bìa) và lý do ở dạng chữ bên dưới; trình đọc màn hình đọc tên sách rồi lý do. Băng không hiện với khách và khi chưa có dữ liệu để gợi ý. Vì có thêm băng, nội dung Danh mục cuộn dọc và chừa chỗ ở đáy cho nút nổi. Cài đặt thông báo mở từ Tài khoản.
 
@@ -432,7 +432,7 @@ UI mới không được làm hỏng phần tối ưu của phiên `opt/app-cata
 - **Điều hướng:** A dùng thanh tab, B dùng menu ☰ cộng nút nổi. Với T2 và T3, ghi thêm số lần bấm và người tham gia có tìm ra chức năng mà không cần trợ giúp không (§6.2).
 - **Ghi hình:** app bật `FLAG_SECURE`, nên quay màn hình bằng `adb screenrecord` sẽ ra màn đen. **Không tắt `FLAG_SECURE`.** Hãy ghi bằng một người quan sát cầm đồng hồ và phiếu ghi, hoặc quay bằng camera ngoài.
 - **Báo kết quả:** cỡ mẫu nhỏ, nên chỉ báo số mô tả (trung vị, khoảng, số người thành công trên 5), **không tính p-value**, theo đúng quy tắc của nghiên cứu (chỉ C1–C5 mới có p-value).
-- **Dữ liệu cá nhân:** không ghi tên người tham gia; tài khoản test là tài khoản dev, không dùng thẻ hay CCCD thật (Nghị định 13/2023).
+- **Dữ liệu cá nhân:** không ghi tên người tham gia; tài khoản test là tài khoản dev, không dùng thẻ hay CCCD thật (Luật 91/2025/QH15).
 - **Biểu mẫu:** `optimization/ux-test.md` (tạo ở giai đoạn 3) chứa kịch bản, phiếu ghi và bảng kết quả để trống.
 
 | Chỉ số (mỗi tác vụ) | A | B |

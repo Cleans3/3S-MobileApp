@@ -92,6 +92,8 @@ public class DataRightsService {
 
     /**
      * Erases the account. Refused (nothing changes) while a book is out or a fine is unpaid: the library still has a claim.
+     * Also refused while the wallet has a balance (the member's money) or any ledger row: `wallet_tx` is append-only and
+     * points at the member row, so the member row cannot go; the library desk settles those cases by hand.
      * Returned loans lose the member link and the audit rows of their reading lose the actor (Retention does both), open
      * reservations are cancelled (a held copy passes to the next waiter) and deleted, fines and cards are deleted, every
      * session is revoked, then the member row goes. Audit rows about security events keep an actor id that now points at nobody,
@@ -108,9 +110,11 @@ public class DataRightsService {
             throw new ApiException(ErrorCode.INVALID_CREDENTIALS, "password is wrong");
         }
         lockout.clear(key);
-        if (loans.countByMemberIdAndReturnedAtIsNull(memberId) > 0 || fines.existsByMemberIdAndPaidAtIsNull(memberId)) {
+        boolean hasLedger = jdbc.sql("select exists (select 1 from wallet_tx where member_id = :m)").param("m", memberId).query(Boolean.class).single();
+        if (loans.countByMemberIdAndReturnedAtIsNull(memberId) > 0 || fines.existsByMemberIdAndPaidAtIsNull(memberId)
+                || m.balanceVnd > 0 || hasLedger) {
             audit.log("ACCOUNT_ERASE", memberId.toString(), "DENIED_" + ErrorCode.ACCOUNT_HAS_OPEN_ITEMS);
-            throw new ApiException(ErrorCode.ACCOUNT_HAS_OPEN_ITEMS, "return your books and pay your fines first");
+            throw new ApiException(ErrorCode.ACCOUNT_HAS_OPEN_ITEMS, "return your books, pay your fines and settle your wallet at the library desk first");
         }
         Instant now = clock.instant();
         retention.anonymise(memberId, now);
@@ -121,6 +125,7 @@ public class DataRightsService {
         jdbc.sql("delete from reservation where member_id = :m").param("m", memberId).update();
         retention.scrubReadingAuditOf(memberId); // after the cancellations above, which write audit rows of their own
         jdbc.sql("delete from fine where member_id = :m").param("m", memberId).update();
+        jdbc.sql("delete from topup where member_id = :m").param("m", memberId).update(); // never paid: a paid one has a ledger row
         jdbc.sql("delete from card_challenge where card_id in (select card_id from card where member_id = :m)").param("m", memberId).update();
         jdbc.sql("delete from card where member_id = :m").param("m", memberId).update();
         refreshTokens.revokeAllExcept(memberId, new UUID(0, 0), now);

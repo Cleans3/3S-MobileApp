@@ -1,0 +1,26 @@
+$ ./gradlew :server:test --rerun --tests 'shelftap.server.AuthTest.fiveFailuresLockTheAccountForTheWindow' --console=plain && grep -h -E '<testsuite |<testcase ' server/build/test-results/test/TEST-shelftap.server.AuthTest.xml | sed -E 's/ (timestamp|hostname|time)="[^"]*"//g'
+(cwd: <repo>)
+
+> Task :card:compileJava UP-TO-DATE
+> Task :card:processResources NO-SOURCE
+> Task :card:classes UP-TO-DATE
+> Task :card:jar UP-TO-DATE
+> Task :server:compileJava UP-TO-DATE
+> Task :server:processResources UP-TO-DATE
+> Task :server:classes UP-TO-DATE
+> Task :server:compileTestJava UP-TO-DATE
+> Task :server:processTestResources UP-TO-DATE
+> Task :server:testClasses UP-TO-DATE
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+2026-12-08T12:09:45.979+07:00  INFO 1604835 --- [shelftap-server] [ionShutdownHook] j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T12:09:45.981+07:00  INFO 1604835 --- [shelftap-server] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-08T12:09:45.982+07:00  INFO 1604835 --- [shelftap-server] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+> Task :server:test
+
+BUILD SUCCESSFUL in 10s
+7 actionable tasks: 1 executed, 6 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.4.1/userguide/configuration_cache_enabling.html
+<testsuite name="shelftap.server.AuthTest" tests="1" skipped="0" failures="0" errors="0">
+  <testcase name="fiveFailuresLockTheAccountForTheWindow()" classname="shelftap.server.AuthTest"/>
+
+[exit 0, 10.2 s, 2026-12-08]

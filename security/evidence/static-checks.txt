@@ -1,0 +1,78 @@
+# Static checks backing IMPLEMENTED rows (run 2026-12-08 at main@6da6f4d). Each command prints its matches; an empty result means none.
+
+## SEC-64/71: android.util.Log or Log.x calls in the Android app (expect none)
+$ grep -rn -E "android\.util\.Log|[^A-Za-z]Log\.(v|d|i|w|e|wtf)\(" android/app/src/main/kotlin
+
+## SEC-73: file-write or preference APIs in the desktop app main sources (expect none)
+$ grep -rn -E "Files\.write|Files\.newOutputStream|FileOutputStream|FileWriter|java\.util\.prefs" desktop/src/main/java
+
+## SEC-73/77: desktop logging calls (System.Logger and System.out/err/printStackTrace)
+$ grep -rn -E "System\.(out|err)|printStackTrace|LOG\.log" desktop/src/main/java
+desktop/src/main/java/shelftap/desktop/api/LibraryApis.java:56:            LOG.log(System.Logger.Level.INFO, "No dev certificate found; trusting the JDK default CAs only");
+desktop/src/main/java/shelftap/desktop/api/LibraryApis.java:74:            LOG.log(System.Logger.Level.WARNING, "API certificate {0} not found; trusting the JDK default CAs only", p);
+desktop/src/main/java/shelftap/desktop/ui/Ui.java:84:        LOG.log(System.Logger.Level.WARNING, "Unexpected error: " + t.getClass().getName());
+
+## SEC-33: server log statements (none logs a credential, token or personal field)
+$ grep -rn -E "log\.(info|warn|debug|error)" server/src/main/java
+server/src/main/java/shelftap/server/dev/DevSeed.java:69:            log.warn("SHELFTAP_DEV_LIBRARIAN_PASSWORD / SHELFTAP_DEV_MEMBER_PASSWORD not set: no dev accounts created");
+server/src/main/java/shelftap/server/dev/DevSeed.java:80:            log.info("dev librarian '{}' created", LIBRARIAN);
+server/src/main/java/shelftap/server/dev/DevSeed.java:97:            log.info("dev member '{}' created", MEMBER_EMAIL);
+server/src/main/java/shelftap/server/dev/DevSeed.java:121:            log.info("dev sample member '{}' created", s.email());
+server/src/main/java/shelftap/server/wallet/AnnualFeeJob.java:31:                log.warn("Failed nightly annual fee check for member {}: {}", memberId, e.getMessage());
+server/src/main/java/shelftap/server/web/GlobalExceptionHandler.java:28:        log.error("unhandled exception", e);
+server/src/main/java/shelftap/server/web/GlobalExceptionHandler.java:37:            log.error("server error", ex);
+
+## SEC-60: where NfcV and transceive are used in the Android app
+$ grep -rn -E "NfcV|transceive" android/app/src/main/kotlin
+android/app/src/main/kotlin/shelftap/android/nfc/Apdu.kt:20:    fun transceive(command: ByteArray): ByteArray
+android/app/src/main/kotlin/shelftap/android/nfc/Apdu.kt:95:            Apdu.parse(link.transceive(command))
+android/app/src/main/kotlin/shelftap/android/nfc/TagId.kt:3:/** Book-tag ID for `POST /api/loans`: the bytes of `Tag.getId()` for an NfcV tag, as Android returns them. */
+android/app/src/main/kotlin/shelftap/android/nfc/TagReader.kt:8:import android.nfc.tech.NfcV
+android/app/src/main/kotlin/shelftap/android/nfc/TagReader.kt:39:    /** The 16-hex ID of an NfcV (ISO 15693) book tag, or null for anything else. */
+android/app/src/main/kotlin/shelftap/android/nfc/TagReader.kt:40:    fun bookTagId(tag: Tag): String? = if (NfcV.get(tag) != null) TagId.format(tag.id) else null
+android/app/src/main/kotlin/shelftap/android/ui/AuthScreens.kt:74:                session.cardLogin { iso.transceive(it) }
+
+## SEC-35: applet command table (no balance, no private-key export)
+$ grep -n "static final byte INS_" card/src/main/java/shelftap/card/LibraryCardApplet.java
+26:    static final byte INS_ISSUE = (byte) 0x10;
+27:    static final byte INS_VERIFY_PIN = (byte) 0x20;
+28:    static final byte INS_CHANGE_PIN = (byte) 0x22;
+29:    static final byte INS_GET_CHALLENGE = (byte) 0x24;
+30:    static final byte INS_ADMIN_AUTH = (byte) 0x26;
+31:    static final byte INS_RESET_PIN = (byte) 0x28;
+32:    static final byte INS_READ_PROFILE = (byte) 0x30;
+33:    static final byte INS_UPDATE_PROFILE = (byte) 0x32;
+34:    static final byte INS_PHOTO_BEGIN = (byte) 0x40;
+35:    static final byte INS_PHOTO_WRITE = (byte) 0x42;
+36:    static final byte INS_PHOTO_READ = (byte) 0x44;
+37:    static final byte INS_GET_STATUS = (byte) 0x50;
+38:    static final byte INS_AUTHENTICATE = (byte) 0x60;
+39:    static final byte INS_GET_PUBLIC_KEY = (byte) 0x62;
+
+## SEC-81: routes that name ADMIN only (expect none)
+$ grep -rn "hasRole(\"ADMIN\")" server/src/main/java
+
+## SEC-83: remaining citations of the expired Decree 13/2023 (run after the replacement)
+$ git grep -nE '13/2023|Decree 13|Nghị định 13' -- . ':!optimization/ui-ux/audit' ':!optimization/ui-ux-mockup' ':!optimization/study' ':!security'
+server/src/main/resources/db/migration/V1__schema.sql:59:-- member_id becomes null when a returned loan is anonymised (Decree 13/2023).
+(only the applied Flyway migration: any byte change breaks checksum validation on existing databases)
+
+$ git grep -lE '13/2023|Decree 13|Nghị định 13' -- optimization/ui-ux/audit optimization/ui-ux-mockup optimization/study | sed -E 's#(optimization/[a-z-]+/[A-Za-z0-9-]+)/.*#\1/**#' | sort | uniq -c
+(recorded artefacts, not updated on purpose: captured screen runs, study data, teammate's design mockups; files per top-level folder)
+48 optimization/ui-ux/audit/**
+      1 optimization/ui-ux-mockup/Account.dc.html
+      1 optimization/ui-ux-mockup/MidAccount.dc.html
+      1 optimization/ui-ux-mockup/Notifications.dc.html
+      1 optimization/ui-ux-mockup/tools/**
+      1 optimization/ui-ux-mockup/WideAccount.dc.html
+
+$ git grep -nE '13/2023|Decree 13|Nghị định 13' -- security | grep -viE 'expired|hết hiệu lực|đã hết|SEC-83|superseded|lỗi thời|từng trích|cũ'
+(security/ lines that do not state the decree expired: the migration-note bullet, the repeal quotation of NĐ 356 Điều 42, and the build.py lint regex; no live citation)
+security/phan-tich-du-lieu-ma-hoa.md:214:   - Đã cập nhật đồng bộ các vị trí từng ghi `Decree 13/2023` 
+security/phan-tich-du-lieu-ma-hoa.md:226:2. **Nghị định số 356/2025/NĐ-CP** ngày 31/12/2025 của Chính phủ 
+security/presentation/build.py:846:OLD_DECREE = re.compile(r'13/2023')
+
+## Scope check: tracked files modified by the audit (expect none)
+$ git status --short -uno
+$ git rev-parse --short HEAD
+6da6f4d

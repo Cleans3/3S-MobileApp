@@ -15,7 +15,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Data minimisation (Law 91/2025/QH15, which replaced Decree 13/2023). A returned loan loses its member link after the retention period, or at once when the
+ * Data minimisation and de-identification (Law 91/2025/QH15 Điều 2 khoản 11). A returned loan loses its member link after the retention period, or at once when the
  * member turns history off. Loans with an unpaid fine keep the link. Also expires reservation holds and purges spent auth rows.
  */
 @Component

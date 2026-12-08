@@ -38,28 +38,35 @@ This is the wire contract between `server/` and its clients (`android/` now, `de
 | `RENEWAL_NOT_ALLOWED` | 409 | renewal used, overdue, or title reserved by someone else |
 | `RESERVED_BY_OTHER` | 409 | copy is held for another member's reservation |
 | `ALREADY_RESERVED` | 409 | member already has an open reservation or loan for this title |
-| `ACCOUNT_HAS_OPEN_ITEMS` | 409 | the account cannot be erased while a book is out or a fine is unpaid |
+| `ACCOUNT_HAS_OPEN_ITEMS` | 409 | the account cannot be erased while a book is out, a fine is unpaid, or the wallet has a balance or any transaction |
+| `MEMBERSHIP_FEE_DUE` | 409 | annual membership fee is past due and balance is insufficient (blocks new loans; returns still allowed) |
+| `INSUFFICIENT_BALANCE` | 409 | wallet balance is not enough for this payment |
+| `CONFLICT` | 409 | action conflicts with current state (e.g. fine already paid) |
 | `RATE_LIMITED` | 429 | too many requests; `Retry-After` header set |
 
 ## Shapes
 
 ```
 TokenPair       { accessToken, accessExpiresIn (seconds), refreshToken, mustChangePassword (bool) }
-Me              { memberId, fullName, email, memberType, status, historyEnabled (bool), mustChangePassword (bool) }
+Me              { memberId, fullName, email, memberType, status, historyEnabled (bool), mustChangePassword (bool), balanceVnd (long), feePaidUntil (date), annualFeeVnd (long) }
 TitleSummary    { titleId, isbn, title, authors [string], subjects [string], coverUrl (string|null), copiesAvailable (int) }
 TitleDetail     TitleSummary + { copiesTotal (int) }
 Page<T>         { items [T], page (int, 0-based), size (int), total (long) }
 Loan            { loanId, copyId, titleId, title, barcode, outAt, dueAt, returnedAt (null while out), renewals (int), renewable (bool) }
+ReturnResult    { loan: Loan, fine: Fine | null }
 HistoryItem     { titleId, title, outAt, returnedAt }
 Reservation     { reservationId, titleId, title, placedAt, readyAt (null), status: WAITING | READY | FULFILLED | CANCELLED | EXPIRED }
 Fine            { fineId, loanId, amountVnd, paidAt (null while unpaid) }
 SessionItem     { sessionId, deviceName (string|null), method: PWD | CARD, createdAt (the login), lastUsedAt (the last token refresh), current (bool: the session of this access token) }
+WalletTx        { txId, amountVnd (positive = credit, negative = debit), kind: TOPUP_QR | TOPUP_CASH | ANNUAL_FEE | FINE_PAYMENT, refId (UUID|null), balanceAfter, at }
+Wallet          { balanceVnd, feePaidUntil (date), annualFeeVnd, transactions [WalletTx] }   (transactions: 20 most recent)
+Topup           { topupId, amountVnd, qrPayload, status: PENDING | PAID | EXPIRED, expiresAt, paidAt (null) }
 MemberSummary   { memberId, fullName, email, memberType, status, cccdMasked }
 MemberDetail    { memberId, fullName, email, dateOfBirth (date), cccd, phone, memberType, status, mustChangePassword (bool), createdAt, cards [MemberCard] }
 MemberCard      { cardId, status, issuedAt, keyRegistered (bool) }
 ```
 
-Staff views of a member carry no password hash, no reading history and no loans. `MemberSummary` is what a search list shows, so its national ID is masked: `cccdMasked` is the last 4 digits behind 8 `*` (`********1234`). `MemberDetail` returns the full `cccd`, date of birth and phone because the desk writes exactly these into the card profile (`smart-card/card-spec.md` §6) and compares the card with the record. Every detail read is written to the audit log (`MEMBER_VIEW`), so access to the full record is traceable (Decree 13/2023). `cards` lists every card ever issued to the member, newest first.
+Staff views of a member carry no password hash and no reading history (reading history is never exposed to staff). `MemberDetail` still carries no loans: current loans are fetched through a separate audited endpoint (`GET /api/members/{memberId}/loans`, audit `MEMBER_LOANS_VIEW`). `MemberSummary` is what a search list shows, so its national ID is masked: `cccdMasked` is the last 4 digits behind 8 `*` (`********1234`). `MemberDetail` returns the full `cccd`, date of birth and phone because the desk writes exactly these into the card profile (`smart-card/card-spec.md` §6) and compares the card with the record. Every detail read is written to the audit log (`MEMBER_VIEW`), so access to the full record is traceable (Law 91/2025/QH15, Decree 356/2025/NĐ-CP). `cards` lists every card ever issued to the member, newest first.
 
 `memberType`: `STUDENT | STAFF | PUBLIC`. Member `status`: `ACTIVE | SUSPENDED`. Card status: `ACTIVE | BLOCKED | LOST | REVOKED`.
 
@@ -105,20 +112,26 @@ Every authenticated request is checked against the session of its access token: 
 | `DELETE /api/me/sessions/{sessionId}` | – | 204; ends that session (its refresh token family is revoked and its access token is refused at once). 404 `NOT_FOUND` for an unknown id and for another member's id. Needs a password login: 403 `STEP_UP_REQUIRED` on a card session |
 | `DELETE /api/me/sessions` | – | 204; ends every session of the member except the current one. Needs a password login |
 | `GET /api/me/export` | – | 200 `{ exportedAt, member { memberId, fullName, email, dateOfBirth, phone, cccd, memberType, status, historyEnabled, createdAt }, currentLoans [Loan], history [HistoryItem] (empty when history is off), reservations [Reservation], fines [Fine], sessions [SessionItem], cards [{ cardId, status, issuedAt }] }`: everything the server keeps about the member (Law 91/2025/QH15, right of access). Needs a fresh password login |
-| `POST /api/me/erasure` | `{ password }` | 204; erases the account (right to erasure). 401 `INVALID_CREDENTIALS` for a wrong password (counted by the lockout), 409 `ACCOUNT_HAS_OPEN_ITEMS` while a book is out or a fine is unpaid. Needs a fresh password login. Returned loans lose their member link, reservations (a held copy passes on) and fines are deleted, cards are removed, every session ends, and the audit rows of the member's reading lose their actor; the other audit rows keep an actor id (no longer linked to anyone) until the audit retention period clears it |
+| `POST /api/me/erasure` | `{ password }` | 204; erases the account (right to erasure). 401 `INVALID_CREDENTIALS` for a wrong password (counted by the lockout), 409 `ACCOUNT_HAS_OPEN_ITEMS` while a book is out, a fine is unpaid, or the wallet has a balance or any transaction (the ledger is append-only and kept; the desk settles it). Needs a fresh password login. Returned loans lose their member link, reservations (a held copy passes on) and fines are deleted, unpaid top-up orders are deleted, cards are removed, every session ends, and the audit rows of the member's reading lose their actor; the other audit rows keep an actor id (no longer linked to anyone) until the audit retention period clears it |
 | `PUT /api/me/privacy` | `{ historyEnabled }` | 200 `Me`; when turned off, returned loans lose their member link, the audit rows `LOAN_OUT`, `LOAN_RENEW`, `LOAN_RETURN` of those loans lose their actor, IP and device, and so do the member's `LOAN_OUT` (including refused attempts), `LOAN_RENEW`, `RESERVE` and `RESERVE_CANCEL` rows (the event itself stays). Every audit row also loses actor, IP, device and a member id target after `shelftap.privacy.audit-retention` (default 365 days, at least 30) |
 | `GET /api/me/loans` | – | 200 `[Loan]` (current loans) |
 | `GET /api/me/history` | – | 200 `[HistoryItem]` (empty when history is off) |
 | `GET /api/me/reservations` | – | 200 `[Reservation]` |
 | `GET /api/me/fines` | – | 200 `[Fine]` |
-| `POST /api/loans` | `{ tagId }`, optional header `Idempotency-Key` (1 to 64 of `A-Z a-z 0-9 _ -`, one per tap) | 201 `Loan` (self-checkout; the server decides). A retry with the same key and tag by the same member within 48 hours returns the original loan again and does nothing else, so a request whose answer was lost can be repeated safely; the same key with another tag is 400 `VALIDATION_FAILED` |
+| `POST /api/loans` | `{ tagId }`, optional header `Idempotency-Key` (1 to 64 of `A-Z a-z 0-9 _ -`, one per tap) | 201 `Loan` (self-checkout; the server decides; 409 `MEMBERSHIP_FEE_DUE` if the annual fee is overdue). A retry with the same key and tag by the same member within 48 hours returns the original loan again and does nothing else, so a request whose answer was lost can be repeated safely; the same key with another tag is 400 `VALIDATION_FAILED` |
 | `POST /api/loans/{loanId}/renew` | – | 200 `Loan` |
+| `POST /api/me/returns` | `{ tagId }` | 200 `ReturnResult` (`{ loan, fine \| null }`); returns only an open loan owned by the caller, otherwise 404 `NOT_FOUND`; malformed `tagId` is 400 `VALIDATION_FAILED` (still allowed when annual fee is overdue) |
+| `POST /api/me/card/blocked` | – | 204; resolves `cardId` from the session's refresh-token family (`refresh_token.card_id`), never accepts `cardId` in body; sets card `BLOCKED` if currently `ACTIVE`, revokes tokens of that card, audits `CARD_STATUS` with actor `MEMBER`. Password token (`amr=pwd`) -> 403 `FORBIDDEN` |
+| `GET /api/me/wallet` | – | 200 `Wallet` (balance, `feePaidUntil`, `annualFeeVnd`, 20 newest `WalletTx`) |
+| `POST /api/me/topups` | `{ amountVnd }` | 201 `Topup`; `amountVnd` in `10000..2000000`, else 400 `VALIDATION_FAILED`; valid for 10 min; `qrPayload = "SHELFTAP-TOPUP\|<topupId>\|<amountVnd>"` (simulated string, NOT real VietQR) |
+| `GET /api/me/topups/{topupId}` | – | 200 `Topup`; caller's own topup only, else 404 `NOT_FOUND`; reports `EXPIRED` when past `expiresAt` |
+| `POST /api/me/fines/{fineId}/pay-from-balance` | – | 200 `Fine`; caller's own fine only, else 404 `NOT_FOUND`; already paid -> 409 `CONFLICT`; insufficient balance -> 409 `INSUFFICIENT_BALANCE`; audit `FINE_PAY` (`OK_BALANCE`) |
 | `POST /api/reservations` | `{ titleId }` | 201 `Reservation` |
 | `DELETE /api/reservations/{reservationId}` | – | 204 |
 
-While `mustChangePassword` is true, every member endpoint except `GET /api/me`, `POST /api/me/password` and logout answers 403 `PASSWORD_CHANGE_REQUIRED`.
+While `mustChangePassword` is true, every member endpoint except `GET /api/me`, `POST /api/me/password` and logout answers 403 `PASSWORD_CHANGE_REQUIRED` for password-login tokens (`amr=pwd`). For a card-login token (`amr=card`), `PASSWORD_CHANGE_REQUIRED` does **not** apply to `GET /api/me`, `GET /api/me/loans`, `GET /api/me/fines`, `POST /api/loans`, `POST /api/loans/{loanId}/renew`, `POST /api/me/returns`, `GET /api/me/wallet`, `/api/me/topups/**`, `POST /api/me/fines/{fineId}/pay-from-balance`, and `POST /api/me/card/blocked`: the app password is separate from the card PIN. Note that at the server, a card-login token proves possession of the card only (C7); verifying the card PIN is enforced locally by the kiosk and cannot be verified by the server. `GET /api/me/history` and `PUT /api/me/privacy` still answer 403 `STEP_UP_REQUIRED` for `amr=card`.
 
-A card-login session proves possession of the card only, so `GET /api/me/history` and `PUT /api/me/privacy` answer 403 `STEP_UP_REQUIRED` when the token has `amr=card`. They also answer it when the password login behind the token is older than 15 minutes (`shelftap.auth.step-up-age`; the token's `auth_time` claim, RFC 9068, is the time of the login and a token refresh keeps it), and so do `DELETE /api/me/sessions/{id}`, `DELETE /api/me/sessions` and the account endpoints that erase or export personal data. Reading history is treated as sensitive personal data (Law 91/2025/QH15, conservative reading). The app then asks for a password login.
+A card-login session proves possession of the card only (at the server), so `GET /api/me/history` and `PUT /api/me/privacy` answer 403 `STEP_UP_REQUIRED` when the token has `amr=card`. They also answer it when the password login behind the token is older than 15 minutes (`shelftap.auth.step-up-age`; the token's `auth_time` claim, RFC 9068, is the time of the login and a token refresh keeps it), and so do `DELETE /api/me/sessions/{id}`, `DELETE /api/me/sessions` and the account endpoints that erase or export personal data. Reading history is personal data that this project protects at the sensitive level by choice (assessed against NĐ 356/2025/NĐ-CP Điều 4 khoản 1, access limits per khoản 2). The app then asks for a password login.
 
 ### Gate (device key)
 
@@ -131,23 +144,37 @@ A card-login session proves possession of the card only, so `GET /api/me/history
 | Method, path | Body | 2xx |
 |---|---|---|
 | `POST /api/staff/login` | `{ username, password, deviceId }` | 200 `TokenPair` (refresh token bound to `deviceId` like a member's; staff then use the same `POST /api/auth/refresh` and `POST /api/auth/logout` as members) |
-| `POST /api/members` | `{ fullName, email, dateOfBirth, cccd, phone, memberType, initialPassword }` | 201 `{ memberId }`; the account starts with `mustChangePassword = true` |
 | `PUT /api/members/{memberId}/status` | `{ status: ACTIVE | SUSPENDED }` | 204; suspending ends every session of the member at once (refresh tokens revoked, access tokens refused). A suspended member can still log in (to see fines, and the library desk can talk to them) but cannot borrow, renew or reserve (`FORBIDDEN`). 404 `NOT_FOUND` for an unknown member |
 | `GET /api/members/{memberId}/sessions` | – | 200 `[SessionItem]` (`current` is always false); 404 `NOT_FOUND` for an unknown member |
 | `DELETE /api/members/{memberId}/sessions` | – | 204; ends every session of the member (a lost phone, a shared device left signed in); the audit log records the staff account. 404 `NOT_FOUND` for an unknown member |
+| `POST /api/members` | `{ fullName, email, dateOfBirth, cccd, phone, memberType, initialPassword }` | 201 `{ memberId }`; starts with `mustChangePassword = true`, `balanceVnd = 0`, `feePaidUntil = createdAt + 1 year` (first year paid at desk registration) |
 | `POST /api/cards` | `{ memberId }` | 201 `{ cardId, adminKey }` (`adminKey` = first 16 bytes of `HMAC-SHA256(K_master, "ShelfTap-admin" ‖ cardId)`) |
 | `PUT /api/cards/{cardId}/public-key` | `{ modulus, exponent }` | 204; write-once: the same key again is 204, a different key is 409 `KEY_ALREADY_REGISTERED` |
 | `PUT /api/cards/{cardId}/status` | `{ status }` | 204; leaving `ACTIVE` revokes every refresh token issued from that card's logins |
 | `GET /api/members?q=&page=0&size=20` | – | 200 `Page<MemberSummary>`; `q` matches part of the name or email (case-insensitive), or a whole phone number or 12-digit CCCD exactly; empty `q` lists everyone; ordered by name; `size` max 50 (larger is capped), `q` max 100 chars; a negative `page`, `size` below 1 or a longer `q` is 400 `VALIDATION_FAILED` |
 | `GET /api/members/{memberId}` | – | 200 `MemberDetail`; 404 `NOT_FOUND` for an unknown id; a `memberId` that is not a UUID is 400 `VALIDATION_FAILED` |
+| `GET /api/members/{memberId}/loans` | – | 200 `[Loan]`, current open loans only (`returnedAt` is null); 404 `NOT_FOUND` for an unknown member. Audit `MEMBER_LOANS_VIEW` |
+| `GET /api/members/{memberId}/fines` | – | 200 `[Fine]`, newest first; 404 `NOT_FOUND` for an unknown member. Audit `MEMBER_FINES_VIEW` |
+| `GET /api/members/{memberId}/wallet` | – | 200 `Wallet`, 20 newest transactions; 404 `NOT_FOUND` for an unknown member. Audit `MEMBER_WALLET_VIEW` |
+| `POST /api/members/{memberId}/wallet/cash-topup` | `{ amountVnd }` | 200 `Wallet`; `amountVnd` in `10000..2000000`, else 400 `VALIDATION_FAILED`; credits wallet, triggers annual fee check if due. Audit `WALLET_CASH_TOPUP` |
+| `POST /api/desk/loans` | `{ memberId, tagId }` | 201 `Loan`; applies the exact same server checkout policy as `POST /api/loans`. Audit `LOAN_OUT` |
+| `POST /api/desk/returns` | `{ tagId }` | 200 `ReturnResult` (`{ loan, fine \| null }`); accrues overdue fine and promotes the next reservation to `READY`; no open loan for that tag is 404 `NOT_FOUND`; malformed `tagId` is 400 `VALIDATION_FAILED`. Audit `LOAN_RETURN` |
+| `POST /api/fines/{fineId}/pay` | – | 200 `Fine` with `paidAt` set; unknown `fineId` is 404 `NOT_FOUND`; already paid is 409 `CONFLICT`. Audit `FINE_PAY` |
 | `POST /api/cards/{cardId}/admin-response` | `{ challenge }` (the 16 bytes C4 GET CHALLENGE returned) | 200 `{ response }` = `AES-128-ECB(K_admin, challenge)`, the data for C4 ADMIN AUTH; for unlocking a blocked card or other admin work on the card. Card must be `ACTIVE` or `BLOCKED`, otherwise 403 `CARD_NOT_ACTIVE`; unknown card 404 `NOT_FOUND`; malformed `cardId` or a challenge that is not 16 bytes 400 `VALIDATION_FAILED` |
 
 Issuing a new card (`POST /api/cards`) revokes the member's other `ACTIVE` and `BLOCKED` cards.
 
-`K_admin` leaves the server once, in the `POST /api/cards` answer, so the desk can write it into the blank card (`smart-card/card-spec.md` §8). After that the server derives it again from `K_master` for each admin response, never stores it and never returns it. Every admin-response request with a well-formed `cardId` and challenge writes an audit row (`CARD_ADMIN_AUTH`, outcome `OK`, `NOT_FOUND` or `CARD_<status>`), denials included. The audit log also records every card issue (`CARD_ISSUE`), every status change (`CARD_STATUS`, including the revocations a new issue causes), every public-key write (`CARD_KEY`) and every member registration and detail read (`MEMBER_REGISTER`, `MEMBER_VIEW`), each with the staff member's id as actor. No endpoint takes or stores a PIN: the PIN lives only on the card (`smart-card/card-spec.md` §3). Check-in (return) exists in the server's loan service, where it accrues fines and moves the next reservation to `READY`. Its HTTP route comes with `desktop/`.
+`K_admin` leaves the server once, in the `POST /api/cards` answer, so the desk can write it into the blank card (`smart-card/card-spec.md` §8). After that the server derives it again from `K_master` for each admin response, never stores it and never returns it. Every admin-response request with a well-formed `cardId` and challenge writes an audit row (`CARD_ADMIN_AUTH`, outcome `OK`, `NOT_FOUND` or `CARD_<status>`), denials included. The audit log also records every card issue (`CARD_ISSUE`), every status change (`CARD_STATUS`, including the revocations a new issue causes), every public-key write (`CARD_KEY`), every member registration, detail read, loans read, fines read and wallet read (`MEMBER_REGISTER`, `MEMBER_VIEW`, `MEMBER_LOANS_VIEW`, `MEMBER_FINES_VIEW`, `MEMBER_WALLET_VIEW`), every desk checkout and return (`LOAN_OUT`, `LOAN_RETURN`), every fine payment (`FINE_PAY`), and every wallet top-up and annual fee deduction (`WALLET_QR_TOPUP`, `WALLET_CASH_TOPUP`, `ANNUAL_FEE`). No endpoint takes or stores a PIN: the PIN lives only on the card (`smart-card/card-spec.md` §3).
 
-Desk circulation, catalog editing and fines come with `desktop/`.
+### Dev only (`@Profile("dev")`; not registered outside profile `dev`: the route does not exist and the security chain denies it with 401/403)
 
-## Loan policy
+| Method, path | Body | 2xx |
+|---|---|---|
+| `POST /api/dev/topups/{topupId}/confirm` | – | 200 `Topup`; simulates a bank transfer callback. No bearer token (webhook-style). Idempotent: calling a second time on a `PAID` topup returns 200 without crediting again; an `EXPIRED` topup answers 409 `CONFLICT`; unknown id answers 404 `NOT_FOUND`. Triggers annual fee check if due. **Production note:** a real deployment must replace this with an HMAC-signed payment-gateway webhook. |
 
-Set in server config, defaults from `SPEC.md` §6.2: 14-day loans, at most 5 at once, 1 renewal when nobody has reserved the title, a fine per overdue day per book, no new loan while a fine is unpaid.
+Catalog editing and `POST /api/cards/{cardId}/admin-response` (C4) come in a later `desktop/` slice.
+
+## Loan & annual fee policy
+
+- **Loans** (`shelftap.loan.*`, defaults from `SPEC.md` §6.2): 14-day loans, at most 5 at once, 1 renewal when nobody has reserved the title, a fine per overdue day per book, no new loan while a fine is unpaid or while the annual membership fee is past due (`MEMBERSHIP_FEE_DUE`; returns remain allowed).
+- **Annual fees** (`shelftap.fees.annual.*`): `STUDENT = 50000`, `STAFF = 0`, `PUBLIC = 100000` VND/year. When `fee_paid_until < today` and `balance_vnd >= annualFeeVnd`, the server deducts `annualFeeVnd`, advances `fee_paid_until` by 1 year (if still before today, sets to `today + 1 year`), writes a `wallet_tx` (`ANNUAL_FEE`), and logs audit `ANNUAL_FEE`. Dates are evaluated in the library time zone (`shelftap.library-zone`, default `Asia/Ho_Chi_Minh`). Checked at three moments: after `POST /api/cards/{cardId}/auth`, after a successful top-up (QR confirm or desk cash), and in a nightly scheduled job.

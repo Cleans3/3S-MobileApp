@@ -1,5 +1,6 @@
 package shelftap.desktop.ui;
 
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -8,25 +9,31 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.util.StringConverter;
+import shelftap.desktop.api.Fine;
 import shelftap.desktop.api.LibraryApi;
+import shelftap.desktop.api.Loan;
 import shelftap.desktop.api.MemberCard;
 import shelftap.desktop.api.MemberDetail;
 import shelftap.desktop.api.MemberSummary;
 import shelftap.desktop.api.NewMember;
+import shelftap.desktop.api.Wallet;
 import shelftap.desktop.ui.flow.CardFlows;
 import shelftap.desktop.ui.flow.MemberForm;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.function.Function;
 
-/** Member search, detail with every card, and registration. The selected member is shared via the context. */
+/** Member search, detail with cards, current loans, unpaid fines (with desk payment), and registration. */
 public class MembersController {
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
             .withZone(ZoneId.systemDefault());
@@ -56,6 +63,20 @@ public class MembersController {
     @FXML private TableColumn<MemberCard, String> cardStatusCol;
     @FXML private TableColumn<MemberCard, String> cardIssuedCol;
     @FXML private TableColumn<MemberCard, String> cardKeyCol;
+
+    @FXML private TableView<Loan> loansTable;
+    @FXML private TableColumn<Loan, String> loanTitleCol;
+    @FXML private TableColumn<Loan, String> loanBarcodeCol;
+    @FXML private TableColumn<Loan, String> loanOutCol;
+    @FXML private TableColumn<Loan, String> loanDueCol;
+
+    @FXML private Label fineTotalLabel;
+    @FXML private TableView<Fine> finesTable;
+    @FXML private TableColumn<Fine, String> fineAmountCol;
+    @FXML private TableColumn<Fine, String> fineStatusCol;
+    @FXML private TableColumn<Fine, Fine> fineActionCol;
+
+    @FXML private WalletPaneController walletPaneController;
     @FXML private Label detailMessage;
 
     @FXML private TextField fName;
@@ -67,6 +88,9 @@ public class MembersController {
     @FXML private PasswordField fPassword;
     @FXML private Button registerButton;
     @FXML private Label formMessage;
+
+    private record FullDetail(MemberDetail detail, List<Loan> loans, List<Fine> fines, Wallet wallet) {
+    }
 
     public MembersController(AppContext ctx) {
         this.ctx = ctx;
@@ -84,12 +108,55 @@ public class MembersController {
         col(cardIssuedCol, c -> c.issuedAt() == null ? "" : DATE_TIME.format(c.issuedAt()));
         col(cardKeyCol, c -> c.keyRegistered() ? "Đã đăng ký" : "Chưa");
 
+        col(loanTitleCol, l -> l.title() == null ? "" : l.title());
+        col(loanBarcodeCol, l -> l.barcode() == null ? "" : l.barcode());
+        col(loanOutCol, l -> Ui.date(l.outAt()));
+        col(loanDueCol, l -> Ui.date(l.dueAt()));
+        loansTable.setRowFactory(tv -> new TableRow<>() {
+            @Override
+            protected void updateItem(Loan loan, boolean empty) {
+                super.updateItem(loan, empty);
+                getStyleClass().remove("overdue-row");
+                if (!empty && loan != null && loan.dueAt() != null && loan.dueAt().isBefore(Instant.now())) {
+                    getStyleClass().add("overdue-row");
+                }
+            }
+        });
+
+        col(fineAmountCol, f -> Ui.vnd(f.amountVnd()));
+        col(fineStatusCol, f -> f.isUnpaid() ? "Chưa thu" : "Đã thu (" + Ui.dateTime(f.paidAt()) + ")");
+        fineActionCol.setCellValueFactory(cd -> new ReadOnlyObjectWrapper<>(cd.getValue()));
+        fineActionCol.setCellFactory(c -> new TableCell<>() {
+            private final Button payBtn = new Button("Ghi nhận đã thu");
+
+            {
+                payBtn.setOnAction(e -> {
+                    Fine f = getItem();
+                    if (f != null) {
+                        onPayFine(f);
+                    }
+                });
+            }
+
+            @Override
+            protected void updateItem(Fine fine, boolean empty) {
+                super.updateItem(fine, empty);
+                if (empty || fine == null || !fine.isUnpaid()) {
+                    setGraphic(null);
+                } else {
+                    payBtn.setDisable(ctx.busy().get());
+                    setGraphic(payBtn);
+                }
+            }
+        });
+
         table.getSelectionModel().selectedItemProperty().addListener((obs, old, m) -> {
             ctx.selectedMember().set(m);
             loadDetail(m);
         });
         searchButton.disableProperty().bind(ctx.busy());
         registerButton.disableProperty().bind(ctx.busy());
+        ctx.busy().addListener((obs, o, b) -> finesTable.refresh());
 
         fType.setItems(FXCollections.observableArrayList(LibraryApi.MEMBER_TYPES));
         fType.setConverter(new StringConverter<>() {
@@ -150,13 +217,16 @@ public class MembersController {
             return;
         }
         String id = m.memberId();
-        ctx.run(() -> ctx.api().member(id), this::showDetail, e -> {
-            clearDetail();
-            Ui.status(detailMessage, Ui.message(e), false);
-        });
+        ctx.run(() -> new FullDetail(ctx.api().member(id), ctx.api().memberLoans(id), ctx.api().memberFines(id),
+                ctx.api().memberWallet(id)),
+                this::showDetail, e -> {
+                    clearDetail();
+                    Ui.status(detailMessage, Ui.message(e), false);
+                });
     }
 
-    private void showDetail(MemberDetail d) {
+    private void showDetail(FullDetail full) {
+        MemberDetail d = full.detail();
         dName.setText(d.fullName());
         dEmail.setText(d.email());
         dDob.setText(Ui.date(d.dateOfBirth()));
@@ -166,7 +236,28 @@ public class MembersController {
         dStatus.setText("ACTIVE".equals(d.status()) ? "Hoạt động" : "Tạm ngưng");
         dId.setText(d.memberId());
         cardsTable.getItems().setAll(d.cards());
+        loansTable.getItems().setAll(full.loans());
+        finesTable.getItems().setAll(full.fines());
+        updateFineTotal(full.fines());
+        walletPaneController.show(d.memberId(), d.fullName(), full.wallet());
         Ui.status(detailMessage, "", true);
+    }
+
+    private void updateFineTotal(List<Fine> fines) {
+        int unpaid = Ui.unpaidFineTotal(fines);
+        fineTotalLabel.setText("Tiền phạt chưa trả: " + Ui.vnd(unpaid));
+        fineTotalLabel.getStyleClass().removeAll("fine-unpaid", "fine-clear");
+        fineTotalLabel.getStyleClass().add(unpaid > 0 ? "fine-unpaid" : "fine-clear");
+    }
+
+    private void onPayFine(Fine fine) {
+        if (!Ui.confirm("Ghi nhận đã thu khoản phạt " + Ui.vnd(fine.amountVnd()) + "?")) {
+            return;
+        }
+        ctx.run(() -> ctx.api().payFine(fine.fineId()), paid -> {
+            Ui.status(detailMessage, "Đã ghi nhận thu tiền phạt " + Ui.vnd(paid.amountVnd()) + ".", true);
+            ctx.serverDataChanged();
+        }, e -> Ui.status(detailMessage, Ui.message(e), false));
     }
 
     private void clearDetail() {
@@ -174,9 +265,13 @@ public class MembersController {
             l.setText("–");
         }
         cardsTable.getItems().clear();
+        loansTable.getItems().clear();
+        finesTable.getItems().clear();
+        updateFineTotal(List.of());
+        walletPaneController.clear();
     }
 
-    /** Reloads the selected member's detail (e.g. after a card was issued from another screen). */
+    /** Reloads the selected member's detail (e.g. after a card, loan, or fine changed on another screen). */
     private void refreshSelected() {
         if (table.getScene() == null || table.getScene().getWindow() == null) {
             return; // a screen left behind by logout: do not fetch (and audit) member records for it

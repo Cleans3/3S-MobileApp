@@ -57,6 +57,17 @@ public class AuditService {
         }
     }
 
+    /** Logs the authenticated caller if present, otherwise attributes the action to SYSTEM. */
+    public void logOrSystem(String action, String target, String outcome) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof Jwt jwt) {
+            String type = "MEMBER".equals(jwt.getClaimAsString("role")) ? "MEMBER" : "STAFF";
+            write(new Actor(type, jwt.getSubject()), jwt.getClaimAsString("did"), action, target, outcome);
+        } else {
+            write(Actor.SYSTEM, null, action, target, outcome);
+        }
+    }
+
     public void log(Actor actor, UUID deviceId, String action, String target, String outcome) {
         write(actor, deviceId == null ? null : deviceId.toString(), action, target, outcome);
     }

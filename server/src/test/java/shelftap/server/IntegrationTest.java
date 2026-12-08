@@ -169,6 +169,7 @@ abstract class IntegrationTest {
         m.mustChangePassword = mustChangePassword;
         m.historyEnabled = true;
         m.createdAt = clock.instant();
+        m.feePaidUntil = java.time.LocalDate.now(clock).plusYears(1);
         members.save(m);
         return new Account(m.id, m.email, PASSWORD);
     }

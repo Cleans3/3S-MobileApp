@@ -21,6 +21,21 @@ public final class SmartcardioCardService extends ApduCardService {
         this.readerName = readerName;
     }
 
+    /** True when a reader (the one matching the name filter, if any) has a card in it. */
+    @Override
+    public boolean isPresent() {
+        try {
+            for (CardTerminal t : TerminalFactory.getDefault().terminals().list()) {
+                if ((readerName == null || t.getName().contains(readerName)) && t.isCardPresent()) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (javax.smartcardio.CardException | RuntimeException e) {
+            return false; // no PC/SC service or reader unplugged: treated as "no card"
+        }
+    }
+
     @Override
     protected byte[] transmit(byte[] command) {
         if (channel == null) {

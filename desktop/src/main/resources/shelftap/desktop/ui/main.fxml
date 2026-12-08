@@ -14,32 +14,22 @@
     <top>
         <HBox styleClass="top-bar" spacing="10" alignment="CENTER_LEFT">
             <Label text="ShelfTap" styleClass="section"/>
+            <fx:include source="simbar.fxml"/>
             <Region HBox.hgrow="ALWAYS"/>
             <Label fx:id="staffLabel"/>
             <Button fx:id="reinsertButton" text="Rút thẻ / cắm lại" onAction="#onReinsert"/>
-            <Button fx:id="newBlankButton" text="Thẻ trắng mới" onAction="#onNewBlank"/>
             <Button fx:id="logoutButton" text="Đăng xuất" onAction="#onLogout"/>
         </HBox>
     </top>
     <center>
-        <TabPane fx:id="modeTabs" tabClosingPolicy="UNAVAILABLE">
-            <Tab text="Thủ thư">
-                <TabPane tabClosingPolicy="UNAVAILABLE">
-                    <Tab text="Thành viên"><fx:include source="members.fxml"/></Tab>
-                    <Tab text="Phát hành thẻ"><fx:include source="issue.fxml"/></Tab>
-                    <Tab text="Mở khóa / đặt lại PIN"><fx:include source="unlock.fxml"/></Tab>
-                    <Tab text="Sửa hồ sơ trên thẻ"><fx:include source="profile.fxml"/></Tab>
-                    <Tab text="Mượn / trả"><fx:include source="placeholder.fxml"/></Tab>
-                    <Tab text="Danh mục sách"><fx:include source="placeholder.fxml"/></Tab>
-                    <Tab text="Báo cáo"><fx:include source="placeholder.fxml"/></Tab>
-                </TabPane>
-            </Tab>
-            <Tab text="Kiosk">
-                <TabPane tabClosingPolicy="UNAVAILABLE">
-                    <Tab text="Phiên thẻ"><fx:include source="kiosk-session.fxml"/></Tab>
-                    <Tab text="Đổi PIN"><fx:include source="kiosk-change-pin.fxml"/></Tab>
-                </TabPane>
-            </Tab>
+        <TabPane tabClosingPolicy="UNAVAILABLE">
+            <Tab text="Thành viên"><fx:include source="members.fxml"/></Tab>
+            <Tab text="Phát hành thẻ"><fx:include source="issue.fxml"/></Tab>
+            <Tab text="Mở khóa / đặt lại PIN"><fx:include source="unlock.fxml"/></Tab>
+            <Tab text="Sửa hồ sơ trên thẻ"><fx:include source="profile.fxml"/></Tab>
+            <Tab text="Mượn / trả"><fx:include source="circulation.fxml"/></Tab>
+            <Tab text="Danh mục sách"><fx:include source="placeholder.fxml"/></Tab>
+            <Tab text="Báo cáo"><fx:include source="placeholder.fxml"/></Tab>
         </TabPane>
     </center>
     <bottom>

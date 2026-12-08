@@ -34,4 +34,6 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from RefreshToken t where t.expiresAt < :cutoff")
     int purgeExpired(Instant cutoff);
+
+    Optional<RefreshToken> findFirstByFamilyIdAndCardIdIsNotNull(UUID familyId);
 }

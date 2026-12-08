@@ -1,0 +1,84 @@
+# id | tên tiếng Việt | thành phần (A app Android, S server, C thẻ + xác thực thẻ, D desktop/kiosk) | nhóm MASVS v2 (nhóm tự xếp theo mục đích cơ chế)
+SEC-01	Lưu mật khẩu bằng Argon2id	S	AUTH
+SEC-02	Không lộ tài khoản có tồn tại hay không	S	AUTH
+SEC-03	Tốn công như nhau với tài khoản không tồn tại	S	AUTH
+SEC-04	Khoá tài khoản sau 5 lần sai	S	AUTH
+SEC-05	Giới hạn tần suất ở các endpoint đăng nhập	S	AUTH
+SEC-06	Access token JWT (HS256, 15 phút)	S	AUTH
+SEC-07	Refresh token xoay vòng, phát hiện dùng lại	S	AUTH
+SEC-08	Đăng xuất thu hồi phiên	S	AUTH
+SEC-09	Đăng nhập lần đầu và đổi mật khẩu	S	AUTH
+SEC-10	Đăng nhập thủ thư (desktop)	S	AUTH
+SEC-11	Phân quyền theo vai trò, mặc định từ chối	S	AUTH
+SEC-12	Kiểm tra chủ sở hữu đối tượng (chống IDOR)	S	AUTH
+SEC-13	Xác thực bước cao hơn cho lịch sử và quyền riêng tư	S	AUTH
+SEC-14	Đăng nhập bằng thẻ: thách thức C7	C	AUTH
+SEC-15	Kiểm tra trạng thái thẻ và kết thúc phiên	C	AUTH
+SEC-16	Khoá công khai của thẻ chỉ ghi một lần	C	AUTH
+SEC-17	Mỗi thành viên một thẻ còn hiệu lực	C	AUTH
+SEC-18	Dẫn xuất khoá quản trị thẻ K_admin	C	CRYPTO
+SEC-19	Mở khoá và đặt lại PIN bằng C4	C	AUTH
+SEC-20	PIN không bao giờ đến server	C	AUTH
+SEC-21	Kiosk báo thẻ bị khoá	C	AUTH
+SEC-22	Mượn tại kiosk và quầy: server quyết định	S	CODE
+SEC-23	Gia hạn và đặt trước	S	CODE
+SEC-24	Nghiệp vụ quầy, xem mượn/phạt, nộp phạt	S	CODE
+SEC-25	Kiểm tra tại cổng (mô phỏng)	S	CODE
+SEC-26	Nhật ký kiểm toán chỉ ghi thêm	S	CODE
+SEC-27	Lịch sử đọc: tắt ghi và thời hạn lưu	S	PRIVACY
+SEC-28	Tìm thành viên: tối thiểu hoá dữ liệu	S	PRIVACY
+SEC-29	Kiểm tra đầu vào và chống SQL injection	S	CODE
+SEC-30	Lỗi đồng nhất, không lộ chi tiết nội bộ	S	CODE
+SEC-31	Header bảo mật, không CORS, không cookie CSRF	S	CODE
+SEC-32	Actuator chỉ cho health	S	CODE
+SEC-33	Bí mật lấy từ môi trường, từ chối khởi động nếu thiếu	S	CRYPTO
+SEC-34	Server chỉ phục vụ TLS	S	NETWORK
+SEC-35	Tiền nằm ở server, không nằm trên thẻ	S	CODE
+SEC-36	Quy tắc ghi nợ/ghi có của ví (tầng ứng dụng)	S	CODE
+SEC-37	Ví: khoá dòng chống tranh chấp	S	CODE
+SEC-38	Ví: ràng buộc CSDL và sổ cái chỉ ghi thêm	S	CODE
+SEC-39	Quy tắc nạp tiền QR	S	CODE
+SEC-40	Phí thường niên	S	CODE
+SEC-41	Trả phạt từ số dư	S	CODE
+SEC-42	Xác nhận QR mô phỏng chỉ chạy ở profile dev	S	CODE
+SEC-43	Thủ thư nạp tiền mặt	S	CODE
+SEC-44	PIN có giới hạn số lần thử (C2)	C	AUTH
+SEC-45	Định dạng PIN và luật PIN yếu	C	AUTH
+SEC-46	Đổi và đặt lại PIN vẫn đọc được dữ liệu	C	CRYPTO
+SEC-47	Hồ sơ và ảnh chỉ đọc được sau khi nhập PIN	C	STORAGE
+SEC-48	Mã hoá AES trên thẻ và bọc khoá	C	CRYPTO
+SEC-49	Cặp khoá RSA sinh trên thẻ và chữ ký (C7)	C	CRYPTO
+SEC-50	Đăng nhập quản trị trên thẻ (phía C4)	C	AUTH
+SEC-51	Xoá trạng thái phiên khi select/deselect	C	AUTH
+SEC-52	Từ chối lệnh qua NFC không tiếp xúc	C	PLATFORM
+SEC-53	Refresh token lưu dạng AES-256-GCM	A	STORAGE
+SEC-54	Khoá của token nằm trong Android Keystore	A	CRYPTO
+SEC-55	Khoá sinh trắc học tuỳ chọn cho token	A	AUTH
+SEC-56	Làm mới token, xử lý dùng lại, đăng xuất	A	AUTH
+SEC-57	Tự đăng xuất khi không hoạt động	A	AUTH
+SEC-58	Mã thiết bị theo từng lần cài	A	AUTH
+SEC-59	Đăng nhập bằng thẻ qua NFC (phía điện thoại)	A	AUTH
+SEC-60	Thẻ sách: chỉ đọc UID, không mật khẩu, không ghi	A	PLATFORM
+SEC-61	Cứng hoá manifest và nền tảng	A	PLATFORM
+SEC-62	Chỉ đọc NFC khi ứng dụng ở foreground	A	PLATFORM
+SEC-63	Chặn chụp màn hình và overlay	A	PLATFORM
+SEC-64	R8 thu gọn mã và xoá log	A	RESILIENCE
+SEC-65	Ghim chứng chỉ (bản release)	A	NETWORK
+SEC-66	Ứng dụng chỉ dùng TLS	A	NETWORK
+SEC-67	Tín hiệu toàn vẹn thiết bị (cảnh báo, không chặn)	A	RESILIENCE
+SEC-68	Nhắc hạn trả: logic lập lịch	A	PRIVACY
+SEC-69	Thông báo hạn trả: riêng tư màn hình khoá, receiver không export	A	PRIVACY
+SEC-70	Gợi ý sách tính trên điện thoại, tôn trọng cài đặt lịch sử	A	PRIVACY
+SEC-71	Không ghi log nhạy cảm, ánh xạ lỗi ổn định	A	STORAGE
+SEC-72	Desktop: tin cậy TLS và kiểm tra hostname	D	NETWORK
+SEC-73	Desktop: token chỉ nằm trong RAM	D	STORAGE
+SEC-74	Kiosk: xác thực thẻ trước khi hỏi PIN	D	AUTH
+SEC-75	Kiosk: sai PIN 3 lần khoá thẻ và báo server	D	AUTH
+SEC-76	Kiosk: kết thúc phiên (rút thẻ, 60 giây rảnh, xoá dữ liệu)	D	AUTH
+SEC-77	Desktop: xoá bí mật khỏi bộ nhớ sau khi dùng	D	STORAGE
+SEC-78	Webhook cổng thanh toán thật	S	CODE
+SEC-79	Mã hoá cột CCCD, ngày sinh, số điện thoại	S	STORAGE
+SEC-80	Thẻ thật: file CAP, JCOP, luật contactless trên phần cứng	C	PLATFORM
+SEC-81	Chức năng quản trị: tài khoản thủ thư, chính sách, khoá thẻ	S	AUTH
+SEC-82	Chứng chỉ TLS, pin và server production	A	NETWORK
+SEC-83	Trích dẫn pháp lý trong mã, giao diện và đặc tả dẫn tới luật hiện hành, không còn Nghị định 13/2023 đã hết hiệu lực	S	PRIVACY

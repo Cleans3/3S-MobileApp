@@ -59,3 +59,17 @@
 - **Đo trước → sau:** không áp dụng, chỉ nguồn slide.
 - **AI:** Claude Code. Tệp do một phiên trước soạn và để lại chưa commit; phiên này kiểm (không có tên thành viên, không có bí mật) rồi commit nguyên văn. Prompt: yêu cầu của người dùng.
 - **Kiểm thử:** không dựng lại deck trong phiên này.
+
+## 2026-12-08 13:20 · Merge origin/main (d68dd2a): ví, phí thường niên, kiosk ATM, quầy mượn trả
+
+- **Vấn đề:** main có 19 commit mới (ví trên server, phí thường niên, nạp QR mô phỏng, kiosk ATM, quầy mượn trả, bản audit bảo mật `security/EVIDENCE.md`) trong khi nhánh này có 53 commit làm cứng bảo mật. Merge ra 23 xung đột trong 12 file, và hai bên cùng có migration `V2` (`V2__audit_scrub.sql` và `V2__wallet.sql`), Flyway sẽ không khởi động.
+- **Thay đổi:**
+  - Code server giữ cả hai bên: `MeController` (phiên, xuất/xoá dữ liệu cùng ví, nạp tiền, trả sách, báo thẻ bị khoá; `PUT /api/me/privacy` vẫn cần đăng nhập mật khẩu trong 15 phút), `MemberController` (khoá thành viên, phiên + khoản mượn, khoản phạt), `MemberService`, `LoanService` (thêm `LibraryCalendar`), `SecurityConfig` (route nhân viên của cả hai bên, bỏ dòng trùng), `ShelfTapProperties`.
+  - `V2__wallet.sql` đổi thành `V7__wallet.sql`; tham chiếu trong `security/EVIDENCE.md`, `security/phan-tich-du-lieu-ma-hoa.md`, `security/presentation/co-che-chi-tiet.tsv`, `smart-card/mo-ta-bai-toan.md` đổi theo. Báo cáo lab3 giữ tên cũ vì là ghi chép lịch sử.
+  - Hai lỗi chỉ lộ ra khi ghép: (1) `LoanService.checkout(memberId, tagId)` của nhánh này gọi sang overload có `@Transactional` qua `this`, nên quầy mượn của main bị 500 "No active transaction"; thêm `@Transactional` cho overload hai tham số. (2) Xoá tài khoản sẽ vỡ khoá ngoại vì `wallet_tx` chỉ thêm dòng và trỏ vào `member`; giờ từ chối (`ACCOUNT_HAS_OPEN_ITEMS`) khi ví còn số dư hoặc có dòng sổ cái, và xoá lệnh nạp chưa trả. `server/API.md` ghi theo.
+  - Tài liệu: CLAUDE.md, SPEC.md, chú thích `Retention` lấy cách viết căn cứ pháp lý của main. `server/API.md` gộp mã lỗi, model, route của cả hai. `security/README.md` lấy bản audit của main, sửa ba dòng giới hạn đã lỗi thời (token bị từ chối ngay khi phiên bị thu hồi, giới hạn theo người gọi, mật khẩu 15 ký tự) và thêm mục "Merged after the audit" liệt kê cơ chế của nhánh này chưa có SEC id.
+  - Ba unit test của main (`FineAndFeeCheckoutUnitTest`, `LibraryZoneCheckoutUnitTest`, `LoanServiceReturnUnitTest`) truyền thêm mock `Retention` và `JdbcClient`. Thêm test `DataRightsTest.erasureIsRefusedWhileTheWalletHasABalanceOrALedgerAndAnUnpaidTopupIsDeleted`.
+- **Đo trước → sau:** không áp dụng (merge, không đổi đường chạy hiệu năng).
+- **AI:** Claude Code gỡ xung đột, đổi số migration và sửa hai lỗi ghép sau khi người dùng chọn "gỡ xung đột". Prompt: yêu cầu của người dùng.
+- **Kiểm thử:** `./gradlew :server:test` 198/198 qua (Testcontainers, Docker), `./gradlew :card:test :desktop:test` qua. Android chỉ đổi một dòng chú thích nên không build lại.
+- **Ghi chú cho báo cáo:** CSDL dev nào đã chạy `V2__wallet` cũ phải tạo lại. File export dữ liệu chưa có sổ cái ví. Các cơ chế của nhánh này cần thêm dòng SEC trong `security/EVIDENCE.md`.

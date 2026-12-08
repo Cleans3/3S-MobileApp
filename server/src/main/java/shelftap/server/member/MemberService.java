@@ -50,9 +50,11 @@ public class MemberService {
     private final SessionService sessions;
     private final AuditService audit;
     private final Clock clock;
+    private final shelftap.server.config.LibraryCalendar calendar;
 
     MemberService(MemberRepository members, CardRepository cards, Passwords passwords, Retention retention,
-                  SessionService sessions, AuditService audit, Clock clock) {
+                  SessionService sessions, AuditService audit, Clock clock, shelftap.server.config.LibraryCalendar calendar) {
+        this.calendar = calendar;
         this.members = members;
         this.cards = cards;
         this.passwords = passwords;
@@ -73,7 +75,7 @@ public class MemberService {
         return new PageDto<>(result.getContent().stream().map(MemberSummary::of).toList(), page, size, result.getTotalElements());
     }
 
-    /** Staff reads one member's full record with every card. The read is audited: it exposes the national ID (Decree 13/2023). */
+    /** Staff reads one member's full record with every card. The read is audited: it exposes the national ID (Law 91/2025/QH15, Decree 356/2025/NĐ-CP). */
     @Transactional
     public MemberDetail detail(UUID memberId) {
         Member m = get(memberId);
@@ -81,6 +83,13 @@ public class MemberService {
         audit.log("MEMBER_VIEW", memberId.toString(), "OK");
         return new MemberDetail(m.id, m.fullName, m.email, m.dateOfBirth, m.cccd, m.phone, m.memberType.name(), m.status.name(),
                 m.mustChangePassword, m.createdAt, memberCards);
+    }
+
+    /** Verifies the member exists and records a staff read in the audit log (e.g. MEMBER_LOANS_VIEW, MEMBER_FINES_VIEW). */
+    @Transactional
+    public void auditView(UUID memberId, String action) {
+        get(memberId);
+        audit.log(action, memberId.toString(), "OK");
     }
 
     /** {@code ********1234}: enough for the desk to tell two namesakes apart in a list, not enough to reuse the number. */
@@ -114,6 +123,7 @@ public class MemberService {
         member.mustChangePassword = true;
         member.historyEnabled = true;
         member.createdAt = clock.instant();
+        member.feePaidUntil = calendar.today().plusYears(1);
         members.save(member);
         audit.log("MEMBER_REGISTER", member.id.toString(), "OK");
         return member.id;

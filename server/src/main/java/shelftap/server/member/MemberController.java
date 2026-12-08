@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import shelftap.server.loan.FineRepository;
+import shelftap.server.loan.LoanViews;
 import shelftap.server.web.ApiException;
 import shelftap.server.web.ErrorCode;
 import shelftap.server.web.PageDto;
@@ -52,10 +54,14 @@ class MemberController {
 
     private final MemberService members;
     private final SessionService sessions;
+    private final LoanViews views;
+    private final FineRepository fines;
 
-    MemberController(MemberService members, SessionService sessions) {
+    MemberController(MemberService members, SessionService sessions, LoanViews views, FineRepository fines) {
         this.members = members;
         this.sessions = sessions;
+        this.views = views;
+        this.fines = fines;
     }
 
     @PutMapping("/{memberId}/status")
@@ -97,5 +103,17 @@ class MemberController {
     @GetMapping("/{memberId}")
     MemberService.MemberDetail detail(@PathVariable UUID memberId) {
         return members.detail(memberId);
+    }
+
+    @GetMapping("/{memberId}/loans")
+    List<LoanViews.LoanDto> loans(@PathVariable UUID memberId) {
+        members.auditView(memberId, "MEMBER_LOANS_VIEW");
+        return views.current(memberId);
+    }
+
+    @GetMapping("/{memberId}/fines")
+    List<LoanViews.FineDto> fines(@PathVariable UUID memberId) {
+        members.auditView(memberId, "MEMBER_FINES_VIEW");
+        return fines.findByMemberIdOrderByAssessedAtDesc(memberId).stream().map(LoanViews.FineDto::of).toList();
     }
 }

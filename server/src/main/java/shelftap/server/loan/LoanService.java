@@ -4,7 +4,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import shelftap.server.audit.AuditService;
-import shelftap.server.audit.AuditService.Actor;
 import shelftap.server.catalog.Copy;
 import shelftap.server.catalog.CopyRepository;
 import shelftap.server.config.ShelfTapProperties;
@@ -37,11 +36,14 @@ public class LoanService {
     private final JdbcClient jdbc;
     private final AuditService audit;
     private final Clock clock;
+    private final shelftap.server.config.LibraryCalendar calendar;
     private final ShelfTapProperties.Loan policy;
+    private final ShelfTapProperties.Fees fees;
 
     LoanService(MemberRepository members, CopyRepository copies, LoanRepository loans, FineRepository fines,
                 ReservationRepository reservations, ReservationService reservationService, Retention retention, JdbcClient jdbc, AuditService audit,
-                Clock clock, ShelfTapProperties props) {
+                Clock clock, ShelfTapProperties props, shelftap.server.config.LibraryCalendar calendar) {
+        this.calendar = calendar;
         this.members = members;
         this.copies = copies;
         this.loans = loans;
@@ -53,12 +55,14 @@ public class LoanService {
         this.audit = audit;
         this.clock = clock;
         this.policy = props.loan();
+        this.fees = props.fees();
     }
 
     /**
      * Self-checkout. Locks the member row, then the copy row (always in that order, so no deadlock): the limit
      * check cannot be raced by two taps of one member, and two taps on one tag cannot both win.
      */
+    @Transactional(noRollbackFor = ApiException.class) // the call below bypasses the proxy, so this overload needs its own
     public UUID checkout(UUID memberId, String tagId) {
         return checkout(memberId, tagId, null);
     }
@@ -93,6 +97,10 @@ public class LoanService {
         }
         if (member.status != Member.Status.ACTIVE) {
             throw deny("LOAN_OUT", tagId, ErrorCode.FORBIDDEN, "membership suspended");
+        }
+        if (member.feePaidUntil != null && member.feePaidUntil.isBefore(calendar.today())
+                && fees.annualFor(member.memberType) > 0) {
+            throw deny("LOAN_OUT", tagId, ErrorCode.MEMBERSHIP_FEE_DUE, "annual fee is due; top up your wallet");
         }
         if (fines.existsByMemberIdAndPaidAtIsNull(memberId)) {
             throw deny("LOAN_OUT", tagId, ErrorCode.UNPAID_FINE, "pay your fine at the desk first");
@@ -168,8 +176,8 @@ public class LoanService {
     }
 
     /**
-     * Desk return. No HTTP route yet (API.md has none; the desktop slice adds it). Charges the overdue fine,
-     * hands the copy to the oldest waiting reservation, and drops the member link at once if history is off.
+     * Desk or kiosk check-in. Charges the overdue fine, hands the copy to the oldest waiting reservation,
+     * and drops the member link at once if history is off.
      */
     @Transactional
     public void checkIn(UUID loanId) {
@@ -197,7 +205,29 @@ public class LoanService {
         }
         loans.save(loan);
         reservationService.promoteNext(copies.findById(loan.copyId).orElseThrow());
-        audit.log(Actor.SYSTEM, null, "LOAN_RETURN", loanId.toString(), fined ? "OK_FINED" : "OK");
+        audit.logOrSystem("LOAN_RETURN", loanId.toString(), fined ? "OK_FINED" : "OK");
+    }
+
+    public record ReturnedLoan(UUID loanId, Fine fine) {
+    }
+
+    /**
+     * Finds the open loan for a book tag and returns it through {@link #checkIn(UUID)}.
+     * When {@code onlyMemberIdOrNull} is non-null, a loan owned by someone else answers 404 (IDOR protection).
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public ReturnedLoan returnByTag(String tagId, UUID onlyMemberIdOrNull) {
+        if (tagId == null || !TAG_ID.matcher(tagId).matches()) {
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, "tagId must be 16 uppercase hex characters");
+        }
+        Copy copy = copies.lockByTagId(tagId)
+                .orElseThrow(() -> deny("LOAN_RETURN", tagId, ErrorCode.NOT_FOUND, "no open loan for this tag"));
+        Loan loan = loans.findFirstByCopyIdAndReturnedAtIsNull(copy.id)
+                .filter(l -> onlyMemberIdOrNull == null || onlyMemberIdOrNull.equals(l.memberId))
+                .orElseThrow(() -> deny("LOAN_RETURN", tagId, ErrorCode.NOT_FOUND, "no open loan for this tag"));
+        checkIn(loan.id);
+        Fine fine = fines.findByLoanId(loan.id).orElse(null);
+        return new ReturnedLoan(loan.id, fine);
     }
 
     private ApiException deny(String action, String target, ErrorCode code, String detail) {

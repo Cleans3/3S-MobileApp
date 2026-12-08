@@ -27,6 +27,15 @@ public class LoanViews {
     public record ReservationDto(UUID reservationId, UUID titleId, String title, Instant placedAt, Instant readyAt, String status) {
     }
 
+    public record FineDto(UUID fineId, UUID loanId, int amountVnd, Instant paidAt) {
+        public static FineDto of(Fine f) {
+            return new FineDto(f.id, f.loanId, f.amountVnd, f.paidAt);
+        }
+    }
+
+    public record ReturnResultDto(LoanDto loan, FineDto fine) {
+    }
+
     /** `renewable` mirrors LoanService.renew: still out, renewal left, not overdue, nobody else waiting for the title. */
     private static final String LOAN_SELECT = """
             select l.id, l.copy_id, t.id as title_id, t.title, c.barcode, l.out_at, l.due_at, l.returned_at, l.renewals,

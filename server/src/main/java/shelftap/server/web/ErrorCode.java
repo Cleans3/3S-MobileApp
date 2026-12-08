@@ -24,6 +24,9 @@ public enum ErrorCode {
     ALREADY_RESERVED(409, "Already reserved"),
     ACCOUNT_HAS_OPEN_ITEMS(409, "Account has open items"),
     KEY_ALREADY_REGISTERED(409, "Card key already registered"),
+    MEMBERSHIP_FEE_DUE(409, "Membership fee due"),
+    INSUFFICIENT_BALANCE(409, "Insufficient balance"),
+    CONFLICT(409, "Conflict"),
     RATE_LIMITED(429, "Too many requests"),
     INTERNAL_ERROR(500, "Internal error");
 

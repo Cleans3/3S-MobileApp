@@ -88,18 +88,20 @@ Exact APDUs, key sizes and algorithms go in `smart-card/card-spec.md`, fixed aft
 
 ## 4. Desktop app (physical library)
 
-One JavaFX app with two modes.
+One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on the ATM-style kiosk home screen without requiring a librarian login; a small "Đăng nhập thủ thư" button opens librarian mode.
 
-**Librarian mode** (librarian logs in with an account):
-- Members: register with a photo from a file (identity checked against the CCCD card), edit, suspend, search.
+**Kiosk mode** (default startup screen, no librarian account):
+- Idle screen waits for a card; when inserted, runs C8 + C7 card authentication, then asks for PIN (C2).
+- Member screen: profile & photo (C5, C10), borrow, return, renew, change PIN (C3), view current loans and fines, pay fines from wallet balance (with confirmation), view wallet balance, annual fee status, transaction history, and top up via simulated QR.
+- Ends session automatically on card removal, "Kết thúc", or 60 seconds of inactivity.
+
+**Librarian mode** (librarian logs in with an account; logging out returns to the kiosk idle screen):
+- Members: register with a photo from a file (identity checked against the CCCD card), edit, suspend, search, view open loans, fines and wallet (including cash top-up).
 - Cards: issue (C1, C9), re-issue, mark lost, unblock (C4), update the profile and photo on the card (C6, C9).
-- Circulation: check out (card session + scan book barcodes), check in, renew, view a member's loans and fines.
+- Circulation: check out (by book tag), check in (by book tag), view a member's loans, fines and wallet.
 - Catalog: add and edit titles and copies, assign each copy its barcode and NFC tag ID.
-- Fines: see overdue fines, record payment.
+- Fines & Wallet: see overdue fines, record cash payment, record cash wallet top-ups.
 - Reports: overdue loans, popular titles, active members.
-
-**Kiosk mode** (no librarian account, runs at a self-service desk):
-- Member card session (§3.3), then borrow, return, renew, change PIN (C3), see loans and fines.
 
 ## 5. Android member app (online)
 
@@ -114,37 +116,39 @@ One JavaFX app with two modes.
 ## 6. Server
 
 - REST API for the desktop and Android apps, PostgreSQL storage.
-- Owns policy: loan period, max loans, renewals, reservations, fines.
+- Owns policy: loan period, max loans, renewals, reservations, fines, wallet balance and annual membership fees.
 - Holds card public keys and card status; checks every card authentication.
 - Gate check endpoint: given a book's tag ID, says whether that copy is on loan (the gate itself is simulated).
-- Audit log of every circulation and card action.
+- Audit log of every circulation, wallet and card action.
 
 ### 6.1 Data model
 
-- `member` (profile, type, status, account login)
+- `member` (profile, type, status, account login, `balance_vnd`, `fee_paid_until`)
 - `card` (card ID, member, public key, admin key reference, status: active / blocked / lost / revoked, issued at)
 - `title` (ISBN, title, authors, subjects, cover) and `copy` (title, barcode, tag ID, shelf, status)
 - `loan` (copy, member, out at, due at, returned at, renewals)
 - `reservation` (title, member, placed at, ready at, status)
 - `fine` (loan, amount, paid at)
+- `wallet_tx` (member, amount_vnd, kind, ref_id, balance_after, at)
+- `topup` (member, amount_vnd, status, created_at, expires_at, paid_at)
 - `staff` (librarian and admin accounts)
 - `audit_log` (who, what, when, from which device)
 
 ### 6.2 Loan policy (defaults, set in config)
 
-14-day loans, at most 5 at once, 1 renewal if nobody has reserved the title, overdue fine per day per book, no new loans while a fine is unpaid.
+14-day loans, at most 5 at once, 1 renewal if nobody has reserved the title, overdue fine per day per book, no new loans while a fine is unpaid or the annual membership fee is past due.
 
 ## 7. Privacy and security constraints
 
-- Reading history is personal data under Law 91/2025/QH15 (treated as sensitive, a conservative reading; Decree 13/2023, which this spec cited, was replaced on 2026-01-01): the member can turn it off, and returned loans lose their member link after a retention period.
+- Reading history is personal data (Law 91/2025/QH15, Decree 356/2025/NĐ-CP) that this project protects at the sensitive level by choice: the member can turn it off, and returned loans lose their member link after a retention period.
 - The card's personal data is useless without the PIN; its admin key and the server's database never travel to a member device.
 - The 6-digit PIN-derived key could be brute-forced from a dumped chip; that protection rests on the chip's tamper resistance and the 3-try limit. The threat model lives in `security/`.
 
 ## 8. Out of scope
 
-Real gate hardware, online payment, e-books, a web front end, multiple library branches.
+Real gate hardware, real payment gateway integration, e-books, a web front end, multiple library branches.
 
-A stored-value balance on the card is out too. Fines are already owed to the server, so a card balance would be a second money ledger that has to resist cloning and rollback. The course does not ask for it. Fines are paid at the desk and recorded on the server.
+Members have a **server-side wallet** backed by an append-only transaction ledger (`wallet_tx`) on the server for annual membership fees and fine payments, topped up via desk cash or a simulated QR flow (no real bank/VietQR gateway). **The smart card never stores money**: a stored-value balance on the card would be a second money ledger that has to resist cloning and rollback.
 
 ## 9. Decisions
 
@@ -154,3 +158,4 @@ A stored-value balance on the card is out too. Fines are already owed to the ser
 - 2026-11-12: member photo stored on the card, encrypted, not printed (§3.1).
 - 2026-11-16: server is Spring Boot, Android is Kotlin + Compose (§2). The REST contract is `server/API.md`.
 - 2026-11-16: members do not self-register. Staff create the account after the ID check, and the member must change the first password at first login.
+- 2026-12-02: ví trên server, phí thường niên, nạp QR giả lập; kiosk là màn khởi động, không cần thủ thư.
