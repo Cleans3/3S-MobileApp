@@ -5,9 +5,12 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import shelftap.android.api.Net
 import shelftap.android.catalog.CatalogSyncWorker
+import shelftap.android.session.SignedOutCleanup
 
 class ShelfTapApp : Application(), SingletonImageLoader.Factory {
     lateinit var container: AppContainer
@@ -27,6 +30,14 @@ class ShelfTapApp : Application(), SingletonImageLoader.Factory {
         container.reservationMonitor // schedules reservation-ready checks on login when enabled
         CatalogSyncWorker.schedule(this)
         container.updateManager.onAppStart()
+        SignedOutCleanup(::clearCovers).bind(container.appScope, container.session.state)
+    }
+
+    /** Drops every cached cover, in memory and on disk: a member's loans and reading history show covers. */
+    private suspend fun clearCovers() {
+        val loader = SingletonImageLoader.get(this)
+        loader.memoryCache?.clear()
+        withContext(Dispatchers.IO) { loader.diskCache?.clear() }
     }
 
     /** Covers load through the same pinned, TLS-only client as the API, minus the bearer token, plus redirects (Net.imageClient). */

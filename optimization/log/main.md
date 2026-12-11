@@ -462,3 +462,12 @@
 - **AI:** Gemini chỉ ra tập không giới hạn; Claude Opus 5.5 viết và ghép lên main; người dùng duyệt.
 - **Kiểm thử:** `FailedCoversTest` (3 test: hết hạn, chưa từng lỗi, trần và thứ tự bỏ). Kết quả chạy ở mục cuối của đợt ghép này.
 - **Ghi chú cho báo cáo:** 60 s và 256 chọn theo lý lẽ (một phút đủ để mạng trở lại, 256 hơn số bìa một lần cuộn), chưa tinh chỉnh bằng số đo. Cái giá: khi máy chủ ảnh hỏng, mỗi bìa được thử lại tối đa một lần mỗi phút.
+
+## 2026-12-16 22:45 · Xóa cache ảnh bìa khi session kết thúc
+
+- **Vấn đề:** Coil giữ ảnh bìa trong cache RAM và cache đĩa (mặc định 2% dung lượng trống, 10–250 MB, không mã hóa) sau khi thành viên đăng xuất. Màn Lịch sử đọc và Đang mượn hiện bìa, nên cache đĩa để lại dấu vết những sách người đó đã đọc trên máy.
+- **Thay đổi:** lớp mới `session/SignedOutCleanup.kt` chạy một việc dọn mỗi khi một session đã đăng nhập kết thúc (thành viên đăng xuất, server thu hồi, hết thời gian chờ, khóa sinh trắc mất hiệu lực), kể cả session thấy đã hết hạn lúc mở app; mở app chưa từng đăng nhập thì không dọn. `ShelfTapApp` gắn nó với `session.state` và xóa `memoryCache` cùng `diskCache` của `SingletonImageLoader` (đĩa trên `Dispatchers.IO`). Lấy từ commit `9043e9ac` của nhánh `opt/report-fixes`, ghép lên main cạnh lịch đồng bộ danh mục offline và tự cập nhật. Cơ sở dữ liệu danh mục offline (dữ liệu công khai) không bị xóa.
+- **Đo trước → sau:** cache ảnh sau khi đăng xuất: còn nguyên → rỗng. Chưa đo thời gian xóa; cái giá là phải tải lại bìa ở lần đăng nhập sau.
+- **AI:** Claude Opus 5.5 đề xuất trong đợt audit báo cáo, viết và ghép lên main; người dùng duyệt.
+- **Kiểm thử:** `SignedOutCleanupTest` (6 test). Kết quả chạy ở mục cuối của đợt ghép này.
+- **Ghi chú cho báo cáo:** bìa sách là dữ liệu công khai; điều cần giấu là việc một người đã mở những bìa nào. Tắt lịch sử đọc mà không đăng xuất thì chưa dọn.
