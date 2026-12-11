@@ -85,7 +85,8 @@ fun Modifier.riseIn(index: Int, enabled: Boolean): Modifier {
             progress.animateTo(1f, Motion.spec(tier, Motion.RISE_MS))
         }
     }
-    if (progress.value == 1f && !active) return this
+    // `active` first: while a row rises, `progress.value` is then read only in the layer block below (draw phase), never here.
+    if (!active && progress.value == 1f) return this
     return this.graphicsLayer {
         alpha = progress.value
         translationY = (1f - progress.value) * RISE_DISTANCE_DP * density

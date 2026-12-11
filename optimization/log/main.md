@@ -444,3 +444,12 @@
 - **AI:** người dùng yêu cầu bài mới bao quát mọi kỹ thuật tối ưu của app. Claude Opus 5.5 rà mã, đo, viết kịch bản và dựng slide.
 - **Kiểm tra:** file PowerPoint qua kiểm tra cấu trúc; đã xem từng slide dựng bằng LibreOffice, chưa mở bằng PowerPoint. Chưa tập nói thử.
 - **Ghi chú cho báo cáo:** vẫn chưa có số trên máy giá rẻ, với ảnh bìa thật, và cho thao tác chạm để mượn.
+
+## 2026-12-16 22:35 · riseIn: không đọc tiến độ animation trong composition
+
+- **Vấn đề:** `Modifier.riseIn` (`ui/theme/MotionModifiers.kt`) viết `if (progress.value == 1f && !active)`. Vế trái đọc `progress.value` ở composition trước khi xét `!active`, nên trong lúc 8 hàng đầu trượt lên, mỗi khung của animation bắt hàng đó compose lại.
+- **Thay đổi:** đổi thứ tự thành `!active && progress.value == 1f`. Khi hàng đang trượt, `progress.value` chỉ còn được đọc trong khối `graphicsLayer {}` (phase vẽ). Thêm `androidTest/.../ui/RiseInRecompositionTest.kt` đếm số lần compose của một hàng khi đồng hồ Compose đi từng khung qua 1 s. Lấy từ commit `0e1f88c0` của nhánh `opt/report-fixes` (2026-12-12), ghép lên main.
+- **Đo trước → sau:** số lần compose của một hàng trong 63 khung trượt lên: **21 → 1** (`RiseInRecompositionTest`, emulator `lowend36ui` Android 16, tier FULL, đo ngày 2026-12-12 trên nhánh cũ). Thời gian khung chưa đo lại.
+- **AI:** Gemini 4 Neon chỉ ra dòng lỗi; Claude Opus 5.5 kiểm, viết test, sửa và ghép lên main; người dùng duyệt.
+- **Kiểm thử:** xem mục cuối của đợt ghép này.
+- **Ghi chú cho báo cáo:** lỗi chỉ ảnh hưởng 8 hàng đầu của lần tải đầu, trong khoảng 0,9 s.
