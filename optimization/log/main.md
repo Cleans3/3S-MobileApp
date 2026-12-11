@@ -453,3 +453,12 @@
 - **AI:** Gemini 4 Neon chỉ ra dòng lỗi; Claude Opus 5.5 kiểm, viết test, sửa và ghép lên main; người dùng duyệt.
 - **Kiểm thử:** xem mục cuối của đợt ghép này.
 - **Ghi chú cho báo cáo:** lỗi chỉ ảnh hưởng 8 hàng đầu của lần tải đầu, trong khoảng 0,9 s.
+
+## 2026-12-16 22:40 · Ảnh bìa lỗi chỉ bị chặn có thời hạn, có giới hạn số mục
+
+- **Vấn đề:** `failedCovers` (`ui/CatalogScreens.kt`) là một tập tĩnh không giới hạn, sống suốt tiến trình. Mạng rớt 2 giây thì ảnh đó không được tải lại cho tới khi mở lại app, và tập không có trần.
+- **Thay đổi:** lớp mới `ui/FailedCovers.kt`: địa chỉ lỗi bị chặn 60 s (đồng hồ đơn điệu `elapsedRealtime`), giữ tối đa 256 địa chỉ, bỏ cái cũ nhất trước, truy cập có `synchronized`. `Cover` dùng `isHeldBack`/`failed`. Lấy từ commit `aa530fff` của nhánh `opt/report-fixes`, ghép lên main (giữ nguyên phần theo redirect của main).
+- **Đo trước → sau:** số mục tối đa của tập: không giới hạn → 256 chuỗi URL. Chưa đo thời gian hay RAM: mục tiêu là đúng hành vi và có trần.
+- **AI:** Gemini chỉ ra tập không giới hạn; Claude Opus 5.5 viết và ghép lên main; người dùng duyệt.
+- **Kiểm thử:** `FailedCoversTest` (3 test: hết hạn, chưa từng lỗi, trần và thứ tự bỏ). Kết quả chạy ở mục cuối của đợt ghép này.
+- **Ghi chú cho báo cáo:** 60 s và 256 chọn theo lý lẽ (một phút đủ để mạng trở lại, 256 hơn số bìa một lần cuộn), chưa tinh chỉnh bằng số đo. Cái giá: khi máy chủ ảnh hỏng, mỗi bìa được thử lại tối đa một lần mỗi phút.

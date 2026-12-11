@@ -627,12 +627,12 @@ private fun FromDeviceNote() {
 }
 private const val PILL_FILL = 0.12f
 
-/** Cover addresses that failed to load in this run: asked for again only after the app restarts, not every time a card scrolls back into view. */
-private val failedCovers: MutableSet<String> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
+/** Cover addresses that failed to load: held back for a minute, at most 256 of them (see [FailedCovers]). */
+private val failedCovers = FailedCovers()
 
 /**
  * The cover: its colour and title underneath (so a book without an image is never an empty box), the image on top when there is one.
- * An address that failed once is not requested again while scrolling: with an unreachable image host (measured on the phone, where the
+ * An address that failed is not requested again for a while ([FailedCovers]): with an unreachable image host (measured on the phone, where the
  * development data points at the emulator's 10.0.2.2) every card scrolling into view started a request that could only fail.
  */
 @Composable
@@ -641,10 +641,10 @@ internal fun Cover(coverUrl: String?, title: String, modifier: Modifier, shape: 
     val url = coverUrl?.let { baseUrl.resolve(it)?.toString() } // absolute or server-relative
     Box(modifier.clip(shape)) {
         TextCover(title, Modifier.fillMaxSize(), shape = shape, large = large)
-        if (url != null && url !in failedCovers) {
+        if (url != null && !failedCovers.isHeldBack(url)) {
             AsyncImage(
                 model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
-                onError = { failedCovers.add(url) },
+                onError = { failedCovers.failed(url) },
             )
         }
     }
