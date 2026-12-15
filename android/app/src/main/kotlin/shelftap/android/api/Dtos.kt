@@ -75,6 +75,9 @@ data class Me(
     val status: String,
     val historyEnabled: Boolean,
     val mustChangePassword: Boolean,
+    val balanceVnd: Long = 0,
+    val feePaidUntil: String? = null,
+    val annualFeeVnd: Long = 0,
 )
 
 @Serializable
@@ -131,9 +134,46 @@ data class Loan(
     val renewable: Boolean,
 )
 
-/** A fine for an overdue loan; `paidAt` is null while it is unpaid. Read-only for the member (fines are settled at the desk). */
+/** A fine for an overdue loan; `paidAt` is null while it is unpaid. Payable from wallet balance or at the desk. */
 @Serializable
 data class Fine(val fineId: String, val loanId: String, val amountVnd: Long, val paidAt: String? = null)
+
+@Serializable
+enum class WalletTxKind { TOPUP_QR, TOPUP_CASH, ANNUAL_FEE, FINE_PAYMENT }
+
+@Serializable
+data class WalletTx(
+    val txId: String,
+    val amountVnd: Long,
+    val kind: WalletTxKind,
+    val refId: String? = null,
+    val balanceAfter: Long,
+    val at: String,
+)
+
+@Serializable
+data class Wallet(
+    val balanceVnd: Long,
+    val feePaidUntil: String,
+    val annualFeeVnd: Long,
+    val transactions: List<WalletTx> = emptyList(),
+)
+
+@Serializable
+data class TopupRequest(val amountVnd: Long)
+
+@Serializable
+enum class TopupStatus { PENDING, PAID, EXPIRED }
+
+@Serializable
+data class Topup(
+    val topupId: String,
+    val amountVnd: Long,
+    val qrPayload: String,
+    val status: TopupStatus,
+    val expiresAt: String,
+    val paidAt: String? = null,
+)
 
 @Serializable
 data class HistoryItem(val titleId: String, val title: String, val outAt: String, val returnedAt: String? = null)

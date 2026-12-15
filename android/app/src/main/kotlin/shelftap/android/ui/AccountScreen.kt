@@ -195,18 +195,31 @@ fun AccountScreen(onHistory: () -> Unit, onChangePassword: () -> Unit, onSession
     // page comes back to the front (the member may have changed it in the phone's settings).
     val reminderPrefs = LocalContainer.current.reminderPrefs
     val dueReminder by reminderPrefs.dueReminder.collectAsStateWithLifecycle(false)
+    val readyReminder by reminderPrefs.readyReminder.collectAsStateWithLifecycle(false)
     val hideTitles by reminderPrefs.hideTitles.collectAsStateWithLifecycle(true)
     var allowed by remember { mutableStateOf(notificationsAllowed(context)) }
-    /** The member asked for the reminder but Android has not allowed notifications (yet): shows how to turn them on. */
-    var wantsReminder by rememberSaveable { mutableStateOf(false) }
-    var askNotifications by rememberSaveable { mutableStateOf(false) }
+    /** Which notification toggle is waiting on Android permission or system settings: null, DUE, or READY. */
+    var wantsNotifKind by rememberSaveable { mutableStateOf<String?>(null) }
+    var askNotificationsKind by rememberSaveable { mutableStateOf<String?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         allowed = notificationsAllowed(context)
-        if (granted) { wantsReminder = false; scope.launch { reminderPrefs.setDueReminder(true) } } else wantsReminder = true
+        val kind = wantsNotifKind
+        if (granted) {
+            wantsNotifKind = null
+            scope.launch {
+                if (kind == NOTIF_KIND_READY) reminderPrefs.setReadyReminder(true) else reminderPrefs.setDueReminder(true)
+            }
+        }
     }
     LifecycleResumeEffect(Unit) {
         allowed = notificationsAllowed(context)
-        if (allowed && wantsReminder) { wantsReminder = false; scope.launch { reminderPrefs.setDueReminder(true) } }
+        val kind = wantsNotifKind
+        if (allowed && kind != null) {
+            wantsNotifKind = null
+            scope.launch {
+                if (kind == NOTIF_KIND_READY) reminderPrefs.setReadyReminder(true) else reminderPrefs.setDueReminder(true)
+            }
+        }
         onPauseOrDispose { }
     }
 
@@ -242,15 +255,40 @@ fun AccountScreen(onHistory: () -> Unit, onChangePassword: () -> Unit, onSession
                     checked = dueReminder && allowed, enabled = true,
                     onChange = { on ->
                         when {
-                            !on -> { wantsReminder = false; scope.launch { reminderPrefs.setDueReminder(false) } }
+                            !on -> {
+                                if (wantsNotifKind == NOTIF_KIND_DUE) wantsNotifKind = null
+                                scope.launch { reminderPrefs.setDueReminder(false) }
+                            }
                             allowed -> scope.launch { reminderPrefs.setDueReminder(true) }
                             // Android 13 and up asks at run time: explain first, then ask. Earlier versions can only be turned on in the phone's settings.
-                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> askNotifications = true
-                            else -> wantsReminder = true
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
+                                wantsNotifKind = NOTIF_KIND_DUE
+                                askNotificationsKind = NOTIF_KIND_DUE
+                            }
+                            else -> wantsNotifKind = NOTIF_KIND_DUE
                         }
                     },
                 )
-                if ((dueReminder || wantsReminder) && !allowed) {
+                GroupDivider()
+                SwitchItem(
+                    stringResource(R.string.account_notif_ready), stringResource(R.string.account_notif_ready_caption),
+                    checked = readyReminder && allowed, enabled = true,
+                    onChange = { on ->
+                        when {
+                            !on -> {
+                                if (wantsNotifKind == NOTIF_KIND_READY) wantsNotifKind = null
+                                scope.launch { reminderPrefs.setReadyReminder(false) }
+                            }
+                            allowed -> scope.launch { reminderPrefs.setReadyReminder(true) }
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
+                                wantsNotifKind = NOTIF_KIND_READY
+                                askNotificationsKind = NOTIF_KIND_READY
+                            }
+                            else -> wantsNotifKind = NOTIF_KIND_READY
+                        }
+                    },
+                )
+                if ((dueReminder || readyReminder || wantsNotifKind != null) && !allowed) {
                     GroupDivider()
                     NotificationsOff(onTurnOn = {
                         context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
@@ -261,8 +299,6 @@ fun AccountScreen(onHistory: () -> Unit, onChangePassword: () -> Unit, onSession
                     stringResource(R.string.account_notif_hide), stringResource(R.string.account_notif_hide_caption),
                     checked = hideTitles, enabled = true, onChange = { on -> scope.launch { reminderPrefs.setHideTitles(on) } },
                 )
-                GroupDivider()
-                InfoItem(stringResource(R.string.account_notif_ready_note))
             }
         }
         val security: @Composable () -> Unit = {
@@ -332,10 +368,12 @@ fun AccountScreen(onHistory: () -> Unit, onChangePassword: () -> Unit, onSession
         )
     }
 
-    if (askNotifications) {
+    askNotificationsKind?.let { kind ->
         NotificationsAskSheet(
-            onAllow = { askNotifications = false; permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
-            onLater = { askNotifications = false },
+            title = stringResource(if (kind == NOTIF_KIND_READY) R.string.notif_ask_ready_title else R.string.notif_ask_title),
+            body = stringResource(if (kind == NOTIF_KIND_READY) R.string.notif_ask_ready_body else R.string.notif_ask_body),
+            onAllow = { askNotificationsKind = null; permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+            onLater = { askNotificationsKind = null; wantsNotifKind = null },
         )
     }
 
@@ -371,7 +409,7 @@ fun AccountScreen(onHistory: () -> Unit, onChangePassword: () -> Unit, onSession
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NotificationsAskSheet(onAllow: () -> Unit, onLater: () -> Unit) {
+private fun NotificationsAskSheet(title: String, body: String, onAllow: () -> Unit, onLater: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onLater,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -380,8 +418,8 @@ private fun NotificationsAskSheet(onAllow: () -> Unit, onLater: () -> Unit) {
         properties = ModalBottomSheetProperties(securePolicy = SecureFlagPolicy.SecureOn),
     ) {
         Column(Modifier.padding(horizontal = Spacing.xl).padding(bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-            Text(stringResource(R.string.notif_ask_title), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.notif_ask_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.shelfTap.ink2)
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.shelfTap.ink2)
             Box(
                 Modifier.fillMaxWidth().height(AccountSize.action).clip(CircleShape).background(MaterialTheme.shelfTap.primary).clickable(role = Role.Button, onClick = onAllow),
                 contentAlignment = Alignment.Center,
@@ -447,6 +485,8 @@ private fun ProfileCard(name: String, email: String) {
 }
 
 private const val AVATAR_FILL = 0.2f
+private const val NOTIF_KIND_DUE = "due"
+private const val NOTIF_KIND_READY = "ready"
 private const val ON_BANNER_SOFT = 0.9f
 private const val GROUP_FILL = 0.8f
 private const val DIVIDER_ALPHA = 0.08f

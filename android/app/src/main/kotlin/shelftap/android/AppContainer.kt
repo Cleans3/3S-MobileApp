@@ -6,6 +6,7 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import shelftap.android.api.AuthApi
@@ -24,8 +25,11 @@ import shelftap.android.security.IntegrityChecker
 import shelftap.android.security.KeystoreRefreshTokenVault
 import shelftap.android.recommend.RecommendationService
 import shelftap.android.reminder.AndroidReminderAlarms
+import shelftap.android.reminder.AndroidReservationReadyScheduler
 import shelftap.android.reminder.ReminderPrefs
 import shelftap.android.reminder.ReminderService
+import shelftap.android.reminder.ReservationReadyMonitor
+import shelftap.android.reminder.ReservationReadyNotification
 import shelftap.android.reminder.SessionCue
 import shelftap.android.reminder.notificationsAllowed
 import shelftap.android.security.RefreshTokenVault
@@ -85,6 +89,33 @@ class AppContainer(private val context: Context) {
                     is shelftap.android.session.SessionState.Active -> SessionCue.ACTIVE
                     // Signed out by the member, by the server (token reused) or by a lock key that no longer works: no reminder may outlive it.
                     // A timeout or an expired session is the same member on the same phone, so their alarms stay.
+                    is shelftap.android.session.SessionState.LoggedOut ->
+                        if (state.reason == null || state.reason == shelftap.android.session.LogoutReason.TOKEN_REUSED ||
+                            state.reason == shelftap.android.session.LogoutReason.LOCK_KEY_INVALIDATED) SessionCue.ENDED else SessionCue.PAUSED
+                    else -> SessionCue.PAUSED
+                }
+            })
+        }
+    }
+
+    /** Periodic reservation-ready checks while signed in and enabled; drops notified IDs once no longer READY or on sign-out. */
+    val reservationMonitor: ReservationReadyMonitor by lazy {
+        ReservationReadyMonitor(
+            store = reminderPrefs,
+            scheduler = AndroidReservationReadyScheduler(context.applicationContext),
+            fetchReservations = repository::reservations,
+            canNotify = { notificationsAllowed(context) },
+            notifier = { reservation ->
+                ReservationReadyNotification.show(
+                    context.applicationContext,
+                    reservation,
+                    hideTitles = reminderPrefs.hideTitles.first(),
+                )
+            },
+        ).also { monitor ->
+            monitor.bind(appScope, session.state.map { state ->
+                when (state) {
+                    is shelftap.android.session.SessionState.Active -> SessionCue.ACTIVE
                     is shelftap.android.session.SessionState.LoggedOut ->
                         if (state.reason == null || state.reason == shelftap.android.session.LogoutReason.TOKEN_REUSED ||
                             state.reason == shelftap.android.session.LogoutReason.LOCK_KEY_INVALIDATED) SessionCue.ENDED else SessionCue.PAUSED

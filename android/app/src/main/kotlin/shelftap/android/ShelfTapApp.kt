@@ -23,6 +23,7 @@ class ShelfTapApp : Application(), SingletonImageLoader.Factory {
             container.session.restore(idleExpired = idle != null && idle >= BuildConfig.INACTIVITY_LIMIT_MS)
         }
         container.reminders // starts following the session and the setting
+        container.reservationMonitor // schedules reservation-ready checks on login when enabled
         CatalogSyncWorker.schedule(this)
     }
 

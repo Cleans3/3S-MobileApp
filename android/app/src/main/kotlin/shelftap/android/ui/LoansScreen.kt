@@ -20,8 +20,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -56,6 +60,7 @@ import shelftap.android.R
 import shelftap.android.api.ApiException
 import shelftap.android.api.Fine
 import shelftap.android.api.Loan
+import shelftap.android.api.Wallet
 import shelftap.android.data.Repository
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -104,6 +109,8 @@ internal fun formatDay(iso: String): String =
 private const val LOAN_FILL = 0.8f
 private val OVERDUE_BORDER = 2.dp
 
+data class PendingFinePay(val fine: Fine, val title: String?, val balanceVnd: Long)
+
 class LoansViewModel(private val repo: Repository) : ViewModel() {
     private val _state = MutableStateFlow(ListState<Loan>())
     val state: StateFlow<ListState<Loan>> = _state.asStateFlow()
@@ -112,6 +119,18 @@ class LoansViewModel(private val repo: Repository) : ViewModel() {
     private val _fines = MutableStateFlow<List<Fine>?>(null)
     val fines: StateFlow<List<Fine>?> = _fines.asStateFlow()
 
+    private val _wallet = MutableStateFlow<Wallet?>(null)
+    val wallet: StateFlow<Wallet?> = _wallet.asStateFlow()
+
+    private val _pendingFine = MutableStateFlow<PendingFinePay?>(null)
+    val pendingFine: StateFlow<PendingFinePay?> = _pendingFine.asStateFlow()
+
+    private val _payingFineId = MutableStateFlow<String?>(null)
+    val payingFineId: StateFlow<String?> = _payingFineId.asStateFlow()
+
+    private val _paidAmount = MutableStateFlow<Long?>(null)
+    val paidAmount: StateFlow<Long?> = _paidAmount.asStateFlow()
+
     init {
         load()
     }
@@ -119,12 +138,18 @@ class LoansViewModel(private val repo: Repository) : ViewModel() {
     fun load() {
         _state.value = ListState()
         _fines.value = null
+        _wallet.value = null
+        _pendingFine.value = null
+        _paidAmount.value = null
         viewModelScope.launch {
             val list = try { Load.Ready(repo.loans()) } catch (e: ApiException) { e.toFailed() }
             _state.update { it.copy(list = list) }
         }
         viewModelScope.launch {
             _fines.value = try { repo.fines() } catch (_: ApiException) { null }
+        }
+        viewModelScope.launch {
+            _wallet.value = try { repo.wallet() } catch (_: ApiException) { null }
         }
     }
 
@@ -142,6 +167,60 @@ class LoansViewModel(private val repo: Repository) : ViewModel() {
             }
         }
     }
+
+    /** Loads the latest wallet balance and opens the payment confirmation dialog for [fine]. */
+    fun requestPayFine(fine: Fine, title: String? = null) {
+        if (_payingFineId.value != null || _state.value.busyId != null) return
+        _payingFineId.value = fine.fineId
+        _state.update { it.copy(error = null) }
+        _paidAmount.value = null
+        viewModelScope.launch {
+            try {
+                val freshWallet = repo.wallet()
+                _wallet.value = freshWallet
+                _pendingFine.value = PendingFinePay(fine, title, freshWallet.balanceVnd)
+            } catch (e: ApiException) {
+                _state.update { it.copy(error = e.userMessage()) }
+            } finally {
+                _payingFineId.value = null
+            }
+        }
+    }
+
+    fun dismissPayFine() {
+        _pendingFine.value = null
+    }
+
+    fun confirmPayFine() {
+        val pending = _pendingFine.value ?: return
+        if (_payingFineId.value != null) return
+        _pendingFine.value = null
+        _payingFineId.value = pending.fine.fineId
+        _state.update { it.copy(error = null) }
+        viewModelScope.launch {
+            try {
+                repo.payFineFromBalance(pending.fine.fineId)
+                _paidAmount.value = pending.fine.amountVnd
+                refreshAfterFineChange()
+            } catch (e: ApiException) {
+                _state.update { it.copy(error = e.userMessage()) }
+                refreshAfterFineChange()
+            } finally {
+                _payingFineId.value = null
+            }
+        }
+    }
+
+    private suspend fun refreshAfterFineChange() {
+        _fines.value = try { repo.fines() } catch (_: ApiException) { _fines.value }
+        _wallet.value = try { repo.wallet() } catch (_: ApiException) { _wallet.value }
+        try {
+            val loans = repo.loans()
+            _state.update { it.copy(list = Load.Ready(loans)) }
+        } catch (_: ApiException) {
+            // Keep existing loans visible if follow-up refresh hits a transient failure.
+        }
+    }
 }
 
 /**
@@ -154,17 +233,33 @@ fun LoansScreen() {
     val vm = appViewModel { LoansViewModel(it.repository) }
     val state by vm.state.collectAsStateWithLifecycle()
     val fines by vm.fines.collectAsStateWithLifecycle()
+    val pendingFine by vm.pendingFine.collectAsStateWithLifecycle()
+    val payingFineId by vm.payingFineId.collectAsStateWithLifecycle()
+    val paidAmount by vm.paidAmount.collectAsStateWithLifecycle()
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     LoadView(state.list, onRetry = vm::load, loading = { SkeletonList(modifier = Modifier.fillMaxSize()) }) { loans ->
         val rise = rememberRiseIn()
-        val owed = fines?.filter { it.paidAt == null }?.sumOf { it.amountVnd }
+        val unpaidFines = fines?.filter { it.paidAt == null }.orEmpty()
+        val owed = if (fines == null) null else unpaidFines.sumOf { it.amountVnd }
+        val loanIds = loans.map { it.loanId }.toSet()
+        val standaloneUnpaidFines = unpaidFines.filter { it.loanId !in loanIds }
         val selected = loans.firstOrNull { it.loanId == selectedId } ?: loans.firstOrNull()
+        val canTap = state.busyId == null && payingFineId == null
         val listContent: @Composable (Boolean) -> Unit = { twoPane ->
             LazyColumn(
                 Modifier.fillMaxSize(), state = rememberPreparedListState(), contentPadding = pagePadding(GlassSize.page, Spacing.s),
                 verticalArrangement = Arrangement.spacedBy(Spacing.m),
             ) {
                 item { ErrorText(state.error) }
+                paidAmount?.let { amount ->
+                    item {
+                        Text(
+                            stringResource(R.string.loans_pay_done, formatVnd(amount)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.shelfTap.ok,
+                        )
+                    }
+                }
                 if (loans.isEmpty() && (owed ?: 0L) == 0L) {
                     item { EmptyState(R.string.loans_empty, R.string.loans_empty_hint, Modifier.fillParentMaxSize()) }
                 } else {
@@ -183,12 +278,28 @@ fun LoansScreen() {
                     }
                 }
                 itemsIndexed(loans, key = { _, it -> it.loanId }) { index, loan ->
+                    val loanUnpaid = unpaidFines.filter { it.loanId == loan.loanId }
                     LoanCard(
-                        loan, fine = fines?.let { unpaidFor(it, loan.loanId) } ?: 0L, renewing = state.busyId == loan.loanId,
-                        renewed = loan.loanId in state.confirmed, canTap = state.busyId == null, onRenew = { vm.renew(loan) },
+                        loan,
+                        fine = loanUnpaid.sumOf { it.amountVnd },
+                        unpaidFine = loanUnpaid.firstOrNull(),
+                        payingFineId = payingFineId,
+                        renewing = state.busyId == loan.loanId,
+                        renewed = loan.loanId in state.confirmed,
+                        canTap = canTap,
+                        onRenew = { vm.renew(loan) },
+                        onPayFine = { f -> vm.requestPayFine(f, loan.title) },
                         modifier = Modifier.then(itemMotion()).riseIn(index, rise),
                         // Beside a detail pane the card is also a button that chooses its loan.
                         selected = twoPane && loan.loanId == selected?.loanId, onSelect = if (twoPane) ({ selectedId = loan.loanId }) else null,
+                    )
+                }
+                itemsIndexed(standaloneUnpaidFines, key = { _, it -> "fine-${it.fineId}" }) { _, fine ->
+                    StandaloneFineCard(
+                        fine = fine,
+                        paying = payingFineId == fine.fineId,
+                        enabled = canTap,
+                        onPay = { vm.requestPayFine(fine, null) },
                     )
                 }
             }
@@ -200,20 +311,46 @@ fun LoansScreen() {
                 detailTitle = stringResource(R.string.loans_detail_title), list = listContent,
                 detail = {
                     selected?.let { loan ->
+                        val loanUnpaid = unpaidFines.filter { it.loanId == loan.loanId }
                         LoanDetail(
-                            loan, fine = fines?.let { unpaidFor(it, loan.loanId) } ?: 0L, renewing = state.busyId == loan.loanId,
-                            renewed = loan.loanId in state.confirmed, canTap = state.busyId == null, onRenew = { vm.renew(loan) },
+                            loan,
+                            fine = loanUnpaid.sumOf { it.amountVnd },
+                            unpaidFine = loanUnpaid.firstOrNull(),
+                            payingFineId = payingFineId,
+                            renewing = state.busyId == loan.loanId,
+                            renewed = loan.loanId in state.confirmed,
+                            canTap = canTap,
+                            onRenew = { vm.renew(loan) },
+                            onPayFine = { f -> vm.requestPayFine(f, loan.title) },
                         )
                     }
                 },
             )
         }
     }
+
+    pendingFine?.let { pending ->
+        PayFineConfirmDialog(
+            pending = pending,
+            onConfirm = vm::confirmPayFine,
+            onDismiss = vm::dismissPayFine,
+        )
+    }
 }
 
 /** The pane beside the list: the loan's cover and title, when it is due and how many days are left, and the renew button. */
 @Composable
-private fun LoanDetail(loan: Loan, fine: Long, renewing: Boolean, renewed: Boolean, canTap: Boolean, onRenew: () -> Unit) {
+private fun LoanDetail(
+    loan: Loan,
+    fine: Long,
+    unpaidFine: Fine?,
+    payingFineId: String?,
+    renewing: Boolean,
+    renewed: Boolean,
+    canTap: Boolean,
+    onRenew: () -> Unit,
+    onPayFine: (Fine) -> Unit,
+) {
     val c = MaterialTheme.shelfTap
     val overdue = isOverdue(loan.dueAt)
     val days = daysToDue(loan.dueAt)
@@ -245,12 +382,31 @@ private fun LoanDetail(loan: Loan, fine: Long, renewing: Boolean, renewed: Boole
     } else {
         Text(stringResource(R.string.err_renewal_not_allowed), style = MaterialTheme.typography.bodyMedium, color = c.ink2)
     }
+    if (unpaidFine != null) {
+        PayFineButton(
+            fine = unpaidFine,
+            title = loan.title,
+            paying = payingFineId == unpaidFine.fineId,
+            enabled = canTap,
+            onClick = { onPayFine(unpaidFine) },
+        )
+    }
 }
 
 @Composable
 private fun LoanCard(
-    loan: Loan, fine: Long, renewing: Boolean, renewed: Boolean, canTap: Boolean, onRenew: () -> Unit, modifier: Modifier = Modifier,
-    selected: Boolean = false, onSelect: (() -> Unit)? = null,
+    loan: Loan,
+    fine: Long,
+    unpaidFine: Fine?,
+    payingFineId: String?,
+    renewing: Boolean,
+    renewed: Boolean,
+    canTap: Boolean,
+    onRenew: () -> Unit,
+    onPayFine: (Fine) -> Unit,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    onSelect: (() -> Unit)? = null,
 ) {
     val c = MaterialTheme.shelfTap
     val overdue = isOverdue(loan.dueAt)
@@ -289,7 +445,16 @@ private fun LoanCard(
                 )
             }
             if (onSelect != null) {
-                // Beside a detail pane the card only chooses its loan; the renew button is in the pane (one button per loan, not two).
+                // Beside a detail pane the card only chooses its loan; the action button is in the pane (one button per loan, not two).
+            } else if (unpaidFine != null) {
+                Spacer(Modifier.weight(1f))
+                PayFineButton(
+                    fine = unpaidFine,
+                    title = loan.title,
+                    paying = payingFineId == unpaidFine.fineId,
+                    enabled = canTap,
+                    onClick = { onPayFine(unpaidFine) },
+                )
             } else if (loan.renewable || renewed) {
                 Spacer(Modifier.weight(1f))
                 RenewButton(loan.title, renewing, renewed, enabled = canTap && !renewed, onClick = onRenew)
@@ -301,6 +466,79 @@ private fun LoanCard(
             }
         }
     }
+}
+
+@Composable
+private fun StandaloneFineCard(fine: Fine, paying: Boolean, enabled: Boolean, onPay: () -> Unit) {
+    val c = MaterialTheme.shelfTap
+    val shape = RoundedCornerShape(Radius.panel)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(c.glass.copy(alpha = LOAN_FILL))
+            .border(BorderStroke(OVERDUE_BORDER, overdueEdge), shape)
+            .padding(Spacing.l),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            LucideIcon(LucideIcons.CircleAlert, tint = c.danger, size = Spacing.l)
+            Text(stringResource(R.string.loans_unpaid_fine_card), style = MaterialTheme.typography.titleMedium)
+        }
+        Text(stringResource(R.string.loans_fine_amount, formatVnd(fine.amountVnd)), style = MaterialTheme.typography.bodyMedium, color = c.danger)
+        PayFineButton(fine = fine, title = null, paying = paying, enabled = enabled, onClick = onPay)
+    }
+}
+
+@Composable
+private fun PayFineButton(fine: Fine, title: String?, paying: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.shelfTap
+    val source = remember { MutableInteractionSource() }
+    val fill = if (paying) busyFill else c.primary
+    val ink = if (paying) Color.White else c.onPrimary
+    val label = stringResource(if (paying) R.string.busy_dots else R.string.loans_pay_fine)
+    val description = if (title != null) stringResource(R.string.loans_pay_fine_for, formatVnd(fine.amountVnd), title) else label
+    Row(
+        Modifier.heightIn(min = GlassSize.renewButton).pressScale(source).clip(CircleShape).background(fill)
+            .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = Spacing.l + Spacing.xs / 2, vertical = Spacing.s)
+            .semantics { contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LucideIcon(LucideIcons.CreditCard, tint = ink, size = GlassSize.menuIcon)
+        Text(label, style = MaterialTheme.typography.titleSmall, color = ink)
+    }
+}
+
+@Composable
+private fun PayFineConfirmDialog(pending: PendingFinePay, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val c = MaterialTheme.shelfTap
+    val enough = pending.balanceVnd >= pending.fine.amountVnd
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+        title = { Text(stringResource(R.string.loans_pay_confirm_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                pending.title?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+                Text(
+                    stringResource(R.string.loans_pay_confirm_body, formatVnd(pending.fine.amountVnd), formatVnd(pending.balanceVnd)),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (!enough) {
+                    Text(stringResource(R.string.loans_pay_insufficient), style = MaterialTheme.typography.bodySmall, color = c.danger)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = enough) {
+                Text(stringResource(R.string.loans_pay_confirm_action))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
 }
 
 /** The renew pill: dark, then grey while the request is on its way, then green only after the server confirmed (the clock turns into a ticked calendar). */

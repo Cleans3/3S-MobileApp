@@ -96,4 +96,16 @@ interface ShelfTapApi {
 
     @DELETE("api/reservations/{reservationId}")
     suspend fun cancelReservation(@Path("reservationId") reservationId: String)
+
+    @GET("api/me/wallet")
+    suspend fun wallet(): Wallet
+
+    @POST("api/me/topups")
+    suspend fun createTopup(@Body body: TopupRequest): Topup
+
+    @GET("api/me/topups/{topupId}")
+    suspend fun topup(@Path("topupId") topupId: String): Topup
+
+    @POST("api/me/fines/{fineId}/pay-from-balance")
+    suspend fun payFineFromBalance(@Path("fineId") fineId: String): Fine
 }

@@ -32,7 +32,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -84,6 +86,9 @@ fun Throwable.userMessage(): UiText = when (this) {
         ErrorCode.RESERVED_BY_OTHER -> uiText(R.string.err_reserved_by_other)
         ErrorCode.ALREADY_RESERVED -> uiText(R.string.err_already_reserved)
         ErrorCode.ACCOUNT_HAS_OPEN_ITEMS -> uiText(R.string.err_open_items)
+        ErrorCode.MEMBERSHIP_FEE_DUE -> uiText(R.string.err_membership_fee_due)
+        ErrorCode.INSUFFICIENT_BALANCE -> uiText(R.string.err_insufficient_balance)
+        ErrorCode.CONFLICT -> uiText(R.string.err_conflict)
         ErrorCode.RATE_LIMITED -> retryAfterSeconds?.let { uiText(R.string.err_rate_limited_retry, it) } ?: uiText(R.string.err_rate_limited)
         ErrorCode.STEP_UP_REQUIRED -> uiText(R.string.err_step_up)
         ErrorCode.KEY_ALREADY_REGISTERED, ErrorCode.UNKNOWN -> uiText(R.string.err_server, status) // key registration is staff-only
@@ -101,6 +106,15 @@ fun formatDate(iso: String): String =
     } catch (_: DateTimeParseException) {
         iso
     }
+
+fun formatLocalDate(date: String): String =
+    try {
+        LocalDate.parse(date).format(LOCAL_DAY_FORMAT)
+    } catch (_: DateTimeParseException) {
+        date
+    }
+
+private val LOCAL_DAY_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 @Composable
 fun Centered(content: @Composable () -> Unit) {
