@@ -20,6 +20,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -207,20 +209,36 @@ fun RefreshBox(
     val state = rememberPullToRefreshState()
     val c = MaterialTheme.shelfTap
     val top = LocalPageInsets.current.top + indicatorTop
+    // An answer often comes back in well under 100 ms: the indicator would vanish before the member saw it turn, and the pull would
+    // feel as if nothing happened. After a pull it turns for at least MIN_REFRESH_SPIN_MS, and longer while the request still runs.
+    var holding by remember { mutableStateOf(false) }
+    LaunchedEffect(holding) {
+        if (holding) {
+            delay(MIN_REFRESH_SPIN_MS)
+            holding = false
+        }
+    }
+    val spinning = refreshing || holding
     PullToRefreshBox(
-        isRefreshing = refreshing,
-        onRefresh = onRefresh,
+        isRefreshing = spinning,
+        onRefresh = {
+            holding = true
+            onRefresh()
+        },
         modifier = modifier,
         state = state,
         indicator = {
             PullToRefreshDefaults.Indicator(
-                state = state, isRefreshing = refreshing, modifier = Modifier.align(Alignment.TopCenter).padding(top = top),
+                state = state, isRefreshing = spinning, modifier = Modifier.align(Alignment.TopCenter).padding(top = top),
                 containerColor = c.surface, color = c.primary,
             )
         },
         content = content,
     )
 }
+
+/** The least time the pull-to-refresh indicator turns after a pull, so the member sees that the pull did something. */
+const val MIN_REFRESH_SPIN_MS = 1_000L
 
 /** Warns, never blocks: the server is told the same flags in `X-Device-Integrity`. */
 @Composable

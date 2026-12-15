@@ -284,3 +284,26 @@
 - **Đo trước → sau:** không thêm request. Trước đây phải kéo xuống ở danh mục, tốn 1 request; nay không cần.
 - **AI:** người dùng phát hiện khi thử bản 0.1.74 trên máy. Claude Opus 5.5 tìm ra nguyên nhân và sửa.
 - **Kiểm thử:** `CatalogRefreshTest` thêm 1 test: trang sách nhận số mới thì dòng trong danh sách đổi theo, các dòng khác giữ nguyên, danh sách không gọi lại server. Android 235/235; chạy lại 2 lớp test danh mục thêm 2 lần, đều qua.
+
+## 2026-12-16 · App Android: danh mục tự tải lại khi cũ hoặc sau khi mượn; vòng quay quay tối thiểu 1 giây
+
+- **Vấn đề:**
+  - Sau khi mượn sách (trong app hoặc ở quầy), số "còn N bản" trong danh mục vẫn là số cũ cho đến khi kéo xuống.
+  - Người dùng thử 0.1.74: kéo xuống thì vòng quay biến mất gần như ngay lập tức, vì request xong dưới 100 ms, nên không biết đã tải lại chưa.
+- **Thay đổi:**
+  - `Repository` đánh dấu danh mục là cũ sau khi tự mượn sách (`checkout`) hoặc huỷ đặt trước (`cancelReservation`, có thể trả bản sao đang giữ về kệ). Đọc dấu này bằng `takeCatalogStale()`, chỉ dùng được một lần.
+  - `CatalogViewModel.refreshIfStale()` chạy khi danh mục hiện lại (`LifecycleResumeEffect`). Nó lặng lẽ tải lại trang đầu khi:
+    - điện thoại vừa đánh dấu danh mục là cũ; hoặc
+    - trang đầu đã quá 1 phút (`STALE_MS`) **và** người dùng chưa cuộn sang trang sau. Trường hợp này bắt được cả mượn hoặc trả ở quầy.
+    - Như vậy cách này gửi tối đa 1 request mỗi phút, phù hợp giới hạn 120 request/phút chia chung theo IP.
+  - Nếu người dùng cuộn tới cuối trong lúc đang tải lại, app huỷ lần tải lại và tải trang tiếp theo. Tránh kẹt ở 20 quyển, và tránh kết quả tải lại thay mất trang đang xem.
+  - `RefreshBox`: sau mỗi lần kéo, vòng quay quay ít nhất `MIN_REFRESH_SPIN_MS` = 1 giây; request lâu hơn thì quay tới khi xong.
+  - Tham số `nowMs` của `CatalogViewModel` đặt trước `offlineSearch`, để `offlineSearch` vẫn là lambda cuối như test cũ đang dùng. Nơi tạo ViewModel trong app đổi sang truyền theo tên.
+- **Đo trước → sau:** quay lại danh mục tốn tối đa 1 request mỗi phút, hoặc 1 request sau mỗi lần mượn trong app. Chưa đo trên máy thật.
+- **AI:** Claude Opus 5.5 đề xuất vá chỗ lệch dễ thấy nhất trước demo, thay cho việc gom dữ liệu về một nơi chung (để sau demo). Thời gian quay tối thiểu của vòng quay là ý của người dùng.
+- **Kiểm thử:**
+  - `CatalogRefreshTest` thêm 2 test:
+    - mượn trong app thì lần hiện danh mục kế tiếp tải lại, và dấu chỉ dùng một lần;
+    - dưới 1 phút thì không tải lại, đủ 1 phút thì tải lại, đã cuộn sang trang sau thì không.
+  - Android 237/237, build lại từ đầu. Chạy lại 2 lớp test danh mục thêm 3 lần, đều qua.
+  - Vòng quay 1 giây là thay đổi giao diện, chưa có test và chưa xem trên máy.

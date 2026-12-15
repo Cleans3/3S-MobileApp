@@ -166,4 +166,58 @@ class CatalogRefreshTest {
         assertEquals("Clean Code", after.items[1].title, "the other rows are left as they were")
         assertEquals(1, s.count("/api/titles"), "the list did not ask the server again")
     }
+
+    // --- The list reads its first page again when it is stale ---
+
+    @Test
+    fun aLoanOnThisPhoneMakesTheListReadAgainTheNextTimeItIsShown(): Unit = ApiHarness().use { h ->
+        val s = PathServer(h)
+        s.bodies["/api/titles"] = 200 to page(summary("1", "Clean Code"))
+        val list = CatalogViewModel(h.repo, nowMs = { 0L })
+        list.state.await { it.items.size == 1 && !it.loading }
+        list.refreshIfStale() // shown again at once: nothing changed, nothing asked
+        assertEquals(1, s.count("/api/titles"))
+
+        s.bodies["/api/loans"] = 201 to """{"loanId":"l1","copyId":"c1","titleId":"1","title":"Clean Code","barcode":"SHELF-0001","outAt":"2026-12-16T00:00:00Z","dueAt":"2026-12-30T00:00:00Z","returnedAt":null,"renewals":0,"renewable":true}"""
+        runBlocking { h.repo.checkout("00000000000104E0") }
+        s.bodies["/api/titles"] = 200 to page(summary("1", "Clean Code").replace("\"copiesAvailable\":1", "\"copiesAvailable\":0"))
+        list.refreshIfStale()
+        list.state.await { it.items.single().copiesAvailable == 0 }
+        assertEquals(2, s.count("/api/titles"))
+
+        list.refreshIfStale() // the mark is used once
+        assertEquals(2, s.count("/api/titles"))
+    }
+
+    @Test
+    fun aMinuteOldFirstPageIsReadAgainButNotOnceTheMemberScrolledFurther(): Unit = ApiHarness().use { h ->
+        val s = PathServer(h)
+        val now = AtomicLong(0)
+        val first = (1..20).map { summary("$it", "Book $it") }
+        s.bodies["/api/titles"] = 200 to """{"items":[${first.joinToString(",")}],"page":0,"size":20,"total":25}"""
+        val list = CatalogViewModel(h.repo, nowMs = now::get)
+        list.state.await { it.items.size == 20 && !it.loading }
+
+        now.set(CatalogViewModel.STALE_MS - 1)
+        list.refreshIfStale()
+        assertEquals(1, s.count("/api/titles"), "younger than a minute: not asked")
+
+        now.set(CatalogViewModel.STALE_MS)
+        list.refreshIfStale() // a loan at the desk may have changed the copies left
+        // The answer is the same page, so the state does not change: wait on the request count instead.
+        val until = System.currentTimeMillis() + 5_000
+        while (s.count("/api/titles") < 2 || list.busy) {
+            check(System.currentTimeMillis() < until) { "the stale first page was not read again" }
+            Thread.sleep(5)
+        }
+
+        // The member scrolls to the second page; a minute later the list is not pulled back to the top.
+        s.bodies["/api/titles"] = 200 to """{"items":[${(21..25).joinToString(",") { summary("$it", "Book $it") }}],"page":1,"size":20,"total":25}"""
+        list.loadMore()
+        list.state.await { it.items.size == 25 && !it.loading }
+        now.addAndGet(CatalogViewModel.STALE_MS * 2)
+        list.refreshIfStale()
+        assertEquals(3, s.count("/api/titles"))
+        assertEquals(25, list.state.value.items.size)
+    }
 }

@@ -100,15 +100,25 @@ class Repository(private val api: ShelfTapApi, private val session: SessionManag
 
     suspend fun reservations(): List<Reservation> = call { api.reservations() }
 
+    /**
+     * Set when this phone did something that changes the copies left on a shelf (a loan, a cancelled hold that frees its copy): the
+     * catalog list reads its first page again the next time it is shown ([takeCatalogStale]).
+     */
+    private val catalogStale = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** True once after [catalogStale] was set; the caller then asks the server again. */
+    fun takeCatalogStale(): Boolean = catalogStale.getAndSet(false)
+
     /** Self-checkout: the server decides whether this copy may leave; the answer (a loan or an error code) is shown as is. */
     suspend fun checkout(tagId: String, idempotencyKey: String = java.util.UUID.randomUUID().toString()): Loan =
         call { api.checkout(LoanRequest(tagId), idempotencyKey) } // one key per tap, so a request the network repeated cannot become "already on loan"
+            .also { catalogStale.set(true) }
 
     suspend fun renew(loanId: String): Loan = call { api.renew(loanId) }
 
     suspend fun reserve(titleId: String): Reservation = call { api.reserve(ReservationRequest(titleId)) }
 
-    suspend fun cancelReservation(reservationId: String) = call { api.cancelReservation(reservationId) }
+    suspend fun cancelReservation(reservationId: String) = call { api.cancelReservation(reservationId) }.also { catalogStale.set(true) }
 
     suspend fun wallet(): Wallet = call { api.wallet() }
 

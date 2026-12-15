@@ -79,6 +79,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import coil3.compose.AsyncImage
@@ -115,6 +116,7 @@ import shelftap.android.ui.theme.itemMotion
 /** [offlineSearch]: the catalog on the phone, asked when the server cannot be reached ([OfflineCatalog.find]). */
 class CatalogViewModel(
     private val repo: Repository,
+    private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
     private val offlineSearch: suspend (String) -> List<TitleSummary> = { emptyList() },
 ) : ViewModel() {
     data class UiState(
@@ -138,6 +140,9 @@ class CatalogViewModel(
     private val _refreshing = MutableStateFlow(false)
     /** True while a pull-to-refresh runs (the indicator). */
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
+    /** When the server last answered the first page (null: not yet, or the list shows the catalog saved on the phone). */
+    private var firstPageAt: Long? = null
 
     init {
         search("")
@@ -164,12 +169,29 @@ class CatalogViewModel(
      * place of every page loaded so far. The rows stay while it asks; a failure keeps them and says why at the foot of the list. While
      * a page is loading it does nothing (that answer is on its way).
      */
-    fun refresh() {
+    fun refresh() = reloadFirstPage(pulled = true)
+
+    /**
+     * When the list comes back into view (back from a book, from the loans, the app back in front), it reads its first page again
+     * quietly if this phone just borrowed a book or freed a held copy ([Repository.takeCatalogStale]), or if the answer it shows is
+     * a minute old and the member is still on the first page (a loan or a return at the desk changes the copies left too, and a
+     * list scrolled further down is not pulled back to the top). At most one request a minute this way: the catalog routes share 120
+     * a minute per address, a whole library Wi-Fi.
+     */
+    fun refreshIfStale() {
         if (_state.value.loading || _refreshing.value) return
-        _refreshing.value = true
+        val at = firstPageAt
+        val old = at == null || nowMs() - at >= STALE_MS
+        if (repo.takeCatalogStale() || (old && _state.value.page <= 0)) reloadFirstPage(pulled = false)
+    }
+
+    private fun reloadFirstPage(pulled: Boolean) {
+        if (_state.value.loading || _refreshing.value || busy) return
+        if (pulled) _refreshing.value = true
         job = viewModelScope.launch {
             try {
                 val result = repo.titles(_state.value.query, 0)
+                firstPageAt = nowMs()
                 _state.update {
                     it.copy(items = result.items, page = 0, total = result.total, error = null, offline = false, fromDevice = false)
                 }
@@ -186,8 +208,14 @@ class CatalogViewModel(
         loadPage(_state.value.page + 1)
     }
 
+    /** A page or a reload of the first page is on its way. */
+    internal val busy: Boolean get() = job?.isActive == true
+
     fun loadMore() {
+        // The member scrolled to the end while the first page was being read again: the next page goes first, the re-read is dropped
+        // (its answer would replace the pages under the member's finger; a pull reads the list again).
         if (_state.value.canLoadMore) {
+            if (busy) job?.cancel()
             _state.update { it.copy(loading = true) }
             loadPage(_state.value.page + 1)
         }
@@ -197,6 +225,7 @@ class CatalogViewModel(
         job = viewModelScope.launch {
             try {
                 val result = repo.titles(_state.value.query, page)
+                if (page == 0) firstPageAt = nowMs()
                 _state.update { it.copy(items = it.items + result.items, page = page, total = result.total, loading = false, error = null) }
             } catch (e: ApiException) {
                 // No connection: the first page comes from the catalog saved on the phone, when it has one.
@@ -207,6 +236,11 @@ class CatalogViewModel(
                 }
             }
         }
+    }
+
+    companion object {
+        /** A first page this old is read again when the list comes back into view (see [refreshIfStale]). */
+        const val STALE_MS = 60_000L
     }
 }
 
@@ -244,9 +278,13 @@ private const val CHIPS = 8
 
 @Composable
 fun CatalogScreen(onOpen: (String) -> Unit, guest: Boolean = false, onRecommend: (() -> Unit)? = null) {
-    val vm = appViewModel { CatalogViewModel(it.repository, it.offlineCatalog::find) }
+    val vm = appViewModel { CatalogViewModel(it.repository, offlineSearch = it.offlineCatalog::find) }
     val state by vm.state.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        vm.refreshIfStale()
+        onPauseOrDispose { }
+    }
     // A member also gets the strip "Suggestions for you" (worked out on the phone; absent for a guest and while there is nothing to suggest).
     val recommender = if (onRecommend != null && !guest) LocalContainer.current.recommender else null
     LaunchedEffect(recommender) { recommender?.ensureLoaded() }
