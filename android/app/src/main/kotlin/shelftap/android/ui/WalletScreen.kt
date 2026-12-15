@@ -102,7 +102,9 @@ class WalletViewModel(
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var pollJob: Job? = null
-    private var walletFetch: Job? = null
+    internal val walletFetches = Fetches(viewModelScope)
+    /** True while a pull-to-refresh runs (the indicator). */
+    val refreshing: StateFlow<Boolean> = walletFetches.pulling
     private var visible = false
 
     init {
@@ -111,9 +113,8 @@ class WalletViewModel(
 
     /** Loads from scratch: the skeleton shows until the answer comes. The first load and the retry button. */
     fun load() {
-        walletFetch?.cancel()
         _state.update { it.copy(wallet = Load.Loading) }
-        walletFetch = viewModelScope.launch {
+        walletFetches.restart {
             val loaded = try { Load.Ready(repo.wallet()) } catch (e: ApiException) { e.toFailed() }
             _state.update { it.copy(wallet = loaded) }
         }
@@ -124,11 +125,14 @@ class WalletViewModel(
      * lives as long as the session, and money also moves at the kiosk and the desk, so a balance kept from earlier would be stale.
      * The figures stay on screen while it asks; a failure replaces them with the error and its retry rather than leaving a balance
      * that may be out of date. Does nothing while a load is still running (the first load and this one both start on opening).
+     * [pulled]: the member pulled the list down, and the indicator turns while it asks.
      */
-    fun refreshWallet() {
-        if (walletFetch?.isActive == true) return
-        if (_state.value.wallet !is Load.Ready) return load()
-        walletFetch = viewModelScope.launch {
+    fun refreshWallet(pulled: Boolean = false) {
+        if (_state.value.wallet !is Load.Ready) {
+            if (!walletFetches.running) load()
+            return
+        }
+        walletFetches.again(pulled) {
             val fresh = try { Load.Ready(repo.wallet()) } catch (e: ApiException) { e.toFailed() }
             _state.update { it.copy(wallet = fresh) }
         }
@@ -320,37 +324,40 @@ fun WalletScreen() {
         onPauseOrDispose { vm.setScreenVisible(false) }
     }
 
-    LoadView(state.wallet, onRetry = vm::load, loading = { SkeletonList(modifier = Modifier.fillMaxSize()) }) { wallet ->
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            state = rememberPreparedListState(),
-            contentPadding = pagePadding(GlassSize.page, Spacing.s),
-            verticalArrangement = Arrangement.spacedBy(Spacing.m),
-        ) {
-            item { WalletSummary(wallet) }
-            item {
-                TopupSection(
-                    state = state,
-                    onAmountChange = vm::onAmountChange,
-                    onSelectPreset = vm::selectPreset,
-                    onCreate = vm::createTopup,
-                    onDismiss = vm::dismissTopup,
-                )
-            }
-            item {
-                Text(
-                    stringResource(R.string.wallet_tx_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = Spacing.xs),
-                )
-            }
-            if (wallet.transactions.isEmpty()) {
+    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+    RefreshBox(refreshing, onRefresh = { vm.refreshWallet(pulled = true) }) {
+        LoadView(state.wallet, onRetry = vm::load, loading = { SkeletonList(modifier = Modifier.fillMaxSize()) }) { wallet ->
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                state = rememberPreparedListState(),
+                contentPadding = pagePadding(GlassSize.page, Spacing.s),
+                verticalArrangement = Arrangement.spacedBy(Spacing.m),
+            ) {
+                item { WalletSummary(wallet) }
                 item {
-                    EmptyState(R.string.wallet_tx_empty, modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.l))
+                    TopupSection(
+                        state = state,
+                        onAmountChange = vm::onAmountChange,
+                        onSelectPreset = vm::selectPreset,
+                        onCreate = vm::createTopup,
+                        onDismiss = vm::dismissTopup,
+                    )
                 }
-            } else {
-                items(wallet.transactions, key = { it.txId }) { tx ->
-                    WalletTxRow(tx)
+                item {
+                    Text(
+                        stringResource(R.string.wallet_tx_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = Spacing.xs),
+                    )
+                }
+                if (wallet.transactions.isEmpty()) {
+                    item {
+                        EmptyState(R.string.wallet_tx_empty, modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.l))
+                    }
+                } else {
+                    items(wallet.transactions, key = { it.txId }) { tx ->
+                        WalletTxRow(tx)
+                    }
                 }
             }
         }

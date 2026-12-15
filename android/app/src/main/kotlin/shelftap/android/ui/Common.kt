@@ -6,14 +6,19 @@ import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -36,7 +41,14 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import shelftap.android.AppContainer
 import shelftap.android.R
@@ -47,6 +59,7 @@ import shelftap.android.nfc.NfcAvailability
 import shelftap.android.nfc.TagReader
 import shelftap.android.security.IntegrityFlag
 import shelftap.android.ui.theme.Spacing
+import shelftap.android.ui.theme.shelfTap
 
 val LocalContainer = compositionLocalOf<AppContainer> { error("AppContainer not provided") }
 
@@ -141,6 +154,63 @@ fun <T> LoadView(load: Load<T>, onRetry: () -> Unit, loading: @Composable () -> 
         is Load.Failed -> ErrorState(load.message, load.offline, onRetry)
         is Load.Ready -> content(load.value)
     }
+}
+
+/**
+ * The one fetch of a screen's view model at a time. [restart] is a load from scratch (the first load, the retry button): it cancels a
+ * running fetch. [again] asks the server again for a screen that already shows its data, when the member pulls the list down
+ * ([pulled]: the indicator turns while it runs) or quietly when the screen comes back into view; while a fetch runs it starts no
+ * second one, and a pull then only shows the indicator until that fetch ends. View models are kept for the whole session, and loans,
+ * reservations and money also change at the desk and the kiosk, so a screen that never asked again would show stale data.
+ */
+class Fetches(private val scope: CoroutineScope) {
+    private val _pulling = MutableStateFlow(false)
+    val pulling: StateFlow<Boolean> = _pulling.asStateFlow()
+    private var job: Job? = null
+
+    val running: Boolean get() = job?.isActive == true
+
+    fun restart(block: suspend CoroutineScope.() -> Unit) {
+        job?.cancel()
+        job = launchTracked(block)
+    }
+
+    fun again(pulled: Boolean, block: suspend CoroutineScope.() -> Unit) {
+        if (pulled) _pulling.value = true
+        if (running) return
+        job = launchTracked(block)
+    }
+
+    // coroutineScope: the fetch ends when everything it launched has ended (a screen asks for loans, fines and balance at once), so
+    // [running] and the indicator stay on until the last answer, not until the launches were made.
+    private fun launchTracked(block: suspend CoroutineScope.() -> Unit): Job = scope.launch {
+        try {
+            coroutineScope(block)
+        } finally {
+            if (job == null || job === coroutineContext[Job]) _pulling.value = false
+        }
+    }
+}
+
+/** Pull the list down to ask the server again ([Fetches.again]); the content must scroll (a LazyColumn) for the pull to reach it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RefreshBox(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier.fillMaxSize(), content: @Composable BoxScope.() -> Unit) {
+    val state = rememberPullToRefreshState()
+    val c = MaterialTheme.shelfTap
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = onRefresh,
+        modifier = modifier,
+        state = state,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = state, isRefreshing = refreshing, modifier = Modifier.align(Alignment.TopCenter),
+                containerColor = c.surface, color = c.primary,
+            )
+        },
+        content = content,
+    )
 }
 
 /** Warns, never blocks: the server is told the same flags in `X-Device-Integrity`. */

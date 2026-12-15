@@ -179,6 +179,7 @@ class WalletViewModelTest {
         h.enqueue(200, initialWallet)
         val vm = WalletViewModel(h.repo)
         vm.await { it.wallet is Load.Ready }
+        vm.walletFetches.awaitIdle()
 
         // A top-up at the kiosk while the member was elsewhere in the app.
         h.server.enqueue(
@@ -211,10 +212,12 @@ class WalletViewModelTest {
         h.enqueue(200, initialWallet)
         val vm = WalletViewModel(h.repo)
         vm.await { it.wallet is Load.Ready }
+        vm.walletFetches.awaitIdle()
 
         h.enqueueProblem(500, "INTERNAL")
         vm.refreshWallet()
         assertTrue(vm.await { it.wallet is Load.Failed }.wallet is Load.Failed)
+        vm.walletFetches.awaitIdle()
 
         h.enqueue(200, initialWallet)
         vm.refreshWallet() // not Ready: a refresh loads again from scratch

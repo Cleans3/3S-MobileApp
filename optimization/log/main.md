@@ -222,3 +222,29 @@
 - **Đo trước → sau:** không đo hiệu năng. Thêm một lần gọi `GET /api/me/wallet` mỗi khi màn Ví hiện lại.
 - **AI:** Claude Opus 5.5 so sánh hai bản, đề xuất giữ bản của Cleans3 làm gốc và chuyển các ưu điểm sang. Người dùng đồng ý.
 - **Kiểm thử:** `WalletViewModelTest` thêm 7 test (tải lại, không hỏi trùng, lỗi khi tải lại, phí quá hạn, dấu tiền, giờ, tên loại giao dịch). `WalletApiTest` thêm 5 test (Bearer, kind lạ, refresh token, 401 lần hai, không in số dư).
+
+## 2026-12-16 · App Android: kéo xuống để tải lại, và tự hỏi lại server khi quay lại màn
+
+- **Vấn đề:** các ViewModel sống suốt phiên đăng nhập và chỉ tải dữ liệu một lần, khi được tạo. Mượn hoặc trả ở quầy, sách được giữ cho mình, nộp phạt ở quầy: màn Sách đang mượn, Đặt trước, Lịch sử không đổi, phải tắt app hoặc đăng xuất mới thấy. App cũng không có cách làm mới bằng tay nào (không có pull-to-refresh).
+- **Thay đổi:**
+  - `Fetches` (Common.kt): mỗi màn chỉ có một lần gọi server tại một thời điểm.
+    - `restart` là tải từ đầu: lần đầu, hoặc nút Thử lại.
+    - `again` là hỏi lại khi màn đã có dữ liệu: khi kéo xuống (có vòng quay) hoặc lặng lẽ khi quay lại màn. Đang có lần gọi chạy thì không gọi thêm.
+  - `RefreshBox`: Material 3 `PullToRefreshBox` theo màu của theme.
+  - **Sách đang mượn:** kéo xuống, và tự hỏi lại khi quay lại màn. Lấy lại lượt mượn, tiền phạt và số dư. Danh sách vẫn hiện trong lúc chờ; nếu lỗi thì giữ danh sách và báo lỗi ở trên.
+  - **Đặt trước:** kéo xuống và tự hỏi lại khi quay lại màn, nên thấy WAITING chuyển sang READY.
+  - **Lịch sử:** chỉ kéo xuống. Không tự hỏi lại, vì phiên đăng nhập bằng thẻ không được đọc lịch sử, tự hỏi lại sẽ chỉ bật hộp nhập mật khẩu. Lịch sử trống vẫn là một danh sách cuộn được, nên kéo được.
+  - **Ví:** thêm kéo xuống. Tự hỏi lại khi quay lại màn đã có từ trước, nay dùng chung `Fetches`.
+- **Đo trước → sau:** không đo hiệu năng. Mỗi lần mở lại màn Sách đang mượn tốn thêm 3 request (lượt mượn, tiền phạt, ví), màn Đặt trước thêm 1 request.
+- **AI:** Claude Opus 5.5 phát hiện app không có cách làm mới và đề xuất sửa. Người dùng đồng ý làm ngay để kịp demo.
+- **Kiểm thử:** `ScreenRefreshTest` có 8 test:
+  - mượn ở quầy hiện ra khi quay lại màn mà không hiện khung tải;
+  - kéo xuống thì hiện vòng quay; lỗi thì giữ danh sách;
+  - lần tự hỏi lại ngay sau lần tải đầu không gọi trùng;
+  - kéo xuống trong lúc đang tự hỏi lại thì chỉ gọi một lần;
+  - kéo xuống khi lần tải đầu chưa xong thì vòng quay tắt đúng lúc lần tải đó xong;
+  - đặt trước chuyển READY;
+  - lịch sử kéo xuống, và trả 403 thì hiện thẻ nhập mật khẩu;
+  - ví kéo xuống.
+  - Kết quả: Android 229/229. Chạy lại 3 lớp test liên quan thêm 2 lần, đều qua.
+- **Lỗi bắt được khi viết test:** bản đầu của `Fetches` coi lần gọi là xong ngay khi các lệnh con vừa được khởi chạy. Hậu quả là kéo xuống đúng lúc lần tải đầu chưa xong thì vòng quay không bao giờ tắt. Đã sửa bằng `coroutineScope`: lần gọi chỉ xong khi mọi câu trả lời đã về.
