@@ -35,6 +35,8 @@ Build: Gradle 9.4.1 through the wrapper, one multi-project build rooted at `sett
 | `android/` | Kotlin + Jetpack Compose member app, run steps in `android/README.md` | Barebone |
 | `desktop/` | JavaFX 21 librarian + kiosk app over `CardService` (jCardSim, PC/SC), `TagReader` (`SHELFTAP_TAG=sim\|pcsc`), `LibraryApi` and `MemberSession` (REST). Run steps in `lab/lab3/smart-card/README.md` (checkpoint 1 notes: `smart-card/checkpoint-1.md`) | Checkpoint 1 + circulation + ATM-style kiosk and wallet (`SHELFTAP_MODE=kiosk\|desk`) |
 
+Deployment (one VPS, Docker Compose, CI deploys `main`): `deploy/README.md`.
+
 The API contract is `server/API.md`. Change it there first, then change the server and the clients. The security mechanisms built into each function are listed in `security/README.md`.
 
 Commands:

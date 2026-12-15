@@ -53,6 +53,77 @@ jobs:
           name: android-test-reports
           path: android/app/build/reports/tests
 
+  # Push to main, after both test jobs pass: build the server jar and the signed release APK, copy them with deploy/ to
+  # the VPS and restart the stack. Off until the repository variable DEPLOY_HOST is set. Setup: deploy/README.md.
+  deploy:
+    name: Deploy to the VPS
+    needs: [server, android]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    env:
+      DOMAIN: ${{ vars.SHELFTAP_DOMAIN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew :server:bootJar
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          build-root-directory: android
+      - name: Accept SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Signed release APK
+        working-directory: android
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          SHELFTAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          PINS: ${{ vars.SHELFTAP_API_PINS }}
+          CERT: ${{ vars.SHELFTAP_SIGNING_CERT_SHA256 }}
+        run: |
+          export SHELFTAP_KEYSTORE="$RUNNER_TEMP/release.p12"
+          echo "$KEYSTORE_B64" | base64 -d > "$SHELFTAP_KEYSTORE"
+          ./gradlew assembleRelease "-Pshelftap.apiBaseUrl=https://$DOMAIN/" "-Pshelftap.apiPins=$PINS" \
+            "-Pshelftap.signingCertSha256=$CERT" "-Pshelftap.versionCode=$GITHUB_RUN_NUMBER"
+          rm "$SHELFTAP_KEYSTORE"
+      - name: Bundle
+        run: |
+          mkdir -p out/site/download
+          cp deploy/Dockerfile deploy/compose.yml deploy/Caddyfile deploy/make-env.sh out/
+          cp "$(ls server/build/libs/*.jar | grep -v -- -plain)" out/shelftap-server.jar
+          cp android/app/build/outputs/apk/release/app-release.apk out/site/download/shelftap.apk
+          sum=$(sha256sum out/site/download/shelftap.apk | cut -d' ' -f1)
+          echo "$sum  shelftap.apk" > out/site/download/shelftap.apk.sha256
+          sed -e "s/__VERSION__/0.1.$GITHUB_RUN_NUMBER/" -e "s/__SHA256__/$sum/" -e "s/__DATE__/$(date -u +%F)/" \
+              -e "s/__COMMIT__/${GITHUB_SHA::7}/" deploy/site/index.html > out/site/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shelftap-apk
+          path: out/site/download/
+      - name: Copy and restart
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ vars.DEPLOY_HOST }}
+        run: |
+          install -d -m 700 ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          echo "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          rsync -rlt --delete-after --exclude .env --exclude backups out/ "deploy@$HOST:/opt/shelftap/"
+          ssh "deploy@$HOST" 'cd /opt/shelftap && docker compose up -d --build --remove-orphans && docker image prune -f'
+      - name: Health check
+        run: |
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://$DOMAIN/actuator/health") && [ "$code" = 200 ] && exit 0
+            sleep 5
+          done
+          echo "health check failed: last status $code"; exit 1
+
   # Feeds GitHub's dependency graph, which Dependabot alerts and the dependency review below read.
   dependency-graph:
     name: Dependency graph

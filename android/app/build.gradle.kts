@@ -12,6 +12,9 @@ val releaseApiBaseUrl = prop("shelftap.apiBaseUrl", "https://api.shelftap.exampl
 val apiPins = prop("shelftap.apiPins", "").split(',').map { it.trim() }.filter { it.isNotEmpty() }
 val signingCertSha256 = prop("shelftap.signingCertSha256", "").replace(":", "").lowercase()
 val inactivityMinutes = prop("shelftap.inactivityMinutes", "5").toInt()
+val appVersionCode = prop("shelftap.versionCode", "1").toInt()
+// Release signing key, from the environment only (CI secret); without it assembleRelease leaves the APK unsigned.
+val releaseKeystore: String? = providers.environmentVariable("SHELFTAP_KEYSTORE").orNull
 
 require(debugApiBaseUrl.startsWith("https://") && releaseApiBaseUrl.startsWith("https://")) {
     "shelftap.apiBaseUrl must be https://"
@@ -44,11 +47,22 @@ android {
         applicationId = "shelftap.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        versionCode = appVersionCode
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("long", "INACTIVITY_LIMIT_MS", "${inactivityMinutes * 60_000L}L")
         buildConfigField("String", "SIGNING_CERT_SHA256", "\"$signingCertSha256\"")
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = providers.environmentVariable("SHELFTAP_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("SHELFTAP_KEY_ALIAS").orElse("shelftap").get()
+                keyPassword = providers.environmentVariable("SHELFTAP_KEY_PASSWORD").orElse(providers.environmentVariable("SHELFTAP_KEYSTORE_PASSWORD")).get()
+            }
+        }
     }
 
     buildTypes {
@@ -63,6 +77,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
         }
         // For timing only, never shipped: release without the debug flag (R8, Baseline Profile) signed with the debug key, against the dev
         // server (src/measure/ trusts its user-installed CA). Build with `assembleMeasure -Pshelftap.apiBaseUrl=https://<host>:8443/`.

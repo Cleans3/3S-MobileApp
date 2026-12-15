@@ -1,0 +1,61 @@
+# Deploy
+
+One VPS runs everything with Docker Compose: PostgreSQL, the ShelfTap server and Caddy. Caddy gets the HTTPS
+certificate from Let's Encrypt, forwards `/api/*` and `/actuator/health` to the server and serves the APK download
+page (`site/`). A push to `main` deploys itself once the tests pass (the `deploy` job in `.github/workflows/ci.yml`).
+
+| File | What |
+|---|---|
+| `compose.yml` | The three services. The server listens on plain HTTP inside the private network only |
+| `Dockerfile` | Server image around the jar CI builds (`./gradlew :server:bootJar`) |
+| `Caddyfile` | HTTPS, routing, APK content type |
+| `make-env.sh` | Writes `.env` with random secrets, once |
+| `vps-setup.sh` | One-time host setup: Docker, `deploy` user, firewall (22/80/443), no SSH passwords, swap, nightly backup |
+| `site/index.html` | Download page; CI fills in version, date, commit and the APK's SHA-256 |
+
+## Demo mode
+
+The stack runs the `dev` profile (`SHELFTAP_PROFILE` in `.env` overrides it): demo catalog, demo librarian
+`librarian` and member `member@shelftap.test` with the random passwords in `.env`, and the simulated QR top-up.
+Use made-up data only: reading history is sensitive personal data (Law 91/2025). For real users, switch to the
+default profile, which creates no accounts and no catalog.
+
+## First setup
+
+1. VPS: Ubuntu 24.04, 2 GB RAM. Put your SSH key on root, then copy `vps-setup.sh` over and run
+   `bash vps-setup.sh '<deploy public key>'`.
+2. As `deploy`, in `/opt/shelftap`: copy `make-env.sh` and run `./make-env.sh <domain>`. Without a domain of your own,
+   `<ip with dashes>.sslip.io` (for example `203-0-113-7.sslip.io`) resolves to the IP and gets a real certificate.
+3. GitHub repository settings, Actions:
+   - secrets: `DEPLOY_SSH_KEY` (deploy private key), `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan <ip>`),
+     `ANDROID_KEYSTORE_B64` (base64 of the release PKCS12), `ANDROID_KEYSTORE_PASSWORD`
+   - variables: `DEPLOY_HOST` (IP), `SHELFTAP_DOMAIN`, `SHELFTAP_API_PINS`, `SHELFTAP_SIGNING_CERT_SHA256`
+4. Push to `main`. The `deploy` job is skipped while `DEPLOY_HOST` is empty.
+
+## Certificate pins
+
+The release app pins the ISRG Root X1 and X2 public keys, the two Let's Encrypt roots, so certificate renewals
+(new key every 60-90 days) don't lock the app out:
+
+```
+sha256/C5+lpZ7tcVwmwQIMcRtPbsQtWLABXhQzejna0wHFr8M=   ISRG Root X1
+sha256/diGVwiVYbubAI3RW4hB9xU8e/CH2GnkuvVFZE8zmgzI=   ISRG Root X2
+```
+
+This trusts any Let's Encrypt certificate for the host, which is weaker than a leaf-key pin. That is why the
+Caddyfile allows Let's Encrypt only. If Let's Encrypt moves to a new root, update `SHELFTAP_API_PINS` and ship a new
+APK before the switch.
+
+## Release signing
+
+The release key is a PKCS12 file kept outside the repo (alias `shelftap`). `assembleRelease` signs with it when
+`SHELFTAP_KEYSTORE` and `SHELFTAP_KEYSTORE_PASSWORD` are set, and leaves the APK unsigned otherwise. Losing the key
+means installed apps can't be updated, only uninstalled and installed again.
+
+## Operations
+
+- Logs: `docker compose logs -f server` in `/opt/shelftap`.
+- Backups: `/opt/shelftap/backups/shelftap-<date>.sql.gz`, nightly at 02:30, 14 days kept. Restore:
+  `gunzip -c <file> | docker compose exec -T db psql -U shelftap shelftap` into an empty database.
+- Rollback: re-run an older successful `CI` run's deploy job from the Actions page.
+- `.env` holds the keys that encrypt data at rest. Keep a copy somewhere safe; without it the database is unreadable.

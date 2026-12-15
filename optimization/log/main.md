@@ -30,3 +30,22 @@
   - Chưa đo dung lượng tải nén.
   - Trang chi tiết sách vẫn cần mạng.
   - Giới hạn đầy đủ ở `optimization/offline-search.md`.
+
+## 2026-12-15 11:45 · Triển khai lên VPS và bản APK release ký thật
+
+- **Vấn đề:** chưa có cách chạy hệ thống ngoài máy dev. Bản release chưa được ký và chưa có chỗ tải APK.
+- **Thay đổi:**
+  - Thư mục `deploy/`: Docker Compose (PostgreSQL 17, server, Caddy), `vps-setup.sh`, `make-env.sh`, trang tải APK.
+  - CI: job `deploy` dựng jar và APK release ký thật, chép lên VPS rồi khởi động lại.
+  - `android/app/build.gradle.kts`: ký release bằng khoá từ biến môi trường, `versionCode` lấy từ `-Pshelftap.versionCode`.
+- **Đo:**
+  - APK release (R8, thu gọn tài nguyên): 3 212 314 byte.
+  - Server trong Docker, profile dev, lúc rảnh ngay sau khi khởi động: 411 MiB trên giới hạn 768 MiB. PostgreSQL 58 MiB, Caddy 17 MiB. Đo bằng `docker stats` trên máy dev, 1 lần.
+- **AI:** Claude Code (Claude Opus 5.5).
+  - Prompt: "setup everything for me, CI CD".
+  - AI viết toàn bộ cấu hình triển khai và job CI.
+  - Chưa có người duyệt.
+- **Kiểm thử:**
+  - `assembleRelease` có khoá và pin qua; `apksigner` xác nhận chữ ký khớp `SIGNING_CERT_SHA256`.
+  - Chạy cả stack trên máy dev (cổng 18443, chứng chỉ nội bộ của Caddy): `/actuator/health` 200, `/api/catalog` 200, trang tải 200, APK 200 với đúng content type, `/actuator/env` 404, có HSTS nên server nhận đúng `X-Forwarded-Proto` từ Caddy.
+- **Ghi chú cho báo cáo:** bộ nhớ server ở đây là của tiến trình Java phía máy chủ, không phải mục tiêu 150 MB của app.

@@ -1,0 +1,80 @@
+# ShelfTap on one VPS: PostgreSQL + the server + Caddy (HTTPS from Let's Encrypt, APK download page).
+# Secrets come from .env next to this file (make-env.sh creates it once). See deploy/README.md.
+name: shelftap
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_DB: shelftap
+      POSTGRES_USER: shelftap
+      POSTGRES_PASSWORD: ${SHELFTAP_DB_PASSWORD:?run make-env.sh first}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shelftap -d shelftap"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [shelftap]
+
+  server:
+    build: .
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      # Demo deployment: the dev profile adds the demo catalog, the demo librarian/member and the simulated QR top-up.
+      SPRING_PROFILES_ACTIVE: ${SHELFTAP_PROFILE:-dev}
+      LOGGING_LEVEL_SHELFTAP: INFO
+      SHELFTAP_DB_URL: jdbc:postgresql://db:5432/shelftap
+      # Caddy terminates TLS; the server speaks plain HTTP on the private network only.
+      SERVER_PORT: "8080"
+      SERVER_SSL_ENABLED: "false"
+      # Trust X-Forwarded-For/Proto from Caddy's fixed address only (rate limit and audit IP need the real client).
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES: 172\.30\.0\.10
+    mem_limit: 768m
+    networks: [shelftap]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging: *logging
+    depends_on: [server]
+    environment:
+      SHELFTAP_DOMAIN: ${SHELFTAP_DOMAIN:?set SHELFTAP_DOMAIN in .env}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./site:/srv:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      shelftap:
+        ipv4_address: 172.30.0.10
+
+volumes:
+  db:
+  caddy_data:
+  caddy_config:
+
+networks:
+  shelftap:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
