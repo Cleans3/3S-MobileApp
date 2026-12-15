@@ -274,3 +274,13 @@
     - kéo xuống lúc đang tải không gửi thêm, lỗi thì giữ danh sách.
   - Android 234/234. Chạy lại 3 lớp test liên quan thêm 2 lần, đều qua.
   - Vị trí vòng quay chưa được kiểm chứng bằng mắt, vì test không vẽ giao diện.
+
+## 2026-12-16 · App Android: dòng sách trong danh mục theo kịp trang chi tiết
+
+- **Vấn đề (người dùng báo trên 0.1.74):** ở trang chi tiết sách, kéo xuống thì số bản còn lại cập nhật. Nhưng quay về "Xem tất cả sách" thì dòng của quyển đó vẫn là số cũ, phải kéo xuống ở danh mục thêm một lần nữa. Lý do: trang chi tiết và danh mục mỗi bên giữ dữ liệu riêng, không báo cho nhau.
+- **Thay đổi:**
+  - `Repository.title()` lưu kết quả mới vào bộ nhớ `seen` và phát nó qua `titleUpdates` (SharedFlow, chỉ trong bộ nhớ, toàn là dữ liệu danh mục công khai).
+  - `CatalogViewModel` lắng nghe `titleUpdates` và thay đúng dòng của quyển đó (số bản còn lại, ảnh bìa) ở trang chủ, Tất cả sách và kết quả tìm kiếm. Không gửi thêm request nào.
+- **Đo trước → sau:** không thêm request. Trước đây phải kéo xuống ở danh mục, tốn 1 request; nay không cần.
+- **AI:** người dùng phát hiện khi thử bản 0.1.74 trên máy. Claude Opus 5.5 tìm ra nguyên nhân và sửa.
+- **Kiểm thử:** `CatalogRefreshTest` thêm 1 test: trang sách nhận số mới thì dòng trong danh sách đổi theo, các dòng khác giữ nguyên, danh sách không gọi lại server. Android 235/235; chạy lại 2 lớp test danh mục thêm 2 lần, đều qua.

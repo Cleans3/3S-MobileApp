@@ -145,4 +145,25 @@ class CatalogRefreshTest {
         assertEquals(1, failed.items.size)
         vm.refreshing.await { !it }
     }
+
+    // --- The book page and the list agree ---
+
+    @Test
+    fun aFreshAnswerOnTheBookPageAlsoChangesItsRowInTheListWithoutAPull(): Unit = ApiHarness().use { h ->
+        val s = PathServer(h)
+        val row = """{"titleId":"t1","isbn":"9780134685991","title":"Effective Java","authors":["Joshua Bloch"],"subjects":["Java"],"coverUrl":null,"copiesAvailable":1}"""
+        s.bodies["/api/titles"] = 200 to page(row, summary("2", "Clean Code"))
+        val list = CatalogViewModel(h.repo)
+        list.state.await { it.items.size == 2 && !it.loading }
+
+        // Someone borrows the last copy; the member opens the book and pulls on its page.
+        s.bodies["/api/titles/t1"] = 200 to title(available = 0, cover = "https://covers.example/effective-java.jpg")
+        val page = TitleViewModel(h.repo, "t1", nowMs = { 0L })
+        page.state.await { (it.title as? Load.Ready)?.value?.copiesAvailable == 0 }
+
+        val after = list.state.await { it.items.first().copiesAvailable == 0 }
+        assertEquals("https://covers.example/effective-java.jpg", after.items.first().coverUrl)
+        assertEquals("Clean Code", after.items[1].title, "the other rows are left as they were")
+        assertEquals(1, s.count("/api/titles"), "the list did not ask the server again")
+    }
 }

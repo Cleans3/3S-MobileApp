@@ -141,6 +141,15 @@ class CatalogViewModel(
 
     init {
         search("")
+        // A book's page got a fresh answer (copies left, cover): the row of that book in this list shows the same, without a pull.
+        viewModelScope.launch {
+            repo.titleUpdates.collect { fresh ->
+                _state.update { s ->
+                    if (s.items.none { it.titleId == fresh.titleId }) s
+                    else s.copy(items = s.items.map { if (it.titleId == fresh.titleId) fresh else it })
+                }
+            }
+        }
     }
 
     fun search(query: String) {

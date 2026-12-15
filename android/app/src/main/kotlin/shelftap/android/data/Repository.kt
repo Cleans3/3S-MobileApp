@@ -1,5 +1,8 @@
 package shelftap.android.data
 
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import shelftap.android.api.ApiException
 import shelftap.android.api.ChangePasswordRequest
 import shelftap.android.api.ErasureRequest
@@ -53,7 +56,19 @@ class Repository(private val api: ShelfTapApi, private val session: SessionManag
     /** What a list showed of this book, or null when it did not (the page then waits for the server). */
     fun seenTitle(titleId: String): TitleSummary? = synchronized(seen) { seen[titleId] }
 
-    suspend fun title(titleId: String): TitleDetail = call { api.title(titleId) }
+    /**
+     * A book as the server just told it on its own page: the lists that show the same book (the catalog home, all books, a search)
+     * replace their row with it, so the copies left and the cover agree everywhere without asking the server again. No subscriber
+     * (no list on screen) drops it: a list asks for itself when it loads.
+     */
+    private val _titleUpdates = MutableSharedFlow<TitleSummary>(extraBufferCapacity = TITLE_UPDATES_BUFFER)
+    val titleUpdates: SharedFlow<TitleSummary> = _titleUpdates.asSharedFlow()
+
+    suspend fun title(titleId: String): TitleDetail = call { api.title(titleId) }.also { d ->
+        val summary = TitleSummary(d.titleId, d.isbn, d.title, d.authors, d.subjects, d.coverUrl, d.copiesAvailable)
+        synchronized(seen) { seen[d.titleId] = summary }
+        _titleUpdates.tryEmit(summary)
+    }
 
     suspend fun me(): Me = call { api.me() }
 
@@ -106,5 +121,6 @@ class Repository(private val api: ShelfTapApi, private val session: SessionManag
     companion object {
         const val PAGE_SIZE = 20
         private const val SEEN_MAX = 200
+        private const val TITLE_UPDATES_BUFFER = 16
     }
 }
