@@ -25,4 +25,6 @@ public class Staff {
     public Role role;
     public boolean active;
     public Instant createdAt;
+    /** Set when an admin creates the account or resets its password: the person must choose their own before doing anything else. */
+    public boolean mustChangePassword;
 }

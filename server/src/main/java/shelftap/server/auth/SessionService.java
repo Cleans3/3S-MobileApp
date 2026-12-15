@@ -45,7 +45,7 @@ public class SessionService {
                         where subject_type = 'MEMBER' and subject_id = :member and used_at is null and revoked_at is null and expires_at > :now
                         order by issued_at desc""")
                 .param("member", memberId).param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
-                .query((rs, n) -> new SessionItem(rs.getObject("family_id", UUID.class), rs.getString("device_name"), rs.getString("method"),
+                .query((rs, n) -> new SessionItem(rs.getObject("family_id", UUID.class), rs.getString("device_name"), "CARD_PIN".equals(rs.getString("method")) ? "CARD" : rs.getString("method"),
                         rs.getObject("family_started_at", OffsetDateTime.class).toInstant(), rs.getObject("issued_at", OffsetDateTime.class).toInstant(),
                         rs.getObject("family_id", UUID.class).equals(currentFamily)))
                 .list();

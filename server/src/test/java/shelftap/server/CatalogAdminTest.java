@@ -92,6 +92,11 @@ class CatalogAdminTest extends IntegrationTest {
         Map<String, Object> badCover = titleBody(isbn(), "X");
         badCover.put("coverUrl", "javascript:alert(1)");
         assertEquals(400, post("/api/titles", badCover, staff).status());
+        for (String cover : new String[] {"http://img.example/c.jpg", "ftp://img.example/c.jpg", "https://", "https://a b"}) {
+            Map<String, Object> notHttps = titleBody(isbn(), "X");
+            notHttps.put("coverUrl", cover);
+            assertEquals("VALIDATION_FAILED", post("/api/titles", notHttps, staff).code(), cover);
+        }
         Map<String, Object> blankAuthor = titleBody(isbn(), "X");
         blankAuthor.put("authors", List.of(" "));
         assertEquals(400, post("/api/titles", blankAuthor, staff).status());

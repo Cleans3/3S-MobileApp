@@ -43,7 +43,7 @@ class MemberController {
                            @NotBlank @Pattern(regexp = "\\d{12}") String cccd,
                            @NotBlank @Pattern(regexp = "\\+?\\d{8,15}") String phone,
                            @NotNull Member.Type memberType,
-                           @NotBlank @Size(min = 10, max = 128) String initialPassword) {
+                           @NotBlank @Size(min = 15, max = 128) String initialPassword) {
     }
 
     record UpdateRequest(@NotBlank @Size(max = 100) String fullName,

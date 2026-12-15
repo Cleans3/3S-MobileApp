@@ -31,6 +31,9 @@ import java.util.regex.Pattern;
 @Service
 public class CardService {
     static final Duration CHALLENGE_TTL = Duration.ofSeconds(60);
+
+    /** What the card signed: CARD = cardId ‖ nonce (a tap), CARD_PIN = "PIN1" ‖ cardId ‖ nonce (the PIN was verified first). */
+    public enum AuthMode { CARD, CARD_PIN }
     private static final Pattern CARD_ID = Pattern.compile("[0-9A-F]{16}");
     private static final BigInteger EXPONENT = BigInteger.valueOf(65537);
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -77,9 +80,9 @@ public class CardService {
         return challenge.nonce;
     }
 
-    /** C7. The nonce is spent first and whatever follows, so a replayed or retried nonce never gets a second attempt. */
+    /** C7 / C7-PIN. The nonce is spent first and whatever follows, so a replayed or retried nonce never gets a second attempt. */
     @Transactional(noRollbackFor = ApiException.class)
-    public TokenPair authenticate(String cardId, String nonceB64, String signatureB64, UUID deviceId, String deviceName) {
+    public TokenPair authenticate(String cardId, String nonceB64, String signatureB64, UUID deviceId, String deviceName, AuthMode mode) {
         checkFormat(cardId);
         byte[] nonce = decode(nonceB64);
         byte[] signature = decode(signatureB64);
@@ -92,16 +95,20 @@ public class CardService {
             audit.log(Actor.ANON, deviceId, "CARD_AUTH", cardId, "CARD_" + card.status);
             throw new ApiException(ErrorCode.CARD_NOT_ACTIVE, "card is " + card.status.name().toLowerCase());
         }
-        if (nonce.length != 32 || !crypto.verify(card, nonce, signature)) {
+        boolean pinBound = mode == AuthMode.CARD_PIN;
+        if (nonce.length != 32 || !crypto.verify(card, nonce, signature, pinBound)) {
             audit.log(Actor.ANON, deviceId, "CARD_AUTH", cardId, "BAD_SIGNATURE");
             throw new ApiException(ErrorCode.CARD_AUTH_FAILED, "signature does not verify");
         }
         // The fee check locks and loads the member row first. Loading the member unlocked before it would leave a stale
         // balance in the persistence context, which the locking query does not refresh (lost update on the wallet).
-        fees.chargeIfDue(card.memberId);
+        if (pinBound) {
+            fees.chargeIfDue(card.memberId); // money moves only for a login that proved the PIN
+        }
         Member member = members.findById(card.memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
-        audit.log(Actor.member(member.id), deviceId, "CARD_AUTH", cardId, "OK");
-        return tokens.issue(AuthService.memberSubject(member), deviceId, RefreshToken.Method.CARD, cardId, null, null, deviceName);
+        audit.log(Actor.member(member.id), deviceId, "CARD_AUTH", cardId, pinBound ? "OK_PIN" : "OK");
+        return tokens.issue(AuthService.memberSubject(member), deviceId, pinBound ? RefreshToken.Method.CARD_PIN : RefreshToken.Method.CARD,
+                cardId, null, null, deviceName);
     }
 
     /** New card for a member. The member's earlier live cards are revoked (one live card per member, card-spec §5.1). */

@@ -27,7 +27,7 @@ public class StaffService {
     }
 
     /** `StaffMe` of API.md. */
-    public record StaffMe(UUID staffId, String username, Staff.Role role) {
+    public record StaffMe(UUID staffId, String username, Staff.Role role, boolean mustChangePassword) {
     }
 
     private final StaffRepository staff;
@@ -46,7 +46,7 @@ public class StaffService {
 
     public StaffMe me(UUID staffId) {
         Staff s = get(staffId);
-        return new StaffMe(s.id, s.username, s.role);
+        return new StaffMe(s.id, s.username, s.role, s.mustChangePassword);
     }
 
     public List<StaffItem> list() {
@@ -65,6 +65,7 @@ public class StaffService {
         s.passwordHash = passwords.hash(password);
         s.role = role;
         s.active = true;
+        s.mustChangePassword = true; // the admin knows this password; the person replaces it at first login
         s.createdAt = clock.instant();
         try {
             staff.saveAndFlush(s);
@@ -99,6 +100,7 @@ public class StaffService {
         Staff s = lock(staffId);
         requireStrong(password, s.username);
         s.passwordHash = passwords.hash(password);
+        s.mustChangePassword = true;
         staff.save(s);
         int ended = sessions.revokeAllForStaff(staffId);
         audit.log("STAFF_PASSWORD", staffId.toString(), "OK_SESSIONS_ENDED_" + ended);

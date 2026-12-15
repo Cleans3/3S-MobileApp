@@ -34,6 +34,15 @@ public class TokenService {
         this.sessions = sessions;
     }
 
+    /** A new access token for a session that already exists, with a fresh `auth_time` (the staff step-up). No refresh token changes. */
+    public record Access(String accessToken, long expiresIn) {
+    }
+
+    public Access reauthenticated(Subject subject, UUID familyId, UUID deviceId, RefreshToken.Method method) {
+        String access = jwt.issue(subject.id(), subject.role(), method.amr, familyId, deviceId, clock.instant());
+        return new Access(access, props.jwt().accessTtl().toSeconds());
+    }
+
     /**
      * `familyId` null starts a new family (a login); a refresh passes the family it rotates inside and the time its login
      * happened. A token never outlives the family: its expiry is the earlier of the sliding and the absolute limit.
@@ -60,8 +69,10 @@ public class TokenService {
         row.cardId = cardId;
         row.issuedAt = now;
         row.familyStartedAt = started;
-        Instant sliding = now.plus(props.jwt().refreshTtl());
-        Instant absolute = started.plus(props.jwt().refreshAbsoluteTtl());
+        // Staff sessions are short: 12 h idle, 24 h absolute. Members keep the long sliding window.
+        boolean staff = subject.type() == RefreshToken.SubjectType.STAFF;
+        Instant sliding = now.plus(staff ? props.auth().staffRefreshIdle() : props.jwt().refreshTtl());
+        Instant absolute = started.plus(staff ? props.auth().staffRefreshAbsolute() : props.jwt().refreshAbsoluteTtl());
         row.expiresAt = sliding.isBefore(absolute) ? sliding : absolute;
         tokens.save(row);
 

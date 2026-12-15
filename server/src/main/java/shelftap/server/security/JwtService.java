@@ -63,7 +63,7 @@ public class JwtService {
     }
 
     /** `authTime` is when the member proved who they are (the login that started the session); a refresh keeps it. */
-    public String issue(UUID subject, String role, String amr, UUID familyId, UUID deviceId, Instant authTime) {
+    public String issue(UUID subject, String role, List<String> amr, UUID familyId, UUID deviceId, Instant authTime) {
         Instant now = clock.instant();
         JwtClaimsSet.Builder builder = JwtClaimsSet.builder()
                 .issuer(props.jwt().issuer())
@@ -73,7 +73,7 @@ public class JwtService {
                 .expiresAt(now.plus(props.jwt().accessTtl()))
                 .id(UUID.randomUUID().toString())
                 .claim("role", role)
-                .claim("amr", List.of(amr))
+                .claim("amr", amr)
                 .claim("sid", familyId.toString())
                 .claim("auth_time", authTime.getEpochSecond());
         if (deviceId != null) {
@@ -84,11 +84,23 @@ public class JwtService {
     }
 
     /** Who is calling, read from a verified token. */
-    public record Caller(UUID id, String role, UUID familyId, boolean passwordLogin, Instant authTime) {
+    public record Caller(UUID id, String role, UUID familyId, boolean passwordLogin, Instant authTime, boolean pinLogin) {
         public static Caller from(Jwt jwt) {
             List<String> amr = jwt.getClaimAsStringList("amr");
             return new Caller(UUID.fromString(jwt.getSubject()), jwt.getClaimAsString("role"),
-                    UUID.fromString(jwt.getClaimAsString("sid")), amr != null && amr.contains("pwd"), jwt.getClaimAsInstant("auth_time"));
+                    UUID.fromString(jwt.getClaimAsString("sid")), amr != null && amr.contains("pwd"), jwt.getClaimAsInstant("auth_time"),
+                    amr != null && amr.contains("pin"));
+        }
+
+        /**
+         * Money routes (top-up, paying a fine from the wallet): a password login, or a card login whose signature proved the PIN
+         * (amr "pin"). A tap alone (an NFC phone, a skimmed card) never spends.
+         */
+        public Caller requireMoneyAuth() {
+            if (!passwordLogin && !pinLogin) {
+                throw new ApiException(ErrorCode.STEP_UP_REQUIRED, "enter the card PIN or sign in with your password for this action");
+            }
+            return this;
         }
 
         /**

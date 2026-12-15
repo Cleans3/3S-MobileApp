@@ -1,4 +1,7 @@
 shelftap:
+  web-origin: https://library.test.example
   rate-limit:
     max-requests: 100000
     user-max-requests: 100000
+    gate-max-requests: 100000
+    public-max-requests: 100000

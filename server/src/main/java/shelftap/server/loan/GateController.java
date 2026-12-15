@@ -1,5 +1,6 @@
 package shelftap.server.loan;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -13,6 +14,7 @@ import shelftap.server.config.ShelfTapProperties;
 import shelftap.server.security.Hashing;
 import shelftap.server.web.ApiException;
 import shelftap.server.web.ErrorCode;
+import shelftap.server.web.RateLimiter;
 
 import java.util.regex.Pattern;
 
@@ -29,19 +31,25 @@ class GateController {
     private final LoanRepository loans;
     private final AuditService audit;
     private final String gateKey;
+    private final RateLimiter limiter;
 
-    GateController(CopyRepository copies, LoanRepository loans, AuditService audit, ShelfTapProperties props) {
+    GateController(CopyRepository copies, LoanRepository loans, AuditService audit, ShelfTapProperties props, RateLimiter limiter) {
         this.copies = copies;
         this.loans = loans;
         this.audit = audit;
         this.gateKey = props.gate().key();
+        this.limiter = limiter;
     }
 
     @GetMapping("/{tagId}")
-    GateAnswer check(@PathVariable String tagId, @RequestHeader(name = "X-Gate-Key", required = false) String key) {
+    GateAnswer check(@PathVariable String tagId, @RequestHeader(name = "X-Gate-Key", required = false) String key,
+                     HttpServletRequest request) {
         // Constant-time compare; a missing key and a wrong key look the same.
         if (key == null || !Hashing.constantTimeEquals(key, gateKey)) {
-            audit.log(Actor.GATE, null, "GATE_CHECK", null, "BAD_KEY");
+            // The audit table is append-only and cannot be pruned: at most one BAD_KEY row per address and minute, however many requests come.
+            if (limiter.hit("gate-bad-key:" + request.getRemoteAddr(), 1) == 0) {
+                audit.log(Actor.GATE, null, "GATE_CHECK", null, "BAD_KEY");
+            }
             throw new ApiException(ErrorCode.FORBIDDEN, "gate key rejected");
         }
         if (!TAG_ID.matcher(tagId).matches()) {

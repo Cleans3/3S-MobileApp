@@ -26,7 +26,7 @@ class CardController {
     }
 
     record AuthRequest(@NotBlank @Size(max = 64) String nonce, @NotBlank @Size(max = 400) String signature, @NotNull UUID deviceId,
-                       @Size(max = 60) String deviceName) {
+                       @Size(max = 60) String deviceName, CardService.AuthMode mode) {
     }
 
     record IssueRequest(@NotNull UUID memberId) {
@@ -57,7 +57,8 @@ class CardController {
 
     @PostMapping("/{cardId}/auth")
     TokenPair auth(@PathVariable String cardId, @Valid @RequestBody AuthRequest request) {
-        return cards.authenticate(cardId, request.nonce(), request.signature(), request.deviceId(), request.deviceName());
+        return cards.authenticate(cardId, request.nonce(), request.signature(), request.deviceId(), request.deviceName(),
+                request.mode() == null ? CardService.AuthMode.CARD : request.mode());
     }
 
     @PostMapping

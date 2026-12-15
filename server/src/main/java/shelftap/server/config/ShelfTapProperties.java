@@ -21,6 +21,9 @@ public record ShelfTapProperties(
         @DefaultValue RateLimit rateLimit,
         @DefaultValue Privacy privacy,
         @DefaultValue Fees fees,
+        @DefaultValue Wallet wallet,
+        /** The one origin the staff web UI is served from (https://host, no path). Cookie-mode requests must carry exactly this Origin; empty = cookie mode off. */
+        @DefaultValue("") String webOrigin,
         @DefaultValue("Asia/Ho_Chi_Minh") ZoneId libraryZone,
         @DefaultValue("16KB") DataSize maxRequestBody) {
 
@@ -72,13 +75,28 @@ public record ShelfTapProperties(
                        /** Signed-in sessions per member; a login beyond it ends the least recently used one. */
                        @DefaultValue("5") int maxSessions,
                        /** How old the password login behind a token may be for the actions that need a fresh one (history, privacy, ending sessions). */
-                       @DefaultValue("PT15M") Duration stepUpAge) {
+                       @DefaultValue("PT15M") Duration stepUpAge,
+                       /** Staff: a refresh token is good this long after its last use, and a session ends this long after its login (no sliding 30/90 days for staff). */
+                       @DefaultValue("PT12H") Duration staffRefreshIdle,
+                       @DefaultValue("PT24H") Duration staffRefreshAbsolute,
+                       /** How old a staff password login may be for the money, card and staff-admin actions. */
+                       @DefaultValue("PT5M") Duration staffStepUpAge,
+                       /** Failed logins for one account from all addresses together before it is locked for everybody (the per-address limit is maxFailedLogins). */
+                       @DefaultValue("50") int maxFailedLoginsPerAccount) {
     }
 
     public record RateLimit(@DefaultValue("20") int maxRequests,
                             @DefaultValue("PT1M") Duration window,
                             /** Requests a signed-in caller (by token subject) may make per window. */
-                            @DefaultValue("120") int userMaxRequests) {
+                            @DefaultValue("120") int userMaxRequests,
+                            /** Per address, for GET /api/gate/*: a gate polls often, so more than the credential routes. */
+                            @DefaultValue("300") int gateMaxRequests,
+                            /** Per address, for the unauthenticated catalog reads (/api/titles, /api/catalog). */
+                            @DefaultValue("120") int publicMaxRequests) {
+    }
+
+    /** Simulated money. The cap only bites on the dev confirm route, which exists in profile dev only. */
+    public record Wallet(@DefaultValue("5000000") long devTopupDailyCap) {
     }
 
     /** De-identification (Law 91/2025/QH15 Điều 2 khoản 11; data kept only as long as the purpose needs): returned loans lose their member link after this long. */
