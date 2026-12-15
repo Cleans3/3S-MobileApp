@@ -31,7 +31,6 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import shelftap.android.R
 import shelftap.android.api.ApiException
 import shelftap.android.api.ErrorCode
@@ -53,21 +52,38 @@ class HistoryViewModel(private val repo: Repository) : ViewModel() {
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
+    internal val fetches = Fetches(viewModelScope)
+    /** True while a pull-to-refresh runs (the indicator). */
+    val refreshing: StateFlow<Boolean> = fetches.pulling
+
     init {
         load()
     }
 
     fun load() {
         _state.value = UiState()
-        viewModelScope.launch {
-            _state.value = try {
-                UiState(Load.Ready(repo.history()))
-            } catch (e: ApiException) {
-                // A card session may not read history (403 STEP_UP_REQUIRED): offer the password login instead of an error.
-                if (e is ApiException.Http && e.code == ErrorCode.STEP_UP_REQUIRED) UiState(needsPassword = true)
-                else UiState(e.toFailed())
-            }
+        fetches.restart { _state.value = fetch(failed = { it.toFailed() }) }
+    }
+
+    /**
+     * Pull to ask again (a book returned at the desk joins the history). Only by a pull, not on coming back to the screen: history is
+     * personal data that a card session may not read, so a quiet re-ask would only turn into a password prompt. The list stays while
+     * it asks; a failure shows its error and retry, and a refused card session shows the password card, as a first load would.
+     */
+    fun refresh() {
+        if (_state.value.items !is Load.Ready) {
+            if (!fetches.running) load()
+            return
         }
+        fetches.again(pulled = true) { _state.value = fetch(failed = { it.toFailed() }) }
+    }
+
+    private suspend fun fetch(failed: (ApiException) -> Load<List<HistoryItem>>): UiState = try {
+        UiState(Load.Ready(repo.history()))
+    } catch (e: ApiException) {
+        // A card session may not read history (403 STEP_UP_REQUIRED): offer the password login instead of an error.
+        if (e is ApiException.Http && e.code == ErrorCode.STEP_UP_REQUIRED) UiState(needsPassword = true)
+        else UiState(failed(e))
     }
 }
 
@@ -91,17 +107,18 @@ fun HistoryScreen(onAccount: () -> Unit = {}) {
     if (state.needsPassword) {
         Box(Modifier.fillMaxSize().padding(pagePadding()), contentAlignment = Alignment.Center) { StepUpCard(onLogin = { askPassword = true }) }
     } else {
-        LoadView(state.items, onRetry = vm::load, loading = { SkeletonList(modifier = Modifier.fillMaxSize()) }) { items ->
-            if (items.isEmpty()) {
-                EmptyState(R.string.history_empty)
-            } else {
+        val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+        RefreshBox(refreshing, onRefresh = vm::refresh) {
+            LoadView(state.items, onRetry = vm::load, loading = { SkeletonList(modifier = Modifier.fillMaxSize()) }) { items ->
                 val rise = rememberRiseIn()
                 LazyColumn(
                     Modifier.fillMaxSize(), state = rememberPreparedListState(), contentPadding = pagePadding(GlassSize.page, Spacing.s),
                     verticalArrangement = Arrangement.spacedBy(Spacing.m - Spacing.xs / 2),
                 ) {
+                    // Empty, it is still a list, so the pull reaches it.
+                    if (items.isEmpty()) item { EmptyState(R.string.history_empty, modifier = Modifier.fillParentMaxSize()) }
                     itemsIndexed(items) { index, h -> HistoryEntry(h, Modifier.then(itemMotion()).riseIn(index, rise)) }
-                    item { ManageRow(onAccount) }
+                    if (items.isNotEmpty()) item { ManageRow(onAccount) }
                 }
             }
         }

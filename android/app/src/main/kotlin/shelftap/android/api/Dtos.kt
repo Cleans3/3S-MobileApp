@@ -138,18 +138,23 @@ data class Loan(
 @Serializable
 data class Fine(val fineId: String, val loanId: String, val amountVnd: Long, val paidAt: String? = null)
 
+/** OTHER stands for a kind this app does not know yet (a newer server): the row still shows, with a neutral name. */
 @Serializable
-enum class WalletTxKind { TOPUP_QR, TOPUP_CASH, ANNUAL_FEE, FINE_PAYMENT }
+enum class WalletTxKind { TOPUP_QR, TOPUP_CASH, ANNUAL_FEE, FINE_PAYMENT, OTHER }
 
 @Serializable
 data class WalletTx(
     val txId: String,
     val amountVnd: Long,
-    val kind: WalletTxKind,
+    // An unknown value is coerced to this default (Net.json has coerceInputValues), so it never fails the whole wallet.
+    val kind: WalletTxKind = WalletTxKind.OTHER,
     val refId: String? = null,
     val balanceAfter: Long,
     val at: String,
-)
+) {
+    // Amounts and balances are personal data: keep them out of logs and crash reports.
+    override fun toString() = "WalletTx($txId, $kind)"
+}
 
 @Serializable
 data class Wallet(
@@ -157,7 +162,9 @@ data class Wallet(
     val feePaidUntil: String,
     val annualFeeVnd: Long,
     val transactions: List<WalletTx> = emptyList(),
-)
+) {
+    override fun toString() = "Wallet(***)"
+}
 
 @Serializable
 data class TopupRequest(val amountVnd: Long)

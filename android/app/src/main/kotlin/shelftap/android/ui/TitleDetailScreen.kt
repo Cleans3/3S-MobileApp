@@ -47,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import shelftap.android.R
@@ -87,32 +88,41 @@ fun TitleDetailScreen(
 ) {
     val vm = appViewModel(key = "title-$titleId") { TitleViewModel(it.repository, titleId) }
     val state by vm.state.collectAsStateWithLifecycle()
-    LoadView(state.title, onRetry = vm::load, loading = { SkeletonList(rows = 1, modifier = Modifier.fillMaxSize()) }) { t ->
-        Box(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                Hero(t)
-                Info(t, state.message?.asString(), state.error, partial = state.partial, onSubject = onSubject)
-                Spacer(Modifier.height(HeroSize.barClearance))
-            }
-            if (onClose != null) {
-                // In a pane beside the list: a cross that closes the pane, so the list gets its room back.
-                GlassCircleButton(onClick = onClose, description = stringResource(R.string.title_close_pane), modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(start = GlassSize.page, top = Spacing.s)) {
-                    LucideIcon(LucideIcons.X, tint = MaterialTheme.shelfTap.ink, size = GlassSize.menuIcon)
+    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+    // Each time the page opens or comes back, or another book is picked in the pane beside the list: the copies on the shelf may have
+    // changed (the view model is kept for the session).
+    LifecycleResumeEffect(titleId) {
+        vm.refresh()
+        onPauseOrDispose { }
+    }
+    RefreshBox(refreshing, onRefresh = { vm.refresh(pulled = true) }) {
+        LoadView(state.title, onRetry = vm::load, loading = { SkeletonList(rows = 1, modifier = Modifier.fillMaxSize()) }) { t ->
+            Box(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    Hero(t)
+                    Info(t, state.message?.asString(), state.error, partial = state.partial, onSubject = onSubject)
+                    Spacer(Modifier.height(HeroSize.barClearance))
                 }
-            } else if (onBack != null) {
-                GlassCircleButton(onClick = onBack, description = stringResource(R.string.back_to_catalog), modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(start = GlassSize.page, top = Spacing.s)) {
-                    LucideIcon(LucideIcons.ArrowLeft, tint = MaterialTheme.shelfTap.ink, size = GlassSize.menuIcon)
+                if (onClose != null) {
+                    // In a pane beside the list: a cross that closes the pane, so the list gets its room back.
+                    GlassCircleButton(onClick = onClose, description = stringResource(R.string.title_close_pane), modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(start = GlassSize.page, top = Spacing.s)) {
+                        LucideIcon(LucideIcons.X, tint = MaterialTheme.shelfTap.ink, size = GlassSize.menuIcon)
+                    }
+                } else if (onBack != null) {
+                    GlassCircleButton(onClick = onBack, description = stringResource(R.string.back_to_catalog), modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(start = GlassSize.page, top = Spacing.s)) {
+                        LucideIcon(LucideIcons.ArrowLeft, tint = MaterialTheme.shelfTap.ink, size = GlassSize.menuIcon)
+                    }
                 }
-            }
-            val owner = remember { Any() }
-            val reserve = reserveActionOf(owner, state.busy, state.reserved, state.message != null, guest = onLogin != null, onReserve = onLogin ?: vm::reserve)
-            val dock = LocalReserveBar.current.takeIf { barInDock }
-            if (dock != null) {
-                // The button is drawn by the dock at the foot of the screen (it does not slide with this page): hand it what to say and do.
-                SideEffect { dock.value = reserve }
-                DisposableEffect(owner) { onDispose { if (dock.value?.owner === owner) dock.value = null } }
-            } else {
-                ActionBar(reserve, guest = onLogin != null, onCheckout = onCheckout, modifier = Modifier.align(Alignment.BottomCenter))
+                val owner = remember { Any() }
+                val reserve = reserveActionOf(owner, state.busy, state.reserved, state.message != null, guest = onLogin != null, onReserve = onLogin ?: vm::reserve)
+                val dock = LocalReserveBar.current.takeIf { barInDock }
+                if (dock != null) {
+                    // The button is drawn by the dock at the foot of the screen (it does not slide with this page): hand it what to say and do.
+                    SideEffect { dock.value = reserve }
+                    DisposableEffect(owner) { onDispose { if (dock.value?.owner === owner) dock.value = null } }
+                } else {
+                    ActionBar(reserve, guest = onLogin != null, onCheckout = onCheckout, modifier = Modifier.align(Alignment.BottomCenter))
+                }
             }
         }
     }
