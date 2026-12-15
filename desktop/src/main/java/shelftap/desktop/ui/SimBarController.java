@@ -35,6 +35,10 @@ public class SimBarController {
     @FXML
     private void initialize() {
         boolean simulated = ctx.card() instanceof SimulatedCard;
+        // Not reachable by Tab: Return on the waiting screen must not land on one of these (it once wiped the card).
+        for (Button b : new Button[] {insertButton, removeButton, blankButton, stationButton}) {
+            b.setFocusTraversable(false);
+        }
         bar.setVisible(simulated);
         bar.setManaged(simulated);
         if (!simulated) {
@@ -89,7 +93,8 @@ public class SimBarController {
         if (!(ctx.card() instanceof SimulatedCard sim)) {
             return;
         }
-        if (sim.isPresent() && !Ui.confirm("Bỏ thẻ giả lập hiện tại và cắm một thẻ trắng mới?\n"
+        // Always asked, card in the reader or not: the simulated card is wiped either way.
+        if (!Ui.confirm("Bỏ thẻ giả lập hiện tại và cắm một thẻ trắng mới?\n"
                 + "Mọi dữ liệu trên thẻ hiện tại (PIN, hồ sơ, ảnh) sẽ mất; dòng thẻ trên máy chủ vẫn còn.")) {
             return;
         }

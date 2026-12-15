@@ -208,6 +208,10 @@ class SimStationSwitchTest {
             return null;
         });
         assertEquals("Về máy thủ thư", onFx(station::getText));
+        // Return on a kiosk screen must never land on one of these (it once wiped the simulated card)
+        for (String id : new String[] {"insertButton", "removeButton", "blankButton", "stationButton"}) {
+            assertFalse(((Button) bar.lookup("#" + id)).isFocusTraversable(), id);
+        }
     }
 
     @Test
