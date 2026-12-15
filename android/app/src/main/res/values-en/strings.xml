@@ -362,7 +362,11 @@
     <!-- Wallet and fine payment -->
     <string name="wallet_balance_label">Current balance</string>
     <string name="wallet_fee_label">Annual membership fee</string>
-    <string name="wallet_fee_until">Paid until %1$s</string>
+    <string name="wallet_fee_paid_until">Fee paid until</string>
+    <string name="wallet_fee_free">Free</string>
+    <string name="wallet_fee_unpaid">Not paid</string>
+    <string name="wallet_fee_due_note">%1$s due. It is taken from the balance once the balance covers it.</string>
+    <string name="wallet_fee_per_year">%1$s a year, taken from the balance when due.</string>
     <string name="wallet_topup_title">Top up via QR</string>
     <string name="wallet_topup_hint">Amount from 10,000 ₫ to 2,000,000 ₫</string>
     <string name="wallet_topup_amount_label">Amount (VND)</string>
@@ -383,6 +387,10 @@
     <string name="wallet_tx_annual_fee">Annual fee</string>
     <string name="wallet_tx_fine_payment">Fine payment</string>
     <string name="wallet_tx_balance_after">Balance: %1$s</string>
+    <string name="wallet_tx_other">Other transaction</string>
+    <string name="wallet_credit">plus %1$s</string>
+    <string name="wallet_debit">minus %1$s</string>
+    <string name="wallet_tx_description">%1$s, %2$s, %3$s, balance then %4$s</string>
     <string name="loans_pay_fine">Pay fine from wallet</string>
     <string name="loans_pay_fine_for">Pay %1$s fine for %2$s</string>
     <string name="loans_pay_confirm_title">Confirm fine payment?</string>

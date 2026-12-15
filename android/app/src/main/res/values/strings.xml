@@ -358,7 +358,11 @@
     <!-- Ví và nộp phạt -->
     <string name="wallet_balance_label">Số dư hiện tại</string>
     <string name="wallet_fee_label">Phí thành viên hằng năm</string>
-    <string name="wallet_fee_until">Đã đóng đến %1$s</string>
+    <string name="wallet_fee_paid_until">Phí đã đóng đến</string>
+    <string name="wallet_fee_free">Miễn phí</string>
+    <string name="wallet_fee_unpaid">Chưa đóng</string>
+    <string name="wallet_fee_due_note">Cần đóng %1$s. Khi số dư đủ, phí được trừ tự động.</string>
+    <string name="wallet_fee_per_year">Phí %1$s/năm, trừ từ số dư khi đến hạn.</string>
     <string name="wallet_topup_title">Nạp tiền qua QR</string>
     <string name="wallet_topup_hint">Số tiền từ 10.000 ₫ đến 2.000.000 ₫</string>
     <string name="wallet_topup_amount_label">Số tiền (VND)</string>
@@ -379,6 +383,10 @@
     <string name="wallet_tx_annual_fee">Phí thành viên</string>
     <string name="wallet_tx_fine_payment">Nộp phạt</string>
     <string name="wallet_tx_balance_after">Số dư sau: %1$s</string>
+    <string name="wallet_tx_other">Giao dịch khác</string>
+    <string name="wallet_credit">cộng %1$s</string>
+    <string name="wallet_debit">trừ %1$s</string>
+    <string name="wallet_tx_description">%1$s, %2$s, %3$s, số dư sau đó %4$s</string>
     <string name="loans_pay_fine">Nộp phạt bằng ví</string>
     <string name="loans_pay_fine_for">Nộp phạt %1$s cho %2$s</string>
     <string name="loans_pay_confirm_title">Xác nhận nộp phạt?</string>

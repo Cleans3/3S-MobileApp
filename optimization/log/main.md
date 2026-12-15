@@ -204,3 +204,21 @@
   - Người dùng chọn chỉ cập nhật tài liệu.
 - **Kiểm thử:** `StaffAdminTest` nằm trong lần chạy `./gradlew :server:test` 280/280 hôm 2026-12-15.
 - **Ghi chú cho báo cáo:** sửa chính sách mượn và quản lý khoá thẻ là quyết định để lại, không phải lỗi. Báo cáo nên nói rõ lý do (SPEC §6.2; xoay khoá master cần có thẻ thật).
+
+## 2026-12-16 · Màn Ví Android: tải lại số dư khi quay lại, phí quá hạn, giờ giao dịch, TalkBack
+
+- **Vấn đề:** màn Ví trên main (bản của Cleans3, có nạp QR trong app) chỉ tải ví một lần lúc tạo ViewModel. ViewModel sống theo phiên, nên sau khi nạp tiền ở kiosk hoặc quầy, quay lại màn Ví vẫn thấy số dư cũ. Ngoài ra:
+  - phí năm quá hạn không có cảnh báo, chỉ có dòng "Đã đóng đến";
+  - giao dịch không có giờ và dùng dấu `-`;
+  - TalkBack đọc từng ô chữ riêng;
+  - một loại giao dịch mới từ server (kind lạ) làm hỏng cả màn;
+  - `Wallet` in số dư ra log qua `toString()`.
+- **Thay đổi:** chuyển các phần tốt của bản `opt/ui-ux` sang bản của Cleans3, giữ nguyên phần nạp QR.
+  - `WalletViewModel.refreshWallet()` được gọi trong `LifecycleResumeEffect`. Số cũ vẫn hiện trong lúc hỏi lại; nếu lỗi thì hiện lỗi kèm nút thử lại, không giữ số dư có thể đã cũ. Không hỏi trùng khi lần tải đầu còn đang chạy. `load()` huỷ lần tải trước.
+  - `WalletSummary`: STAFF hiện "Miễn phí"; phí quá hạn hiện ô đỏ, icon và câu hướng dẫn; còn lại hiện ngày đã đóng đến và mức phí/năm.
+  - Dòng giao dịch có ngày giờ theo múi giờ máy, dùng dấu trừ thật `−`, tiền vào màu xanh, tiền ra màu chữ thường. TalkBack đọc cả dòng thành một câu ("cộng/trừ").
+  - `WalletTxKind.OTHER` làm mặc định cho kind lạ (nhờ `coerceInputValues`). `Wallet` và `WalletTx` không in số tiền trong `toString()`.
+  - Chuỗi mới có cả tiếng Việt và tiếng Anh.
+- **Đo trước → sau:** không đo hiệu năng. Thêm một lần gọi `GET /api/me/wallet` mỗi khi màn Ví hiện lại.
+- **AI:** Claude Opus 5.5 so sánh hai bản, đề xuất giữ bản của Cleans3 làm gốc và chuyển các ưu điểm sang. Người dùng đồng ý.
+- **Kiểm thử:** `WalletViewModelTest` thêm 7 test (tải lại, không hỏi trùng, lỗi khi tải lại, phí quá hạn, dấu tiền, giờ, tên loại giao dịch). `WalletApiTest` thêm 5 test (Bearer, kind lạ, refresh token, 401 lần hai, không in số dư).
