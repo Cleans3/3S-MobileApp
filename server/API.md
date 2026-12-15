@@ -134,7 +134,7 @@ Every authenticated request is checked against the session of its access token: 
 
 | Method, path | 2xx |
 |---|---|
-| `GET /api/titles?q=&page=0&size=20` | 200 `Page<TitleSummary>`; `q` matches title, author, ISBN, subject; `size` max 50 |
+| `GET /api/titles?q=&page=0&size=20` | 200 `Page<TitleSummary>`; `q` matches title, author, ISBN, subject (case- and diacritic-folded, including `đ`/`Đ`); `size` max 50 |
 | `GET /api/titles/{titleId}` | 200 `TitleDetail` |
 | `GET /api/catalog?after=&size=2000` | 200 `CatalogChunk`, the titles after `after` (omit it for the first chunk) in id order; `size` max 5000. `ETag` is `"<version>"`; 304 with no body when `If-None-Match` equals it. Gzip when the request accepts it |
 

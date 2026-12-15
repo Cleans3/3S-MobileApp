@@ -48,7 +48,7 @@ chmod 600 server/.env
 (set -a; . server/.env; set +a; bash server/scripts/dev-tls.sh)
 ```
 
-Expected output: `server/dev-tls/shelftap-dev.p12` and `server/dev-tls/shelftap-dev.crt` (with SAN `dns:localhost,ip:127.0.0.1,ip:10.0.2.2`).
+Expected output: `server/dev-tls/shelftap-dev.crt` (dev Root CA with `BasicConstraints:critical=ca:true`, `KeyUsage:critical=keyCertSign,cRLSign`, `CN=ShelfTap Dev CA`) and `server/dev-tls/shelftap-dev.p12` (2-cert chain `[leaf, CA]`, leaf `CN=localhost` with `KeyUsage:critical=digitalSignature,keyEncipherment`, `ExtendedKeyUsage=serverAuth`, and SAN `dns:localhost,ip:127.0.0.1,ip:10.0.2.2`).
 
 #### Step 2 — Start PostgreSQL and the ShelfTap server (`dev` profile)
 
@@ -120,19 +120,21 @@ ADB="$ANDROID_HOME/platform-tools/adb"
 "$ADB" wait-for-device
 until [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
 
-# Push dev TLS certificate to /sdcard/ (note: /sdcard/Download/ fails with Operation not permitted on API 34)
+# Push dev Root CA certificate to /sdcard/ (note: /sdcard/Download/ fails with Operation not permitted on API 34)
 "$ADB" push server/dev-tls/shelftap-dev.crt /sdcard/shelftap-dev.crt
 ```
 
 One-time trust setup on `test34` (required so the debug build trusts `https://10.0.2.2:8443/`):
 1. On the emulator, open **Settings → Security & privacy → More security & privacy → Encryption & credentials → Install a certificate → CA certificate**.
-2. Tap **Install anyway**, navigate to device root storage, and select `shelftap-dev.crt`.
+2. Tap **INSTALL ANYWAY**, use the file picker (switch to List view if helpful) under the device root storage (`sdk_gphone64_x86_64`), and select `shelftap-dev.crt`.
+3. Confirm **`ShelfTap Dev CA`** appears under **Encryption & credentials → Trusted credentials → User**. (Android 14 rejects leaf certificates without `BasicConstraints CA:TRUE`; `server/scripts/dev-tls.sh` generates `ShelfTap Dev CA` in `shelftap-dev.crt` for Android trust and signs the `localhost`/`127.0.0.1`/`10.0.2.2` leaf cert inside `shelftap-dev.p12`.)
 
 Build and install the debug APK (defaults to `https://10.0.2.2:8443/`):
 
 ```bash
 # If test34 already has a release-signed or higher-versionCode APK installed (e.g. 0.1.59):
 # "$ADB" uninstall shelftap.android
+export ANDROID_HOME=/home/cleanse/Android/Sdk
 (cd android && ./gradlew assembleDebug installDebug)
 "$ADB" shell am start -n shelftap.android/.MainActivity
 ```
@@ -337,8 +339,9 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
      ```
 - **Expected result:** Step 1 returns matching titles with `copiesAvailable`; step 2 returns `copiesTotal` + `copiesAvailable`; step 3 returns `304` when `If-None-Match` matches the catalog version.
 - **Edge cases:**
+  - Vietnamese diacritic- and `đ`/`Đ`-folded online search: `q=truyen%20kieu` matches *Truyện Kiều*, `q=de%20men` matches *Dế Mèn phiêu lưu ký*, and `q=tat%20den` matches *Tắt đèn* (consistent with Android offline FTS).
   - `size=999` on `/api/titles` → capped at 50; `size=0` or `page=-1` → `400 VALIDATION_FAILED`.
-  - Unknown `titleId` → `404 NOT_FOUND`.
+  - Unknown `titleId` → `404 NOT_FOUND`; malformed non-UUID `GET /api/titles/not-a-uuid` → `400 VALIDATION_FAILED`.
   - Editing/adding a title via staff API changes the `ETag` version immediately.
 
 ### F-09: Member password login, refresh token rotation & logout
@@ -470,6 +473,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Expected result:** `audit_log` contains entries such as `CARD_ISSUE`, `MEMBER_VIEW`, `LOAN_OUT`, `WALLET_CASH_TOPUP`; the `UPDATE` on `wallet_tx` fails with `wallet_tx is append-only`.
 - **Edge cases:**
   - Checking ledger consistency (`select m.email, m.balance_vnd, coalesce(sum(w.amount_vnd),0) from member m left join wallet_tx w on w.member_id=m.id group by m.id having m.balance_vnd <> coalesce(sum(w.amount_vnd),0);`) always returns 0 rows.
+  - `DELETE` on `wallet_tx` fails with `wallet_tx is append-only`; both `UPDATE` and `DELETE` on `audit_log` fail with `audit_log is append-only`.
 
 ---
 
@@ -668,7 +672,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
   1. On **Thành viên**, search `an.nguyen@shelftap.test` and select **Nguyễn Văn An**.
   2. Expand **Đăng ký thành viên mới** to register a member, or click **Sửa hồ sơ** to edit.
   3. Test **Tạm khóa** / **Mở khóa**, view card status list, click **Đăng xuất mọi thiết bị** on sessions, and top up `50000` in **Ví & phí thường niên**.
-- **Expected result:** All changes persist to PostgreSQL; cash top-up triggers the **Nhập lại mật khẩu** step-up modal if > 5 minutes have passed since login.
+- **Expected result:** All changes persist to PostgreSQL; cash top-up triggers the **Xác thực lại mật khẩu** step-up modal if > 5 minutes have passed since login.
 - **Edge cases:**
   - Client-side validation catches invalid 12-digit CCCD, future DOB, UTF-8 name `> 64` bytes (card TLV limit), and `< 15`-char initial password before sending.
 
@@ -681,7 +685,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
   3. Enter `00000000000C04E0` in **Trả sách** and submit.
 - **Expected result:** Checkout updates the member's loans table; return shows loan details and any fine with **Ghi nhận đã thu**.
 - **Edge cases:**
-  - Entering lowercase/non-16-hex tag → client normalizes uppercase or flags invalid 16-hex format; borrowing without selecting a member is blocked.
+  - Entering lowercase/non-16-hex tag in either **Cho mượn** or **Trả sách** → client normalizes lowercase to uppercase or flags invalid 16-hex format; borrowing without selecting a member is blocked.
 
 ### F-35: Web Catalog (`Danh mục sách`)
 
@@ -698,7 +702,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Summary:** Browser parity for global paginated fines (`Chưa thu`/`Đã thu`/`Tất cả`) with cash collection, plus overdue/popular/active-member report tabs.
 - **Demo steps:**
   1. Open **Tiền phạt** → filter and record payment on an unpaid fine.
-  2. Open **Báo cáo** → switch between **Sách quá hạn**, **Sách mượn nhiều**, and **Thành viên tích cực** and adjust days/limit.
+  2. Open **Báo cáo** → switch between **Sách quá hạn**, **Sách mượn nhiều**, and **Thành viên mượn nhiều** and adjust days/limit.
 - **Expected result:** Tables and status banners update accurately.
 - **Edge cases:**
   - `days > 365` or `limit > 100` or `0` → validation error banner.
@@ -710,7 +714,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
   1. Log in as `admin` → open **Quản trị**.
   2. Click **Thêm tài khoản**, create `lib2` (`LIBRARIAN`, 15+ char password).
   3. Edit role/active state or reset password on `lib2`.
-- **Expected result:** `lib2` is created with `mustChangePassword = true`; resetting your own admin password ends your browser session and redirects to login.
+- **Expected result:** `lib2` is created with `mustChangePassword = true`; resetting your own `ADMIN` password ends your browser session with `"Đã đổi mật khẩu. Phiên đăng nhập đã kết thúc, vui lòng đăng nhập lại."` and redirects to login.
 - **Edge cases:**
   - Self-demotion or self-deactivation → error message (`Không thể tự hạ quyền hoặc tự khóa tài khoản của chính mình`).
 
@@ -718,12 +722,12 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 
 - **Summary:** Forces newly created or admin-reset staff to change their password before accessing any portal page, and supports voluntary password changes.
 - **Demo steps:**
-  1. Log in as `lib2` (created in `F-37`) → forced **Đổi mật khẩu** screen opens with no sidebar/tabs.
-  2. Enter current password and a new 15+ char password twice → submit.
+  1. Log in as `lib2` (created in `F-37`) → forced **Bắt buộc đổi mật khẩu** screen renders on the current route with no sidebar/tabs.
+  2. Enter current password and a new 15+ char password twice → submit via **Cập nhật mật khẩu**.
   3. From top bar, click **Đổi mật khẩu** anytime to change again.
 - **Expected result:** Forced screen blocks `/staff/members` etc. until password is changed; changing password revokes all other sessions of that staff account.
 - **Edge cases:**
-  - Clicking **Đăng xuất** on forced screen logs out cleanly; weak/common/username-containing passwords → `400 PASSWORD_TOO_WEAK`.
+  - Clicking **Đăng xuất** on forced screen logs out cleanly; weak/common/username-containing passwords (e.g. `lib2-password-123456`) → `400 PASSWORD_TOO_WEAK`.
 
 ---
 
@@ -798,6 +802,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Edge cases:**
   - Logged in via NFC card (`amr=card`) → tapping **Nộp phạt bằng ví** opens the password **StepUpDialog** first (`STEP_UP_REQUIRED`).
   - Insufficient balance → `"Số dư ví không đủ. Hãy nạp thêm tiền ở mục Ví."`.
+  - Creating a new loan externally (via Desk/Web/API), switching Android tabs `Đang mượn -> Danh mục -> Đang mượn`, shows the newly created loan immediately upon returning to **Đang mượn**.
 
 ### F-45: Android Wallet, transactions & simulated QR top-up
 
@@ -881,6 +886,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Expected result:** Caddy serves HTTPS with `HSTS`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, strict CSP on `/staff/`, `application/vnd.android.package-archive` on `/download/*.apk`, and `Cache-Control: no-cache` on `/download/version.json`.
 - **Edge cases:**
   - `deploy/compose.yml` enforces `SHELFTAP_DB_APP_PASSWORD`, `SHELFTAP_PII_KEY`, and `SHELFTAP_DOMAIN` at compose interpolation time so missing secrets abort before replacing a running server.
+  - `HEAD /download/shelftap.apk` returns `200` with `content-type: application/vnd.android.package-archive`, `strict-transport-security`, `x-content-type-options: nosniff`, and `referrer-policy: no-referrer`.
 
 ### F-52: CI build/test/secret-scan & manual-dispatch deployment
 
@@ -890,6 +896,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
      ```bash
      ./gradlew :card:test :desktop:test :server:test
      npm --prefix web run typecheck && npm --prefix web test && npm --prefix web run build
+     export ANDROID_HOME=/home/cleanse/Android/Sdk # or configure sdk.dir in android/local.properties
      (cd android && ./gradlew assembleDebug testDebugUnitTest)
      ```
 - **Expected result:** All unit and Testcontainers integration tests pass; release APK builds require two distinct SPKI pins in `deploy/api-pins.txt` unless `-Pshelftap.allowUnpinnedRelease=true` is passed.
@@ -945,7 +952,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Demo steps:**
   1. Test idle lock quickly by launching desk with `SHELFTAP_DESK_IDLE_MINUTES=1 SHELFTAP_MODE=desk ./gradlew :desktop:run`, logging in, and leaving it idle for 1 minute.
   2. Unlock with the staff password (calls `POST /api/staff/reauth`, renewing `auth_time`), or test `STEP_UP_REQUIRED` after > 5 minutes by attempting a cash top-up in Desk or Web `/staff/`.
-- **Expected result:** Desktop hides all tabs and closes open dialogs behind the lock screen; Web and Desktop automatically show **Nhập lại mật khẩu** on `403 STEP_UP_REQUIRED` and retry the action once on success.
+- **Expected result:** Desktop hides all tabs and closes open dialogs behind the lock screen; Web shows **Xác thực lại mật khẩu** and Desktop shows **Nhập lại mật khẩu** on `403 STEP_UP_REQUIRED` and retries the action once on success.
 - **Edge cases:**
   - Wrong passwords in the lock/step-up prompt count toward the staff account lockout (`F-54`).
   - Cancelling step-up aborts the action without losing the staff session.
@@ -993,7 +1000,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
   2. Call `GET /api/me` with `AT_1` immediately after the 6th login.
 - **Expected result:** 6th login evicts the 1st session; `AT_1` immediately returns `401 TOKEN_INVALID` without waiting 15 minutes.
 - **Edge cases:**
-  - Access tokens with altered `typ` (not `at+jwt`) or wrong `aud` (not `shelftap-api`) → `401 TOKEN_INVALID`.
+  - Access tokens (including forged HS256 JWTs signed with the real HMAC key) with altered `typ` (e.g. `JWT` instead of `at+jwt`) or wrong `aud` (not `shelftap-api`) → `401 TOKEN_INVALID`.
 
 ### F-61: Web cookie-mode CSRF/Origin checks & server security headers
 
