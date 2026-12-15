@@ -85,15 +85,70 @@ public class AuthService {
         Staff account = found.get();
         lockout.clear(key);
         audit.log(Actor.staff(account.id), deviceId, "STAFF_LOGIN", account.id.toString(), "OK");
-        return tokens.issue(new TokenService.Subject(STAFF, account.id, account.role.name(), false), deviceId, PWD, null, null, null, null);
+        return tokens.issue(staffSubject(account), deviceId, PWD, null, null, null, null);
+    }
+
+    /**
+     * The staff step-up: the password again, then a new access token of the same session with a fresh `auth_time`. A wrong password
+     * is counted by the same lockout as a login, so `reauth` is no way around it.
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public TokenService.Access reauth(UUID staffId, UUID familyId, UUID deviceId, String password) {
+        Staff account = staff.findById(staffId).filter(s -> s.active).orElseThrow(() -> new ApiException(ErrorCode.TOKEN_INVALID, "access token invalid"));
+        String key = "s:" + normalise(account.username);
+        lockedCheck(key, Actor.staff(staffId), deviceId, "STAFF_REAUTH");
+        if (!passwords.matches(password, account.passwordHash)) {
+            lockout.recordFailure(key);
+            audit.log(Actor.staff(staffId), deviceId, "STAFF_REAUTH", staffId.toString(), "FAILED");
+            throw new ApiException(ErrorCode.INVALID_CREDENTIALS, "password is wrong");
+        }
+        lockout.clear(key);
+        audit.log(Actor.staff(staffId), deviceId, "STAFF_REAUTH", staffId.toString(), "OK");
+        return tokens.reauthenticated(staffSubject(account), familyId, deviceId, PWD);
+    }
+
+    /** A staff member's own password change: needs the current password (lockout-counted), clears the forced-change flag, ends the other sessions. */
+    @Transactional(noRollbackFor = ApiException.class)
+    public void changeStaffPassword(UUID staffId, UUID currentFamily, String current, String next) {
+        Staff account = staff.findById(staffId).filter(s -> s.active).orElseThrow(() -> new ApiException(ErrorCode.TOKEN_INVALID, "access token invalid"));
+        String key = "s:" + normalise(account.username);
+        lockedCheck(key, Actor.staff(staffId), null, "STAFF_PASSWORD_CHANGE");
+        if (!passwords.matches(current, account.passwordHash)) {
+            lockout.recordFailure(key);
+            audit.log(Actor.staff(staffId), null, "STAFF_PASSWORD_CHANGE", staffId.toString(), "WRONG_CURRENT");
+            throw new ApiException(ErrorCode.INVALID_CREDENTIALS, "current password is wrong");
+        }
+        if (passwords.matches(next, account.passwordHash)) {
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, "newPassword: must differ from the current password");
+        }
+        String refusal = PasswordPolicy.refusal(next, account.username, null);
+        if (refusal != null) {
+            throw new ApiException(ErrorCode.PASSWORD_TOO_WEAK, "newPassword: " + refusal);
+        }
+        lockout.clear(key);
+        account.passwordHash = passwords.hash(next);
+        account.mustChangePassword = false;
+        staff.save(account);
+        int ended = refreshTokens.revokeAllExcept(staffId, currentFamily, clock.instant());
+        audit.log(Actor.staff(staffId), null, "STAFF_PASSWORD_CHANGE", staffId.toString(), "OK_SESSIONS_ENDED_" + ended);
+    }
+
+    private static TokenService.Subject staffSubject(Staff account) {
+        return new TokenService.Subject(STAFF, account.id, account.role.name(), account.mustChangePassword);
     }
 
     /** Rotation: every use of a refresh token retires it and issues the next one in the same family. */
     @Transactional(noRollbackFor = ApiException.class)
     public TokenPair refresh(String rawToken, UUID deviceId) {
+        return refresh(rawToken, deviceId, false);
+    }
+
+    /** `staffOnly`: the web cookie route. A member's token presented there is simply invalid; it is neither used nor revoked. */
+    @Transactional(noRollbackFor = ApiException.class)
+    public TokenPair refresh(String rawToken, UUID deviceId, boolean staffOnly) {
         Instant now = clock.instant();
         RefreshToken token = refreshTokens.lockByHash(Hashing.sha256Hex(rawToken)).orElse(null);
-        if (token == null || token.revokedAt != null || !token.expiresAt.isAfter(now)) {
+        if (token == null || token.revokedAt != null || !token.expiresAt.isAfter(now) || (staffOnly && token.subjectType != STAFF)) {
             audit.log(Actor.ANON, deviceId, "REFRESH", null, "INVALID");
             throw new ApiException(ErrorCode.TOKEN_INVALID, "refresh token invalid");
         }
@@ -174,8 +229,7 @@ public class AuthService {
             }
             return memberSubject(member.get());
         }
-        return staff.findById(token.subjectId).filter(s -> s.active)
-                .map(s -> new TokenService.Subject(STAFF, s.id, s.role.name(), false)).orElse(null);
+        return staff.findById(token.subjectId).filter(s -> s.active).map(AuthService::staffSubject).orElse(null);
     }
 
     private boolean cardActive(String cardId) {

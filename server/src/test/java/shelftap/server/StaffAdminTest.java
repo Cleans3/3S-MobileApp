@@ -132,6 +132,7 @@ class StaffAdminTest extends IntegrationTest {
     void aRoleChangeEndsTheSessionsToo() throws Exception {
         String name = "boss-" + randomHex(4);
         String id = create(name, Staff.Role.ADMIN);
+        jdbc.sql("update staff set must_change_password = false where id = :id").param("id", UUID.fromString(id)).update(); // this test is about roles, not the forced change
         Session other = staffLogin(new Account(UUID.fromString(id), name, STRONG));
         assertEquals(200, get("/api/staff", other.access()).status());
         Res demoted = put("/api/staff/" + id, Map.of("role", "LIBRARIAN", "active", true), admin.access());

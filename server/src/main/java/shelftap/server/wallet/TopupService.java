@@ -3,6 +3,7 @@ package shelftap.server.wallet;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import shelftap.server.audit.AuditService;
+import shelftap.server.config.ShelfTapProperties;
 import shelftap.server.member.MemberRepository;
 import shelftap.server.web.ApiException;
 import shelftap.server.web.ErrorCode;
@@ -37,9 +38,13 @@ public class TopupService {
     private final FeeService fees;
     private final AuditService audit;
     private final Clock clock;
+    private final long devDailyCap;
+    private final java.time.ZoneId zone;
 
     TopupService(TopupRepository topups, MemberRepository members, WalletService wallet,
-                 FeeService fees, AuditService audit, Clock clock) {
+                 FeeService fees, AuditService audit, Clock clock, ShelfTapProperties props) {
+        this.devDailyCap = props.wallet().devTopupDailyCap();
+        this.zone = props.libraryZone();
         this.topups = topups;
         this.members = members;
         this.wallet = wallet;
@@ -78,12 +83,13 @@ public class TopupService {
     }
 
     /**
-     * Simulates a payment-gateway callback (dev profile only). Idempotent: confirming an already PAID topup
-     * returns it without crediting again. An expired topup is rejected with 409 CONFLICT.
+     * Simulates the member's own bank transfer (dev profile only). Only the member who created the top-up may confirm it (anybody
+     * else gets the same 404 as for an unknown id). Idempotent: confirming an already PAID topup returns it without crediting
+     * again. An expired topup is rejected with 409 CONFLICT, and so is one that would take the member over the daily cap.
      */
     @Transactional(noRollbackFor = ApiException.class)
-    public TopupDto confirm(UUID topupId) {
-        Topup t = topups.lockById(topupId)
+    public TopupDto confirm(UUID memberId, UUID topupId) {
+        Topup t = topups.lockById(topupId).filter(row -> memberId.equals(row.memberId))
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "topup not found"));
         Instant now = clock.instant();
         if (t.status == Topup.Status.PAID) {
@@ -94,6 +100,11 @@ public class TopupService {
             topups.save(t);
             audit.logOrSystem("WALLET_QR_TOPUP", topupId.toString(), "EXPIRED");
             throw new ApiException(ErrorCode.CONFLICT, "topup expired");
+        }
+        Instant startOfDay = now.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant();
+        if (topups.paidSince(t.memberId, startOfDay) + t.amountVnd > devDailyCap) {
+            audit.log("WALLET_QR_TOPUP", topupId.toString(), "DENIED_DAILY_CAP");
+            throw new ApiException(ErrorCode.CONFLICT, "simulated top-ups are capped at " + devDailyCap + " VND a day");
         }
         // Credit first: if it fails, the topup stays PENDING (this method commits on ApiException).
         wallet.credit(t.memberId, t.amountVnd, WalletTx.Kind.TOPUP_QR, t.id);

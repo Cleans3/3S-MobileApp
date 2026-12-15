@@ -191,7 +191,7 @@ class MeController {
     @PostMapping("/topups")
     @ResponseStatus(HttpStatus.CREATED)
     TopupService.TopupDto createTopup(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody TopupRequest request) {
-        return topups.create(Caller.from(jwt).id(), request.amountVnd());
+        return topups.create(Caller.from(jwt).requireMoneyAuth().id(), request.amountVnd());
     }
 
     @GetMapping("/topups/{topupId}")
@@ -201,6 +201,6 @@ class MeController {
 
     @PostMapping("/fines/{fineId}/pay-from-balance")
     LoanViews.FineDto payFromBalance(@AuthenticationPrincipal Jwt jwt, @org.springframework.web.bind.annotation.PathVariable UUID fineId) {
-        return LoanViews.FineDto.of(fineService.payFromBalance(Caller.from(jwt).id(), fineId));
+        return LoanViews.FineDto.of(fineService.payFromBalance(Caller.from(jwt).requireMoneyAuth().id(), fineId));
     }
 }

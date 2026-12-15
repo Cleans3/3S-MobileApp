@@ -18,12 +18,13 @@ public class RefreshToken {
     public enum SubjectType { MEMBER, STAFF }
 
     public enum Method {
-        PWD("pwd"), CARD("card");
+        PWD("pwd"), CARD("card"), CARD_PIN("card", "pin");
 
-        public final String amr;
+        /** The `amr` claim of the access token. CARD_PIN is a card session whose signature proved the PIN (card-spec C7-PIN). */
+        public final java.util.List<String> amr;
 
-        Method(String amr) {
-            this.amr = amr;
+        Method(String... amr) {
+            this.amr = java.util.List.of(amr);
         }
     }
 

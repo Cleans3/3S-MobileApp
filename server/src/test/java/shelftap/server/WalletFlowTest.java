@@ -52,14 +52,25 @@ class WalletFlowTest extends IntegrationTest {
 
         assertEquals(404, get("/api/me/topups/" + topupId, login(newMember()).access()).status());
 
-        topupService.confirm(UUID.fromString(topupId));
-        topupService.confirm(UUID.fromString(topupId));
+        topupService.confirm(member.id(), UUID.fromString(topupId));
+        topupService.confirm(member.id(), UUID.fromString(topupId));
         assertEquals("PAID", get("/api/me/topups/" + topupId, s.access()).body().get("status").asString());
 
         Res wallet = get("/api/me/wallet", s.access());
         assertEquals(50_000, wallet.body().get("balanceVnd").asLong());
         assertEquals(1, wallet.body().get("transactions").size());
         assertEquals("TOPUP_QR", wallet.body().get("transactions").get(0).get("kind").asString());
+    }
+
+    /** B4: outside profile dev the simulated bank callback does not exist for anyone. */
+    @Test
+    void theDevConfirmRouteDoesNotExistOutsideProfileDev() throws Exception {
+        Session s = login(newMember());
+        String topupId = post("/api/me/topups", Map.of("amountVnd", 20_000), s.access()).body().get("topupId").asString();
+        Res member = post("/api/dev/topups/" + topupId + "/confirm", null, s.access());
+        assertEquals(403, member.status());
+        assertEquals(401, post("/api/dev/topups/" + topupId + "/confirm", null, null).status());
+        assertEquals("PENDING", get("/api/me/topups/" + topupId, s.access()).body().get("status").asString());
     }
 
     @Test

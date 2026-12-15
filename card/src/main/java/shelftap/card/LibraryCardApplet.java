@@ -36,6 +36,7 @@ public class LibraryCardApplet extends Applet {
     static final byte INS_PHOTO_READ = (byte) 0x44;
     static final byte INS_GET_STATUS = (byte) 0x50;
     static final byte INS_AUTHENTICATE = (byte) 0x60;
+    static final byte INS_AUTHENTICATE_PIN = (byte) 0x64;
     static final byte INS_GET_PUBLIC_KEY = (byte) 0x62;
 
     static final byte STATE_BLANK = 0x00;
@@ -66,6 +67,9 @@ public class LibraryCardApplet extends Applet {
     private static final byte F_ADMIN = 0;
     private static final byte F_CHALLENGE = 1;
     private static final byte F_SIGNATURE = 2;
+
+    // Domain prefix of the PIN-bound signature: ASCII "PIN1". The plain C7 signature has none, so the two cannot be swapped.
+    private static final byte[] PIN_DOMAIN = {0x50, 0x49, 0x4E, 0x31};
 
     // Scratch layout: [0..256) RSA block / signature / modulus (258 for jCardSim's sign byte), [258..274) a key being wrapped.
     private static final short S_KEY = 258;
@@ -147,11 +151,11 @@ public class LibraryCardApplet extends Applet {
             ISOException.throwIt(ISO7816.SW_CLA_NOT_SUPPORTED);
         }
         byte ins = buf[ISO7816.OFFSET_INS];
-        boolean signaturePart2 = ins == INS_AUTHENTICATE && buf[ISO7816.OFFSET_P1] == 1;
+        boolean signaturePart2 = (ins == INS_AUTHENTICATE || ins == INS_AUTHENTICATE_PIN) && buf[ISO7816.OFFSET_P1] == 1;
         if (!signaturePart2) {
             flags[F_SIGNATURE] = false;
         }
-        if (isContactless() && ins != INS_GET_STATUS && ins != INS_AUTHENTICATE && ins != INS_GET_PUBLIC_KEY) {
+        if (isContactless() && !allowedOverContactless(ins)) {
             ISOException.throwIt(ISO7816.SW_COMMAND_NOT_ALLOWED);
         }
         switch (ins) {
@@ -167,7 +171,8 @@ public class LibraryCardApplet extends Applet {
             case INS_PHOTO_BEGIN: photoBegin(apdu); return;
             case INS_PHOTO_WRITE: photoWrite(apdu); return;
             case INS_PHOTO_READ: photoRead(apdu); return;
-            case INS_AUTHENTICATE: authenticate(apdu, signaturePart2); return;
+            case INS_AUTHENTICATE: authenticate(apdu, signaturePart2, false); return;
+            case INS_AUTHENTICATE_PIN: authenticate(apdu, signaturePart2, true); return;
             case INS_GET_PUBLIC_KEY: getPublicKey(apdu); return;
             default: ISOException.throwIt(ISO7816.SW_INS_NOT_SUPPORTED);
         }
@@ -434,7 +439,11 @@ public class LibraryCardApplet extends Applet {
 
     // --- C7 ---
 
-    private void authenticate(APDU apdu, boolean part2) {
+    /**
+     * C7 (plain) and C7-PIN (pinBound, card-spec §5). The PIN-bound one signs SHA-256("PIN1" ‖ cardId ‖ nonce) and only
+     * after VERIFY PIN in this session, so the server can tell a card that was unlocked with its PIN from one that was only tapped.
+     */
+    private void authenticate(APDU apdu, boolean part2, boolean pinBound) {
         requireActive();
         byte[] buf = apdu.getBuffer();
         if (part2) {
@@ -449,12 +458,18 @@ public class LibraryCardApplet extends Applet {
         if (buf[ISO7816.OFFSET_P1] != 0) {
             ISOException.throwIt(ISO7816.SW_WRONG_P1P2);
         }
+        if (pinBound) {
+            requirePin(); // 6982; VERIFY PIN is contact only, so a phone can never get here
+        }
         receive(apdu, NONCE_LEN);
 
         // EMSA-PKCS1-v1_5: 00 01 FF..FF 00 ‖ DigestInfo ‖ SHA-256(cardId ‖ nonce)
         short hashOff = (short) (RSA_LEN - 32);
         short infoOff = (short) (hashOff - SHA256_DIGEST_INFO.length);
         sha256.reset();
+        if (pinBound) {
+            sha256.update(PIN_DOMAIN, (short) 0, (short) PIN_DOMAIN.length);
+        }
         sha256.update(cardId, (short) 0, ID_LEN);
         sha256.doFinal(buf, ISO7816.OFFSET_CDATA, NONCE_LEN, scratch, hashOff);
         Util.arrayCopyNonAtomic(SHA256_DIGEST_INFO, (short) 0, scratch, infoOff, (short) SHA256_DIGEST_INFO.length);
@@ -500,6 +515,11 @@ public class LibraryCardApplet extends Applet {
     }
 
     // --- helpers ---
+
+    /** Over NFC only these commands run (§4). AUTHENTICATE_PIN is not one of them: a phone cannot hold a verified PIN. */
+    static boolean allowedOverContactless(byte ins) {
+        return ins == INS_GET_STATUS || ins == INS_AUTHENTICATE || ins == INS_GET_PUBLIC_KEY;
+    }
 
     private static boolean isContactless() {
         byte media = (byte) (APDU.getProtocol() & APDU.PROTOCOL_MEDIA_MASK);

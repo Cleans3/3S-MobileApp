@@ -23,7 +23,7 @@ This is the wire contract between the Java Card applet (`card/`) and its hosts: 
 | PIN key | `KEK_pin = first 16 bytes of SHA-256(salt ‖ PIN)`, where `salt` is 16 random bytes stored at issue | `MessageDigest.ALG_SHA_256` |
 | Admin key | `K_admin`, 16 bytes per card, set at issue. The server derives it as `first 16 bytes of HMAC-SHA256(K_master, "ShelfTap-admin" ‖ cardId)`. Only the server holds `K_master`. | `AESKey` (persistent) |
 | Card key pair | RSA-2048 CRT, generated on the card at issue, public exponent 65537 | `KeyPair.ALG_RSA_CRT`, `LENGTH_RSA_2048` |
-| Card signature (C7) | RSASSA-PKCS1-v1_5 with SHA-256 over `cardId ‖ nonce`. The card builds the EMSA-PKCS1-v1_5 block itself and applies the raw RSA private-key operation. | `MessageDigest.ALG_SHA_256` + `Cipher.ALG_RSA_NOPAD`. `ALG_RSA_SHA_256_PKCS1` does not exist before Java Card 3.0.1, and `Cipher.ALG_RSA_PKCS1` signs wrongly on jCardSim (§9). |
+| Card signature (C7, C7-PIN) | RSASSA-PKCS1-v1_5 with SHA-256 over `cardId ‖ nonce` (C7) or `"PIN1" ‖ cardId ‖ nonce` (C7-PIN). The card builds the EMSA-PKCS1-v1_5 block itself and applies the raw RSA private-key operation. | `MessageDigest.ALG_SHA_256` + `Cipher.ALG_RSA_NOPAD`. `ALG_RSA_SHA_256_PKCS1` does not exist before Java Card 3.0.1, and `Cipher.ALG_RSA_PKCS1` signs wrongly on jCardSim (§9). |
 
 The host verifies a C7 signature with standard `Signature.getInstance("SHA256withRSA")`. The server rebuilds the public key from the modulus and the exponent.
 
@@ -69,6 +69,8 @@ Session flags are transient and cleared in `select()` and on deselect:
 | C10 | PHOTO READ | `80 44 offH offL` | – (Le = `F0`) | `min(240, L − offset)` bytes | P | no |
 | C7 | AUTHENTICATE | `80 60 00 00` | 32: nonce | signature bytes 0–127 | state `ACTIVE` | yes |
 | C7 | AUTHENTICATE (part 2) | `80 60 01 00` | – | signature bytes 128–255 | right after part 1 | yes |
+| C7-PIN | AUTHENTICATE PIN | `80 64 00 00` | 32: nonce | signature bytes 0–127 | `P` (state `ACTIVE`) | **no** |
+| C7-PIN | AUTHENTICATE PIN (part 2) | `80 64 01 00` | – | signature bytes 128–255 | right after part 1 | **no** |
 | C7 | GET PUBLIC KEY | `80 62 P1 00` | – | `P1=00`: modulus bytes 0–127; `01`: bytes 128–255; `02`: exponent (3) | key generated | yes |
 
 `flags` bits: b0 `pinOk`, b1 `adminOk`, b2 key pair present, b3 photo complete.
@@ -82,6 +84,7 @@ Session flags are transient and cleared in `select()` and on deselect:
 - **RESET PIN (C4)** sets the new PIN, which also resets the try counter to 3, rewraps `wrapPin`, and validates the new PIN.
 - **Profile (C5, C6)**: the host builds the TLV (§6) and pads it with ISO/IEC 7816-4 padding (`80`, then `00` up to a multiple of 16). The card stores `IV ‖ AES-CBC(DK, IV, data)` with a fresh IV on every update. On read it returns the padded plaintext, and the host strips the padding. With no profile stored, READ returns `6A88`.
 - **Photo (C9, C10)**: the host resizes the JPEG to at most 8191 bytes and pads it the same way, so `L` is at most 8192. PHOTO BEGIN clears the old photo and picks a new IV. PHOTO WRITE takes chunks in order: `offset` must equal the bytes written so far (`6B00` otherwise). Each chunk is encrypted in CBC mode, continuing from the last stored ciphertext block (the IV for offset 0), so no cipher state is kept between APDUs. PHOTO READ accepts any 16-aligned offset, because CBC decrypts from the previous ciphertext block. It needs the photo to be complete (`6985` otherwise).
+- **AUTHENTICATE PIN (C7-PIN)** is C7 with one difference: the hashed message is `"PIN1" (ASCII 50 49 4E 31) ‖ cardId ‖ nonce` and the card runs it only when the PIN was verified in this card session (`pinOk`), otherwise `6982`. It is not in the NFC list of §4, so over contactless it answers `6986` (and VERIFY PIN, which it depends on, is contact only anyway). The 4-byte prefix is a domain separator: a plain C7 signature never verifies as a C7-PIN one and the other way round, so the server learns from the signature alone whether the PIN was entered. Part 2 is read with `80 64 01 00` (the card also answers `80 60 01 00` with the same stored half, so a host can use either). A blocked PIN, a wrong PIN or a new session (select, deselect) means `6982` again.
 - **AUTHENTICATE (C7)** computes `SHA-256(cardId ‖ nonce)`, builds `00 01 FF…FF 00 ‖ DigestInfo(SHA-256) ‖ hash` (256 bytes), applies the RSA private key, and keeps the signature in a transient buffer until part 2 is read. It needs no PIN: card authentication comes before the PIN, so a member never types a PIN into a fake card.
 
 ## 6. Profile TLV
@@ -133,7 +136,9 @@ The worst case is 138 bytes, or 144 after padding, which fits the 192-byte limit
 3. AUTHENTICATE ×2. `POST /api/cards/{cardId}/auth {nonce, signature}`. The server checks the signature and that the card status is `active`.
 4. VERIFY PIN, READ PROFILE, PHOTO READ ×n.
 
-**Android card login:** steps 1–3 over NFC. The phone sends no PIN and reads no profile.
+**Kiosk session with PIN proof (C7-PIN):** SELECT, GET STATUS, then VERIFY PIN, then the server nonce, AUTHENTICATE PIN ×2 and `POST /api/cards/{cardId}/auth` with `mode: "CARD_PIN"`. The server then issues `amr: ["card","pin"]` and the wallet can be used. The desktop no longer has to be trusted to have asked for the PIN.
+
+**Android card login:** steps 1–3 over NFC (plain C7, `mode: "CARD"`). The phone sends no PIN and reads no profile; its session cannot spend wallet money (`server/API.md`, money routes).
 
 Over the contact reader the PIN travels in clear between the PC and the card; no secure channel is used. Malware on the desk PC is in the threat model (`security/`), not handled on the card.
 
@@ -149,7 +154,7 @@ Each item was reproduced with a probe applet run on `jcardsim-2.2.2.jar` from La
 | 4 | `Cipher.ALG_RSA_NOPAD` rejects a 256-byte input (`CryptoException.ILLEGAL_USE`) but accepts the same block as 255 bytes (leading `00` dropped). A real card needs 256. | The applet passes 256 and retries with the last 255 bytes on `ILLEGAL_USE`. Both forms give the same value, and the simulator output verified with `SHA256withRSA`. |
 | 5 | `Signature.ALG_RSA_SHA_256_PKCS1` is missing from the 2.2.2 API | See quirk 3; SHA-256 itself (`MessageDigest.ALG_SHA_256`) works |
 | 6 | Re-selecting the applet does not clear a `TYPE_AES_TRANSIENT_DESELECT` key | `select()` clears the session itself (§4) |
-| 7 | `APDU.getProtocol()` always reports contact (`00`) | The contactless rule is only testable on the real card |
+| 7 | `APDU.getProtocol()` always reports contact (`00`) | The contactless rule is only testable on the real card. The tests check the allow-list (`LibraryCardApplet.allowedOverContactless`), not the media detection |
 | 8 | jCardSim 3.x is not on Maven Central (only 2.2.1 and 2.2.2) and has no GitHub release | Stay on 2.2.2 and the Java Card 2.2.2 API |
 | 9 | `APDU.setOutgoing()` does not return the command's Le | PHOTO READ always returns a fixed 240-byte chunk (less at the end) instead of honouring Le |
 | 10 | `Simulator.installApplet(aid, class)` passes empty install parameters, so the usual `register(bArray, bOffset + 1, bArray[bOffset])` fails | Tests install with GlobalPlatform-style parameters (AID length, AID, empty privileges, empty applet data) |
@@ -166,4 +171,4 @@ Each item was reproduced with a probe applet run on `jcardsim-2.2.2.jar` from La
 
 The host-side command set is the same at every checkpoint. Checkpoint 2 changes how the card stores data, not the wire format.
 
-As of 2026-11-12 the applet in `card/` already implements checkpoints 1 and 2 in full; `./gradlew :card:test` runs 17 jCardSim tests against this contract.
+As of 2026-11-12 the applet in `card/` already implements checkpoints 1 and 2 in full; `./gradlew :card:test` runs 23 jCardSim tests against this contract (2026-12-15: AUTHENTICATE PIN added, six tests: signature domain, plain command unchanged, refusal before VERIFY PIN, after a blocked PIN or a new session, bad state/length/P1, and the NFC allow-list).

@@ -56,8 +56,14 @@ public class CardCrypto {
         return HexFormat.of().parseHex(cardId);
     }
 
-    /** SHA256withRSA over cardId (8 raw bytes) || nonce (32 bytes), exactly what the applet signs. Any failure is a plain false. */
-    public boolean verify(Card card, byte[] nonce, byte[] signature) {
+    /** ASCII "PIN1": the domain prefix of the PIN-bound signature (card-spec C7-PIN). */
+    private static final byte[] PIN_DOMAIN = "PIN1".getBytes(StandardCharsets.US_ASCII);
+
+    /**
+     * SHA256withRSA over cardId (8 raw bytes) || nonce (32 bytes), or over "PIN1" || cardId || nonce when {@code pinBound}, exactly what
+     * the applet signs. A signature of one kind never verifies as the other. Any failure is a plain false.
+     */
+    public boolean verify(Card card, byte[] nonce, byte[] signature, boolean pinBound) {
         if (card.publicKeyModulus == null || card.publicKeyExponent == null) {
             return false;
         }
@@ -66,6 +72,9 @@ public class CardCrypto {
                     new BigInteger(1, card.publicKeyModulus), new BigInteger(1, card.publicKeyExponent)));
             Signature verifier = Signature.getInstance("SHA256withRSA");
             verifier.initVerify(key);
+            if (pinBound) {
+                verifier.update(PIN_DOMAIN);
+            }
             verifier.update(cardIdBytes(card.cardId));
             verifier.update(nonce);
             return verifier.verify(signature);

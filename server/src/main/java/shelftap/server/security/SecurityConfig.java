@@ -18,6 +18,9 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 import shelftap.server.auth.RefreshTokenRepository;
 import shelftap.server.config.ShelfTapProperties;
 import shelftap.server.member.MemberRepository;
+import shelftap.server.member.StaffRepository;
+import org.springframework.beans.factory.ObjectProvider;
+import java.time.Clock;
 import shelftap.server.web.ErrorCode;
 import shelftap.server.web.Problems;
 import shelftap.server.web.RateLimitFilter;
@@ -29,8 +32,9 @@ import tools.jackson.databind.json.JsonMapper;
 import java.util.List;
 
 /**
- * Stateless bearer-token API. CSRF is off because there is no cookie session for a forged request to ride on,
- * CORS is off because no browser client exists, and every route not listed below is denied.
+ * Stateless bearer-token API. CSRF is off because no cookie authenticates a request (the one cookie, the staff refresh token,
+ * is accepted only on /api/auth routes that check an exact Origin and a custom header, see WebClientMode), CORS is off because the
+ * web UI is served from the same origin, and every route not listed below is denied.
  */
 @Configuration
 class SecurityConfig {
@@ -41,8 +45,8 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain api(HttpSecurity http, JsonMapper mapper, RateLimiter limiter, MemberRepository members,
-                            RefreshTokenRepository refreshTokens, ShelfTapProperties props,
-                            org.springframework.core.env.Environment env) throws Exception {
+                            StaffRepository staff, RefreshTokenRepository refreshTokens, ShelfTapProperties props, Clock clock,
+                            ObjectProvider<RouteRules> extraRoutes) throws Exception {
         AuthenticationEntryPoint unauthenticated = (request, response, e) -> {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
             Problems.write(response, mapper, ErrorCode.TOKEN_INVALID, ErrorCode.TOKEN_INVALID.status,
@@ -54,7 +58,6 @@ class SecurityConfig {
         JwtAuthenticationConverter roles = new JwtAuthenticationConverter();
         roles.setJwtGrantedAuthoritiesConverter(jwt -> List.of(new SimpleGrantedAuthority("ROLE_" + jwt.getClaimAsString("role"))));
 
-        boolean dev = env.acceptsProfiles(org.springframework.core.env.Profiles.of("dev"));
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(AbstractHttpConfigurer::disable)
@@ -72,7 +75,7 @@ class SecurityConfig {
                         .authenticationEntryPoint(unauthenticated)
                         .accessDeniedHandler(denied)
                         .jwt(j -> j.jwtAuthenticationConverter(roles)))
-                .authorizeHttpRequests(a -> { if (dev) { a.requestMatchers(HttpMethod.POST, "/api/dev/topups/*/confirm").permitAll(); } a
+                .authorizeHttpRequests(a -> { a
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/staff/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/cards/*/challenge", "/api/cards/*/auth").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/titles", "/api/titles/*", "/api/catalog", "/api/gate/*", "/actuator/health").permitAll()
@@ -87,17 +90,22 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/cards/*/public-key", "/api/cards/*/status").hasAnyRole("LIBRARIAN", "ADMIN")
                         // Staff admin routes. GET /api/titles and /api/titles/* above stay public; the verbs below do not exist for the public.
                         .requestMatchers(HttpMethod.GET, "/api/staff/me").hasAnyRole("LIBRARIAN", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/staff/reauth", "/api/staff/me/password").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers("/api/staff", "/api/staff/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/titles", "/api/titles/*/copies").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/titles/*", "/api/copies/*", "/api/members/*").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/titles/*").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/titles/*/copies", "/api/fines", "/api/reports/*", "/api/policy").hasAnyRole("LIBRARIAN", "ADMIN")
-                        .anyRequest().denyAll(); })
+                        ;
+                    extraRoutes.orderedStream().forEach(r -> r.apply(a)); // profile-only routes (dev), before the deny-all
+                    a.anyRequest().denyAll(); })
                 .addFilterBefore(new RequestSizeFilter(props.maxRequestBody().toBytes(), mapper), BearerTokenAuthenticationFilter.class)
-                .addFilterBefore(new RateLimitFilter(limiter, mapper), BearerTokenAuthenticationFilter.class)
+                .addFilterBefore(new RateLimitFilter(limiter, mapper, props.rateLimit()), BearerTokenAuthenticationFilter.class)
                 .addFilterAfter(new SessionRevokedFilter(refreshTokens, mapper), BearerTokenAuthenticationFilter.class)
                 .addFilterAfter(new UserRateLimitFilter(limiter, props.rateLimit().userMaxRequests(), mapper), BearerTokenAuthenticationFilter.class)
-                .addFilterAfter(new PasswordChangeGateFilter(members, mapper), BearerTokenAuthenticationFilter.class);
+                .addFilterAfter(new PasswordChangeGateFilter(members, mapper), BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(new StaffPasswordGateFilter(staff, mapper), BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(new StaffStepUpFilter(clock, props.auth().staffStepUpAge(), mapper), BearerTokenAuthenticationFilter.class);
         return http.build();
     }
 }

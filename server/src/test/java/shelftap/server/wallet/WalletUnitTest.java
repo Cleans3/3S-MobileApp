@@ -50,9 +50,11 @@ class WalletUnitTest {
         AuditService audit = mock(AuditService.class);
         ShelfTapProperties props = mock(ShelfTapProperties.class);
         when(props.fees()).thenReturn(new ShelfTapProperties.Fees(Map.of(Member.Type.PUBLIC, 100_000L)));
+        when(props.wallet()).thenReturn(new ShelfTapProperties.Wallet(5_000_000L));
+        when(props.libraryZone()).thenReturn(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
         wallet = new WalletService(members, txs, audit, props, CLOCK);
         fees = new FeeService(members, wallet, audit, props, new shelftap.server.config.LibraryCalendar(CLOCK, java.time.ZoneId.of("Asia/Ho_Chi_Minh")));
-        topups = new TopupService(topupRepo, members, wallet, fees, audit, CLOCK);
+        topups = new TopupService(topupRepo, members, wallet, fees, audit, CLOCK, props);
 
         member = new Member();
         member.id = UUID.randomUUID();
@@ -115,8 +117,8 @@ class WalletUnitTest {
     @Test
     void confirmingATopupTwiceCreditsOnce() {
         Topup t = pendingTopup(100_000, NOW.plusSeconds(300));
-        topups.confirm(t.id);
-        TopupService.TopupDto second = topups.confirm(t.id);
+        topups.confirm(member.id, t.id);
+        TopupService.TopupDto second = topups.confirm(member.id, t.id);
         assertEquals("PAID", second.status());
         verify(txs, times(1)).save(any());
         assertEquals(100_000, member.balanceVnd);
@@ -125,7 +127,7 @@ class WalletUnitTest {
     @Test
     void expiredTopupCannotBeConfirmed() {
         Topup t = pendingTopup(100_000, NOW.minusSeconds(1));
-        ApiException ex = assertThrows(ApiException.class, () -> topups.confirm(t.id));
+        ApiException ex = assertThrows(ApiException.class, () -> topups.confirm(member.id, t.id));
         assertEquals(ErrorCode.CONFLICT, ex.code);
         assertEquals(Topup.Status.EXPIRED, t.status);
         assertEquals(0, member.balanceVnd);

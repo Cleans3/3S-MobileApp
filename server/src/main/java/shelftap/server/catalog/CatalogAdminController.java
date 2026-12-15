@@ -29,7 +29,7 @@ class CatalogAdminController {
                       @NotBlank @Size(max = 300) String title,
                       @NotEmpty @Size(max = 20) List<@NotBlank @Size(max = 200) String> authors,
                       @NotNull @Size(max = 20) List<@NotBlank @Size(max = 100) String> subjects,
-                      @Size(max = 500) @Pattern(regexp = "https?://\\S+") String coverUrl) {
+                      @Size(max = 500) @Pattern(regexp = "https://\\S+") String coverUrl) {
         String normalisedIsbn() {
             return isbn.strip().toUpperCase(Locale.ROOT);
         }

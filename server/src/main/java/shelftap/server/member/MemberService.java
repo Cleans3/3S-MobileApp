@@ -9,6 +9,7 @@ import shelftap.server.auth.SessionService;
 import shelftap.server.card.Card;
 import shelftap.server.card.CardRepository;
 import shelftap.server.loan.Retention;
+import shelftap.server.security.PasswordPolicy;
 import shelftap.server.security.Passwords;
 import shelftap.server.web.ApiException;
 import shelftap.server.web.ErrorCode;
@@ -150,6 +151,10 @@ public class MemberService {
         member.phone = phone;
         member.memberType = type;
         member.status = Member.Status.ACTIVE;
+        String refusal = PasswordPolicy.refusal(initialPassword, email, fullName);
+        if (refusal != null) {
+            throw new ApiException(ErrorCode.PASSWORD_TOO_WEAK, "initialPassword: " + refusal);
+        }
         member.passwordHash = passwords.hash(initialPassword);
         member.mustChangePassword = true;
         member.historyEnabled = true;

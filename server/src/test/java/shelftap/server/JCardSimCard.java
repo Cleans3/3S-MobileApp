@@ -25,7 +25,9 @@ final class JCardSimCard {
     private static final ClassLoader ISOLATED = isolatedLoader();
 
     private final Object simulator;
+    private final Object aid;
     private final Method transmit;
+    private final Method select;
 
     /** Installs the applet (GlobalPlatform-style install parameters, card-spec §9 quirk 10) and issues it (C1). */
     JCardSimCard(String cardId, byte[] adminKey) {
@@ -35,14 +37,15 @@ final class JCardSimCard {
             Class<?> appletClass = ISOLATED.loadClass("shelftap.card.LibraryCardApplet");
             simulator = simulatorClass.getConstructor().newInstance();
             Constructor<?> aidConstructor = aidClass.getConstructor(byte[].class, short.class, byte.class);
-            Object aid = aidConstructor.newInstance(AID_BYTES, (short) 0, (byte) AID_BYTES.length);
+            aid = aidConstructor.newInstance(AID_BYTES, (short) 0, (byte) AID_BYTES.length);
 
             byte[] params = new byte[AID_BYTES.length + 3];
             params[0] = (byte) AID_BYTES.length;
             System.arraycopy(AID_BYTES, 0, params, 1, AID_BYTES.length);
             simulatorClass.getMethod("installApplet", aidClass, Class.class, byte[].class, short.class, byte.class)
                     .invoke(simulator, aid, appletClass, params, (short) 0, (byte) params.length);
-            boolean selected = (boolean) simulatorClass.getMethod("selectApplet", aidClass).invoke(simulator, aid);
+            select = simulatorClass.getMethod("selectApplet", aidClass);
+            boolean selected = (boolean) select.invoke(simulator, aid);
             if (!selected) {
                 throw new IllegalStateException("applet did not select");
             }
@@ -67,6 +70,32 @@ final class JCardSimCard {
     /** C7 AUTHENTICATE, both halves. */
     byte[] sign(byte[] nonce) {
         return concat(ok(send(new CommandAPDU(0x80, 0x60, 0, 0, nonce, 128))), ok(send(new CommandAPDU(0x80, 0x60, 1, 0, 128))));
+    }
+
+    /** C2 VERIFY PIN with the PIN the card was issued with (contact reader). */
+    void verifyPin() {
+        ok(send(new CommandAPDU(0x80, 0x20, 0, 0, PIN)));
+    }
+
+    /** Pull the card and put it back: the session, and with it the verified PIN, is gone. */
+    void reselect() {
+        try {
+            if (!(boolean) select.invoke(simulator, aid)) {
+                throw new IllegalStateException("applet did not select");
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** C7-PIN AUTHENTICATE PIN, both halves: signs "PIN1" || cardId || nonce. The card refuses (6982) before VERIFY PIN. */
+    byte[] signPin(byte[] nonce) {
+        return concat(ok(send(new CommandAPDU(0x80, 0x64, 0, 0, nonce, 128))), ok(send(new CommandAPDU(0x80, 0x64, 1, 0, 128))));
+    }
+
+    /** The status word of AUTHENTICATE PIN part 1. */
+    int signPinStatus(byte[] nonce) {
+        return send(new CommandAPDU(0x80, 0x64, 0, 0, nonce, 128)).getSW();
     }
 
     private ResponseAPDU send(CommandAPDU command) {

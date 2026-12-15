@@ -43,6 +43,29 @@ class PasswordPolicyApiTest extends IntegrationTest {
                 "deviceId", java.util.UUID.randomUUID().toString()), null).status());
     }
 
+    /** B6 (audit S14): the password staff set when they register a member goes through the same policy, min 15. */
+    @Test
+    void theInitialPasswordOfARegisteredMemberFollowsThePolicyToo() throws Exception {
+        Session staff = staffLogin(newStaff(shelftap.server.member.Staff.Role.LIBRARIAN));
+        String email = "reg-" + randomHex(5).toLowerCase() + "@test.example";
+        java.util.function.Function<String, Res> register = password -> {
+            try {
+                return post("/api/members", Map.ofEntries(Map.entry("fullName", "Nguyen Registered"), Map.entry("email", email),
+                        Map.entry("dateOfBirth", "2004-05-17"), Map.entry("cccd", String.valueOf(300_000_000_000L + Math.abs(RANDOM.nextLong() % 99_999_999_999L))),
+                        Map.entry("phone", "0912345678"), Map.entry("memberType", "STUDENT"), Map.entry("initialPassword", password)), staff.access());
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        };
+        assertEquals("VALIDATION_FAILED", register.apply("only 12 chars").code(), "ten used to be enough");
+        Res common = register.apply("Password-Password-1");
+        assertEquals("PASSWORD_TOO_WEAK", common.code());
+        assertTrue(common.body().get("detail").asString().contains("initialPassword"));
+        assertEquals("PASSWORD_TOO_WEAK", register.apply("aaaaaaaaaaaaaaaaaaaa").code());
+        assertEquals("PASSWORD_TOO_WEAK", register.apply("a nice walk with " + email.split("@")[0]).code(), "the email name is a context word");
+        assertEquals(201, register.apply("an unremarkable sentence 42").status());
+    }
+
     @Test
     void thePasswordIsStillCheckedForTheCurrentOneFirst() throws Exception {
         Account account = newMember();

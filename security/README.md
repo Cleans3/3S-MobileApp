@@ -16,16 +16,16 @@ The threat model (assets, attackers, 47 threats with their status, draft 2 of 20
 
 ## Status of the evidence
 
-Audit of 2026-12-08 at `main@6da6f4d`. The security-hardening branch was merged after this audit; `EVIDENCE.md` lists what it added as SEC-84 to SEC-99 in an addendum, with its own test run. Addendum 2 (2026-12-15) adds the demo deployment as SEC-100 to SEC-104 and moves SEC-65 and SEC-82 to IMPLEMENTED; those rows were checked by hand, not by tests. Status words: VERIFIED (code plus a named test that ran green), IMPLEMENTED (code, no test), PARTIAL, PLANNED, KNOWN LIMIT.
+Audit of 2026-12-08 at `main@6da6f4d`. The security-hardening branch was merged after this audit; `EVIDENCE.md` lists what it added as SEC-84 to SEC-99 in an addendum, with its own test run. Addendum 3 (2026-12-15, audit round 1: S1 partly, S2, S3 without a second factor, S4, S5, S6, S14, S18 and the docs half of S7) adds SEC-105 to SEC-116 below, with tests that ran green in this branch (card 23/23, server 264/264); rows SEC-105 to SEC-114 are VERIFIED, SEC-115 IMPLEMENTED and SEC-116 a KNOWN LIMIT for what was deferred. Addendum 2 (2026-12-15) adds the demo deployment as SEC-100 to SEC-104 and moves SEC-65 and SEC-82 to IMPLEMENTED; those rows were checked by hand, not by tests. Status words: VERIFIED (code plus a named test that ran green), IMPLEMENTED (code, no test), PARTIAL, PLANNED, KNOWN LIMIT.
 
 | Status | Rows |
 |---|---|
-| VERIFIED | 67 (54 audited + 13 in the addendum) |
-| IMPLEMENTED | 28 (20 + 2 + 6 from addendum 2) |
+| VERIFIED | 77 (54 audited + 13 in the addendum + 10 from addendum 3) |
+| IMPLEMENTED | 29 (20 + 2 + 6 from addendum 2 + 1 from addendum 3) |
 | PARTIAL | 4 (3 + 1) |
-| KNOWN LIMIT | 1 (SEC-104) |
+| KNOWN LIMIT | 2 (SEC-104, SEC-116) |
 | PLANNED | 4 |
-| **Total** | **104** (83 + 16 + 5) |
+| **Total** | **116** (83 + 16 + 5 + 12) |
 
 Test runs, all fresh and green: card 17/17, server 123/123, desktop 155/162 (7 UI tests skipped: headless JRE), Android unit 127/127. Logs: `evidence/test-runs/`. Addendum run after the merge: server 198/198, Android unit 167/167. Android instrumented tests were not run. Re-run commands are at the end of this file.
 
@@ -63,6 +63,9 @@ One row per function, ready to copy into the group sheet. The two columns match 
 | **Staff: suspend or reactivate a member.** | Staff only; suspending ends every session at once and blocks borrowing, renewing and reserving; audited (`MEMBER_STATUS`). Evidence: SEC-91 (VERIFIED). |
 | **Server platform (backs every function).** | HTTPS only on 8443, TLS 1.3/1.2. HSTS, `nosniff`, frame deny, `default-src 'none'` CSP, no-referrer, no-store; CORS and CSRF off because the API is stateless bearer-token; actuator exposes health only. Secrets come from environment variables and the server refuses to start without them. Every auth, card, circulation, wallet and staff-read action is written to an append-only audit log. Evidence: SEC-26 (VERIFIED), SEC-29 (VERIFIED), SEC-30 (VERIFIED), SEC-31 (VERIFIED), SEC-32 (VERIFIED), SEC-33 (VERIFIED), SEC-34 (IMPLEMENTED). |
 | **Deployment: demo server, HTTPS and APK download.** One VPS runs the server, PostgreSQL and Caddy at `https://103-188-242-182.sslip.io`; members download the APK from the same site, and CI deploys `main` after the tests pass (`deploy/README.md`). | SSH by key only, a separate CI user, firewall open on 22/80/443 only, server and database on a private network. Caddy holds a Let's Encrypt certificate, redirects HTTP to HTTPS and forwards only the API and health; the server trusts forwarded client addresses from Caddy alone. The release APK is signed with a key kept out of the repo and pinned to the Let's Encrypt roots. Server secrets are generated on the VPS and never committed; nightly database dumps are kept 14 days. The demo runs the dev profile (demo accounts, simulated top-up): made-up data only (KNOWN LIMIT). Evidence: SEC-82 (IMPLEMENTED), SEC-100 (IMPLEMENTED), SEC-101 (IMPLEMENTED), SEC-102 (IMPLEMENTED), SEC-103 (IMPLEMENTED), SEC-104 (KNOWN LIMIT). |
+| **Staff web UI login (browser).** Librarians and admins sign in from a browser at the same origin as the API. | Cookie mode, staff only: with `X-ShelfTap-Client: web` the refresh token is an `HttpOnly; Secure; SameSite=Strict; Path=/api/auth` cookie and never appears in a response body or in JavaScript; the access token stays in page memory. The three cookie routes (login, refresh, logout) refuse (403) any request without the header and an `Origin` equal to `shelftap.web-origin`, so a forged cross-site request has nothing to ride on. Rotation, reuse detection and the device check are unchanged. A member's token presented in the cookie is invalid and untouched. Evidence: SEC-105 (VERIFIED). |
+| **Staff sessions, step-up and first password.** Staff stay signed in for a working day, and the dangerous actions ask for the password again. | A staff refresh token idles out after 12 hours and a session ends 24 hours after its login (members keep 30/90 days). Creating or editing staff, resetting a staff password, issuing a card, registering a card key and a cash top-up need a password login no older than 5 minutes: the filter answers `STEP_UP_REQUIRED` and the client calls `POST /api/staff/reauth` (wrong passwords count toward the same lockout). An account an admin created or reset has `mustChangePassword`: it can only read `/api/staff/me`, change its own password and use `/api/auth` until it does; the change ends the account's other sessions. There is no second factor (the owner's decision; password re-entry is not 2FA). Evidence: SEC-106 (VERIFIED), SEC-107 (VERIFIED), SEC-108 (VERIFIED). |
+| **Kiosk login with PIN proof.** The member taps the card at the desktop kiosk and enters the PIN, and the server learns that the PIN was entered. | New applet command AUTHENTICATE PIN (contact only) signs SHA-256("PIN1" ‖ cardId ‖ nonce) and answers `6982` until VERIFY PIN ran in the same card session; `POST /api/cards/{id}/auth` with `mode: "CARD_PIN"` verifies that message and issues `amr: ["card","pin"]`. A plain tap signature never verifies as a PIN one and the other way round. Spending (top-up, paying a fine from the wallet, the annual fee at login) needs `pwd` or `pin`; a tap alone (the Android NFC login, a skimmed card) can still borrow, return, renew and reserve but cannot spend. Evidence: SEC-109 (VERIFIED), SEC-110 (VERIFIED). |
 
 ## Where each mechanism lives
 
@@ -174,6 +177,18 @@ Generated from `EVIDENCE.md`; paths are relative to the repo root and lines are 
 | SEC-102 | Release signing key and CI secrets | IMPLEMENTED | `android/app/build.gradle.kts:57` |
 | SEC-103 | Database backups | IMPLEMENTED | `deploy/vps-setup.sh:31` |
 | SEC-104 | The public demo server runs the dev profile | KNOWN LIMIT | `deploy/compose.yml:39` |
+| SEC-105 | Staff web login in cookie mode (HttpOnly cookie, header and exact Origin) | VERIFIED | `server/src/main/java/shelftap/server/auth/WebClientMode.java:19`, `server/src/main/java/shelftap/server/auth/AuthController.java:62` |
+| SEC-106 | Staff sessions: 12 h idle, 24 h absolute | VERIFIED | `server/src/main/java/shelftap/server/auth/TokenService.java:73` |
+| SEC-107 | Staff step-up: 5-minute password login for dangerous routes, `POST /api/staff/reauth` | VERIFIED | `server/src/main/java/shelftap/server/security/StaffStepUpFilter.java:28`, `server/src/main/java/shelftap/server/auth/AuthService.java:96` |
+| SEC-108 | Staff forced password change and own password change | VERIFIED | `server/src/main/java/shelftap/server/security/StaffPasswordGateFilter.java:25`, `server/src/main/java/shelftap/server/auth/AuthService.java:112` |
+| SEC-109 | PIN-bound card login: applet AUTHENTICATE PIN and `mode: CARD_PIN` | VERIFIED | `card/src/main/java/shelftap/card/LibraryCardApplet.java:446`, `server/src/main/java/shelftap/server/card/CardService.java:98` |
+| SEC-110 | Money routes need a password or a PIN-proved card session | VERIFIED | `server/src/main/java/shelftap/server/security/JwtService.java:99` |
+| SEC-111 | Dev top-up confirm: owner token, daily cap, profile-only route, startup WARN | VERIFIED | `server/src/main/java/shelftap/server/wallet/DevTopupController.java:22`, `server/src/main/java/shelftap/server/wallet/TopupService.java:91`, `server/src/main/java/shelftap/server/security/DevRoutes.java:11` |
+| SEC-112 | One rate-limit bucket per route group; gate and public catalog limited; one BAD_KEY audit row per address and minute | VERIFIED | `server/src/main/java/shelftap/server/web/RateLimitFilter.java:20`, `server/src/main/java/shelftap/server/loan/GateController.java:50` |
+| SEC-113 | Lockout per account and address, plus a per-account ceiling | VERIFIED | `server/src/main/java/shelftap/server/auth/LockoutService.java:46` |
+| SEC-114 | Initial member password through the password policy (15+); cover URLs https only | VERIFIED | `server/src/main/java/shelftap/server/member/MemberService.java:154`, `server/src/main/java/shelftap/server/catalog/CatalogAdminController.java:32` |
+| SEC-115 | Backups readable by deploy only; web origin in compose; README no longer claims encryption at rest | IMPLEMENTED | `deploy/vps-setup.sh:33`, `deploy/compose.yml:57` |
+| SEC-116 | Findings of the 2026-12-15 audit that were deferred (see Known limits) | KNOWN LIMIT | `security/README.md` |
 
 ## Known limits
 
@@ -181,29 +196,41 @@ Full list with sources in `EVIDENCE.md` (Known limits and gaps). The ones to sta
 
 - ~~Access token stays valid up to 15 minutes after a block, suspension or password change~~: since the merge an access token is refused at once when its session is revoked (SEC-06, SEC-15, SEC-84).
 - Rate limiter is in memory on one node and keys on the socket address (behind a proxy all clients share one IP unless the two settings commented in `application.yml` are set; the deployment sets them, SEC-101); the per-caller limit for signed-in callers has the same single-node limit (SEC-05, SEC-89).
-- Lockout keys on the login name, so an attacker can lock a victim out for 15 minutes (SEC-04).
+- Lockout (SEC-04) now keys on account plus client address (5 in 15 minutes), so one address can no longer lock the real user out from elsewhere; a distributed guess still locks the account for everybody after 50 failures in 15 minutes (SEC-113), which is a denial of service by design, and there is no alert on a staff lockout yet. The limiter and the lockout trust the address Tomcat resolved from Caddy's forwarded header.
 - Member CCCD, date of birth and phone are stored in clear in PostgreSQL; the DB connection has no TLS by default (SEC-79).
 - ~~There is no production server, so no release with real pins exists~~: since 2026-12-15 CI builds pinned releases for the demo server. The pins are the Let's Encrypt roots, not the server key, so any Let's Encrypt certificate for the host passes (SEC-65, SEC-82, SEC-97).
-- The public demo server runs the dev profile: demo accounts and the simulated top-up confirmation are live there, so use made-up data only (SEC-104, SEC-42).
+- The public demo server runs the dev profile: demo accounts and the simulated top-up confirmation are live there, so use made-up data only (SEC-104, SEC-42). The confirmation is no longer public: only the member who owns the order can confirm it with a password or card-PIN session, up to 5 000 000 VND a day, and the server logs a WARN at every start (SEC-111). It still credits money nobody paid, so it is for a demo only. A real gateway webhook with an HMAC is still PLANNED (SEC-78).
 - Backups stay on the same VPS with no off-site copy and no rehearsed restore; the CI deploy user is root-equivalent through the `docker` group (SEC-103, SEC-102).
 - Biometric lock never run on a phone with an enrolled fingerprint (SEC-55).
-- For card sessions the server verifies possession only; the PIN is checked on the chip, so history and privacy need a password login (SEC-13).
+- A plain card login (`mode: CARD`, the Android NFC login) still proves possession only: history and privacy need a password login, and it cannot spend (SEC-13, SEC-110). The kiosk's `CARD_PIN` login proves the PIN, but only as far as the card is honest: a cloned applet that signs without checking the PIN would pass (needs the real card, SEC-109).
 - Wallet is demo-grade: dev-only QR confirmation, nightly fee job on one node, no refund flow, only a per-request cap on librarian cash top-ups (SEC-42, SEC-40, SEC-43, SEC-78).
 - The 60 s idle end and the fine-payment confirmation are desktop (client) behaviour; the server still checks every payment (SEC-76, SEC-41).
 - Due-date reminders are re-set only when the app opens; after a reboot or a desk return one can be missing or fire once for a returned book (SEC-68).
 - KEK = SHA-256(salt ‖ 6-digit PIN): someone who dumps the chip can brute-force 10^6 PINs offline; protection rests on chip tamper resistance and the 3-try limit (SEC-48).
-- Card signing needs no PIN and works while the PIN is blocked; a relay of a live nonce is not prevented by the protocol (SEC-14, SEC-49).
+- Plain card signing (C7) still needs no PIN and works while the PIN is blocked; the PIN-bound signature (C7-PIN) refuses until the PIN was verified. A relay of a live nonce is not prevented by the protocol (SEC-14, SEC-49, SEC-109). Over NFC the refusal of AUTHENTICATE PIN is tested on the allow-list only, because jCardSim reports a contact link (SEC-52).
 - Audit and ledger triggers fire on row UPDATE/DELETE only: TRUNCATE, a dropped trigger or a superuser bypass them (SEC-26, SEC-38).
-- Since the merge a member's new password has 15 to 128 characters and a short hand-made blocklist (not a breach corpus); one-time passwords issued by staff still need only 10 (SEC-09, SEC-90).
+- A member's new password and, since 2026-12-15, the one-time password staff set at registration both need 15 to 128 characters and pass a short hand-made blocklist (not a breach corpus, no breached-password check) (SEC-09, SEC-90, SEC-114).
 - One shared HS256 key for access tokens, no key rotation (SEC-06).
 - Device-integrity checks run on the client and can be bypassed on a rooted phone; no server-verified attestation (SEC-67).
 - The `measure` build type trusts user CAs and is signed with the debug key; it must never be shipped (SEC-66).
 - The PIN passes through a Java `String` on the desktop and cannot be wiped (SEC-77).
 - Real card not available: contactless refusal (`6986`), EEPROM contents and RSA timing are untested on hardware (SEC-52, SEC-48, SEC-80).
 - Desktop UI tests are skipped on a headless JRE; Android instrumented tests were not run (SEC-76, SEC-54, SEC-55, SEC-62).
-- A session lives up to 90 days from login, a choice; NIST SP 800-63B-4 advises at most 30 days at AAL1 (SEC-86).
+- A member session lives up to 90 days from login, a choice; NIST SP 800-63B-4 advises at most 30 days at AAL1 (SEC-86). A staff session lives at most 24 hours (SEC-106).
 - A member who ever had a wallet transaction cannot erase the account online; the desk settles it by hand, with no flow for that yet (SEC-93).
 - The cold-start inactivity wiring and Certificate Transparency have not run on a phone (SEC-96, SEC-98). CI runs on GitHub since 2026-12-15, but its dependency graph job fails until the repository setting is on (SEC-99).
+
+- **Deferred from the 2026-12-15 audit (SEC-116), with the reason:**
+  - S3 staff second factor (TOTP or WebAuthn): not built, by the owner's decision. Staff accounts are a password plus a 5-minute password re-entry for dangerous actions.
+  - S7 column encryption of CCCD, date of birth and phone, and encrypted off-host backups: a bigger change (key handling, search by CCCD) than this round; backups are now only readable by `deploy` (SEC-79, SEC-103, SEC-115).
+  - S8 database roles: the server still connects as the owner that Flyway uses, so a SQL flaw can drop tables or the audit trigger; a DML-only role needs a deploy change.
+  - S10 CI/CD: no required-reviewer environment on the deploy job, no pinning of actions by SHA, no Trivy or dependency verification, and the deploy user is still root-equivalent through the `docker` group (rootless Docker or a restricted command is not done). Secret scanning, the web job and `:desktop:test` in CI belong to the web round.
+  - S11 an insider librarian can issue a card for a member and register their own key: card issue and key registration now need a fresh password login (SEC-107), but no second approver or member notice exists.
+  - S12 desk money limits: a per-staff daily cap, a second approval above a threshold and a cash reconciliation report are not built; cash top-up keeps its per-request cap of 2 000 000 VND (and the 5-minute step-up).
+  - S15 one shared HS256 key, no `kid`, no rotation.
+  - S16 device binding is a client-chosen UUID; the integrity header stays advisory.
+  - S18 cover URLs are https only, but any host is allowed: a staff-set URL still makes members' phones and browsers fetch from a third party. An allow-list or a server-side cover proxy is not built.
+  - S13 (desktop kiosk hides the librarian login, desk idle lock) and S17 (desktop certificate pinning) are desktop work, not in this server round.
 
 ## Not done
 
