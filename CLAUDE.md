@@ -45,7 +45,7 @@ Commands:
 - Card tests only: `./gradlew :card:test`
 - One test: `./gradlew :card:test --tests 'shelftap.card.LibraryCardAppletTest.threeWrongPinsBlockTheCard'`
 - Server tests: `./gradlew :server:test`
-- Desktop tests: `./gradlew :desktop:test`; run the app: `./gradlew :desktop:run` (`SHELFTAP_API=fake` for UI without a server; `SHELFTAP_MODE=desk` opens the librarian login instead of the kiosk waiting screen)
+- Desktop tests: `./gradlew :desktop:test` (the JavaFX UI tests need a display: they skip without one, and fail when `CI` is set; CI runs under `xvfb-run`); run the app: `./gradlew :desktop:run` (`SHELFTAP_API=fake` for UI without a server; `SHELFTAP_MODE=desk` opens the librarian login instead of the kiosk waiting screen)
 - Android: `cd android && ./gradlew assembleDebug testDebugUnitTest`
 - Staff web: `cd web && npm ci && npm run typecheck && npm test && npm run build` (dev server: `cd web && npm run dev`)
 

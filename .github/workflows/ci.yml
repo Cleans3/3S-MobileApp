@@ -22,8 +22,11 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      # Testcontainers starts postgres:17-alpine; the runner has Docker.
-      - run: ./gradlew :server:test :card:test :desktop:test
+      # Testcontainers starts postgres:17-alpine; the runner has Docker. The desktop's JavaFX UI tests (FxmlLoadTest,
+      # KioskFlowTest, ...) need a display: without one they skip on a laptop and FAIL here (CI is set), so the whole run is under xvfb-run.
+      - name: Virtual display for the JavaFX UI tests
+        run: sudo apt-get install -y --no-install-recommends xvfb
+      - run: xvfb-run -a ./gradlew :server:test :card:test :desktop:test
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

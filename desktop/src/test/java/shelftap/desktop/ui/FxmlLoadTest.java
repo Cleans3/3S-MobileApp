@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Test;
 import shelftap.desktop.api.FakeLibraryApi;
 import shelftap.desktop.card.FakeCardService;
 
-import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -23,21 +22,13 @@ import javafx.scene.control.TitledPane;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 /** Loads every screen's FXML with its controller (fake backends). Skipped where there is no display. */
 class FxmlLoadTest {
 
     @BeforeAll
     static void startFx() throws Exception {
-        assumeFalse(GraphicsEnvironment.isHeadless(), "no display");
-        CompletableFuture<Void> started = new CompletableFuture<>();
-        try {
-            Platform.startup(() -> started.complete(null));
-        } catch (IllegalStateException alreadyRunning) {
-            started.complete(null);
-        }
-        started.get(20, TimeUnit.SECONDS);
+        FxTestSupport.start(false);
     }
 
     @Test
