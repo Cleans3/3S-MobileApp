@@ -770,25 +770,30 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 
 ### F-41: Catalog search (online + offline FTS), subject chips & title detail
 
-- **Summary:** Searches the catalog online (`GET /api/titles`) and automatically falls back to the phone's synced local index (`/api/catalog`) when offline, with subject chips and copy availability on detail screens.
+- **Summary:** Searches the catalog online (`GET /api/titles`) and automatically falls back to the phone's synced local index (`/api/catalog`) when offline, with subject chips, copy availability on detail screens, and pull-to-refresh on both lists and book detail.
 - **Demo steps:**
   1. Browse **Danh mục**, tap a subject chip (e.g. `Văn học Việt Nam`), search `Kiều`, tap **Truyện Kiều**.
-  2. Disable Wi-Fi/mobile data on the emulator (`adb shell svc wifi disable && adb shell svc data disable`), reopen/search in **Danh mục**, then re-enable connectivity.
-- **Expected result:** Online detail shows `Còn X trên Y bản`; offline search returns results from the local snapshot with banner `"Không có mạng: kết quả từ danh mục đã lưu trên máy. Số bản còn sẽ hiện khi có mạng lại."`.
+  2. Borrow or return a copy externally (via Desk/Web/API), then swipe down (**pull-to-refresh**) on **Danh mục** (and inside **Book Detail**) to fetch live copy counts immediately.
+  3. Disable Wi-Fi/mobile data on the emulator (`adb shell svc wifi disable && adb shell svc data disable`), reopen/search or pull to refresh in **Danh mục**, then re-enable connectivity.
+- **Expected result:** Online detail shows `Còn X trên Y bản` and opening a book detail refreshes the matching catalog row; pulling down updates subject shelves, the top **Gợi ý** carousel counts, and book detail immediately; offline search returns results from the local snapshot with banner `"Không có mạng: kết quả từ danh mục đã lưu trên máy. Số bản còn sẽ hiện khi có mạng lại."`.
 - **Edge cases:**
   - Diacritic-, case-, and `đ`/`Đ`-folded search across titles, authors, and subjects both online and offline (`truyen kieu`, `TRUYEN KIEU`, `nguyen du`, `van hoc viet nam`, `de men`, `tat den`).
+  - Pulling to refresh while offline or while the server is unreachable preserves already-loaded catalog lists without crashing.
+  - Background stale-refresh on **Danh mục** return triggers after external library changes once past the 60 s window (or immediately after borrowing/reserving on the same phone); pulling down on **Danh mục** refreshes both regular subject shelves and the top **Gợi ý** carousel counts immediately, while Book Detail does not auto-poll while idle on screen or on fast (< 15 s) app resume (pull to refresh for immediate check).
   - Wide/tablet layout shows catalog list and title detail side by side (two-pane).
 
 ### F-42: Reservations (reserve & cancel)
 
-- **Summary:** Member reserves a title from its detail screen, tracks `Đang chờ` / `Sẵn sàng nhận` in **Đặt trước**, and can cancel.
+- **Summary:** Member reserves a title from its detail screen, tracks `Đang chờ` / `Sẵn sàng nhận` in **Đặt trước** (with pull-to-refresh and refetch on screen return), and can cancel.
 - **Demo steps:**
   1. Open a title detail screen and tap **Đặt trước**.
   2. Open **Đặt trước** from the ☰ menu.
-  3. Tap **Hủy đặt** → confirm **Hủy đặt trước ...?**.
-- **Expected result:** Reservation appears with status chip (`Đang chờ` or `Sẵn sàng nhận`); cancelling removes/marks it cancelled.
+  3. Create/promote/cancel a reservation externally (e.g. API return promotes `Đang chờ` → `Sẵn sàng nhận`), swipe down (**pull-to-refresh**) on **Đặt trước**, and verify `Đặt trước -> Danh mục -> Đặt trước` also refetches on return.
+  4. Tap **Hủy đặt** → confirm **Hủy đặt trước ...?**.
+- **Expected result:** Reservation appears with status chip (`Đang chờ` or `Sẵn sàng nhận`); pull-to-refresh and returning to **Đặt trước** both reflect external updates immediately; cancelling removes/marks it cancelled.
 - **Edge cases:**
   - Reserving a title already reserved or currently borrowed by you → disabled/shows `Đã đặt trước hoặc đang mượn` (`ALREADY_RESERVED`).
+  - Pulling to refresh a loaded reservation list while offline or when the server is unreachable keeps the existing list on screen with an inline error banner instead of wiping it.
 
 ### F-43: NFC book tag self-checkout (`Tự mượn`)
 
@@ -804,41 +809,45 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 
 ### F-44: My Loans, renewals & paying unpaid fines from wallet
 
-- **Summary:** Displays active loans, days remaining / overdue status, renewal button, and unpaid fines with in-app wallet payment.
+- **Summary:** Displays active loans, days remaining / overdue status, renewal button, and unpaid fines with in-app wallet payment, supporting pull-to-refresh and automatic refetch when returning to **Đang mượn**.
 - **Demo steps:**
-  1. Open **Đang mượn** (create a loan via Desk/Web/API first if testing on `test34`).
+  1. Open **Đang mượn** (create a loan via Desk/Web/API first if testing on `test34`), or create/return a loan externally while **Đang mượn** is open, then swipe down (**pull-to-refresh**).
   2. Tap **Gia hạn** on an eligible loan.
   3. With an unpaid fine and sufficient wallet balance, tap **Nộp phạt bằng ví** → confirm dialog.
-- **Expected result:** Renewal updates due date; fine payment deducts wallet balance and clears the unpaid-fine banner.
+- **Expected result:** Pull-to-refresh updates the list immediately (spinner turns >= 1 s); renewal updates due date; fine payment deducts wallet balance and clears the unpaid-fine banner.
 - **Edge cases:**
   - Logged in via NFC card (`amr=card`) → tapping **Nộp phạt bằng ví** opens the password **StepUpDialog** first (`STEP_UP_REQUIRED`).
   - Insufficient balance → `"Số dư ví không đủ. Hãy nạp thêm tiền ở mục Ví."`.
   - Creating **or returning** a loan externally (via Desk/Web/API) and switching Android tabs `Đang mượn -> Danh mục -> Đang mượn` refreshes the **Đang mượn** list in both directions immediately upon returning to the screen.
+  - Rapid double pull-to-refresh deduplicates concurrent requests cleanly with no duplicate rows or crashes.
+  - Pulling to refresh while offline (`svc wifi/data disable`) or when `:8443` is stopped keeps the cached loans visible and displays an inline error banner (`Không kết nối được máy chủ. Hãy kiểm tra kết nối mạng.` / `"Can't reach the server. Check your connection."`), recovering cleanly on the next online pull or return.
 
 ### F-45: Android Wallet, transactions & simulated QR top-up
 
-- **Summary:** Displays balance, annual fee paid-until date, 20 latest transactions, and QR top-up creation with automatic 3-second polling.
+- **Summary:** Displays balance, annual fee paid-until date, 20 latest transactions, and QR top-up creation with automatic 3-second polling, plus pull-to-refresh and refetch on returning to **Ví**.
 - **Demo steps:**
   1. Open **Ví** from the ☰ menu.
-  2. Pick preset (e.g. `100.000 ₫`) or type `10000..2000000` and tap **Tạo mã QR nạp tiền**.
-  3. Confirm the order via `POST /api/dev/topups/{topupId}/confirm` (`curl` as the same member) while watching the Android screen.
-- **Expected result:** Within 3 seconds, the screen detects `PAID`, updates **Số dư hiện tại**, and appends `Nạp tiền QR` to **Lịch sử giao dịch**.
+  2. Top up externally (Desk cash top-up or API) and either swipe down (**pull-to-refresh**) on **Ví** or switch `Ví -> Danh mục -> Ví` to see balance & ledger refetch immediately.
+  3. Pick preset (e.g. `100.000 ₫`) or type `10000..2000000` and tap **Tạo mã QR nạp tiền**.
+  4. Confirm the order via `POST /api/dev/topups/{topupId}/confirm` (`curl` as the same member) while watching the Android screen.
+- **Expected result:** Pull-to-refresh and screen return reflect external balance updates immediately; during QR top-up, within 3 seconds the screen detects `PAID`, updates **Số dư hiện tại**, and appends `Nạp tiền QR` to **Lịch sử giao dịch**.
 - **Edge cases:**
   - Leaving the screen pauses polling (`LifecycleResumeEffect`); invalid amount `< 10000` or `> 2000000` shows inline error.
   - Card-only session (`amr=card`) → opens password **StepUpDialog** before creating the QR order.
+  - Pulling to refresh a loaded **Ví** screen while offline or when the server is unreachable keeps the visible balance and transaction history on screen with an inline error banner and recovers cleanly on the next online pull or return (if initial load failed before data arrived, shows `Không có kết nối` + **Thử lại**).
 
 ### F-46: Reading history & privacy toggle (password step-up)
 
-- **Summary:** Shows returned/active borrowing history when enabled, and allows opting out (Law 91/2025/QH15) behind a 15-minute password freshness gate.
+- **Summary:** Shows returned/active borrowing history when enabled (with pull-to-refresh and refetch on returning to **Lịch sử đọc**), and allows opting out (Law 91/2025/QH15) behind a 15-minute password freshness gate.
 - **Demo steps:**
   1. Open **Lịch sử đọc** from the ☰ menu (note returned loans after returning a book).
-  2. Open **Tài khoản** → toggle **Lưu lịch sử đọc của tôi** off → confirm.
-  3. Reopen **Lịch sử đọc**.
-- **Expected result:** History is cleared and returned loans are unlinked server-side.
+  2. Externally borrow and return a book (Desk/Web/API), then test both swiping down (**pull-to-refresh**) and switching `Lịch sử đọc -> Danh mục -> Lịch sử đọc`.
+  3. Open **Tài khoản** → toggle **Lưu lịch sử đọc của tôi** off → confirm, then reopen **Lịch sử đọc**.
+- **Expected result:** Newly returned books appear both after pull-to-refresh and automatically upon returning to **Lịch sử đọc**; turning privacy off clears history and unlinks returned loans server-side.
 - **Edge cases:**
   - Opening **Lịch sử đọc** or toggling privacy on a card session or a password session older than 15 minutes → shows `"Cần mật khẩu"` step-up screen/dialog; cancelling keeps the existing session unchanged.
-  - Pull the list down, or leave **Lịch sử đọc** and come back: a book returned at the desk in the meantime joins the list, like **Đang mượn** (a card session that was asked for the password once is not asked again on every return).
-  - Pull with the network off (or the server down): the list stays and `"Can't reach the server. Check your connection."` shows above it (the same on **Ví** and **Đang mượn**); with the network back, the next pull or return clears the message and brings the list up to date, no **Retry** needed.
+  - Pull the list down, or leave **Lịch sử đọc** and come back: a book returned externally joins the list automatically, like **Đang mượn** (a card session that completed step-up password entry once is not asked again on every return).
+  - Pulling to refresh while offline or when the server is unreachable keeps already-loaded history visible with an inline banner (`Không kết nối được máy chủ. Hãy kiểm tra kết nối mạng.` / `"Can't reach the server. Check your connection."`, matching **Ví** and **Đang mượn**) instead of wiping to `Không có kết nối`; once back online, the next pull or screen return clears the banner and refreshes the list with no **Thử lại**/**Retry** needed.
 
 ### F-47: Personalized book recommendations (on-device)
 
