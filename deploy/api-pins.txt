@@ -1,0 +1,7 @@
+# Certificate pins built into the release app (OkHttp CertificatePinner, SPKI SHA-256), one per line. Not secret.
+# The server's own key: Caddy keeps it across renewals (reuse_private_keys in the Caddyfile). Checked 2026-12-15 against the
+# live certificate and Caddy's stored key.
+sha256/5KrSlUx9Fj+IJixuErb7yOduER/x2tk1ZMIA02rZkm4=
+# Backup key, never used yet, kept offline by the project owner (not on the VPS, not in the repo). If the server key is lost or
+# leaks, the backup key replaces it without locking installed apps out; see deploy/README.md, "Certificate pins".
+sha256/Ov7vykfY0XOlqmfwwzMv/40aib0MOMz4EWthJ2BXyt0=

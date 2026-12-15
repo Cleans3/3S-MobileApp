@@ -122,9 +122,10 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           SHELFTAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          PINS: ${{ vars.SHELFTAP_API_PINS }}
           CERT: ${{ vars.SHELFTAP_SIGNING_CERT_SHA256 }}
         run: |
+          # The server key and the offline backup key, from the repository (public values, reviewed with the code).
+          PINS=$(grep -v '^#' ../deploy/api-pins.txt | grep . | paste -sd, -)
           export SHELFTAP_KEYSTORE="$RUNNER_TEMP/release.p12"
           echo "$KEYSTORE_B64" | base64 -d > "$SHELFTAP_KEYSTORE"
           ./gradlew assembleRelease "-Pshelftap.apiBaseUrl=https://$DOMAIN/" "-Pshelftap.apiPins=$PINS" \

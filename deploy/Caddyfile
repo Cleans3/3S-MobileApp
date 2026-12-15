@@ -1,5 +1,5 @@
 {
-	# Let's Encrypt only (no ZeroSSL fallback): the release app pins the ISRG roots, see deploy/README.md.
+	# Let's Encrypt only (no ZeroSSL fallback). The release app pins the server's own key (deploy/api-pins.txt), see deploy/README.md.
 	cert_issuer acme
 }
 
@@ -16,6 +16,12 @@
 }
 
 {$SHELFTAP_DOMAIN} {
+	# Keep the same P-256 key across renewals: the release app pins it (deploy/api-pins.txt). A new key would lock the app out.
+	tls {
+		key_type p256
+		reuse_private_keys
+	}
+
 	header -Server
 
 	@api path /api/* /actuator/health

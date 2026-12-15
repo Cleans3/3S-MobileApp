@@ -31,26 +31,36 @@ default profile, which creates no accounts and no catalog.
 3. GitHub repository settings, Actions:
    - secrets: `DEPLOY_SSH_KEY` (deploy private key), `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan <ip>`),
      `ANDROID_KEYSTORE_B64` (base64 of the release PKCS12), `ANDROID_KEYSTORE_PASSWORD`
-   - variables: `DEPLOY_HOST` (IP), `SHELFTAP_DOMAIN`, `SHELFTAP_API_PINS`, `SHELFTAP_SIGNING_CERT_SHA256`
+   - variables: `DEPLOY_HOST` (IP), `SHELFTAP_DOMAIN`, `SHELFTAP_SIGNING_CERT_SHA256` (the API pins are in `deploy/api-pins.txt`)
 4. Push to `main`. The `deploy` job is skipped while `DEPLOY_HOST` is empty.
 
 ## Certificate pins
 
-The release app pins Let's Encrypt root keys, not the server's own key, so certificate renewals (new key every 60-90
-days) don't lock the app out. The live chain (checked 2026-12-15) is leaf, YE1, Root YE (cross-signed by X2), ISRG
-Root X2 (cross-signed by X1). OkHttp checks the chain up to the first root the phone trusts, so all three are pinned:
-phones that trust X1 or X2 today, and phones that will trust Root YE once Android adds it:
+The release app pins the server's own key, not a CA (SEC-120). The pins live in `deploy/api-pins.txt` (public values, reviewed
+with the code) and CI builds every release with them:
 
-```
-sha256/C5+lpZ7tcVwmwQIMcRtPbsQtWLABXhQzejna0wHFr8M=   ISRG Root X1
-sha256/diGVwiVYbubAI3RW4hB9xU8e/CH2GnkuvVFZE8zmgzI=   ISRG Root X2
-sha256/sCkq5UWXjg+7mKu9lMhhYF5bGLsy7VI/UNW3tccdR7w=   ISRG Root YE
-```
+- the key of the live certificate. Caddy keeps it across renewals (`tls { key_type p256; reuse_private_keys }` in the
+  `Caddyfile`), so a renewal every 60-90 days changes the certificate but not the pinned key;
+- a backup key that has never been used, kept offline by the project owner (not on the VPS, not in the repo). Its only job is to
+  let the server move to a new key without locking installed apps out.
 
-This trusts any Let's Encrypt certificate for the host, which is weaker than a leaf-key pin. That is why the
-Caddyfile allows Let's Encrypt only. Caddy uses an ECDSA key, so the chain goes through Root YE; an RSA key would go through Root YR, which is not pinned.
-If Let's Encrypt moves to a new root, update `SHELFTAP_API_PINS` and ship a new
-APK before the switch.
+A pin of a Let's Encrypt root, as before, trusted any Let's Encrypt certificate for the host; a pin of the server key only trusts
+a certificate for that key. The cost is that the key must not be lost: it sits in the `caddy_data` volume
+(`/data/caddy/certificates/acme-v02.api.letsencrypt.org-directory/<domain>/<domain>.key`).
+
+Check the live pin: `openssl s_client -connect <domain>:443 -servername <domain> </dev/null | openssl x509 -pubkey -noout |
+openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64`, or `curl --pinnedpubkey 'sha256//<pin>' https://<domain>/actuator/health`.
+
+**Moving to the backup key** (the server key leaked, or the `caddy_data` volume is lost):
+
+1. As `deploy`: `docker compose stop caddy`, copy the backup key over the `<domain>.key` above (inside the volume), delete
+   `<domain>.crt` and `<domain>.json` next to it, `docker compose start caddy`. Caddy gets a new certificate for the backup key.
+   Installed apps keep working, because they pin it.
+2. Make a new offline backup key (`openssl ecparam -name prime256v1 -genkey -noout -out <file>`), put the old backup pin first and
+   the new backup's pin second in `deploy/api-pins.txt`, push and deploy, so the next APK has a fresh spare.
+
+If both keys are gone, the apps that are installed cannot reach the server until a new APK is installed from the download page
+(the page itself is not pinned, browsers do not use the app's pins).
 
 ## Release signing
 

@@ -157,3 +157,32 @@
 - **Ghi chú cho báo cáo:**
   - `deviceId` là UUID do app tự tạo và lưu trong DataStore (S16). Ai lấy được nó từ một điện thoại đang mở khoá vẫn giả được máy tin cậy, nên đây là ràng buộc theo thiết bị chứ chưa phải attestation.
   - App cũ (chưa có mã lỗi mới) sẽ hiện thông báo lỗi chung cho tới khi cài APK mới.
+
+## 2026-12-16 00:40 · Ghim khoá của chính server thay cho root Let's Encrypt (A5, SEC-120)
+
+- **Vấn đề:** SEC-97, A5. Bản release ghim ba root của Let's Encrypt (ISRG X1, X2, Root YE). Như vậy bất kỳ chứng chỉ Let's Encrypt nào cấp cho domain đều qua được, nên ghim hầu như không thêm gì so với kiểm tra TLS thường. Root được ghim vì Caddy tạo khoá mới mỗi lần gia hạn chứng chỉ (60–90 ngày).
+- **Thay đổi:**
+  - `deploy/Caddyfile`: site thêm `tls { key_type p256; reuse_private_keys }`, nên Caddy giữ nguyên khoá P-256 qua mỗi lần gia hạn. Đã kiểm tra với Caddy 2.11.9, cùng bản trên VPS: `caddy adapt` ra `reuse_private_keys: true` và vẫn giữ issuer `acme`.
+  - `deploy/api-pins.txt`, giá trị công khai, nằm trong repo:
+    - Pin 1: khoá đang chạy. Đã đối chiếu với chứng chỉ trên mạng và với khoá Caddy lưu trên VPS (chỉ băm khoá công khai, không in khoá ra).
+    - Pin 2: khoá dự phòng P-256 mới tạo, chỉ nằm trên máy chủ dự án (`%USERPROFILE%\.shelftap\pin-backup-key.pem`), không có trên VPS hay trong repo.
+  - `ci.yml`: CI đọc pin từ file này, không dùng biến `SHELFTAP_API_PINS` nữa. Biến đó chỉ owner repo sửa được, còn file thì được duyệt cùng code.
+  - `deploy/README.md`: viết lại mục "Certificate pins", gồm cách kiểm tra pin và quy trình chuyển sang khoá dự phòng.
+  - `security/README.md`: SEC-120 (IMPLEMENTED), sửa các câu nói về pin root.
+- **Đo trước → sau:** chứng chỉ khác của cùng domain, kể cả chứng chỉ Let's Encrypt thật: qua pin → bị từ chối.
+  - `curl --pinnedpubkey` với bộ pin mới: 200.
+  - Chỉ với pin dự phòng: lỗi 90 (pin không khớp), đúng như mong đợi.
+- **AI:**
+  - Claude Opus 5.5 đề xuất A5 và kiểm tra Caddy có hỗ trợ `reuse_private_keys`.
+  - Claude tạo khoá dự phòng ngoài VPS, đổi CI sang đọc pin từ file, và viết quy trình chuyển khoá.
+  - Người dùng duyệt làm.
+- **Kiểm thử:**
+  - `caddy adapt` Caddyfile mới.
+  - Đối chiếu pin với chứng chỉ trên mạng và với khoá Caddy lưu.
+  - `curl --pinnedpubkey` cả hai trường hợp.
+  - Thử pipeline `grep | paste` của CI ra đúng hai pin.
+  - Chưa build release trên máy (cần keystore). CI build và deploy sẽ kiểm tra tiếp.
+- **Ghi chú cho báo cáo:**
+  - Phải giữ khoá server, nằm trong volume `caddy_data`, và khoá dự phòng. Mất cả hai thì app đã cài không kết nối được, phải cài APK mới. Trang tải APK không bị ảnh hưởng, vì trình duyệt không dùng pin của app.
+  - APK cũ ghim root vẫn chạy, vì chứng chỉ vẫn do Let's Encrypt cấp.
+  - Bản desktop dùng `SHELFTAP_API_PINS` riêng của nó, không đổi trong lần này.
