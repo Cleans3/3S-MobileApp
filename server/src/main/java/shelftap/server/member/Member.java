@@ -1,6 +1,9 @@
 package shelftap.server.member;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
@@ -21,6 +24,7 @@ import java.util.UUID;
  */
 @DynamicUpdate
 @Entity
+@EntityListeners(CccdIndexListener.class)
 @Table(name = "member")
 public class Member {
     public enum Type { STUDENT, STAFF, PUBLIC }
@@ -33,7 +37,12 @@ public class Member {
     public String fullName;
     public String email;
     public LocalDate dateOfBirth;
+    /** Stored encrypted in {@code cccd_enc} (CccdConverter); never in plaintext since migration V10. */
+    @Convert(converter = CccdConverter.class)
+    @Column(name = "cccd_enc")
     public String cccd;
+    /** Blind index of {@link #cccd} (HMAC-SHA-256), unique; set by CccdIndexListener on every save. */
+    public byte[] cccdIdx;
     public String phone;
     @Enumerated(EnumType.STRING)
     public Type memberType;

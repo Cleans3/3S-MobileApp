@@ -39,6 +39,8 @@ services:
       SPRING_PROFILES_ACTIVE: ${SHELFTAP_PROFILE:-dev}
       LOGGING_LEVEL_SHELFTAP: INFO
       SHELFTAP_DB_URL: jdbc:postgresql://db:5432/shelftap
+      # Checked here so a deploy without the key stops before it replaces the running server (make-env.sh adds it).
+      SHELFTAP_PII_KEY: ${SHELFTAP_PII_KEY:?run make-env.sh to add SHELFTAP_PII_KEY to .env}
       # Caddy terminates TLS; the server speaks plain HTTP on the private network only.
       SERVER_PORT: "8080"
       SERVER_SSL_ENABLED: "false"

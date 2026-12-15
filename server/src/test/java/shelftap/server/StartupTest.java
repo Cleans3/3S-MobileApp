@@ -22,6 +22,7 @@ class StartupTest {
         props.put("shelftap.jwt.key", IntegrationTest.JWT_KEY);
         props.put("shelftap.master.key", IntegrationTest.MASTER_KEY);
         props.put("shelftap.gate.key", IntegrationTest.GATE_KEY);
+        props.put("shelftap.pii.key", IntegrationTest.PII_KEY);
         props.putAll(overrides);
         // Command-line arguments beat application.yml; SpringApplicationBuilder.properties() would only set defaults.
         String[] args = props.entrySet().stream().map(e -> "--" + e.getKey() + "=" + e.getValue()).toArray(String[]::new);
@@ -35,6 +36,7 @@ class StartupTest {
         assertEquals("SHELFTAP_JWT_KEY is not set", startupFailure(Map.of("shelftap.jwt.key", "")));
         assertEquals("SHELFTAP_MASTER_KEY is not set", startupFailure(Map.of("shelftap.master.key", "  ")));
         assertEquals("SHELFTAP_GATE_KEY is not set", startupFailure(Map.of("shelftap.gate.key", "")));
+        assertEquals("SHELFTAP_PII_KEY is not set", startupFailure(Map.of("shelftap.pii.key", "")));
     }
 
     @Test

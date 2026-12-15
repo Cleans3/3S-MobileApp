@@ -52,10 +52,13 @@ public class MemberService {
     private final AuditService audit;
     private final Clock clock;
     private final shelftap.server.config.LibraryCalendar calendar;
+    private final PiiCipher pii;
 
     MemberService(MemberRepository members, CardRepository cards, Passwords passwords, Retention retention,
-                  SessionService sessions, AuditService audit, Clock clock, shelftap.server.config.LibraryCalendar calendar) {
+                  SessionService sessions, AuditService audit, Clock clock, shelftap.server.config.LibraryCalendar calendar,
+                  PiiCipher pii) {
         this.calendar = calendar;
+        this.pii = pii;
         this.members = members;
         this.cards = cards;
         this.passwords = passwords;
@@ -72,7 +75,7 @@ public class MemberService {
     /** Staff search: part of name or email, or a whole phone number or CCCD. Ordered by name, then id so pages are stable. */
     public PageDto<MemberSummary> search(String q, int page, int size) {
         String pattern = "%" + escapeLike(q.toLowerCase(Locale.ROOT)) + "%";
-        var result = members.search(q, pattern, PageRequest.of(page, size, Sort.by("fullName", "id")));
+        var result = members.search(q, pattern, pii.index(q), PageRequest.of(page, size, Sort.by("fullName", "id")));
         return new PageDto<>(result.getContent().stream().map(MemberSummary::of).toList(), page, size, result.getTotalElements());
     }
 
@@ -99,7 +102,7 @@ public class MemberService {
                                Member.Type type) {
         Member m = members.lockById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
         String mail = email.strip();
-        if (members.emailTakenByOther(mail, memberId) || members.existsByCccdAndIdNot(cccd, memberId)) {
+        if (members.emailTakenByOther(mail, memberId) || members.existsByCccdIdxAndIdNot(pii.index(cccd), memberId)) {
             throw new ApiException(ErrorCode.CONFLICT, "email or cccd: already registered to another member");
         }
         m.fullName = fullName.strip();
@@ -140,7 +143,7 @@ public class MemberService {
     @Transactional
     public UUID register(String fullName, String email, LocalDate dateOfBirth, String cccd, String phone,
                          Member.Type type, String initialPassword) {
-        if (members.emailTaken(email) || members.existsByCccd(cccd)) {
+        if (members.emailTaken(email) || members.existsByCccdIdx(pii.index(cccd))) {
             throw new ApiException(ErrorCode.VALIDATION_FAILED, "email or cccd: already registered");
         }
         Member member = new Member();

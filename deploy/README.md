@@ -9,7 +9,7 @@ page (`site/`). A push to `main` deploys itself once the tests pass (the `deploy
 | `compose.yml` | The three services. The server listens on plain HTTP inside the private network only |
 | `Dockerfile` | Server image around the jar CI builds (`./gradlew :server:bootJar`) |
 | `Caddyfile` | HTTPS, routing, APK content type |
-| `make-env.sh` | Writes `.env` with random secrets, once |
+| `make-env.sh` | Writes `.env` with random secrets, once; later runs (CI runs it before every deploy) only append a key a newer server needs, such as `SHELFTAP_PII_KEY` |
 | `vps-setup.sh` | One-time host setup: Docker, `deploy` user, firewall (22/80/443), no SSH passwords, swap, nightly backup |
 | `site/index.html` | Download page; CI fills in version, date, commit and the APK's SHA-256 |
 
@@ -64,6 +64,6 @@ means installed apps can't be updated, only uninstalled and installed again.
 - Backups: `/opt/shelftap/backups/shelftap-<date>.sql.gz`, nightly at 02:30, 14 days kept. Restore:
   `gunzip -c <file> | docker compose exec -T db psql -U shelftap shelftap` into an empty database.
 - Rollback: re-run an older successful `CI` run's deploy job from the Actions page.
-- `.env` holds the JWT, master and gate keys, the database password and the dev account passwords. It does **not** encrypt data at rest: member CCCD, date of birth and phone sit in clear in PostgreSQL and in the backups (security/README.md, KNOWN LIMIT SEC-79). Keep a copy somewhere safe; without the keys, sessions and card admin keys cannot be recreated.
+- `.env` holds the JWT, master and gate keys, the database password and the dev account passwords. `SHELFTAP_PII_KEY` encrypts the member's CCCD in the database (migration V10) and the backups hold only that ciphertext; without the key no stored CCCD can be read again, so keep `.env` with the database backup. The other keys are not data-at-rest keys. Member date of birth and phone are still in clear in PostgreSQL and in the backups (security/README.md, KNOWN LIMIT SEC-79).
 - Backups are written with `umask 077` into a directory only `deploy` can open. They are not encrypted and not copied off the VPS. A VPS that ran `vps-setup.sh` before 2026-12-15 needs `chmod 700 /opt/shelftap/backups` and the new cron line by hand.
 - `SHELFTAP_WEB_ORIGIN` is set to `https://<SHELFTAP_DOMAIN>` by `compose.yml`: the staff web UI's cookie login accepts only that origin.

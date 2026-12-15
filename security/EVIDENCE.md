@@ -1399,7 +1399,7 @@ Fresh runs in this branch: `./gradlew :card:test --rerun-tasks` 23/23, `./gradle
 **Staff forced password change and own password change**: status **VERIFIED**
 
 - **Mechanism:** A staff account created by an admin or reset by one has `must_change_password`; until the person changes it, it can only call `GET /api/staff/me`, `POST /api/staff/me/password` and `/api/auth/*` (403 `PASSWORD_CHANGE_REQUIRED`). The change needs the current password, the member password policy and 15 characters, and ends the account's other sessions.
-- **Code:** `server/src/main/java/shelftap/server/security/StaffPasswordGateFilter.java:25`, `server/src/main/java/shelftap/server/auth/AuthService.java:112`, `server/src/main/resources/db/migration/V10__staff_session_hardening.sql`
+- **Code:** `server/src/main/java/shelftap/server/security/StaffPasswordGateFilter.java:25`, `server/src/main/java/shelftap/server/auth/AuthService.java:112`, `server/src/main/resources/db/migration/V11__staff_session_hardening.sql`
 - **Tests (green in addendum 3):** `StaffSessionTest#anAccountAnAdminCreatedMustChangeItsPasswordFirst`, `#changingYourPasswordEndsYourOtherSessionsButNotThisOne`, `#anAdminResetSetsTheFlagAgain`, `#theForcedChangeLeavesMembersAndOrdinaryStaffAlone`; `StaffStepUpFilterUnitTest#aForcedChangeAccountMayOnlyReadItselfChangeItsPasswordAndUseAuth`
 - **Threat stopped / standard:** An admin knowing every staff password; no self-service change (S3, ASVS 2.1.5).
 - **Reason chosen (source):** `security/README.md` S3; same flag-from-the-database design as the member gate.
@@ -1492,7 +1492,7 @@ Fresh runs in this branch: `./gradlew :card:test --rerun-tasks` 23/23, `./gradle
 
 **Deferred findings of the 2026-12-15 audit**: status **KNOWN LIMIT**
 
-- **Mechanism:** Not built in this round: S3 second factor (owner's decision), S7 column and backup encryption, S8 database roles, S10 environment approval, SHA-pinned actions and rootless Docker, S11 second approver, S12 desk money caps, S15 JWT key rotation, S16 device-bound refresh, S18 cover host allow-list, and the desktop items S13 and S17.
+- **Mechanism:** Not built in this round: S3 second factor (owner's decision), S7 encryption of date of birth and phone and of the backups (the CCCD is done, SEC-79), S8 database roles, S10 environment approval, SHA-pinned actions and rootless Docker, S11 second approver, S12 desk money caps, S15 JWT key rotation, S16 device-bound refresh, S18 cover host allow-list, and the desktop items S13 and S17.
 - **Code:** `security/README.md` (Known limits)
 - **Tests (green in addendum 3):** none
 - **Threat stopped / standard:** These gaps are listed in the order of the audit; each has its reason in `security/README.md`.
@@ -1507,7 +1507,7 @@ Fresh runs in this branch: `./gradlew :card:test --rerun-tasks` 23/23, `./gradle
 | Rate limiter is in memory on one node and keys on the socket address (behind a proxy all clients share one IP unless the two settings commented in `application.yml` are set; the deployment sets them, SEC-101); the per-caller limit (SEC-89) has the same single-node limit | SEC-05, SEC-89 | README; `RateLimiter.java:10` |
 | Lockout keys on account plus client address (5 in 15 minutes) with a per-account ceiling of 50 across addresses; the ceiling can still be used to lock an account for everybody, and there is no staff-lockout alert | SEC-04, SEC-113 | Addendum 3 |
 | The deferred findings of the 2026-12-15 audit: staff second factor (declined), column and backup encryption, database roles, CI environment approval and SHA pins, insider card issue, desk money caps, JWT key rotation, device-bound refresh, cover host allow-list, desktop items | SEC-116, SEC-79, SEC-103 | Addendum 3 |
-| Member CCCD, date of birth and phone are stored in clear in PostgreSQL; the DB connection has no TLS by default | SEC-79 | README (column encryption "a candidate next step"); `application.yml` datasource URL (audit) |
+| Member date of birth and phone are stored in clear in PostgreSQL (the CCCD is encrypted since migration V10, SEC-79); the DB connection has no TLS by default | SEC-79 | README (column encryption "a candidate next step"); `application.yml` datasource URL (audit) |
 | ~~There is no production server, so no release with real pins exists~~. Closed by addendum 2: CI builds pinned releases for the demo server. A release build without two pins still fails unless `-Pshelftap.allowUnpinnedRelease=true` is passed | SEC-65, SEC-82, SEC-97 | README; `android/app/build.gradle.kts:27` |
 | Release builds pin the Let's Encrypt roots, not the server key, so any Let's Encrypt certificate for the host passes; a Let's Encrypt root change needs a new APK before the switch | SEC-65 | Addendum 2 |
 | The public demo server runs the dev profile: demo accounts and the simulated top-up confirmation are live there. The confirmation now needs the owner's token and has a daily cap (SEC-111) but still credits unpaid money | SEC-104, SEC-42, SEC-111 | Addendum 2, 3 |

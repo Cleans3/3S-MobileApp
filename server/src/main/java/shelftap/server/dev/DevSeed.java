@@ -47,10 +47,12 @@ class DevSeed implements ApplicationRunner {
     private final Clock clock;
     private final shelftap.server.config.LibraryCalendar calendar;
     private final WalletService wallet;
+    private final shelftap.server.member.PiiCipher pii;
     private final String librarianPassword;
     private final String memberPassword;
 
     DevSeed(StaffRepository staff, MemberRepository members, Passwords passwords, Clock clock, shelftap.server.config.LibraryCalendar calendar, WalletService wallet,
+            shelftap.server.member.PiiCipher pii,
             @Value("${SHELFTAP_DEV_LIBRARIAN_PASSWORD:}") String librarianPassword,
             @Value("${SHELFTAP_DEV_MEMBER_PASSWORD:}") String memberPassword) {
         this.staff = staff;
@@ -59,6 +61,7 @@ class DevSeed implements ApplicationRunner {
         this.clock = clock;
         this.calendar = calendar;
         this.wallet = wallet;
+        this.pii = pii;
         this.librarianPassword = librarianPassword;
         this.memberPassword = memberPassword;
     }
@@ -101,7 +104,7 @@ class DevSeed implements ApplicationRunner {
             wallet.credit(demo.id, 20_000, WalletTx.Kind.TOPUP_CASH, null);
         }
         for (Sample s : SAMPLES) {
-            if (members.findByEmail(s.email()).isPresent() || members.existsByCccd(s.cccd())) {
+            if (members.findByEmail(s.email()).isPresent() || members.existsByCccdIdx(pii.index(s.cccd()))) {
                 continue;
             }
             Member member = new Member();

@@ -22,9 +22,9 @@ Audit of 2026-12-08 at `main@6da6f4d`. The security-hardening branch was merged 
 |---|---|
 | VERIFIED | 77 (54 audited + 13 in the addendum + 10 from addendum 3) |
 | IMPLEMENTED | 29 (20 + 2 + 6 from addendum 2 + 1 from addendum 3) |
-| PARTIAL | 4 (3 + 1) |
+| PARTIAL | 5 (3 + 1 + SEC-79 since 2026-12-15) |
 | KNOWN LIMIT | 2 (SEC-104, SEC-116) |
-| PLANNED | 4 |
+| PLANNED | 3 |
 | **Total** | **116** (83 + 16 + 5 + 12) |
 
 Test runs, all fresh and green: card 17/17, server 123/123, desktop 155/162 (7 UI tests skipped: headless JRE), Android unit 127/127. Logs: `evidence/test-runs/`. Addendum run after the merge: server 198/198, Android unit 167/167. Android instrumented tests were not run. Re-run commands are at the end of this file.
@@ -151,7 +151,7 @@ Generated from `EVIDENCE.md`; paths are relative to the repo root and lines are 
 | SEC-76 | Kiosk session end: card removal, 60 s idle, wipe, logout, confirmation before paying | IMPLEMENTED | `desktop/src/main/java/shelftap/desktop/ui/KioskMemberController.java:54` |
 | SEC-77 | Secrets wiped from memory after use on the desktop | IMPLEMENTED | `desktop/src/main/java/shelftap/desktop/card/ApduCardService.java:39` |
 | SEC-78 | Real payment gateway callback | PLANNED | `server/src/main/java/shelftap/server/wallet/DevTopupController.java:12` |
-| SEC-79 | Column encryption for CCCD, date of birth and phone | PLANNED | `server/src/main/resources/db/migration/V1__schema.sql:8` |
+| SEC-79 | Column encryption for CCCD, date of birth and phone | PARTIAL | `server/src/main/java/shelftap/server/member/PiiCipher.java`; tests `CccdAtRestTest`, `EncryptCccdMigrationTest` (2026-12-15, branch `sec/cccd-at-rest`). CCCD encrypted; date of birth and phone still in clear |
 | SEC-80 | Real card: CAP file, JCOP install, contactless rule on hardware | PLANNED | `card/src/main/java/shelftap/card/LibraryCardApplet.java:22` |
 | SEC-81 | Admin functions: manage librarian accounts, loan policy, card keys | PLANNED | `server/src/main/java/shelftap/server/member/Staff.java:17` |
 | SEC-82 | Production TLS certificate, pins and server | IMPLEMENTED | `deploy/compose.yml:1` |
@@ -197,7 +197,7 @@ Full list with sources in `EVIDENCE.md` (Known limits and gaps). The ones to sta
 - ~~Access token stays valid up to 15 minutes after a block, suspension or password change~~: since the merge an access token is refused at once when its session is revoked (SEC-06, SEC-15, SEC-84).
 - Rate limiter is in memory on one node and keys on the socket address (behind a proxy all clients share one IP unless the two settings commented in `application.yml` are set; the deployment sets them, SEC-101); the per-caller limit for signed-in callers has the same single-node limit (SEC-05, SEC-89).
 - Lockout (SEC-04) now keys on account plus client address (5 in 15 minutes), so one address can no longer lock the real user out from elsewhere; a distributed guess still locks the account for everybody after 50 failures in 15 minutes (SEC-113), which is a denial of service by design, and there is no alert on a staff lockout yet. The limiter and the lockout trust the address Tomcat resolved from Caddy's forwarded header.
-- Member CCCD, date of birth and phone are stored in clear in PostgreSQL; the DB connection has no TLS by default (SEC-79).
+- Member date of birth and phone are stored in clear in PostgreSQL; the CCCD is encrypted since migration V10 (AES-256-GCM, with an HMAC-SHA-256 blind index for uniqueness and the exact staff search). The DB connection has no TLS by default (SEC-79).
 - ~~There is no production server, so no release with real pins exists~~: since 2026-12-15 CI builds pinned releases for the demo server. The pins are the Let's Encrypt roots, not the server key, so any Let's Encrypt certificate for the host passes (SEC-65, SEC-82, SEC-97).
 - The public demo server runs the dev profile: demo accounts and the simulated top-up confirmation are live there, so use made-up data only (SEC-104, SEC-42). The confirmation is no longer public: only the member who owns the order can confirm it with a password or card-PIN session, up to 5 000 000 VND a day, and the server logs a WARN at every start (SEC-111). It still credits money nobody paid, so it is for a demo only. A real gateway webhook with an HMAC is still PLANNED (SEC-78).
 - Backups stay on the same VPS with no off-site copy and no rehearsed restore; the CI deploy user is root-equivalent through the `docker` group (SEC-103, SEC-102).
@@ -222,7 +222,7 @@ Full list with sources in `EVIDENCE.md` (Known limits and gaps). The ones to sta
 
 - **Deferred from the 2026-12-15 audit (SEC-116), with the reason:**
   - S3 staff second factor (TOTP or WebAuthn): not built, by the owner's decision. Staff accounts are a password plus a 5-minute password re-entry for dangerous actions.
-  - S7 column encryption of CCCD, date of birth and phone, and encrypted off-host backups: a bigger change (key handling, search by CCCD) than this round; backups are now only readable by `deploy` (SEC-79, SEC-103, SEC-115).
+  - S7 the rest of column encryption and encrypted off-host backups: the CCCD is encrypted at rest (SEC-79, merged from the CCCD-at-rest branch, migration V10), but date of birth and phone are still in clear, and the backups are neither encrypted nor copied off the VPS; they are now only readable by `deploy` (SEC-79, SEC-103, SEC-115). Left out of this round because each needs its own key handling and search story.
   - S8 database roles: the server still connects as the owner that Flyway uses, so a SQL flaw can drop tables or the audit trigger; a DML-only role needs a deploy change.
   - S10 CI/CD: no required-reviewer environment on the deploy job, no pinning of actions by SHA, no Trivy or dependency verification, and the deploy user is still root-equivalent through the `docker` group (rootless Docker or a restricted command is not done). Secret scanning, the web job and `:desktop:test` in CI belong to the web round.
   - S11 an insider librarian can issue a card for a member and register their own key: card issue and key registration now need a fresh password login (SEC-107), but no second approver or member notice exists.
@@ -235,7 +235,7 @@ Full list with sources in `EVIDENCE.md` (Known limits and gaps). The ones to sta
 ## Not done
 
 - **SEC-78** Real payment gateway callback: Replace the dev-only confirm endpoint with a gateway webhook that verifies an HMAC signature over the body with a shared secret, checks amount and order, and is idempotent.
-- **SEC-79** Column encryption for CCCD, date of birth and phone: These member fields are stored in clear in PostgreSQL (`member.cccd`, `date_of_birth`, `phone`).
+- **SEC-79** Column encryption for CCCD, date of birth and phone: done for the CCCD (2026-12-15): `member.cccd_enc` holds AES-256-GCM ciphertext (random 12-byte IV, column name as associated data) and `member.cccd_idx` an HMAC-SHA-256 blind index with the unique constraint; both keys derive from `SHELFTAP_PII_KEY`, and migration V10 encrypts existing rows and drops the plaintext column. Left: `date_of_birth` and `phone` are still in clear, and a holder of the key and a dump can confirm a guessed CCCD through the index.
 - **SEC-80** Real card: CAP file, JCOP install, contactless rule on hardware: No CAP file is built.
 - **SEC-81** Admin functions: manage librarian accounts, loan policy, card keys: `SPEC.md` §1 gives the Admin actor these duties.
 

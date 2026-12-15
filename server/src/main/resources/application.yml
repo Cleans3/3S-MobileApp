@@ -59,6 +59,8 @@ shelftap:
   # The one origin the staff web UI is served from, for example https://library.example (no path, no trailing slash).
   # Empty turns the web cookie mode off: POST /api/staff/login with X-ShelfTap-Client: web then answers 403.
   web-origin: ${SHELFTAP_WEB_ORIGIN:}
+  pii:
+    key: ${SHELFTAP_PII_KEY:}
   fees:
     annual:
       STUDENT: 50000

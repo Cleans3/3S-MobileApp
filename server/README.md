@@ -58,6 +58,7 @@ Everything is an env var or a `shelftap.*` property (`config/ShelfTapProperties.
 | `SHELFTAP_MASTER_KEY` | `K_master`: derives each card's admin key (`card-spec.md` §2) |
 | `SHELFTAP_GATE_KEY` | Shared secret of the gate, sent as `X-Gate-Key` |
 | `SHELFTAP_WEB_ORIGIN` | Optional. The one origin the staff web UI is served from, for example `https://library.example`. Cookie-mode login (`X-ShelfTap-Client: web`) answers 403 without it |
+| `SHELFTAP_PII_KEY` | Encrypts each member's CCCD at rest and keys its blind index (`member/PiiCipher.java`). Back it up with the database: without it no stored CCCD can be read again, and changing it needs a re-encryption migration |
 | `SHELFTAP_TLS_KEYSTORE`, `SHELFTAP_TLS_KEYSTORE_PASSWORD` | PKCS12 keystore for the only listener, 8443, TLS 1.2+ |
 | `SHELFTAP_DB_URL`, `SHELFTAP_DB_USER`, `SHELFTAP_DB_PASSWORD` | PostgreSQL |
 | `SHELFTAP_DEV_LIBRARIAN_PASSWORD`, `SHELFTAP_DEV_MEMBER_PASSWORD` | Profile `dev` only: demo account passwords |
