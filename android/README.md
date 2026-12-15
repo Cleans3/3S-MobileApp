@@ -1,8 +1,8 @@
 # ShelfTap Android member app
 
-Kotlin + Jetpack Compose. Barebone on purpose: plain UI, real security. It is the base the security course integrates on. Wire contract: `../server/API.md`. Card contract: `../smart-card/card-spec.md` §8 ("Android card login").
+Kotlin + Jetpack Compose member app with Glass UI and hardware-backed security. Wire contract: `../server/API.md`. Card contract: `../smart-card/card-spec.md` §8 ("Android card login").
 
-Screens: password login, card login (NFC), forced password change, biometric unlock, catalog search and title detail (reserve), my loans (renew), self-checkout (tap a book tag), reservations, reading history, account (privacy toggle, biometric lock, change password, signed-in devices with sign-out, logout).
+Screens: password login, card login (NFC), forced password change, biometric unlock, catalog search and title detail (reserve), personalized suggestions, my loans (renew and pay unpaid fines from wallet balance), self-checkout (tap a book tag), reservations, wallet (balance, recent transactions, simulated QR top-up with 3 s status polling), reading history, my data (JSON export and erasure), account (privacy toggle, due-date and reservation-ready notifications, biometric lock, change password, signed-in devices with sign-out, logout).
 
 ## Build
 
@@ -70,7 +70,7 @@ The signing certificate digest: `apksigner verify --print-certs app-release.apk`
 
 ## Tests
 
-- JVM (`testDebugUnitTest`): the API client against MockWebServer (refresh and rotation, one retry, `TOKEN_REUSED`, error-code mapping, integrity header), session and biometric-lock states against a fake vault, the card flow against a scripted card, APDU bytes, step-up login, tag ID formatting, AES-GCM format, integrity decisions, inactivity clock, the catalog download (chunks, 304, a catalog that changes mid-download), text folding for search, and the catalog's fallback to the copy on the phone.
+- JVM (`testDebugUnitTest`): the API client against MockWebServer (refresh and rotation, one retry, `TOKEN_REUSED`, error-code mapping, integrity header, wallet/top-up/pay-from-balance endpoints), session and biometric-lock states against a fake vault, the card flow against a scripted card, APDU bytes, step-up login, tag ID formatting, AES-GCM format, integrity decisions, inactivity clock, the catalog download (chunks, 304, a catalog that changes mid-download), text folding for search, the catalog's fallback to the copy on the phone, due-date reminder planning, reservation-ready notification deduplication/pruning, top-up QR polling stop conditions, and fine payment from wallet balance.
 - Device (`connectedDebugAndroidTest`): the real Keystore vault, covering round trip, no plaintext on disk, non-exportable key, tampered blob, clear. The lock-key test is skipped unless a strong biometric is enrolled. Also the offline catalog's search and staged swap (`OfflineCatalogTest`) and the 100k-book search benchmark (`OfflineSearchBenchmark`, logcat tag `OfflineSearchBench`).
 
 By hand, with a biometric enrolled: turn on Biometric lock in Account, send the app to the background and reopen it (the unlock prompt must appear), then enrol another fingerprint (the app must ask for a fresh login).
@@ -78,5 +78,5 @@ By hand, with a biometric enrolled: turn on Biometric lock in Account, send the 
 ## Limits
 
 - Offline search covers the catalog list only. A book's page and availability still need the server (`optimization/offline-search.md`).
-- No push notifications for due dates or reservations yet.
+- Local notifications cover due-date reminders (AlarmManager) and ready reservations (WorkManager 15-minute poll while signed in and enabled); no remote push (FCM) channel is configured.
 - The refresh token is replaced on the server before it is stored here; killing the process in that window leaves a stale token, and the next start ends in `TOKEN_REUSED` and a fresh login.

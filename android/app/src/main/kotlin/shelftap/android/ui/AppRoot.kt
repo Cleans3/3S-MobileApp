@@ -180,6 +180,7 @@ private val memberMenu = listOf(
     MenuItem(CATALOG, R.string.tab_catalog, LucideIcons.MockupCatalog), MenuItem(RECOMMEND, R.string.tab_recommend_menu, LucideIcons.MockupRecommend),
     MenuItem("loans", R.string.tab_loans, LucideIcons.MockupLoans),
     MenuItem("reservations", R.string.tab_reservations, LucideIcons.MockupReservations),
+    MenuItem("wallet", R.string.tab_wallet, LucideIcons.CreditCard),
     MenuItem("history", R.string.account_history, LucideIcons.MockupHistory), MenuItem("account", R.string.tab_account, LucideIcons.MockupAccount),
 )
 private val guestMenu = listOf(MenuItem(CATALOG, R.string.tab_catalog, LucideIcons.MockupCatalog), MenuItem(LOGIN, R.string.login_action, LucideIcons.LogIn))
@@ -192,6 +193,7 @@ private fun titleOf(route: String?): Int? = when (route) {
     RECOMMEND -> R.string.tab_recommend
     CHECKOUT -> R.string.tab_checkout
     "reservations" -> R.string.tab_reservations
+    "wallet" -> R.string.tab_wallet
     "history" -> R.string.account_history
     "account" -> R.string.tab_account
     LOGIN -> R.string.login_title // not "Đăng nhập": the button on this screen has that name, and two controls named alike confuse TalkBack
@@ -435,6 +437,7 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
             composable("loans") { Screen { LoansScreen() } }
                             composable(CHECKOUT) { Screen { CheckoutScreen(onLoans = { nav.goTo("loans") }) } }
                             composable("reservations") { Screen { ReservationsScreen() } }
+                            composable("wallet") { Screen { WalletScreen() } }
                             composable("account") { Screen { AccountScreen(onHistory = { nav.goTo("history") }, onChangePassword = { nav.navigate("password") }, onSessions = { nav.navigate("sessions") }, onMyData = { nav.navigate("mydata") }) } }
                             composable("history") { Screen { HistoryScreen(onAccount = { nav.goTo("account") }) } }
                             composable("mydata") { Screen(rounded = true) { MyDataScreen() } }

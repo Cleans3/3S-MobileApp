@@ -8,6 +8,7 @@
     <string name="tab_loans">Đang mượn</string>
     <string name="tab_checkout">Tự mượn</string>
     <string name="tab_reservations">Đặt trước</string>
+    <string name="tab_wallet">Ví</string>
     <string name="tab_account">Tài khoản</string>
 
     <!-- Hành động dùng chung -->
@@ -19,6 +20,9 @@
     <!-- Lỗi (rẽ nhánh theo mã lỗi của server, không theo nội dung) -->
     <string name="err_validation">Hãy kiểm tra lại thông tin bạn đã nhập.</string>
     <string name="err_open_items">Bạn còn sách chưa trả hoặc khoản phạt chưa nộp. Hãy trả sách và nộp phạt ở quầy rồi thử lại.</string>
+    <string name="err_membership_fee_due">Phí thành viên hằng năm đã quá hạn và số dư ví chưa đủ. Hãy nạp thêm tiền trong Ví.</string>
+    <string name="err_insufficient_balance">Số dư ví không đủ để thanh toán.</string>
+    <string name="err_conflict">Thao tác không hợp lệ với trạng thái hiện tại (có thể đã được xử lý trước đó).</string>
     <string name="account_my_data">Dữ liệu của tôi</string>
     <string name="mydata_notice">ShelfTap lưu họ tên, email, ngày sinh, số điện thoại, số CCCD và các khoản mượn, đặt trước, phạt của bạn để cho bạn mượn sách. Lịch sử đọc (sách đã trả) chỉ được ghi khi bạn bật, và tự gỡ khỏi tên bạn sau 12 tháng. Nhật ký bảo mật (đăng nhập, thiết bị, địa chỉ mạng) bị xóa tên sau 12 tháng. Bạn có quyền xem, tải về và xóa dữ liệu của mình ở đây.</string>
     <string name="mydata_export">Tải dữ liệu của tôi</string>
@@ -328,8 +332,12 @@
     <string name="account_notif_hide">Ẩn tên sách trên màn khóa</string>
     <string name="account_notif_hide_caption">Chỉ hiện tên sách sau khi mở khóa máy.</string>
     <string name="account_notif_ready_note">Sách đặt trước sẵn sàng thì xem ở mục Đặt trước trong app; ShelfTap chưa gửi thông báo cho việc này.</string>
+    <string name="account_notif_ready">Thông báo sách đặt trước sẵn sàng</string>
+    <string name="account_notif_ready_caption">Kiểm tra định kỳ mỗi 15 phút khi đang đăng nhập.</string>
     <string name="notif_ask_title">Nhắc bạn trước hạn trả?</string>
     <string name="notif_ask_body">ShelfTap nhắc một ngày trước hạn trả, tính ngay trên máy. Không có quảng cáo. Mặc định màn khóa không hiện tên sách.</string>
+    <string name="notif_ask_ready_title">Nhận thông báo khi sách sẵn sàng?</string>
+    <string name="notif_ask_ready_body">ShelfTap kiểm tra mỗi 15 phút khi bạn đang đăng nhập và báo một lần cho mỗi sách sẵn sàng. Mặc định màn khóa không hiện tên sách.</string>
     <string name="notif_ask_allow">Cho phép thông báo</string>
     <string name="notif_ask_later">Để sau</string>
     <string name="notif_off">Thông báo của ShelfTap đang bị tắt trong cài đặt của máy.</string>
@@ -341,4 +349,42 @@
     <plurals name="notif_due_many">
         <item quantity="other">%1$d cuốn sách đến hạn ngày mai</item>
     </plurals>
+    <string name="notif_channel_ready">Sách đặt trước sẵn sàng</string>
+    <string name="notif_ready_public_title">Sách đặt trước đã sẵn sàng</string>
+    <string name="notif_ready_one">%1$s đã sẵn sàng để nhận</string>
+    <string name="notif_ready_body">Mở ShelfTap để xem và đến nhận tại thư viện.</string>
+
+    <!-- Ví và nộp phạt -->
+    <string name="wallet_balance_label">Số dư hiện tại</string>
+    <string name="wallet_fee_label">Phí thành viên hằng năm</string>
+    <string name="wallet_fee_until">Đã đóng đến %1$s</string>
+    <string name="wallet_topup_title">Nạp tiền qua QR</string>
+    <string name="wallet_topup_hint">Số tiền từ 10.000 ₫ đến 2.000.000 ₫</string>
+    <string name="wallet_topup_amount_label">Số tiền (VND)</string>
+    <string name="wallet_topup_create">Tạo mã QR nạp tiền</string>
+    <string name="wallet_topup_creating">Đang tạo mã QR…</string>
+    <string name="wallet_topup_invalid_amount">Nhập số tiền từ 10.000 ₫ đến 2.000.000 ₫.</string>
+    <string name="wallet_topup_qr_description">Mã QR nạp %1$s</string>
+    <string name="wallet_topup_note">Mã QR mô phỏng — tự kiểm tra mỗi 3 giây khi màn hình đang mở.</string>
+    <string name="wallet_topup_pending">Đang chờ thanh toán…</string>
+    <string name="wallet_topup_paid">Đã nạp %1$s vào ví.</string>
+    <string name="wallet_topup_expired">Mã QR đã hết hạn.</string>
+    <string name="wallet_topup_expires_at">Hết hạn lúc %1$s</string>
+    <string name="wallet_topup_new">Tạo mã mới</string>
+    <string name="wallet_tx_title">Lịch sử giao dịch</string>
+    <string name="wallet_tx_empty">Chưa có giao dịch nào.</string>
+    <string name="wallet_tx_topup_qr">Nạp tiền QR</string>
+    <string name="wallet_tx_topup_cash">Nạp tiền tại quầy</string>
+    <string name="wallet_tx_annual_fee">Phí thành viên</string>
+    <string name="wallet_tx_fine_payment">Nộp phạt</string>
+    <string name="wallet_tx_balance_after">Số dư sau: %1$s</string>
+    <string name="loans_pay_fine">Nộp phạt bằng ví</string>
+    <string name="loans_pay_fine_for">Nộp phạt %1$s cho %2$s</string>
+    <string name="loans_pay_confirm_title">Xác nhận nộp phạt?</string>
+    <string name="loans_pay_confirm_body">Số tiền phạt: %1$s\nSố dư ví hiện tại: %2$s</string>
+    <string name="loans_pay_insufficient">Số dư ví không đủ. Hãy nạp thêm tiền ở mục Ví.</string>
+    <string name="loans_pay_confirm_action">Nộp phạt</string>
+    <string name="loans_pay_done">Đã nộp khoản phạt %1$s.</string>
+    <string name="loans_unpaid_fine_card">Khoản phạt chưa nộp</string>
+    <string name="loans_fine_amount">Tiền phạt: %1$s</string>
 </resources>

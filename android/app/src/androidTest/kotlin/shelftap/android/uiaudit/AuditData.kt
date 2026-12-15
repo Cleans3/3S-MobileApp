@@ -23,6 +23,12 @@ import shelftap.android.api.ShelfTapApi
 import shelftap.android.api.TitleDetail
 import shelftap.android.api.TitleSummary
 import shelftap.android.api.TokenPair
+import shelftap.android.api.Topup
+import shelftap.android.api.TopupRequest
+import shelftap.android.api.TopupStatus
+import shelftap.android.api.Wallet
+import shelftap.android.api.WalletTx
+import shelftap.android.api.WalletTxKind
 
 /**
  * Fixed, made-up data for the UI audit: Vietnamese titles with diacritics and one long title, so text expansion shows.
@@ -107,6 +113,19 @@ object AuditData {
         override suspend fun renew(loanId: String): Loan = loans.first { it.loanId == loanId }
         override suspend fun reserve(body: ReservationRequest): Reservation = reservations.first()
         override suspend fun cancelReservation(reservationId: String) = Unit
+        override suspend fun wallet(): Wallet = Wallet(
+            balanceVnd = 100_000,
+            feePaidUntil = "2027-11-01",
+            annualFeeVnd = 50_000,
+            transactions = listOf(WalletTx("tx-1", 100_000, WalletTxKind.TOPUP_QR, null, 100_000, "2026-11-15T02:00:00Z")),
+        )
+        override suspend fun createTopup(body: TopupRequest): Topup = Topup(
+            "tp-1", body.amountVnd, "SHELFTAP-TOPUP|tp-1|${body.amountVnd}", TopupStatus.PENDING, "2026-11-28T03:00:00Z", null,
+        )
+        override suspend fun topup(topupId: String): Topup = Topup(
+            topupId, 100_000, "SHELFTAP-TOPUP|$topupId|100000", TopupStatus.PENDING, "2026-11-28T03:00:00Z", null,
+        )
+        override suspend fun payFineFromBalance(fineId: String): Fine = Fine(fineId, "l-1", 18_000, "2026-11-28T02:00:00Z")
     }
 
     object AuthApiFake : AuthApi {

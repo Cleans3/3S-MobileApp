@@ -17,6 +17,9 @@ import shelftap.android.api.SessionItem
 import shelftap.android.api.ShelfTapApi
 import shelftap.android.api.TitleDetail
 import shelftap.android.api.TitleSummary
+import shelftap.android.api.Topup
+import shelftap.android.api.TopupRequest
+import shelftap.android.api.Wallet
 import shelftap.android.api.apiCall
 import shelftap.android.session.SessionManager
 
@@ -91,6 +94,14 @@ class Repository(private val api: ShelfTapApi, private val session: SessionManag
     suspend fun reserve(titleId: String): Reservation = call { api.reserve(ReservationRequest(titleId)) }
 
     suspend fun cancelReservation(reservationId: String) = call { api.cancelReservation(reservationId) }
+
+    suspend fun wallet(): Wallet = call { api.wallet() }
+
+    suspend fun createTopup(amountVnd: Long): Topup = call { api.createTopup(TopupRequest(amountVnd)) }
+
+    suspend fun topup(topupId: String): Topup = call { api.topup(topupId) }
+
+    suspend fun payFineFromBalance(fineId: String): Fine = call { api.payFineFromBalance(fineId) }
 
     companion object {
         const val PAGE_SIZE = 20
