@@ -151,6 +151,7 @@ jobs:
             --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             '{versionCode:$vc,versionName:$vn,sha256:$sha,url:"/download/shelftap.apk",minVersionCode:$min,publishedAt:$at}' \
             > out/site/download/version.json
+          cp deploy/site/favicon.svg out/site/favicon.svg
           sed -e "s/__VERSION__/0.1.$GITHUB_RUN_NUMBER/" -e "s/__SHA256__/$sum/" -e "s/__DATE__/$(date -u +%F)/" \
               -e "s/__COMMIT__/${GITHUB_SHA::7}/" deploy/site/index.html > out/site/index.html
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
