@@ -3,7 +3,6 @@ package shelftap.desktop.ui;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.layout.ColumnConstraints;
@@ -37,7 +36,7 @@ final class FormDialog<T> {
         grid.getColumnConstraints().addAll(labels, fields);
         problems.getStyleClass().add("msg-error");
         problems.setWrapText(true);
-        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        dialog.getDialogPane().getButtonTypes().addAll(Ui.OK, Ui.CANCEL);
     }
 
     <N extends Node> N row(String label, N field) {
@@ -63,14 +62,14 @@ final class FormDialog<T> {
     /** Shows the form; OK is refused (and the problems listed) until {@code check} of {@code build} is empty. */
     Optional<T> show(Supplier<T> build, Function<T, List<String>> check) {
         dialog.getDialogPane().setContent(new VBox(6, grid, problems));
-        dialog.getDialogPane().lookupButton(ButtonType.OK).addEventFilter(ActionEvent.ACTION, ev -> {
+        dialog.getDialogPane().lookupButton(Ui.OK).addEventFilter(ActionEvent.ACTION, ev -> {
             List<String> found = check.apply(build.get());
             if (!found.isEmpty()) {
                 problems.setText(String.join("\n", found));
                 ev.consume();
             }
         });
-        dialog.setResultConverter(b -> b == ButtonType.OK ? build.get() : null);
+        dialog.setResultConverter(b -> b == Ui.OK ? build.get() : null);
         return dialog.showAndWait();
     }
 }

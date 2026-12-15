@@ -3,6 +3,7 @@ package shelftap.desktop.ui;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
@@ -85,19 +86,24 @@ public final class Ui {
         return "Đã có lỗi xảy ra (" + t.getClass().getSimpleName() + "). Vui lòng thử lại.";
     }
 
+    /** The buttons of every Alert and Dialog, in Vietnamese (JavaFX's own are English): one place, not one copy per dialog. */
+    public static final ButtonType OK = new ButtonType("Đồng ý", ButtonBar.ButtonData.OK_DONE);
+    public static final ButtonType CANCEL = new ButtonType("Hủy", ButtonBar.ButtonData.CANCEL_CLOSE);
+    public static final ButtonType CLOSE = new ButtonType("Đóng", ButtonBar.ButtonData.CANCEL_CLOSE);
+
     public static void showError(Throwable t) {
         showError(message(t));
     }
 
     public static void showError(String text) {
-        Alert a = new Alert(Alert.AlertType.ERROR, text, ButtonType.OK);
+        Alert a = new Alert(Alert.AlertType.ERROR, text, CLOSE);
         a.setTitle("Lỗi");
         a.setHeaderText(null);
         a.showAndWait();
     }
 
     public static void showInfo(String text) {
-        Alert a = new Alert(Alert.AlertType.INFORMATION, text, ButtonType.OK);
+        Alert a = new Alert(Alert.AlertType.INFORMATION, text, CLOSE);
         a.setTitle("Thông báo");
         a.setHeaderText(null);
         a.showAndWait();
@@ -109,10 +115,10 @@ public final class Ui {
     }
 
     public static boolean confirm(String text) {
-        Alert a = new Alert(Alert.AlertType.CONFIRMATION, text, ButtonType.OK, ButtonType.CANCEL);
+        Alert a = new Alert(Alert.AlertType.CONFIRMATION, text, OK, CANCEL);
         a.setTitle("Xác nhận");
         a.setHeaderText(null);
-        return a.showAndWait().filter(b -> b == ButtonType.OK).isPresent();
+        return a.showAndWait().filter(b -> b == OK).isPresent();
     }
 
     /** Shows {@code text} in {@code label} styled as an error ({@code ok=false}) or a success. */

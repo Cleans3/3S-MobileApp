@@ -28,7 +28,7 @@ class FxmlLoadTest {
 
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.start(false);
+        FxTestSupport.start();
     }
 
     @Test

@@ -12,7 +12,6 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
@@ -464,10 +463,10 @@ public class KioskMemberController {
             return;
         }
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION, "Trả " + Ui.vnd(fine.amountVnd())
-                + " tiền phạt từ số dư (còn " + Ui.vnd(balance - fine.amountVnd()) + ")?", ButtonType.OK, ButtonType.CANCEL);
+                + " tiền phạt từ số dư (còn " + Ui.vnd(balance - fine.amountVnd()) + ")?", Ui.OK, Ui.CANCEL);
         confirm.setTitle("Xác nhận");
         confirm.setHeaderText(null);
-        boolean ok = showSessionDialog(confirm).filter(b -> b == ButtonType.OK).isPresent();
+        boolean ok = showSessionDialog(confirm).filter(b -> b == Ui.OK).isPresent();
         if (!ok || ended) {
             return;
         }
@@ -531,7 +530,7 @@ public class KioskMemberController {
         dialog.setHeaderText("20 giao dịch gần nhất (số dư hiện tại " + Ui.vnd(w.balanceVnd()) + ")");
         dialog.initOwner(root.getScene().getWindow());
         dialog.getDialogPane().setContent(table);
-        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        dialog.getDialogPane().getButtonTypes().add(Ui.CLOSE);
         showSessionDialog(dialog);
     }
 
