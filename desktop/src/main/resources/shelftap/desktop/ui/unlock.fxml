@@ -13,7 +13,7 @@
     <padding><Insets top="12" right="12" bottom="12" left="12"/></padding>
     <Label text="Mở khóa / đặt lại PIN" styleClass="title"/>
     <Label styleClass="hint" wrapText="true"
-           text="Dùng khi thẻ bị khóa (sai PIN 3 lần) hoặc thành viên quên PIN. Thủ thư kiểm tra CCCD của thành viên trước. Ứng dụng xin khóa quản trị của thẻ từ máy chủ (có ghi nhật ký), đăng nhập quản trị trên thẻ, đặt PIN mới, rồi đưa trạng thái thẻ trên máy chủ về Đang dùng."/>
+           text="Dùng khi thẻ bị khóa (sai PIN 3 lần) hoặc thành viên quên PIN. Thủ thư kiểm tra CCCD của thành viên trước. Ứng dụng gửi thử thách của thẻ lên máy chủ để máy chủ tính phản hồi bằng khóa quản trị của thẻ (có ghi nhật ký), dùng phản hồi đó đăng nhập quản trị trên thẻ, đặt PIN mới, rồi đưa trạng thái thẻ trên máy chủ về Đang dùng."/>
     <HBox spacing="10" alignment="CENTER_LEFT">
         <Label text="Thẻ trong đầu đọc:"/>
         <Label fx:id="cardInfo" wrapText="true"/>
