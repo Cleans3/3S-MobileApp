@@ -105,4 +105,59 @@ class WalletViewModelTest {
         assertNull(vm.state.value.topup)
         assertEquals(1, h.server.requestCount)
     }
+
+    @Test
+    fun aCardSessionIsAskedForThePasswordAndTheTopupIsCreatedOnceAfterIt() = ApiHarness().use { h ->
+        h.enqueue(200, initialWallet)
+        val vm = WalletViewModel(h.repo, pollIntervalMs = 10L)
+        vm.await { it.wallet is Load.Ready }
+
+        h.enqueueProblem(403, "STEP_UP_REQUIRED")
+        vm.createTopup()
+        val asked = vm.await { it.needsPassword }
+        assertNull(asked.topup)
+        assertNull(asked.topupError)
+        assertEquals(false, asked.creatingTopup)
+
+        h.enqueue(201, """{"topupId":"tp9","amountVnd":100000,"qrPayload":"SHELFTAP-TOPUP|tp9|100000","status":"PENDING","expiresAt":"2026-12-15T10:10:00Z","paidAt":null}""")
+        vm.stepUpDone()
+        val created = vm.await { it.topup != null }
+        assertEquals("tp9", created.topup?.topupId)
+        assertEquals(false, created.needsPassword)
+        vm.stopPolling()
+        // wallet, the refused create, the create again
+        assertEquals(3, h.server.requestCount)
+    }
+
+    @Test
+    fun aSecondStepUpAnswerAfterThePasswordShowsTheErrorInsteadOfLooping() = ApiHarness().use { h ->
+        h.enqueue(200, initialWallet)
+        val vm = WalletViewModel(h.repo, pollIntervalMs = 10L)
+        vm.await { it.wallet is Load.Ready }
+
+        h.enqueueProblem(403, "STEP_UP_REQUIRED")
+        vm.createTopup()
+        vm.await { it.needsPassword }
+        h.enqueueProblem(403, "STEP_UP_REQUIRED")
+        vm.stepUpDone()
+        val failed = vm.await { it.topupError != null }
+        assertEquals(false, failed.needsPassword)
+        assertEquals(3, h.server.requestCount)
+    }
+
+    @Test
+    fun cancellingThePasswordDialogCreatesNoTopup() = ApiHarness().use { h ->
+        h.enqueue(200, initialWallet)
+        val vm = WalletViewModel(h.repo, pollIntervalMs = 10L)
+        vm.await { it.wallet is Load.Ready }
+
+        h.enqueueProblem(403, "STEP_UP_REQUIRED")
+        vm.createTopup()
+        vm.await { it.needsPassword }
+        vm.stepUpDismissed()
+        val after = vm.await { !it.needsPassword }
+        assertNull(after.topup)
+        assertNull(after.topupError)
+        assertEquals(2, h.server.requestCount)
+    }
 }
