@@ -21,7 +21,7 @@ dependencies {
     implementation 'com.licel:jcardsim:2.2.2'
 
     // REST client (LibraryApi) JSON.
-    implementation platform('com.fasterxml.jackson:jackson-bom:2.20.0')
+    implementation platform('com.fasterxml.jackson:jackson-bom:2.23.0')
     implementation 'com.fasterxml.jackson.core:jackson-databind'
     implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
 
