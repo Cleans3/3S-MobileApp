@@ -11,6 +11,7 @@ local.properties
 
 # Morphicons npm install for the icon build script (optimization/ui-ux-plan.md §6.3)
 node_modules/
+web/dist/
 
 # Python bytecode from the study harnesses and the presentation builders
 __pycache__/

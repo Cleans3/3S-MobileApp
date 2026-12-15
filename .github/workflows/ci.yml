@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   server:
-    name: Server tests (PostgreSQL in Docker)
+    name: Server, card, and desktop tests (PostgreSQL in Docker)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,7 +20,7 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       # Testcontainers starts postgres:17-alpine; the runner has Docker.
-      - run: ./gradlew :server:test :card:test
+      - run: ./gradlew :server:test :card:test :desktop:test
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -28,6 +28,39 @@ jobs:
           path: |
             server/build/reports/tests
             card/build/reports/tests
+            desktop/build/reports/tests
+
+  web:
+    name: Staff web UI (typecheck, test, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  secret-scan:
+    name: Secret scan (gitleaks)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   android:
     name: Android build and unit tests
@@ -57,7 +90,7 @@ jobs:
   # the VPS and restart the stack. Off until the repository variable DEPLOY_HOST is set. Setup: deploy/README.md.
   deploy:
     name: Deploy to the VPS
-    needs: [server, android]
+    needs: [server, android, web]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != ''
     runs-on: ubuntu-latest
     concurrency:
@@ -112,6 +145,17 @@ jobs:
             > out/site/download/version.json
           sed -e "s/__VERSION__/0.1.$GITHUB_RUN_NUMBER/" -e "s/__SHA256__/$sum/" -e "s/__DATE__/$(date -u +%F)/" \
               -e "s/__COMMIT__/${GITHUB_SHA::7}/" deploy/site/index.html > out/site/index.html
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+      - name: Bundle web
+        run: |
+          npm --prefix web ci
+          npm --prefix web run build
+          mkdir -p out/site/staff
+          cp -r web/dist/. out/site/staff/
       - uses: actions/upload-artifact@v4
         with:
           name: shelftap-apk
