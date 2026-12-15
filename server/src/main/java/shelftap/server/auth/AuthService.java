@@ -13,6 +13,8 @@ import shelftap.server.member.StaffRepository;
 import shelftap.server.security.Hashing;
 import shelftap.server.security.PasswordPolicy;
 import shelftap.server.security.Passwords;
+import shelftap.server.wallet.FeeService;
+import jakarta.persistence.EntityManager;
 import shelftap.server.web.ApiException;
 import shelftap.server.web.ErrorCode;
 
@@ -41,9 +43,12 @@ public class AuthService {
     private final Passwords passwords;
     private final AuditService audit;
     private final Clock clock;
+    private final FeeService fees;
+    private final EntityManager em;
 
     AuthService(MemberRepository members, StaffRepository staff, CardRepository cards, RefreshTokenRepository refreshTokens,
-                TokenService tokens, LockoutService lockout, Passwords passwords, AuditService audit, Clock clock) {
+                TokenService tokens, LockoutService lockout, Passwords passwords, AuditService audit, Clock clock,
+                FeeService fees, EntityManager em) {
         this.members = members;
         this.staff = staff;
         this.cards = cards;
@@ -53,6 +58,8 @@ public class AuthService {
         this.passwords = passwords;
         this.audit = audit;
         this.clock = clock;
+        this.fees = fees;
+        this.em = em;
     }
 
     @Transactional(noRollbackFor = ApiException.class)
@@ -69,6 +76,10 @@ public class AuthService {
         Member member = found.get();
         lockout.clear(key);
         audit.log(Actor.member(member.id), deviceId, "LOGIN", member.id.toString(), "OK");
+        // The password proves the member is there, like the card PIN does: collect the annual fee if it is due and covered.
+        // The fee check locks and loads the row itself, so drop the copy read above (a stale balance would be written back).
+        em.detach(member);
+        fees.chargeIfDue(member.id);
         return tokens.issue(memberSubject(member), deviceId, PWD, null, null, null, deviceName);
     }
 
