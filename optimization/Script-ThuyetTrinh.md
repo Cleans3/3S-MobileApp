@@ -4,7 +4,7 @@ Tổng thời lượng khoảng 25 phút: 18 phút nói, 7 phút demo, chưa tí
 
 Cách kể: bài có một mạch duy nhất, "đo, đừng đoán". Mỗi kỹ thuật đi theo bốn nhịp: vấn đề người dùng thấy, cách làm, con số, và khi nào nó không có tác dụng. Số liệu đến từ hai nơi, nói rõ mỗi lần: ứng dụng thí nghiệm optlab (mỗi kỹ thuật tách riêng, đo A/B trên máy ảo cấu hình thấp) và ShelfTap thật (đo trên điện thoại Xiaomi và máy ảo). Slide 15 là điểm ngoặt của bài: hai nơi cho hai con số bộ nhớ rất khác nhau, và cả hai đều đúng.
 
-Slide cần sửa trong tệp trình chiếu cho khớp bản này: 2 (đổi thành câu hỏi mở đầu và lộ trình), 6 (đổi tên "Phòng thí nghiệm và ngoài đời", nêu hai nguồn số liệu), 9 (thêm số cuộn của ShelfTap trên Xiaomi), 13 (thêm APK ShelfTap 3,2 MB), 15 (đổi tên, bảng RSS ẩn danh, RSS toàn phần và PSS), 16 (thêm tìm kiếm offline của ShelfTap), 17 (đổi tên "Chấm điểm", bảng bốn chỉ tiêu), 20 (ghim ba gốc Let's Encrypt), 21 (Luật 91/2025/QH15 và Nghị định 356/2025/NĐ-CP), 23 (ghi chú APK nay đã ký), 27 (đánh đổi thứ ba), 28 (kết luận mới). Các slide khác giữ nguyên.
+Đây chỉ là một phiên bản của bài trình bày. Bản nhóm đang dùng là bộ trình bày trong `security/presentation/` (dựng bằng `build.py`); số liệu ở đây đã được sửa cho khớp với bản đó.
 
 ## Slide 1. Tiêu đề
 [Thời lượng: 20 giây]
