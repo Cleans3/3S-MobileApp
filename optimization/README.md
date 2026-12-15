@@ -28,4 +28,5 @@ Measured before and after every change on a low-cost device.
 | [ui-ux-mockup/](ui-ux-mockup/) | Screen mockups |
 | [study/](study/) | The study of AI-written Android code (E1 to E7, article, slides, proof, live demo). Start at [study/README.md](study/README.md) |
 | [log/](log/) | One change log per branch. Rules are in [log/README.md](log/README.md) |
-| `TieuLuan-ToiUu-Android.docx`, `Script-ThuyetTrinh.docx` | The essay and the talk script |
+| `TieuLuan-ToiUu-Android.docx` | The essay |
+| `Script-ThuyetTrinh.md` | The talk script source; `build-script-docx.py` rebuilds `Script-ThuyetTrinh.docx` from it |
