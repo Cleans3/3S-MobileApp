@@ -93,7 +93,12 @@ public final class FakeMemberSession implements MemberSession {
 
     @Override
     public Topup devConfirmTopup(String topupId) {
-        return backend.confirmTopup(topupId); // like the dev endpoint: no session needed
+        // like the dev endpoint since B4: the owner's session, and a PIN-bound (or password) login
+        String member = requireMember();
+        if (!pinBound()) {
+            throw new ApiException(403, "STEP_UP_REQUIRED");
+        }
+        return backend.confirmTopupFor(member, topupId);
     }
 
     @Override

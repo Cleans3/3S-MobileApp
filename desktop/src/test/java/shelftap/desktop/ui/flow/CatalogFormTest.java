@@ -18,6 +18,23 @@ class CatalogFormTest {
     }
 
     @Test
+    void coverUrlMustBeHttpsLikeTheServerNow() {
+        assertEquals(1, CatalogForm.titleProblems(title("9786040000011", "Tên", List.of("A"), "http://x.test/c.jpg")).size());
+        assertTrue(CatalogForm.titleProblems(title("9786040000011", "Tên", List.of("A"), "HTTPS://x.test/c.jpg")).isEmpty());
+    }
+
+    @Test
+    void initialMemberPasswordNeedsFifteenCharactersLikeTheServer() {
+        java.util.function.Function<String, List<String>> check = pw -> MemberForm.problems(new shelftap.desktop.api.NewMember(
+                "Hoàng Mai", "mai@x.test", LocalDate.of(2001, 2, 3), "079201009999", "0912009999", "PUBLIC", pw),
+                LocalDate.of(2026, 12, 15));
+        assertEquals(1, check.apply("only-14-chars!").size());
+        assertEquals(1, check.apply(null).size());
+        assertTrue(check.apply("exactly-15-chars").isEmpty());
+        assertTrue(check.apply("only-14-chars!").get(0).contains("15"));
+    }
+
+    @Test
     void splitKeepsNonBlankStrippedParts() {
         assertEquals(List.of("Nam Cao", "Tô Hoài"), CatalogForm.split(" Nam Cao ;; Tô Hoài; "));
         assertEquals(List.of(), CatalogForm.split(null));

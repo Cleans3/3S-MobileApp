@@ -50,8 +50,8 @@ public final class CatalogForm {
         if (t.subjects().size() > MAX_SUBJECTS || t.subjects().stream().anyMatch(s -> s.length() > 100)) {
             out.add("Tối đa " + MAX_SUBJECTS + " chủ đề, mỗi chủ đề tối đa 100 ký tự.");
         }
-        if (t.coverUrl() != null && !t.coverUrl().matches("(?i)https?://\\S+")) {
-            out.add("Ảnh bìa phải là địa chỉ http(s) hoặc để trống.");
+        if (t.coverUrl() != null && !t.coverUrl().matches("(?i)https://\\S+")) {
+            out.add("Ảnh bìa phải là địa chỉ https hoặc để trống.");
         } else if (t.coverUrl() != null && t.coverUrl().length() > 500) {
             out.add("Địa chỉ ảnh bìa tối đa 500 ký tự.");
         }
