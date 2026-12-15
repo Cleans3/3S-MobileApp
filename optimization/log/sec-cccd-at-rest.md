@@ -1,0 +1,51 @@
+# Nhật ký: sec/cccd-at-rest
+
+- **Tách từ:** `origin/main` tại cf9310ff
+- **Mục đích:** đưa phần mã hoá CCCD khi lưu (commit cb40be29 trên `opt/report-fixes`, chưa từng lên remote) vào main, khớp với các migration và code main đã có.
+- **Môn:** security
+
+## 2026-12-15 21:30 · Mã hoá CCCD khi lưu, blind index, migration V10
+
+- **Vấn đề:** SEC-79. `member.cccd` lưu dạng rõ trong PostgreSQL. Ngày 2026-12-15 kiểm tra DB trên VPS demo, chỉ xem tên cột, không đọc dữ liệu: cột `cccd` vẫn là `varchar` thường. Ai có bản dump hoặc snapshot ổ đĩa là đọc được số CCCD của mọi thành viên. Phần mã hoá đã viết ở cb40be29 nhưng không cherry-pick thẳng vào main được, vì ba lý do:
+  - main đã có `V9__copy_tag_optional`, trùng số với `V9__encrypt_cccd`. Flyway sẽ báo "more than one migration with version 9".
+  - main thêm tính năng thủ thư sửa hồ sơ (`PUT /api/members/{id}`). Bước kiểm tra trùng dùng `existsByCccdAndIdNot(cccd)`. Sau khi mã hoá, converter mã hoá luôn tham số với IV mới, nên câu truy vấn không bao giờ khớp. Bước kiểm tra trước vì thế thành vô dụng mà không báo lỗi, chỉ còn unique index chặn khi ghi.
+  - `security/README.md` xung đột với phần cập nhật SEC-82 và SEC-104 trên main.
+- **Thay đổi:**
+  - Cherry-pick cb40be29:
+    - `PiiCipher`: AES-256-GCM và HMAC-SHA-256, hai khoá con tách từ `SHELFTAP_PII_KEY`.
+    - `CccdConverter` và `CccdIndexListener`.
+    - Cột `cccd_enc` và `cccd_idx`.
+    - Kiểm tra trùng khi đăng ký và khi thủ thư tìm đúng số CCCD đều đi qua index.
+    - Thêm `server/.env.example` và `server/README.md`.
+  - Đổi migration Java thành `V10__encrypt_cccd`. `EncryptCccdMigrationTest` dựng DB tới V9 (trước là V8) rồi chạy V10.
+  - `MemberRepository.existsByCccdAndIdNot(String, UUID)` đổi thành `existsByCccdIdxAndIdNot(byte[], UUID)`. `MemberService.update` truyền `pii.index(cccd)`.
+  - `security/README.md`:
+    - Giữ bảng số liệu của main. SEC-79 chuyển từ PLANNED sang PARTIAL, nên PARTIAL thành 5 và PLANNED thành 3.
+    - Ghi chú giới hạn và mục "Not done" nói V10.
+  - Deploy. Merge vào main sẽ tự deploy lên VPS (job `deploy` trong `ci.yml`), nhưng `.env` trên VPS chưa có `SHELFTAP_PII_KEY`, nên bản mới sẽ không khởi động. Sửa ba chỗ:
+    - `deploy/make-env.sh`: khi `.env` đã có, chỉ thêm `SHELFTAP_PII_KEY` nếu còn thiếu, không đổi giá trị nào khác. `.env` tạo mới thì có sẵn khoá.
+    - `ci.yml`: chạy `bash make-env.sh` trước `docker compose up`.
+    - `deploy/compose.yml`: thêm `SHELFTAP_PII_KEY: ${SHELFTAP_PII_KEY:?...}`. Nếu vẫn thiếu khoá, compose dừng trước khi thay container đang chạy.
+  - Bỏ file `optimization/log/opt-report-fixes.md` mà cherry-pick mang theo. File đó không có trên main, mục gốc vẫn còn ở nhánh `opt/report-fixes`.
+- **Đo trước → sau:**
+  - CCCD dạng rõ trong DB: có → không. `CccdAtRestTest` đọc thẳng cột, `EncryptCccdMigrationTest` chạy trên DB đã có sẵn thành viên.
+  - Kiểm tra trùng khi sửa hồ sơ: trước không bao giờ khớp, sau khớp đúng. Test mới gọi thẳng repository.
+  - Thời gian: chưa đo. Mỗi lần đọc thêm một lần giải mã AES-GCM 12 byte, nhỏ so với một lần truy vấn.
+- **AI:**
+  - Claude Opus 5.5 kiểm tra DB trên VPS và thử cherry-pick khô để tìm chỗ trùng V9 và lỗi `existsByCccdAndIdNot`. Sau đó đề xuất kế hoạch, gộp xung đột và viết test.
+  - Người dùng duyệt kế hoạch và tên nhánh.
+- **Kiểm thử:**
+  - `./gradlew :server:test` (Testcontainers, PostgreSQL 17): 231/231 đạt, 0 bỏ qua.
+  - `make-env.sh` chạy thử trong thư mục tạm:
+    - Tạo `.env` mới thì có khoá.
+    - Xoá khoá rồi chạy hai lần: thêm đúng một dòng, các giá trị khác giữ nguyên.
+  - `docker compose config` báo lỗi rõ ràng khi thiếu khoá.
+  - Test mới `CccdAtRestTest.aStaffEditFindsAnotherMembersCccdByItsIndexAndReindexesTheNewOne` kiểm ba điều:
+    - Repository tìm thấy CCCD của người khác, và không coi CCCD của chính mình là trùng.
+    - Sửa CCCD thì `cccd_idx` đổi theo.
+    - Sửa sang CCCD của người khác nhận 409 và không đổi gì.
+- **Ghi chú cho báo cáo:**
+  - Lần deploy đầu sau khi merge, `make-env.sh` tự sinh `SHELFTAP_PII_KEY` trên VPS. Phải sao lưu `.env` cùng với DB.
+  - Mất khoá thì không đọc lại được CCCD nào. Chưa có cơ chế xoay khoá.
+  - Ngày sinh, SĐT, email và họ tên vẫn ở dạng rõ.
+  - Khoá nằm cùng VPS với DB, nên chỉ chống lộ dữ liệu qua dump hoặc backup, không chống được khi máy chủ bị chiếm quyền.

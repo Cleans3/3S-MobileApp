@@ -56,6 +56,8 @@ shelftap:
     key: ${SHELFTAP_MASTER_KEY:}
   gate:
     key: ${SHELFTAP_GATE_KEY:}
+  pii:
+    key: ${SHELFTAP_PII_KEY:}
   fees:
     annual:
       STUDENT: 50000

@@ -49,6 +49,7 @@ abstract class IntegrationTest {
     static final String JWT_KEY = randomKey();
     static final String MASTER_KEY = randomKey();
     static final String GATE_KEY = randomKey();
+    static final String PII_KEY = randomKey();
     static final String PASSWORD = "correct horse battery";
 
     static {
@@ -72,6 +73,7 @@ abstract class IntegrationTest {
         registry.add("shelftap.jwt.key", () -> JWT_KEY);
         registry.add("shelftap.master.key", () -> MASTER_KEY);
         registry.add("shelftap.gate.key", () -> GATE_KEY);
+        registry.add("shelftap.pii.key", () -> PII_KEY);
     }
 
     @Autowired

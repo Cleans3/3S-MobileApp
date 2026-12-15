@@ -16,6 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DataRightsTest extends IntegrationTest {
     @Autowired
     LoanService loanService;
+    @Autowired
+    shelftap.server.member.PiiCipher pii;
 
     UUID borrow(Session s, TitleFixture book) throws Exception {
         Res res = post("/api/loans", Map.of("tagId", book.tagIds().get(0)), s.access());
@@ -183,9 +185,9 @@ class DataRightsTest extends IntegrationTest {
     @Test
     void theEmailAndCccdCanBeRegisteredAgainAfterErasure() throws Exception {
         Account me = newMember();
-        String cccd = jdbc.sql("select cccd from member where id = :id").param("id", me.id()).query(String.class).single();
+        byte[] cccdIdx = pii.index(members.findById(me.id()).orElseThrow().cccd);
         assertEquals(204, erase(login(me), me.password()).status());
-        assertEquals(0, count("select count(*) from member where lower(email) = lower(:p0) or cccd = :p1", me.email(), cccd));
+        assertEquals(0, count("select count(*) from member where lower(email) = lower(:p0) or cccd_idx = :p1", me.email(), cccdIdx));
     }
 
     @Test

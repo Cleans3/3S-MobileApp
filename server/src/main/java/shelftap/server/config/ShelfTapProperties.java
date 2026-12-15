@@ -16,6 +16,7 @@ public record ShelfTapProperties(
         @DefaultValue Jwt jwt,
         @DefaultValue Master master,
         @DefaultValue Gate gate,
+        @DefaultValue Pii pii,
         @DefaultValue Loan loan,
         @DefaultValue Auth auth,
         @DefaultValue RateLimit rateLimit,
@@ -57,6 +58,17 @@ public record ShelfTapProperties(
     public record Gate(String key) {
         public Gate {
             Secrets.check("SHELFTAP_GATE_KEY", key);
+        }
+    }
+
+    /** Encrypts personal data at rest: the member's CCCD (AES-256-GCM) and its blind index (HMAC-SHA-256), see PiiCipher. */
+    public record Pii(String key) {
+        public Pii {
+            Secrets.check("SHELFTAP_PII_KEY", key);
+        }
+
+        public byte[] keyBytes() {
+            return Secrets.decode(key);
         }
     }
 
