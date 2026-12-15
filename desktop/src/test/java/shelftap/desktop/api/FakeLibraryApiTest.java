@@ -136,4 +136,173 @@ class FakeLibraryApiTest {
             System.clearProperty("shelftap.api");
         }
     }
+
+    // ---- catalog, fines, reports, staff accounts ----
+
+    private void loginAdmin() {
+        api.login(FakeLibraryApi.ADMIN_USERNAME, FakeLibraryApi.ADMIN_PASSWORD);
+    }
+
+    private static TitleInput titleInput(String isbn) {
+        return new TitleInput(isbn, "Sách thử", List.of("Tác giả A"), List.of("Thử"), null);
+    }
+
+    @Test
+    void staffMeFollowsTheLoggedInAccountAndOnlyAdminGetsAdminEndpoints() {
+        assertEquals(ApiException.NOT_LOGGED_IN, code(() -> api.staffMe()));
+        login();
+        assertEquals("LIBRARIAN", api.staffMe().role());
+        assertFalse(api.staffMe().isAdmin());
+        assertEquals("FORBIDDEN", code(() -> api.staff()));
+        assertEquals("FORBIDDEN", code(() -> api.createStaff("someone", "a-long-enough-password", "LIBRARIAN")));
+        api.logout();
+        loginAdmin();
+        assertTrue(api.staffMe().isAdmin());
+        assertEquals(List.of("admin", "librarian"), api.staff().stream().map(StaffItem::username).toList());
+    }
+
+    @Test
+    void titleLifecycleWithCopies() {
+        login();
+        Page<TitleSummary> found = api.searchTitles("nam cao", 0, 20);
+        assertEquals(2, found.total()); // Lão Hạc, Chí Phèo (matched by author)
+        assertEquals(1, api.searchTitles("9780132350884", 0, 20).total()); // by ISBN
+
+        TitleDetail created = api.createTitle(titleInput("9786049999991"));
+        assertEquals(0, created.copiesTotal());
+        assertEquals("CONFLICT", code(() -> api.createTitle(titleInput("9786049999991"))));
+        assertEquals("VALIDATION_FAILED", code(() -> api.createTitle(
+                new TitleInput("1", "x", List.of(), List.of(), null))));
+
+        CopyItem copy = api.createCopy(created.titleId(), new CopyInput("NEW-0001", "0000000000AA04E0", "K9", null));
+        assertEquals("LENDABLE", copy.status());
+        assertEquals("CONFLICT", code(() -> api.createCopy(created.titleId(), new CopyInput("NEW-0001", null, null, null))));
+        assertEquals("CONFLICT", code(() -> api.createCopy(created.titleId(), new CopyInput("NEW-0002", "0000000000AA04E0", null, null))));
+        assertEquals("VALIDATION_FAILED", code(() -> api.createCopy(created.titleId(), new CopyInput("NEW-0003", "zz", null, null))));
+        assertEquals(1, api.searchTitles("9786049999991", 0, 20).items().get(0).copiesAvailable());
+
+        // the new tag works at the desk at once
+        String member = api.searchMembers("Nguyễn Văn An").get(0).memberId();
+        api.deskCheckout(member, "0000000000AA04E0");
+        assertTrue(api.titleCopies(created.titleId()).get(0).onLoan());
+        assertEquals("CONFLICT", code(() -> api.updateCopy(copy.copyId(), new CopyInput("NEW-0001", "0000000000AA04E0", "K9", "WITHDRAWN"))));
+        assertEquals("CONFLICT", code(() -> api.deleteTitle(created.titleId())), "a title with a copy cannot be deleted");
+
+        api.deskReturn("0000000000AA04E0");
+        CopyItem edited = api.updateCopy(copy.copyId(), new CopyInput("NEW-0001", null, null, "WITHDRAWN"));
+        assertEquals(null, edited.tagId());
+        assertEquals("WITHDRAWN", edited.status());
+        assertEquals("NOT_FOUND", code(() -> api.deskCheckout(member, "0000000000AA04E0")), "cleared tag is gone");
+
+        TitleDetail renamed = api.updateTitle(created.titleId(), new TitleInput("9786049999991", "Tên mới",
+                List.of("B"), List.of(), null));
+        assertEquals("Tên mới", renamed.title());
+        assertEquals("CONFLICT", code(() -> api.updateTitle(created.titleId(), titleInput("9780132350884"))));
+
+        TitleDetail empty = api.createTitle(titleInput("9786049999992"));
+        api.deleteTitle(empty.titleId());
+        assertEquals("NOT_FOUND", code(() -> api.titleCopies(empty.titleId())));
+        assertTrue(api.auditLog().contains("TITLE_CREATE " + created.titleId() + " OK"));
+    }
+
+    @Test
+    void memberEditChecksDuplicatesAndKeepsTheRest() {
+        login();
+        MemberDetail an = api.member(api.searchMembers("Nguyễn Văn An").get(0).memberId());
+        MemberEdit same = new MemberEdit("Nguyễn Văn An (sửa)", an.email(), an.dateOfBirth(), an.cccd(), "0912999999", "PUBLIC");
+        MemberDetail saved = api.updateMember(an.memberId(), same);
+        assertEquals("Nguyễn Văn An (sửa)", saved.fullName());
+        assertEquals("PUBLIC", saved.memberType());
+        assertEquals(an.cards(), saved.cards());
+
+        MemberDetail binh = api.member(api.searchMembers("Trần Thị Bình").get(0).memberId());
+        assertEquals("CONFLICT", code(() -> api.updateMember(binh.memberId(),
+                new MemberEdit("B", an.email(), binh.dateOfBirth(), binh.cccd(), binh.phone(), "STUDENT"))));
+        assertEquals("CONFLICT", code(() -> api.updateMember(binh.memberId(),
+                new MemberEdit("B", binh.email(), binh.dateOfBirth(), an.cccd(), binh.phone(), "STUDENT"))));
+        assertEquals("VALIDATION_FAILED", code(() -> api.updateMember(binh.memberId(),
+                new MemberEdit("", binh.email(), binh.dateOfBirth(), binh.cccd(), binh.phone(), "STUDENT"))));
+    }
+
+    @Test
+    void finesListFiltersAndPages() {
+        login();
+        Page<FineEntry> unpaid = api.fines("UNPAID", 0, 20);
+        assertEquals(1, unpaid.total()); // the seeded 5 000 đ fine of Võ Minh Đức
+        FineEntry first = unpaid.items().get(0);
+        assertEquals("Võ Minh Đức", first.fullName());
+        assertTrue(first.isUnpaid());
+        assertEquals(1, api.fines("PAID", 0, 20).total());
+        assertEquals(2, api.fines("ALL", 0, 20).total());
+        assertTrue(api.fines("ALL", 0, 20).items().get(0).isUnpaid(), "unpaid first");
+        assertEquals(1, api.fines("ALL", 1, 1).items().size());
+        assertEquals("VALIDATION_FAILED", code(() -> api.fines("NOPE", 0, 20)));
+
+        api.payFine(first.fineId());
+        assertEquals(0, api.fines("UNPAID", 0, 20).total());
+        assertEquals(2, api.fines("PAID", 0, 20).total());
+    }
+
+    @Test
+    void reportsListOverduePopularAndActive() {
+        login();
+        List<OverdueRow> overdue = api.overdueReport();
+        assertEquals(1, overdue.size());
+        assertEquals("Lê Hoàng Cường", overdue.get(0).fullName());
+        assertEquals(6, overdue.get(0).daysOverdue());
+
+        List<PopularRow> popular = api.popularReport(30, 10);
+        assertEquals("Clean Code", popular.get(0).title()); // 4 loans in the seed
+        assertEquals(1, api.popularReport(30, 1).size());
+        assertTrue(api.popularReport(11, 100).stream().noneMatch(r -> r.title().equals("Truyện Kiều")),
+                "the 25-day-old loan is outside an 11-day window");
+
+        List<ActiveRow> active = api.activeMembersReport(30, 20);
+        assertEquals("Nguyễn Văn An", active.get(0).fullName());
+        assertEquals("VALIDATION_FAILED", code(() -> api.popularReport(0, 10)));
+        assertEquals("VALIDATION_FAILED", code(() -> api.popularReport(366, 10)));
+        assertEquals("VALIDATION_FAILED", code(() -> api.activeMembersReport(30, 101)));
+    }
+
+    @Test
+    void policyIsReadOnlyAndMatchesTheFakeRules() {
+        login();
+        Policy p = api.policy();
+        assertEquals(14, p.loanDays());
+        assertEquals(5, p.maxLoans());
+        assertEquals(1, p.maxRenewals());
+        assertEquals(50_000L, p.annualFeeVnd().get("STUDENT"));
+    }
+
+    @Test
+    void staffAccountAdministration() {
+        loginAdmin();
+        StaffItem created = api.createStaff("newlib", "a-long-enough-password", "LIBRARIAN");
+        assertTrue(created.active());
+        assertEquals("CONFLICT", code(() -> api.createStaff("NEWLIB", "a-long-enough-password", "LIBRARIAN")));
+        assertEquals("VALIDATION_FAILED", code(() -> api.createStaff("short", "too-short", "LIBRARIAN")));
+        assertEquals("VALIDATION_FAILED", code(() -> api.createStaff("someone", "a-long-enough-password", "ROOT")));
+
+        // the new account can log in, a reset changes its password, a deactivated one cannot
+        api.logout();
+        api.login("newlib", "a-long-enough-password");
+        assertEquals("LIBRARIAN", api.currentStaff().orElseThrow().role());
+        api.logout();
+        loginAdmin();
+        api.resetStaffPassword(created.staffId(), "another-long-password");
+        api.logout();
+        assertEquals("INVALID_CREDENTIALS", code(() -> api.login("newlib", "a-long-enough-password")));
+        api.login("newlib", "another-long-password");
+        api.logout();
+        loginAdmin();
+        assertFalse(api.updateStaff(created.staffId(), "LIBRARIAN", false).active());
+        api.logout();
+        assertEquals("INVALID_CREDENTIALS", code(() -> api.login("newlib", "another-long-password")));
+
+        loginAdmin();
+        String self = api.staffMe().staffId();
+        assertEquals("CONFLICT", code(() -> api.updateStaff(self, "ADMIN", false)), "no self-lockout");
+        assertEquals("CONFLICT", code(() -> api.updateStaff(self, "LIBRARIAN", true)), "no self-demotion");
+        assertEquals("NOT_FOUND", code(() -> api.updateStaff("00000000-0000-4000-8000-0000000000ff", "ADMIN", true)));
+    }
 }

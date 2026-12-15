@@ -313,6 +313,157 @@ public final class HttpLibraryApi implements LibraryApi {
                 Map.of("amountVnd", amountVnd)), 200), Wallet.class);
     }
 
+    // ---- Staff identity, catalog, fines, reports, staff accounts ----
+
+    @Override
+    public StaffMe staffMe() {
+        return read(expect(authed("GET", "/api/staff/me", null), 200), StaffMe.class);
+    }
+
+    @Override
+    public MemberDetail updateMember(String memberId, MemberEdit e) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("fullName", e.fullName());
+        body.put("email", e.email());
+        body.put("dateOfBirth", e.dateOfBirth());
+        body.put("cccd", e.cccd());
+        body.put("phone", e.phone());
+        body.put("memberType", e.memberType());
+        return read(expect(authed("PUT", "/api/members/" + uuid(memberId), body), 200), MemberDetail.class);
+    }
+
+    @Override
+    public Page<TitleSummary> searchTitles(String q, int page, int size) {
+        if (page < 0 || size < 1) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        String path = "/api/titles?q=" + URLEncoder.encode(q == null ? "" : q.strip(), StandardCharsets.UTF_8)
+                + "&page=" + page + "&size=" + Math.min(size, 50);
+        return read(expect(authed("GET", path, null), 200), new TypeReference<Page<TitleSummary>>() {
+        });
+    }
+
+    @Override
+    public TitleDetail createTitle(TitleInput t) {
+        return read(expect(authed("POST", "/api/titles", titleBody(t)), 201), TitleDetail.class);
+    }
+
+    @Override
+    public TitleDetail updateTitle(String titleId, TitleInput t) {
+        return read(expect(authed("PUT", "/api/titles/" + uuid(titleId), titleBody(t)), 200), TitleDetail.class);
+    }
+
+    @Override
+    public void deleteTitle(String titleId) {
+        expect(authed("DELETE", "/api/titles/" + uuid(titleId), null), 204);
+    }
+
+    @Override
+    public List<CopyItem> titleCopies(String titleId) {
+        return read(expect(authed("GET", "/api/titles/" + uuid(titleId) + "/copies", null), 200),
+                new TypeReference<List<CopyItem>>() {
+                });
+    }
+
+    @Override
+    public CopyItem createCopy(String titleId, CopyInput c) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("barcode", c.barcode());
+        if (c.tagId() != null) {
+            body.put("tagId", tagId(c.tagId()));
+        }
+        if (c.shelf() != null) {
+            body.put("shelf", c.shelf());
+        }
+        return read(expect(authed("POST", "/api/titles/" + uuid(titleId) + "/copies", body), 201), CopyItem.class);
+    }
+
+    @Override
+    public CopyItem updateCopy(String copyId, CopyInput c) {
+        if (c.status() == null || !COPY_STATUSES.contains(c.status())) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("barcode", c.barcode());
+        body.put("tagId", c.tagId() == null ? null : tagId(c.tagId())); // null clears
+        body.put("shelf", c.shelf());
+        body.put("status", c.status());
+        return read(expect(authed("PUT", "/api/copies/" + uuid(copyId), body), 200), CopyItem.class);
+    }
+
+    @Override
+    public Page<FineEntry> fines(String status, int page, int size) {
+        if (page < 0 || size < 1 || status == null || !FINE_FILTERS.contains(status)) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        String path = "/api/fines?status=" + status + "&page=" + page + "&size=" + Math.min(size, 50);
+        return read(expect(authed("GET", path, null), 200), new TypeReference<Page<FineEntry>>() {
+        });
+    }
+
+    @Override
+    public List<OverdueRow> overdueReport() {
+        return read(expect(authed("GET", "/api/reports/overdue", null), 200), new TypeReference<List<OverdueRow>>() {
+        });
+    }
+
+    @Override
+    public List<PopularRow> popularReport(int days, int limit) {
+        return read(expect(authed("GET", "/api/reports/popular?days=" + days + "&limit=" + limit, null), 200),
+                new TypeReference<List<PopularRow>>() {
+                });
+    }
+
+    @Override
+    public List<ActiveRow> activeMembersReport(int days, int limit) {
+        return read(expect(authed("GET", "/api/reports/active-members?days=" + days + "&limit=" + limit, null), 200),
+                new TypeReference<List<ActiveRow>>() {
+                });
+    }
+
+    @Override
+    public Policy policy() {
+        return read(expect(authed("GET", "/api/policy", null), 200), Policy.class);
+    }
+
+    @Override
+    public List<StaffItem> staff() {
+        return read(expect(authed("GET", "/api/staff", null), 200), new TypeReference<List<StaffItem>>() {
+        });
+    }
+
+    @Override
+    public StaffItem createStaff(String username, String password, String role) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("username", username);
+        body.put("password", password);
+        body.put("role", role);
+        return read(expect(authed("POST", "/api/staff", body), 201), StaffItem.class);
+    }
+
+    @Override
+    public StaffItem updateStaff(String staffId, String role, boolean active) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("role", role);
+        body.put("active", active);
+        return read(expect(authed("PUT", "/api/staff/" + uuid(staffId), body), 200), StaffItem.class);
+    }
+
+    @Override
+    public void resetStaffPassword(String staffId, String password) {
+        expect(authed("POST", "/api/staff/" + uuid(staffId) + "/password", Map.of("password", password)), 204);
+    }
+
+    private static Map<String, Object> titleBody(TitleInput t) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("isbn", t.isbn());
+        body.put("title", t.title());
+        body.put("authors", t.authors());
+        body.put("subjects", t.subjects());
+        body.put("coverUrl", t.coverUrl());
+        return body;
+    }
+
     // ---- Tokens ----
 
     /** Sends an authenticated call; on 401 refreshes once (unless another call already did) and retries once. */

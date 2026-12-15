@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<TabPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+         fx:controller="shelftap.desktop.ui.ReportsController" tabClosingPolicy="UNAVAILABLE">
+    <Tab text="Sách quá hạn">
+        <VBox spacing="8">
+            <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+            <HBox spacing="8" alignment="CENTER_LEFT">
+                <Button fx:id="overdueButton" text="Tải lại" onAction="#onOverdue"/>
+                <Label fx:id="overdueMessage" wrapText="true"/>
+            </HBox>
+            <TableView fx:id="overdueTable" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="odMemberCol" text="Thành viên" prefWidth="180"/>
+                    <TableColumn fx:id="odTitleCol" text="Tên sách" prefWidth="260"/>
+                    <TableColumn fx:id="odBarcodeCol" text="Mã vạch" prefWidth="100"/>
+                    <TableColumn fx:id="odDueCol" text="Hạn trả" prefWidth="100"/>
+                    <TableColumn fx:id="odDaysCol" text="Quá hạn (ngày)" prefWidth="110"/>
+                </columns>
+                <placeholder><Label text="Chưa có dữ liệu."/></placeholder>
+            </TableView>
+        </VBox>
+    </Tab>
+    <Tab text="Sách mượn nhiều">
+        <VBox spacing="8">
+            <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+            <HBox spacing="8" alignment="CENTER_LEFT">
+                <Label text="Trong"/>
+                <TextField fx:id="popDays" text="30" prefColumnCount="4"/>
+                <Label text="ngày qua, hiện"/>
+                <TextField fx:id="popLimit" text="10" prefColumnCount="4"/>
+                <Label text="dòng đầu"/>
+                <Button fx:id="popButton" text="Xem" onAction="#onPopular"/>
+            </HBox>
+            <Label fx:id="popMessage" wrapText="true"/>
+            <TableView fx:id="popTable" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="popRankCol" text="#" prefWidth="50"/>
+                    <TableColumn fx:id="popTitleCol" text="Tên sách" prefWidth="380"/>
+                    <TableColumn fx:id="popLoansCol" text="Lượt mượn" prefWidth="100"/>
+                </columns>
+                <placeholder><Label text="Bấm Xem để lập báo cáo."/></placeholder>
+            </TableView>
+        </VBox>
+    </Tab>
+    <Tab text="Thành viên mượn nhiều">
+        <VBox spacing="8">
+            <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+            <HBox spacing="8" alignment="CENTER_LEFT">
+                <Label text="Trong"/>
+                <TextField fx:id="actDays" text="30" prefColumnCount="4"/>
+                <Label text="ngày qua, hiện"/>
+                <TextField fx:id="actLimit" text="20" prefColumnCount="4"/>
+                <Label text="dòng đầu"/>
+                <Button fx:id="actButton" text="Xem" onAction="#onActive"/>
+            </HBox>
+            <Label text="Thành viên đã tắt lưu lịch sử đọc không được tính, nên số lượt có thể thấp hơn thực tế." styleClass="hint" wrapText="true"/>
+            <Label fx:id="actMessage" wrapText="true"/>
+            <TableView fx:id="actTable" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="actRankCol" text="#" prefWidth="50"/>
+                    <TableColumn fx:id="actMemberCol" text="Thành viên" prefWidth="380"/>
+                    <TableColumn fx:id="actLoansCol" text="Lượt mượn" prefWidth="100"/>
+                </columns>
+                <placeholder><Label text="Bấm Xem để lập báo cáo."/></placeholder>
+            </TableView>
+        </VBox>
+    </Tab>
+</TabPane>

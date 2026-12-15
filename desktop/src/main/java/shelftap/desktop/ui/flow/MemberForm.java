@@ -1,6 +1,7 @@
 package shelftap.desktop.ui.flow;
 
 import shelftap.desktop.api.LibraryApi;
+import shelftap.desktop.api.MemberEdit;
 import shelftap.desktop.api.NewMember;
 
 import java.time.LocalDate;
@@ -19,6 +20,17 @@ public final class MemberForm {
 
     /** Vietnamese problems with the form, empty if it can be sent. {@code today} is for the date-of-birth check. */
     public static List<String> problems(NewMember m, LocalDate today) {
+        List<String> out = new ArrayList<>(problems(new MemberEdit(m.fullName(), m.email(), m.dateOfBirth(), m.cccd(),
+                m.phone(), m.memberType()), today));
+        String pw = m.initialPassword();
+        if (pw == null || pw.length() < 10 || pw.length() > 128) {
+            out.add("Mật khẩu ban đầu phải dài từ 10 đến 128 ký tự.");
+        }
+        return out;
+    }
+
+    /** The profile fields shared by registration and {@code PUT /api/members/{id}}. */
+    public static List<String> problems(MemberEdit m, LocalDate today) {
         List<String> out = new ArrayList<>();
         String name = m.fullName() == null ? "" : m.fullName().strip();
         if (name.isEmpty()) {
@@ -47,10 +59,6 @@ public final class MemberForm {
         }
         if (m.memberType() == null || !LibraryApi.MEMBER_TYPES.contains(m.memberType())) {
             out.add("Chưa chọn loại thành viên.");
-        }
-        String pw = m.initialPassword();
-        if (pw == null || pw.length() < 10 || pw.length() > 128) {
-            out.add("Mật khẩu ban đầu phải dài từ 10 đến 128 ký tự.");
         }
         return out;
     }

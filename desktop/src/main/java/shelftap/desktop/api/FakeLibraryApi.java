@@ -42,6 +42,10 @@ public final class FakeLibraryApi implements LibraryApi {
     /** Fake only; the real dev server takes its librarian password from {@code SHELFTAP_DEV_LIBRARIAN_PASSWORD}. */
     public static final String LIBRARIAN_PASSWORD = "fake-librarian-pass";
     public static final String LIBRARIAN_ID = "00000000-0000-4000-8000-000000000001";
+    public static final String ADMIN_USERNAME = "admin";
+    /** Fake only. */
+    public static final String ADMIN_PASSWORD = "fake-admin-pass";
+    public static final String ADMIN_ID = "00000000-0000-4000-8000-000000000002";
 
     private static final int LOAN_DAYS = 14;
     private static final int MAX_LOANS = 5;
@@ -93,13 +97,32 @@ public final class FakeLibraryApi implements LibraryApi {
         BigInteger exponent;
     }
 
+    private static final class Title {
+        String titleId;
+        String isbn;
+        String title;
+        List<String> authors;
+        List<String> subjects;
+        String coverUrl;
+    }
+
     private static final class Copy {
         String copyId;
         String titleId;
         String title;
         String barcode;
         String tagId;
-        boolean lendable;
+        String shelf;
+        String status = "LENDABLE";
+    }
+
+    private static final class StaffRow {
+        String staffId;
+        String username;
+        String password;
+        String role;
+        boolean active = true;
+        Instant createdAt;
     }
 
     private static final class LoanRow {
@@ -137,7 +160,10 @@ public final class FakeLibraryApi implements LibraryApi {
     private final Clock clock;
     private final Map<String, Member> members = new LinkedHashMap<>();
     private final Map<String, Card> cards = new LinkedHashMap<>();
+    private final Map<String, Title> titles = new LinkedHashMap<>();
+    private final Map<String, Copy> copies = new LinkedHashMap<>();
     private final Map<String, Copy> copiesByTag = new LinkedHashMap<>();
+    private final Map<String, StaffRow> staffRows = new LinkedHashMap<>();
     private final Map<String, LoanRow> loans = new LinkedHashMap<>();
     private final Map<String, FineRow> fines = new LinkedHashMap<>();
     private final Map<String, TopupRow> topups = new LinkedHashMap<>();
@@ -158,6 +184,7 @@ public final class FakeLibraryApi implements LibraryApi {
         seed("Lê Hoàng Cường", "cuong.le@shelftap.test", LocalDate.of(1985, 11, 20), "001085000103", "0912000103", "STAFF");
         seed("Phạm Thu Dung", "dung.pham@shelftap.test", LocalDate.of(1992, 3, 8), "031192000104", "0912000104", "PUBLIC");
         Member duc = seed("Võ Minh Đức", "duc.vo@shelftap.test", LocalDate.of(2005, 1, 25), "048205000105", "0912000105", "STUDENT");
+        seedStaff();
         seedCatalog();
         // Wallet demo state: An has 20 000 đ (like the dev server's member), Dung's annual fee is already overdue with no
         // balance, so the UI can show MEMBERSHIP_FEE_DUE, then a top-up that pays the fee automatically.
@@ -167,6 +194,59 @@ public final class FakeLibraryApi implements LibraryApi {
         dung.feePaidUntil = LocalDate.now(clock).minusDays(1);
         // One unpaid fine on a demo member so the UI can demonstrate fine payment and UNPAID_FINE blocking in fake mode.
         addUnpaidFine(duc.id, 5000);
+        seedActivity();
+    }
+
+    private void seedStaff() {
+        staffRow(LIBRARIAN_ID, LIBRARIAN_USERNAME, LIBRARIAN_PASSWORD, ROLE_LIBRARIAN);
+        staffRow(ADMIN_ID, ADMIN_USERNAME, ADMIN_PASSWORD, ROLE_ADMIN);
+    }
+
+    private StaffRow staffRow(String id, String username, String password, String role) {
+        StaffRow s = new StaffRow();
+        s.staffId = id;
+        s.username = username;
+        s.password = password;
+        s.role = role;
+        s.createdAt = clock.instant();
+        staffRows.put(id, s);
+        return s;
+    }
+
+    /** A few loans and a paid fine in the past, so the reports and the fines list have rows in the demo. */
+    private void seedActivity() {
+        seedLoan("Lê", 24, 20, false); // overdue: due 6 days ago
+        for (int copyNum : new int[] {12, 13, 14}) {
+            seedLoan("Nguyễn", copyNum, 10, true);
+        }
+        seedLoan("Nguyễn", 1, 25, true);
+        seedLoan("Trần", 12, 15, true);
+        seedLoan("Trần", 15, 12, true);
+        seedLoan("Phạm", 3, 8, true);
+        FineRow paid = new FineRow();
+        paid.fineId = UUID.randomUUID().toString();
+        LoanRow late = seedLoan("Trần", 6, 40, true);
+        paid.loanId = late.loanId;
+        paid.memberId = late.memberId;
+        paid.amountVnd = 3000;
+        paid.assessedAt = late.returnedAt;
+        paid.paidAt = late.returnedAt.plus(Duration.ofDays(1));
+        fines.put(paid.fineId, paid);
+    }
+
+    private LoanRow seedLoan(String memberNamePrefix, int copyNum, int outDaysAgo, boolean returned) {
+        Member m = members.values().stream().filter(x -> x.fullName.startsWith(memberNamePrefix)).findFirst().orElseThrow();
+        LoanRow row = new LoanRow();
+        row.loanId = UUID.randomUUID().toString();
+        row.copy = copies.get(String.format("20000000-0000-0000-0000-%012x", copyNum));
+        row.memberId = m.id;
+        row.outAt = clock.instant().minus(Duration.ofDays(outDaysAgo));
+        row.dueAt = row.outAt.plus(Duration.ofDays(LOAN_DAYS));
+        if (returned) {
+            row.returnedAt = row.outAt.plus(Duration.ofDays(Math.min(outDaysAgo - 1, LOAN_DAYS + 1)));
+        }
+        loans.put(row.loanId, row);
+        return row;
     }
 
     private Member seed(String name, String email, LocalDate dob, String cccd, String phone, String type) {
@@ -176,40 +256,47 @@ public final class FakeLibraryApi implements LibraryApi {
     }
 
     private void seedCatalog() {
-        seedCopy(1, 1, "Truyện Kiều", true);
-        seedCopy(2, 1, "Truyện Kiều", true);
-        seedCopy(3, 2, "Dế Mèn phiêu lưu ký", true);
-        seedCopy(4, 2, "Dế Mèn phiêu lưu ký", true);
-        seedCopy(5, 2, "Dế Mèn phiêu lưu ký", true);
-        seedCopy(6, 3, "Số đỏ", true);
-        seedCopy(7, 3, "Số đỏ", true);
-        seedCopy(8, 4, "Tắt đèn", true);
-        seedCopy(9, 5, "Lão Hạc", true);
-        seedCopy(10, 6, "Chí Phèo", true);
-        seedCopy(11, 6, "Chí Phèo", false); // WITHDRAWN in V100__dev_catalog.sql
-        seedCopy(12, 7, "Clean Code", true);
-        seedCopy(13, 7, "Clean Code", true);
-        seedCopy(14, 7, "Clean Code", true);
-        seedCopy(15, 8, "Introduction to Algorithms", true);
-        seedCopy(16, 8, "Introduction to Algorithms", true);
-        seedCopy(17, 9, "The Pragmatic Programmer", true);
-        seedCopy(18, 10, "Designing Data-Intensive Applications", true);
-        seedCopy(19, 10, "Designing Data-Intensive Applications", true);
-        seedCopy(20, 11, "Java Card Technology for Smart Cards", true);
-        seedCopy(21, 12, "Applied Cryptography", true);
-        seedCopy(22, 12, "Applied Cryptography", true);
-        seedCopy(23, 13, "Android Programming: The Big Nerd Ranch Guide", true);
-        seedCopy(24, 13, "Android Programming: The Big Nerd Ranch Guide", true);
+        // title number -> {title, isbn, authors, subjects, copies}, mirroring V100__dev_catalog.sql
+        String[][] t = {
+            {"Truyện Kiều", "9786040000011", "Nguyễn Du", "Văn học;Thơ"},
+            {"Dế Mèn phiêu lưu ký", "9786040000028", "Tô Hoài", "Văn học;Thiếu nhi"},
+            {"Số đỏ", "9786040000035", "Vũ Trọng Phụng", "Văn học"},
+            {"Tắt đèn", "9786040000042", "Ngô Tất Tố", "Văn học"},
+            {"Lão Hạc", "9786040000059", "Nam Cao", "Văn học"},
+            {"Chí Phèo", "9786040000066", "Nam Cao", "Văn học"},
+            {"Clean Code", "9780132350884", "Robert C. Martin", "Lập trình"},
+            {"Introduction to Algorithms", "9780262046305", "Thomas H. Cormen;Charles E. Leiserson", "Thuật toán"},
+            {"The Pragmatic Programmer", "9780135957059", "David Thomas;Andrew Hunt", "Lập trình"},
+            {"Designing Data-Intensive Applications", "9781449373320", "Martin Kleppmann", "Cơ sở dữ liệu"},
+            {"Java Card Technology for Smart Cards", "9780201703290", "Zhiqun Chen", "Thẻ thông minh"},
+            {"Applied Cryptography", "9781119096726", "Bruce Schneier", "Bảo mật"},
+            {"Android Programming: The Big Nerd Ranch Guide", "9780137645541", "Bill Phillips", "Lập trình;Di động"},
+        };
+        for (int i = 0; i < t.length; i++) {
+            Title title = new Title();
+            title.titleId = String.format("10000000-0000-0000-0000-%012x", i + 1);
+            title.title = t[i][0];
+            title.isbn = t[i][1];
+            title.authors = List.of(t[i][2].split(";"));
+            title.subjects = List.of(t[i][3].split(";"));
+            titles.put(title.titleId, title);
+        }
+        int[] titleOfCopy = {1, 1, 2, 2, 2, 3, 3, 4, 5, 6, 6, 7, 7, 7, 8, 8, 9, 10, 10, 11, 12, 12, 13, 13};
+        for (int n = 1; n <= titleOfCopy.length; n++) {
+            seedCopy(n, titleOfCopy[n - 1], n != 11); // copy 11 is WITHDRAWN in V100__dev_catalog.sql
+        }
     }
 
-    private void seedCopy(int n, int titleNum, String title, boolean lendable) {
+    private void seedCopy(int n, int titleNum, boolean lendable) {
         Copy c = new Copy();
         c.copyId = String.format("20000000-0000-0000-0000-%012x", n);
         c.titleId = String.format("10000000-0000-0000-0000-%012x", titleNum);
-        c.title = title;
+        c.title = titles.get(c.titleId).title;
         c.barcode = String.format("SHELF-%04d", n);
         c.tagId = String.format("0000000000%02X04E0", n);
-        c.lendable = lendable;
+        c.shelf = "K" + (titleNum <= 6 ? "1" : "2") + "-" + (char) ('A' + (n % 4));
+        c.status = lendable ? "LENDABLE" : "WITHDRAWN";
+        copies.put(c.copyId, c);
         copiesByTag.put(c.tagId, c);
     }
 
@@ -236,10 +323,13 @@ public final class FakeLibraryApi implements LibraryApi {
         if (username == null || username.isBlank() || password == null || password.isEmpty()) {
             throw new ApiException(401, "INVALID_CREDENTIALS"); // same as HttpLibraryApi: never says which field
         }
-        if (!LIBRARIAN_USERNAME.equals(username.strip()) || !LIBRARIAN_PASSWORD.equals(password)) {
+        StaffRow staff = staffRows.values().stream()
+                .filter(s -> s.username.equals(username.strip()) && s.password.equals(password) && s.active)
+                .findFirst().orElse(null);
+        if (staff == null) {
             throw new ApiException(401, "INVALID_CREDENTIALS");
         }
-        session = new StaffSession(LIBRARIAN_USERNAME, LIBRARIAN_ID, "LIBRARIAN");
+        session = new StaffSession(staff.username, staff.staffId, staff.role);
     }
 
     @Override
@@ -508,6 +598,358 @@ public final class FakeLibraryApi implements LibraryApi {
         return toFine(row);
     }
 
+    // ---- Staff identity, catalog, fines, reports, staff accounts ----
+
+    @Override
+    public synchronized StaffMe staffMe() {
+        requireLogin();
+        return new StaffMe(session.staffId(), session.username(), session.role());
+    }
+
+    @Override
+    public synchronized MemberDetail updateMember(String memberId, MemberEdit e) {
+        requireLogin();
+        Member m = findMember(memberId);
+        if (e == null || blank(e.fullName()) || e.fullName().strip().length() > 100 || blank(e.email())
+                || !e.email().contains("@") || e.dateOfBirth() == null || !e.dateOfBirth().isBefore(LocalDate.now(clock))
+                || e.cccd() == null || !CCCD.matcher(e.cccd()).matches()
+                || e.phone() == null || !PHONE.matcher(e.phone()).matches() || !MEMBER_TYPES.contains(e.memberType())) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        String email = e.email().strip().toLowerCase(Locale.ROOT);
+        boolean taken = members.values().stream()
+                .anyMatch(o -> o != m && (o.email.equalsIgnoreCase(email) || o.cccd.equals(e.cccd())));
+        if (taken) {
+            throw new ApiException(409, "CONFLICT");
+        }
+        m.fullName = e.fullName().strip();
+        m.email = email;
+        m.dateOfBirth = e.dateOfBirth();
+        m.cccd = e.cccd();
+        m.phone = e.phone();
+        m.memberType = e.memberType();
+        audit.add("MEMBER_EDIT " + m.id + " OK");
+        return member(m.id);
+    }
+
+    @Override
+    public synchronized Page<TitleSummary> searchTitles(String q, int page, int size) {
+        requireLogin();
+        String needle = q == null ? "" : q.strip().toLowerCase(Locale.ROOT);
+        if (page < 0 || size < 1) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        int pageSize = Math.min(size, 50);
+        List<Title> hits = titles.values().stream()
+                .filter(t -> needle.isEmpty() || t.title.toLowerCase(Locale.ROOT).contains(needle)
+                        || t.isbn.contains(needle)
+                        || t.authors.stream().anyMatch(a -> a.toLowerCase(Locale.ROOT).contains(needle))
+                        || t.subjects.stream().anyMatch(s -> s.toLowerCase(Locale.ROOT).contains(needle)))
+                .sorted(Comparator.comparing((Title t) -> t.title).thenComparing(t -> t.titleId))
+                .toList();
+        int from = (int) Math.min((long) page * pageSize, hits.size());
+        List<TitleSummary> items = hits.subList(from, Math.min(from + pageSize, hits.size())).stream()
+                .map(t -> new TitleSummary(t.titleId, t.isbn, t.title, t.authors, t.subjects, t.coverUrl, available(t)))
+                .toList();
+        return new Page<>(items, page, pageSize, hits.size());
+    }
+
+    @Override
+    public synchronized TitleDetail createTitle(TitleInput in) {
+        requireLogin();
+        checkTitle(in);
+        if (titles.values().stream().anyMatch(t -> t.isbn.equals(in.isbn().strip()))) {
+            throw new ApiException(409, "CONFLICT");
+        }
+        Title t = new Title();
+        t.titleId = UUID.randomUUID().toString();
+        titles.put(t.titleId, t);
+        fill(t, in);
+        audit.add("TITLE_CREATE " + t.titleId + " OK");
+        return detail(t);
+    }
+
+    @Override
+    public synchronized TitleDetail updateTitle(String titleId, TitleInput in) {
+        requireLogin();
+        Title t = findTitle(titleId);
+        checkTitle(in);
+        if (titles.values().stream().anyMatch(o -> o != t && o.isbn.equals(in.isbn().strip()))) {
+            throw new ApiException(409, "CONFLICT");
+        }
+        fill(t, in);
+        copies.values().stream().filter(c -> c.titleId.equals(t.titleId)).forEach(c -> c.title = t.title);
+        audit.add("TITLE_EDIT " + t.titleId + " OK");
+        return detail(t);
+    }
+
+    @Override
+    public synchronized void deleteTitle(String titleId) {
+        requireLogin();
+        Title t = findTitle(titleId);
+        if (copies.values().stream().anyMatch(c -> c.titleId.equals(t.titleId))) {
+            throw new ApiException(409, "CONFLICT");
+        }
+        titles.remove(t.titleId);
+        audit.add("TITLE_DELETE " + t.titleId + " OK");
+    }
+
+    @Override
+    public synchronized List<CopyItem> titleCopies(String titleId) {
+        requireLogin();
+        Title t = findTitle(titleId);
+        return copies.values().stream().filter(c -> c.titleId.equals(t.titleId))
+                .sorted(Comparator.comparing((Copy c) -> c.barcode))
+                .map(this::toItem).toList();
+    }
+
+    @Override
+    public synchronized CopyItem createCopy(String titleId, CopyInput in) {
+        requireLogin();
+        Title t = findTitle(titleId);
+        Copy c = new Copy();
+        c.copyId = UUID.randomUUID().toString();
+        c.titleId = t.titleId;
+        c.title = t.title;
+        applyCopy(c, in, "LENDABLE");
+        copies.put(c.copyId, c);
+        if (c.tagId != null) {
+            copiesByTag.put(c.tagId, c);
+        }
+        audit.add("COPY_CREATE " + c.copyId + " OK");
+        return toItem(c);
+    }
+
+    @Override
+    public synchronized CopyItem updateCopy(String copyId, CopyInput in) {
+        requireLogin();
+        Copy c = copies.get(uuid(copyId));
+        if (c == null) {
+            throw new ApiException(404, "NOT_FOUND");
+        }
+        if (in == null || !COPY_STATUSES.contains(in.status())) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        if (!"LENDABLE".equals(in.status()) && onLoan(c)) {
+            throw new ApiException(409, "CONFLICT");
+        }
+        if (c.tagId != null) {
+            copiesByTag.remove(c.tagId);
+        }
+        try {
+            applyCopy(c, in, in.status());
+        } finally {
+            if (c.tagId != null) {
+                copiesByTag.put(c.tagId, c);
+            }
+        }
+        audit.add("COPY_EDIT " + c.copyId + " OK");
+        return toItem(c);
+    }
+
+    @Override
+    public synchronized Page<FineEntry> fines(String status, int page, int size) {
+        requireLogin();
+        if (page < 0 || size < 1 || !FINE_FILTERS.contains(status)) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        int pageSize = Math.min(size, 50);
+        List<FineRow> hits = fines.values().stream()
+                .filter(f -> "ALL".equals(status) || ("UNPAID".equals(status) == (f.paidAt == null)))
+                .sorted(Comparator.comparing((FineRow f) -> f.paidAt != null).thenComparing(f -> f.assessedAt,
+                        Comparator.reverseOrder()))
+                .toList();
+        int from = (int) Math.min((long) page * pageSize, hits.size());
+        List<FineEntry> items = hits.subList(from, Math.min(from + pageSize, hits.size())).stream().map(f -> {
+            Member m = members.get(f.memberId);
+            LoanRow loan = f.loanId == null ? null : loans.get(f.loanId);
+            return new FineEntry(f.fineId, f.loanId, m == null ? null : m.id, m == null ? null : m.fullName,
+                    loan == null ? null : loan.copy.title, f.amountVnd, f.paidAt);
+        }).toList();
+        audit.add("FINES_VIEW " + status + " OK");
+        return new Page<>(items, page, pageSize, hits.size());
+    }
+
+    @Override
+    public synchronized List<OverdueRow> overdueReport() {
+        requireLogin();
+        Instant now = clock.instant();
+        audit.add("REPORT_VIEW overdue OK");
+        return loans.values().stream().filter(l -> l.returnedAt == null && now.isAfter(l.dueAt))
+                .sorted(Comparator.comparing((LoanRow l) -> l.dueAt))
+                .map(l -> new OverdueRow(l.loanId, l.memberId, members.get(l.memberId).fullName, l.copy.title,
+                        l.copy.barcode, l.dueAt, (int) ((Duration.between(l.dueAt, now).toSeconds() + 86_399) / 86_400)))
+                .toList();
+    }
+
+    @Override
+    public synchronized List<PopularRow> popularReport(int days, int limit) {
+        requireLogin();
+        Map<String, Long> counts = new LinkedHashMap<>();
+        recentLoans(days, limit).forEach(l -> counts.merge(l.copy.titleId, 1L, Long::sum));
+        audit.add("REPORT_VIEW popular OK");
+        return counts.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                .limit(limit)
+                .map(e -> new PopularRow(e.getKey(), titles.get(e.getKey()).title, e.getValue())).toList();
+    }
+
+    @Override
+    public synchronized List<ActiveRow> activeMembersReport(int days, int limit) {
+        requireLogin();
+        Map<String, Long> counts = new LinkedHashMap<>();
+        recentLoans(days, limit).forEach(l -> counts.merge(l.memberId, 1L, Long::sum));
+        audit.add("REPORT_VIEW active-members OK");
+        return counts.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                .limit(limit)
+                .map(e -> new ActiveRow(e.getKey(), members.get(e.getKey()).fullName, e.getValue())).toList();
+    }
+
+    @Override
+    public synchronized Policy policy() {
+        requireLogin();
+        return new Policy(LOAN_DAYS, MAX_LOANS, MAX_RENEWALS, FINE_PER_DAY_VND, ANNUAL_FEE_VND);
+    }
+
+    @Override
+    public synchronized List<StaffItem> staff() {
+        requireAdmin();
+        return staffRows.values().stream().sorted(Comparator.comparing((StaffRow s) -> s.username))
+                .map(FakeLibraryApi::toItem).toList();
+    }
+
+    @Override
+    public synchronized StaffItem createStaff(String username, String password, String role) {
+        requireAdmin();
+        String name = username == null ? "" : username.strip();
+        if (name.length() < 3 || name.length() > 50 || !STAFF_ROLES.contains(role)) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        checkStaffPassword(password);
+        if (staffRows.values().stream().anyMatch(s -> s.username.equalsIgnoreCase(name))) {
+            throw new ApiException(409, "CONFLICT");
+        }
+        StaffRow s = staffRow(UUID.randomUUID().toString(), name, password, role);
+        audit.add("STAFF_CREATE " + s.staffId + " OK");
+        return toItem(s);
+    }
+
+    @Override
+    public synchronized StaffItem updateStaff(String staffId, String role, boolean active) {
+        requireAdmin();
+        StaffRow s = staffRows.get(uuid(staffId));
+        if (s == null) {
+            throw new ApiException(404, "NOT_FOUND");
+        }
+        if (!STAFF_ROLES.contains(role)) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        if (s.staffId.equals(session.staffId()) && (!active || !ROLE_ADMIN.equals(role))) {
+            throw new ApiException(409, "CONFLICT"); // an admin cannot lock itself out
+        }
+        s.role = role;
+        s.active = active;
+        audit.add("STAFF_EDIT " + s.staffId + " OK");
+        return toItem(s);
+    }
+
+    @Override
+    public synchronized void resetStaffPassword(String staffId, String password) {
+        requireAdmin();
+        StaffRow s = staffRows.get(uuid(staffId));
+        if (s == null) {
+            throw new ApiException(404, "NOT_FOUND");
+        }
+        checkStaffPassword(password);
+        s.password = password;
+        audit.add("STAFF_PASSWORD " + s.staffId + " OK");
+    }
+
+    private static void checkStaffPassword(String password) {
+        if (password == null || password.length() < 15 || password.length() > 128) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+    }
+
+    private static StaffItem toItem(StaffRow s) {
+        return new StaffItem(s.staffId, s.username, s.role, s.active, s.createdAt);
+    }
+
+    private List<LoanRow> recentLoans(int days, int limit) {
+        if (days < 1 || days > 365 || limit < 1 || limit > 100) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        Instant since = clock.instant().minus(Duration.ofDays(days));
+        return loans.values().stream().filter(l -> !l.outAt.isBefore(since)).toList();
+    }
+
+    private static void checkTitle(TitleInput in) {
+        if (in == null || blank(in.isbn()) || in.isbn().strip().length() > 20 || blank(in.title())
+                || in.title().strip().length() > 300 || in.authors().isEmpty()
+                || in.authors().stream().anyMatch(FakeLibraryApi::blank)) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+    }
+
+    private static void fill(Title t, TitleInput in) {
+        t.isbn = in.isbn().strip();
+        t.title = in.title().strip();
+        t.authors = in.authors().stream().map(String::strip).toList();
+        t.subjects = in.subjects().stream().filter(s -> !blank(s)).map(String::strip).toList();
+        t.coverUrl = blank(in.coverUrl()) ? null : in.coverUrl().strip();
+    }
+
+    /** Sets barcode, tag and shelf of {@code c} from {@code in}, rejecting duplicates of other copies. */
+    private void applyCopy(Copy c, CopyInput in, String status) {
+        if (in == null || blank(in.barcode()) || in.barcode().strip().length() > 40) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        String barcode = in.barcode().strip();
+        String tag = blank(in.tagId()) ? null : tagId(in.tagId());
+        if (copies.values().stream().anyMatch(o -> o != c && o.barcode.equals(barcode))
+                || (tag != null && copiesByTag.get(tag) != null && copiesByTag.get(tag) != c)) {
+            throw new ApiException(409, "CONFLICT");
+        }
+        c.barcode = barcode;
+        c.tagId = tag;
+        c.shelf = blank(in.shelf()) ? null : in.shelf().strip();
+        c.status = status;
+    }
+
+    private boolean onLoan(Copy c) {
+        return loans.values().stream().anyMatch(l -> l.copy == c && l.returnedAt == null);
+    }
+
+    private int available(Title t) {
+        return (int) copies.values().stream()
+                .filter(c -> c.titleId.equals(t.titleId) && "LENDABLE".equals(c.status) && !onLoan(c)).count();
+    }
+
+    private TitleDetail detail(Title t) {
+        int total = (int) copies.values().stream().filter(c -> c.titleId.equals(t.titleId)).count();
+        return new TitleDetail(t.titleId, t.isbn, t.title, t.authors, t.subjects, t.coverUrl, available(t), total);
+    }
+
+    private CopyItem toItem(Copy c) {
+        return new CopyItem(c.copyId, c.titleId, c.barcode, c.tagId, c.shelf, c.status, onLoan(c));
+    }
+
+    private Title findTitle(String titleId) {
+        Title t = titles.get(uuid(titleId));
+        if (t == null) {
+            throw new ApiException(404, "NOT_FOUND");
+        }
+        return t;
+    }
+
+    private void requireAdmin() {
+        requireLogin();
+        if (!ROLE_ADMIN.equals(session.role())) {
+            throw new ApiException(403, "FORBIDDEN");
+        }
+    }
+
     // ---- MemberSession backing (shared state for FakeMemberSession) ----
 
     synchronized byte[] issueChallenge(String cardId) {
@@ -738,7 +1180,7 @@ public final class FakeLibraryApi implements LibraryApi {
         }
         boolean alreadyOut = loans.values().stream()
                 .anyMatch(l -> l.copy.copyId.equals(copy.copyId) && l.returnedAt == null);
-        if (!copy.lendable || alreadyOut) {
+        if (!"LENDABLE".equals(copy.status) || alreadyOut) {
             audit.add("LOAN_OUT " + tag + " DENIED_COPY_NOT_AVAILABLE");
             throw new ApiException(409, "COPY_NOT_AVAILABLE");
         }

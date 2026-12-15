@@ -469,6 +469,168 @@ class HttpLibraryApiTest {
         assertFalse(LibraryApis.isLoopback("10.0.0.5"));
     }
 
+    // ---- staff identity, catalog, fines, reports, staff accounts ----
+
+    private static final String TITLE_ID = "10000000-0000-0000-0000-000000000001";
+    private static final String COPY_ID = "20000000-0000-0000-0000-000000000001";
+    private static final String TITLE_JSON = """
+            {"titleId":"%s","isbn":"9786040000011","title":"Truyện Kiều","authors":["Nguyễn Du"],"subjects":["Văn học"],
+             "coverUrl":null,"copiesAvailable":1,"copiesTotal":2}""".formatted(TITLE_ID);
+    private static final String COPY_JSON = """
+            {"copyId":"%s","titleId":"%s","barcode":"SHELF-0001","tagId":"00000000000104E0","shelf":"K1-A",
+             "status":"LENDABLE","onLoan":false}""".formatted(COPY_ID, TITLE_ID);
+
+    @Test
+    void staffMeReadsTheRoleFromTheServer() {
+        loggedIn("A1", "R1", 900);
+        server.on("GET /api/staff/me", r -> Response.json(200, "{\"staffId\":\"" + STAFF_ID
+                + "\",\"username\":\"admin\",\"role\":\"ADMIN\"}"));
+
+        StaffMe me = api.staffMe();
+
+        assertEquals(new StaffMe(STAFF_ID, "admin", "ADMIN"), me);
+        assertTrue(me.isAdmin());
+    }
+
+    @Test
+    void titleSearchAndWritesUseTheContractShapes() throws Exception {
+        loggedIn("A1", "R1", 900);
+        server.on("GET /api/titles", r -> Response.json(200, "{\"items\":[{\"titleId\":\"" + TITLE_ID
+                + "\",\"isbn\":\"9786040000011\",\"title\":\"Truyện Kiều\",\"authors\":[\"Nguyễn Du\"],"
+                + "\"subjects\":[],\"coverUrl\":null,\"copiesAvailable\":1}],\"page\":0,\"size\":50,\"total\":1}"));
+        server.on("POST /api/titles", r -> Response.json(201, TITLE_JSON));
+        server.on("PUT /api/titles/" + TITLE_ID, r -> Response.json(200, TITLE_JSON));
+        server.on("DELETE /api/titles/" + TITLE_ID, r -> Response.empty(204));
+
+        Page<TitleSummary> found = api.searchTitles("kiều", 0, 99);
+        assertEquals("q=ki%E1%BB%81u&page=0&size=50", server.requests("GET /api/titles").get(0).query());
+        assertEquals("Truyện Kiều", found.items().get(0).title());
+
+        TitleInput in = new TitleInput("9786040000011", "Truyện Kiều", List.of("Nguyễn Du"), List.of("Văn học"), null);
+        assertEquals(2, api.createTitle(in).copiesTotal());
+        JsonNode body = JSON.readTree(server.requests("POST /api/titles").get(0).body());
+        assertEquals("9786040000011", body.get("isbn").asText());
+        assertEquals("Nguyễn Du", body.get("authors").get(0).asText());
+        assertTrue(body.get("coverUrl").isNull());
+
+        api.updateTitle(TITLE_ID, in);
+        api.deleteTitle(TITLE_ID);
+        assertEquals(1, server.requests("PUT /api/titles/" + TITLE_ID).size());
+        assertEquals(1, server.requests("DELETE /api/titles/" + TITLE_ID).size());
+
+        server.on("DELETE /api/titles/" + TITLE_ID, r -> Response.problem(409, "CONFLICT"));
+        assertEquals("CONFLICT", assertThrows(ApiException.class, () -> api.deleteTitle(TITLE_ID)).code());
+        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> api.deleteTitle("../x")).code());
+    }
+
+    @Test
+    void copiesCreateOmitsUnsetFieldsAndUpdateClearsWithNull() throws Exception {
+        loggedIn("A1", "R1", 900);
+        server.on("GET /api/titles/" + TITLE_ID + "/copies", r -> Response.json(200, "[" + COPY_JSON + "]"));
+        server.on("POST /api/titles/" + TITLE_ID + "/copies", r -> Response.json(201, COPY_JSON));
+        server.on("PUT /api/copies/" + COPY_ID, r -> Response.json(200, COPY_JSON.replace("LENDABLE", "WITHDRAWN")));
+
+        assertEquals("SHELF-0001", api.titleCopies(TITLE_ID).get(0).barcode());
+
+        api.createCopy(TITLE_ID, new CopyInput("SHELF-0001", null, null, null));
+        JsonNode create = JSON.readTree(server.requests("POST /api/titles/" + TITLE_ID + "/copies").get(0).body());
+        assertEquals(1, create.size(), "no tagId/shelf/status keys when unset");
+
+        CopyItem saved = api.updateCopy(COPY_ID, new CopyInput("SHELF-0001", null, null, "WITHDRAWN"));
+        JsonNode edit = JSON.readTree(server.requests("PUT /api/copies/" + COPY_ID).get(0).body());
+        assertTrue(edit.has("tagId") && edit.get("tagId").isNull(), "null clears the tag");
+        assertTrue(edit.has("shelf") && edit.get("shelf").isNull());
+        assertEquals("WITHDRAWN", edit.get("status").asText());
+        assertEquals("WITHDRAWN", saved.status());
+
+        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class,
+                () -> api.createCopy(TITLE_ID, new CopyInput("B", "nothex", null, null))).code());
+        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class,
+                () -> api.updateCopy(COPY_ID, new CopyInput("B", null, null, "BROKEN"))).code());
+    }
+
+    @Test
+    void memberEditSendsTheProfileFieldsAndMapsDuplicates() throws Exception {
+        loggedIn("A1", "R1", 900);
+        server.on("PUT /api/members/" + MEMBER_ID, r -> Response.json(200, memberDetailJson()));
+
+        MemberDetail d = api.updateMember(MEMBER_ID, new MemberEdit("Nguyễn Văn An", "an@x.test",
+                LocalDate.of(2004, 5, 17), "079204000101", "0912000101", "STUDENT"));
+
+        JsonNode body = JSON.readTree(server.requests("PUT /api/members/" + MEMBER_ID).get(0).body());
+        assertEquals("2004-05-17", body.get("dateOfBirth").asText());
+        assertEquals(6, body.size());
+        assertEquals("STUDENT", d.memberType());
+
+        server.on("PUT /api/members/" + MEMBER_ID, r -> Response.problem(409, "CONFLICT"));
+        assertEquals("CONFLICT", assertThrows(ApiException.class, () -> api.updateMember(MEMBER_ID,
+                new MemberEdit("A", "a@x.test", LocalDate.of(2000, 1, 1), "079204000101", "0912000101", "STUDENT"))).code());
+    }
+
+    @Test
+    void finesAndReportsPassTheirQuery() {
+        loggedIn("A1", "R1", 900);
+        server.on("GET /api/fines", r -> Response.json(200, "{\"items\":[{\"fineId\":\"" + MEMBER_ID
+                + "\",\"loanId\":null,\"memberId\":null,\"fullName\":null,\"title\":null,\"amountVnd\":5000,"
+                + "\"paidAt\":null}],\"page\":1,\"size\":20,\"total\":21}"));
+        server.on("GET /api/reports/overdue", r -> Response.json(200, "[{\"loanId\":\"" + MEMBER_ID + "\",\"memberId\":\""
+                + MEMBER_ID + "\",\"fullName\":\"An\",\"title\":\"T\",\"barcode\":\"B\","
+                + "\"dueAt\":\"2026-11-20T00:00:00Z\",\"daysOverdue\":9}]"));
+        server.on("GET /api/reports/popular", r -> Response.json(200, "[{\"titleId\":\"" + TITLE_ID
+                + "\",\"title\":\"T\",\"loans\":7}]"));
+        server.on("GET /api/reports/active-members", r -> Response.json(200, "[{\"memberId\":\"" + MEMBER_ID
+                + "\",\"fullName\":\"An\",\"loans\":3}]"));
+
+        Page<FineEntry> fines = api.fines("UNPAID", 1, 20);
+        assertEquals("status=UNPAID&page=1&size=20", server.requests("GET /api/fines").get(0).query());
+        assertEquals(21, fines.total());
+        assertTrue(fines.items().get(0).isUnpaid());
+        assertEquals(null, fines.items().get(0).fullName(), "erased member stays null");
+        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> api.fines("EVERYTHING", 0, 20)).code());
+
+        assertEquals(9, api.overdueReport().get(0).daysOverdue());
+        assertEquals(7, api.popularReport(30, 10).get(0).loans());
+        assertEquals("days=30&limit=10", server.requests("GET /api/reports/popular").get(0).query());
+        assertEquals(3, api.activeMembersReport(7, 20).get(0).loans());
+        assertEquals("days=7&limit=20", server.requests("GET /api/reports/active-members").get(0).query());
+    }
+
+    @Test
+    void policyAndStaffAdminEndpoints() throws Exception {
+        loggedIn("A1", "R1", 900);
+        String staff = "{\"staffId\":\"" + STAFF_ID + "\",\"username\":\"lib2\",\"role\":\"LIBRARIAN\","
+                + "\"active\":true,\"createdAt\":\"2026-12-01T00:00:00Z\"}";
+        server.on("GET /api/policy", r -> Response.json(200, "{\"loanDays\":14,\"maxLoans\":5,\"maxRenewals\":1,"
+                + "\"finePerDayVnd\":1000,\"annualFeeVnd\":{\"STUDENT\":50000,\"STAFF\":0,\"PUBLIC\":100000}}"));
+        server.on("GET /api/staff", r -> Response.json(200, "[" + staff + "]"));
+        server.on("POST /api/staff", r -> Response.json(201, staff));
+        server.on("PUT /api/staff/" + STAFF_ID, r -> Response.json(200, staff.replace("true", "false")));
+        server.on("POST /api/staff/" + STAFF_ID + "/password", r -> Response.empty(204));
+
+        Policy p = api.policy();
+        assertEquals(14, p.loanDays());
+        assertEquals(100_000L, p.annualFeeVnd().get("PUBLIC"));
+
+        assertEquals("lib2", api.staff().get(0).username());
+        api.createStaff("lib2", "a-long-enough-password", "LIBRARIAN");
+        JsonNode created = JSON.readTree(server.requests("POST /api/staff").get(0).body());
+        assertEquals("LIBRARIAN", created.get("role").asText());
+        assertEquals("a-long-enough-password", created.get("password").asText());
+
+        assertFalse(api.updateStaff(STAFF_ID, "LIBRARIAN", false).active());
+        JsonNode edit = JSON.readTree(server.requests("PUT /api/staff/" + STAFF_ID).get(0).body());
+        assertEquals(false, edit.get("active").asBoolean());
+
+        api.resetStaffPassword(STAFF_ID, "another-long-password");
+        assertEquals("another-long-password",
+                JSON.readTree(server.requests("POST /api/staff/" + STAFF_ID + "/password").get(0).body()).get("password").asText());
+
+        server.on("GET /api/staff", r -> Response.problem(403, "FORBIDDEN"));
+        ApiException forbidden = assertThrows(ApiException.class, () -> api.staff());
+        assertEquals("FORBIDDEN", forbidden.code());
+        assertEquals(403, forbidden.status());
+    }
+
     // ---- helpers ----
 
     private void loggedIn(String access, String refresh, long ttl) {

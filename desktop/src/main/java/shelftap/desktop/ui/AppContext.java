@@ -48,6 +48,7 @@ public final class AppContext {
     private final IntegerProperty serverDataVersion = new SimpleIntegerProperty();
     private final BooleanProperty busy = new SimpleBooleanProperty();
     private final ObjectProperty<MemberSummary> selectedMember = new SimpleObjectProperty<>();
+    private final StringProperty requestedTab = new SimpleStringProperty();
     private int running;
     private boolean polling;
     private boolean deskMode;
@@ -166,6 +167,11 @@ public final class AppContext {
     /** True while a background job runs; action buttons bind their disable state to it. */
     public BooleanProperty busy() {
         return busy;
+    }
+
+    /** Set to a tab's {@code id} (e.g. {@code "issue"}) to make the main window select that tab; it clears itself. */
+    public StringProperty requestedTab() {
+        return requestedTab;
     }
 
     /** The member picked in the "Thành viên" screen, offered to the other librarian screens. */

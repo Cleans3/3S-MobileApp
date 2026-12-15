@@ -1,6 +1,9 @@
 package shelftap.desktop.ui;
 
+import javafx.beans.binding.Bindings;
+import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -89,6 +92,13 @@ public class MembersController {
     @FXML private Button registerButton;
     @FXML private Label formMessage;
 
+    @FXML private Button editButton;
+    @FXML private Button lostButton;
+    @FXML private Button reissueButton;
+
+    private final BooleanProperty hasDetail = new SimpleBooleanProperty();
+    private MemberDetail current;
+
     private record FullDetail(MemberDetail detail, List<Loan> loans, List<Fine> fines, Wallet wallet) {
     }
 
@@ -156,6 +166,11 @@ public class MembersController {
         });
         searchButton.disableProperty().bind(ctx.busy());
         registerButton.disableProperty().bind(ctx.busy());
+        editButton.disableProperty().bind(hasDetail.not().or(ctx.busy()));
+        reissueButton.disableProperty().bind(hasDetail.not().or(ctx.busy()));
+        lostButton.disableProperty().bind(ctx.busy().or(Bindings.createBooleanBinding(
+                () -> !canMarkLost(cardsTable.getSelectionModel().getSelectedItem()),
+                cardsTable.getSelectionModel().selectedItemProperty())));
         ctx.busy().addListener((obs, o, b) -> finesTable.refresh());
 
         fType.setItems(FXCollections.observableArrayList(LibraryApi.MEMBER_TYPES));
@@ -170,21 +185,7 @@ public class MembersController {
                 return s;
             }
         });
-        fDob.setConverter(new StringConverter<>() {
-            @Override
-            public String toString(LocalDate d) {
-                return Ui.date(d);
-            }
-
-            @Override
-            public LocalDate fromString(String s) {
-                try {
-                    return s == null || s.isBlank() ? null : LocalDate.parse(s.strip(), Ui.DATE);
-                } catch (RuntimeException e) {
-                    return null;
-                }
-            }
-        });
+        fDob.setConverter(Ui.dateConverter());
         Ui.digitsOnly(fCccd, 12);
         ctx.serverDataVersion().addListener((obs, o, n) -> refreshSelected());
         clearDetail();
@@ -227,6 +228,8 @@ public class MembersController {
 
     private void showDetail(FullDetail full) {
         MemberDetail d = full.detail();
+        current = d;
+        hasDetail.set(true);
         dName.setText(d.fullName());
         dEmail.setText(d.email());
         dDob.setText(Ui.date(d.dateOfBirth()));
@@ -261,6 +264,8 @@ public class MembersController {
     }
 
     private void clearDetail() {
+        current = null;
+        hasDetail.set(false);
         for (Label l : List.of(dName, dEmail, dDob, dCccd, dPhone, dType, dStatus, dId)) {
             l.setText("–");
         }
@@ -277,6 +282,65 @@ public class MembersController {
             return; // a screen left behind by logout: do not fetch (and audit) member records for it
         }
         loadDetail(table.getSelectionModel().getSelectedItem());
+    }
+
+    private static boolean canMarkLost(MemberCard c) {
+        return c != null && (LibraryApi.CARD_ACTIVE.equals(c.status()) || LibraryApi.CARD_BLOCKED.equals(c.status()));
+    }
+
+    @FXML
+    private void onEditMember() {
+        MemberDetail d = current;
+        if (d == null) {
+            return;
+        }
+        Dialogs.member(d).ifPresent(edit -> ctx.run(() -> ctx.api().updateMember(d.memberId(), edit), saved -> {
+            Ui.status(detailMessage, "Đã cập nhật hồ sơ " + saved.fullName() + "."
+                    + (saved.cards().isEmpty() ? "" : " Hồ sơ ghi trên thẻ chưa đổi: ghi lại ở tab \"Sửa hồ sơ trên thẻ\"."), true);
+            int i = table.getSelectionModel().getSelectedIndex();
+            if (i >= 0) {
+                String cccd = saved.cccd();
+                table.getItems().set(i, new MemberSummary(saved.memberId(), saved.fullName(), saved.email(),
+                        saved.memberType(), saved.status(), "********" + cccd.substring(Math.max(0, cccd.length() - 4))));
+                table.getSelectionModel().select(i);
+            }
+            ctx.serverDataChanged();
+        }, e -> Ui.status(detailMessage, Ui.message(e), false)));
+    }
+
+    @FXML
+    private void onMarkLost() {
+        MemberCard card = cardsTable.getSelectionModel().getSelectedItem();
+        if (current == null || !canMarkLost(card)) {
+            return;
+        }
+        if (!Ui.confirm("Báo mất thẻ " + card.cardId() + " của " + current.fullName()
+                + "? Thẻ sẽ không dùng được nữa và việc này không hoàn tác.")) {
+            return;
+        }
+        ctx.runVoid(() -> ctx.api().setCardStatus(card.cardId(), LibraryApi.CARD_LOST), () -> {
+            Ui.status(detailMessage, "Đã báo mất thẻ " + card.cardId() + ". Phát hành thẻ mới nếu thành viên cần.", true);
+            ctx.serverDataChanged();
+        }, e -> Ui.status(detailMessage, Ui.message(e), false));
+    }
+
+    /** Re-issue is the normal issue flow: confirm, then hand the member to the "Phát hành thẻ" tab. */
+    @FXML
+    private void onReissue() {
+        MemberSummary m = table.getSelectionModel().getSelectedItem();
+        if (current == null || m == null) {
+            return;
+        }
+        boolean live = current.cards().stream()
+                .anyMatch(c -> LibraryApi.CARD_ACTIVE.equals(c.status()) || LibraryApi.CARD_BLOCKED.equals(c.status()));
+        if (!Ui.confirm("Phát hành lại thẻ cho " + current.fullName() + "?"
+                + (live ? " Thẻ đang dùng hoặc bị khóa của thành viên sẽ bị thu hồi khi thẻ mới được phát hành." : "")
+                + " Cần một thẻ trắng trong đầu đọc.")) {
+            return;
+        }
+        ctx.selectedMember().set(null); // so the issue tab picks the member up even if it showed the same one
+        ctx.selectedMember().set(m);
+        ctx.requestedTab().set("issue");
     }
 
     @FXML

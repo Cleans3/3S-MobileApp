@@ -28,7 +28,8 @@ public class LoginController {
         loginButton.disableProperty().bind(ctx.busy());
         if (ctx.api() instanceof FakeLibraryApi) {
             hint.setText("Máy chủ giả lập (SHELFTAP_API=fake): tài khoản " + FakeLibraryApi.LIBRARIAN_USERNAME
-                    + " / " + FakeLibraryApi.LIBRARIAN_PASSWORD);
+                    + " / " + FakeLibraryApi.LIBRARIAN_PASSWORD + "; quản trị: " + FakeLibraryApi.ADMIN_USERNAME
+                    + " / " + FakeLibraryApi.ADMIN_PASSWORD);
         }
         Platform.runLater(username::requestFocus);
     }
