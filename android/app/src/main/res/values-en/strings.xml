@@ -19,7 +19,7 @@
 
     <!-- Errors (branch on the server error code, never on its text) -->
     <string name="err_validation">Check the details you entered.</string>
-    <string name="err_open_items">You still have books out or a fine to pay. Return the books and pay at the desk, then try again.</string>
+    <string name="err_open_items">You still have books out, a fine to pay, or wallet transactions. Ask a librarian at the desk to settle them, then try again.</string>
     <string name="err_membership_fee_due">Your annual membership fee is past due and your wallet balance is not enough. Top up in Wallet.</string>
     <string name="err_insufficient_balance">Insufficient wallet balance for this payment.</string>
     <string name="err_conflict">This action conflicts with the current state (it may already be completed).</string>
@@ -29,7 +29,7 @@
     <string name="mydata_export_caption">One JSON file with everything the library keeps about you. Needs your password.</string>
     <string name="mydata_saved">The data file was saved.</string>
     <string name="mydata_erase">Erase my account</string>
-    <string name="mydata_erase_caption">This cannot be undone. Only possible once all books are returned and fines paid.</string>
+    <string name="mydata_erase_caption">This cannot be undone. Only possible once all books are returned, fines are paid and the wallet has no transactions. If you used the wallet, a librarian at the desk settles it.</string>
     <string name="mydata_erase_title">Erase your account?</string>
     <string name="mydata_erase_body">Your name, email, ID number, reservations, fines and card are deleted and every device is signed out. Enter your password to confirm.</string>
     <string name="err_password_weak">That password is too easy to guess (it is on a list of common passwords, a repeating pattern, or contains your name or email). Choose a different long phrase.</string>
@@ -301,6 +301,7 @@
     <string name="nav_expand">Expand the menu</string>
     <string name="title_close_pane">Close the book page</string>
     <string name="back_to_catalog">Back to the catalog</string>
+    <string name="back_to_account">Back to the account</string>
     <string name="title_status">Availability</string>
     <string name="title_reserve_confirmed">Reserved · the library confirmed</string>
     <string name="title_borrow_by_tap">Borrow by tapping the phone on the book</string>

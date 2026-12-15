@@ -129,17 +129,14 @@ fun SessionsScreen() {
         else -> null
     }
 
+    // The page's name is in the top bar; the list starts below it ([pagePadding]), the error first.
     Column(Modifier.fillMaxSize()) {
-        Text(
-            stringResource(R.string.account_sessions), style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = GlassSize.page, vertical = Spacing.l),
-        )
-        ErrorText(state.error, Modifier.padding(horizontal = GlassSize.page))
         LoadView(state.items, onRetry = vm::load, loading = { SkeletonList(modifier = Modifier.fillMaxSize()) }) { items ->
             LazyColumn(
                 Modifier.fillMaxSize(), contentPadding = pagePadding(GlassSize.page, Spacing.s),
                 verticalArrangement = Arrangement.spacedBy(Spacing.m),
             ) {
+                if (state.error != null) item { ErrorText(state.error) }
                 items(items, key = { it.sessionId }) { s ->
                     val name = s.deviceName ?: stringResource(R.string.sessions_unnamed)
                     SessionRow(s, name, busy = state.busy, onEnd = { pendingId = s.sessionId; pendingName = name })

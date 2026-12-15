@@ -235,6 +235,17 @@ private fun titleOf(route: String?): Int? = when (route) {
     else -> null
 }
 
+/**
+ * The pages one level under the account (password, devices, my data): the bar shows ← and the page's name, like the catalog's list.
+ * They have no title of their own in [titleOf], so no menu entry is selected and no self-checkout button is shown over them.
+ */
+private fun subTitleOf(route: String?): Int? = when (route) {
+    "password" -> R.string.account_change_password
+    "sessions" -> R.string.account_sessions
+    "mydata" -> R.string.account_my_data
+    else -> null
+}
+
 /** Screens one level down (list to detail, account to password) slide; screens at the same level fade through. */
 private fun isDeep(route: String?) = route?.startsWith("title/") == true || route == "password" || route == "sessions" || route == "mydata"
 
@@ -380,7 +391,18 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
             Scaffold(
                 topBar = {
                     val onBookPage = route?.startsWith("title/") == true
-                    if (title != null || (compact && onBookPage)) {
+                    val subTitle = subTitleOf(route)
+                    if (subTitle != null) {
+                        // A page under the account: the bar is there like on every page, so the page starts below it, and its ← goes back.
+                        if (compact) {
+                            AppTopBar(
+                                R.string.tab_account, overlayOpen, onMenu = { menuOpen = !menuOpen }, centred = true,
+                                back = true, onBack = { nav.popBackStack() }, backTitle = subTitle, backDescription = R.string.back_to_account,
+                            )
+                        } else {
+                            AppTitleBar(subTitle)
+                        }
+                    } else if (title != null || (compact && onBookPage)) {
                         if (compact && (route == CATALOG || onBookPage)) {
                             // The mockup's catalog bar: the library's name in the middle, a round account button (the login for a guest).
                             // On a book's page the one bar stays and its menu button turns into the back button (same place, same button).

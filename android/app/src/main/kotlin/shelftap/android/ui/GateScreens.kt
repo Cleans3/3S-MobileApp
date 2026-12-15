@@ -215,7 +215,8 @@ internal fun ChangePasswordContent(forced: Boolean, busy: Boolean, error: UiText
                         modifier = Modifier.clip(CircleShape).background(c.glass.copy(alpha = CHIP_FILL)).padding(horizontal = Spacing.m, vertical = Spacing.xs + Spacing.xs / 2),
                     )
                 }
-                Text(stringResource(if (forced) R.string.pw_forced_title else R.string.pw_title), style = ShelfTapText.detailTitle)
+                // Under the account the top bar names the page; the first-login screen has no bar and keeps its title.
+                if (forced) Text(stringResource(R.string.pw_forced_title), style = ShelfTapText.detailTitle)
                 Text(stringResource(if (forced) R.string.pw_forced_body else R.string.pw_body), style = MaterialTheme.typography.bodyMedium, color = c.ink2)
             }
             Spacer(Modifier.height(if (split) Spacing.l else Spacing.xl + Spacing.m))

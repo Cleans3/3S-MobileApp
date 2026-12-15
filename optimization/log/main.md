@@ -307,3 +307,19 @@
     - dưới 1 phút thì không tải lại, đủ 1 phút thì tải lại, đã cuộn sang trang sau thì không.
   - Android 237/237, build lại từ đầu. Chạy lại 2 lớp test danh mục thêm 3 lần, đều qua.
   - Vòng quay 1 giây là thay đổi giao diện, chưa có test và chưa xem trên máy.
+
+## 2026-12-16 · App Android: các trang con của Tài khoản có thanh tiêu đề, nội dung không còn bị che
+
+- **Vấn đề (người dùng báo trên 0.1.78):** ba trang Dữ liệu của tôi, Thiết bị đã đăng nhập và Đổi mật khẩu bị lệch bố cục; trang Lịch sử đọc thì bình thường. Nguyên nhân:
+  - `titleOf()` trả `null` cho ba trang con này (`password`, `sessions`, `mydata`), nên chúng không có thanh tiêu đề và không có nút ←.
+  - Dải kính phía trên vẫn được vẽ đè lên đầu trang.
+  - Mỗi trang tự vẽ tiêu đề với padding cố định. Dữ liệu của tôi và Thiết bị không chừa chỗ cho thanh trạng thái; Đổi mật khẩu chỉ chừa thanh trạng thái, nên phần đầu vẫn nằm dưới dải kính.
+- **Thay đổi:**
+  - `subTitleOf()` trong AppRoot: ba trang con có thanh tiêu đề giống trang danh sách sách, gồm nút ← (mô tả "Quay lại tài khoản", chuỗi mới `back_to_account`) và tên trang. Trên màn hình rộng dùng `AppTitleBar`. `AppTopBar` có thêm tham số `backDescription`.
+  - Bỏ tiêu đề tự vẽ trong ba trang, vì thanh đã có tên trang. Riêng màn đổi mật khẩu bắt buộc lần đầu không có thanh nên vẫn giữ tiêu đề.
+  - Dữ liệu của tôi dùng `pagePadding`. Dòng "Đã lưu tệp" có màu xanh.
+  - Thiết bị: dòng lỗi nằm trong danh sách, ngay dưới thanh tiêu đề.
+  - Nội dung: chú thích "Xóa tài khoản" và lỗi `ACCOUNT_HAS_OPEN_ITEMS` nay nói thêm điều kiện ví chưa có giao dịch, đúng luật của server (`server/API.md`, `POST /api/me/erasure`). Trước đây chỉ nói sách và phạt, nên ai đã dùng ví sẽ không hiểu vì sao xoá không được.
+- **Đo trước → sau:** không đo, chỉ là bố cục.
+- **AI:** người dùng phát hiện trên máy và chỉ ra rằng mọi trang con của Tài khoản đều lỗi, trừ Lịch sử đọc. Claude Opus 5.5 tìm ra nguyên nhân chung ở `titleOf` và cách vẽ dải kính.
+- **Kiểm thử:** Android 237/237, build debug thành công. Bố cục chưa được kiểm chứng bằng mắt: test không vẽ giao diện, và Claude không đăng nhập được vào tài khoản trên VPS.

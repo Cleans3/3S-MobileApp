@@ -19,7 +19,7 @@
 
     <!-- Lỗi (rẽ nhánh theo mã lỗi của server, không theo nội dung) -->
     <string name="err_validation">Hãy kiểm tra lại thông tin bạn đã nhập.</string>
-    <string name="err_open_items">Bạn còn sách chưa trả hoặc khoản phạt chưa nộp. Hãy trả sách và nộp phạt ở quầy rồi thử lại.</string>
+    <string name="err_open_items">Bạn còn sách chưa trả, khoản phạt chưa nộp, hoặc ví đã có giao dịch. Hãy liên hệ thủ thư ở quầy để xử lý rồi thử lại.</string>
     <string name="err_membership_fee_due">Phí thành viên hằng năm đã quá hạn và số dư ví chưa đủ. Hãy nạp thêm tiền trong Ví.</string>
     <string name="err_insufficient_balance">Số dư ví không đủ để thanh toán.</string>
     <string name="err_conflict">Thao tác không hợp lệ với trạng thái hiện tại (có thể đã được xử lý trước đó).</string>
@@ -29,7 +29,7 @@
     <string name="mydata_export_caption">Một tệp JSON có mọi thứ thư viện lưu về bạn. Cần mật khẩu.</string>
     <string name="mydata_saved">Đã lưu tệp dữ liệu.</string>
     <string name="mydata_erase">Xóa tài khoản</string>
-    <string name="mydata_erase_caption">Không hoàn tác được. Chỉ xóa được khi bạn đã trả hết sách và nộp hết phạt.</string>
+    <string name="mydata_erase_caption">Không hoàn tác được. Chỉ xóa được khi bạn đã trả hết sách, nộp hết phạt và ví chưa có giao dịch nào. Ví đã dùng thì thủ thư ở quầy xử lý giúp bạn.</string>
     <string name="mydata_erase_title">Xóa tài khoản?</string>
     <string name="mydata_erase_body">Họ tên, email, số CCCD, đặt trước, phạt và thẻ của bạn sẽ bị xóa, mọi thiết bị bị đăng xuất. Nhập mật khẩu để xác nhận.</string>
     <string name="err_password_weak">Mật khẩu này dễ đoán (có trong danh sách phổ biến, là một dãy lặp, hoặc chứa tên hay email của bạn). Hãy chọn một cụm từ dài khác.</string>
@@ -298,6 +298,7 @@
     <string name="nav_expand">Mở rộng menu</string>
     <string name="title_close_pane">Đóng trang sách</string>
     <string name="back_to_catalog">Quay lại danh mục</string>
+    <string name="back_to_account">Quay lại tài khoản</string>
     <string name="title_status">Tình trạng</string>
     <string name="title_reserve_confirmed">Đã đặt trước · thư viện xác nhận</string>
     <string name="title_borrow_by_tap">Mượn bằng cách chạm điện thoại vào sách</string>

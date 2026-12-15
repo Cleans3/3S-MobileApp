@@ -118,14 +118,14 @@ fun MyDataScreen() {
     }
     val c = MaterialTheme.shelfTap
 
+    // The page's name is in the top bar; the page starts below the bar and ends above the screen's foot ([pagePadding]).
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = GlassSize.page, vertical = Spacing.l),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding(GlassSize.page, Spacing.s)),
         verticalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
-        Text(stringResource(R.string.account_my_data), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.mydata_notice), style = MaterialTheme.typography.bodyMedium, color = c.ink2)
         ErrorText(state.error)
-        if (state.saved) Text(stringResource(R.string.mydata_saved), style = MaterialTheme.typography.bodyMedium)
+        if (state.saved) Text(stringResource(R.string.mydata_saved), style = MaterialTheme.typography.bodyMedium, color = c.ok)
 
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(c.glass.copy(alpha = 0.8f)).padding(Spacing.l),

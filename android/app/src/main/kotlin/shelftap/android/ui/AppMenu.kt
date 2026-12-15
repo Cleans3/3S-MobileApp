@@ -126,6 +126,7 @@ fun AppTopBar(
     @StringRes title: Int, menuOpen: Boolean, onMenu: () -> Unit,
     centred: Boolean = false, accountDescription: String? = null, onAccount: (() -> Unit)? = null,
     back: Boolean = false, onBack: () -> Unit = {}, @StringRes backTitle: Int? = null, loginLabel: String? = null, onLogin: (() -> Unit)? = null,
+    @StringRes backDescription: Int = R.string.back_to_catalog,
 ) {
     if (centred) {
         val tier = LocalEffectTier.current
@@ -139,7 +140,7 @@ fun AppTopBar(
         ) {
             GlassCircleButton(
                 onClick = if (back) onBack else onMenu,
-                description = stringResource(if (back) R.string.back_to_catalog else if (menuOpen) R.string.menu_close else R.string.menu_open),
+                description = stringResource(if (back) backDescription else if (menuOpen) R.string.menu_close else R.string.menu_open),
             ) {
                 // Both glyphs are drawn, one turning out of sight as the other turns in: only draw-phase values change per frame.
                 Box(contentAlignment = Alignment.Center) {
