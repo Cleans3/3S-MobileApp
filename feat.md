@@ -102,7 +102,7 @@ Open `http://localhost:5173/staff/` in Chromium/Firefox (localhost is treated as
   ```bash
   ./gradlew :desktop:run
   ```
-- **Simulated card & tag hardware:** Defaults are `SHELFTAP_CARD=sim` (jCardSim 2.2.2) and `SHELFTAP_TAG=sim` (24 sample book tags picker), and `server/dev-tls/shelftap-dev.crt` is auto-trusted for `https://localhost:8443`. Each desktop process holds its own in-memory jCardSim blank card (`Thẻ trắng mới` resets it).
+- **Simulated card & tag hardware:** Defaults are `SHELFTAP_CARD=sim` (jCardSim 2.2.2) and `SHELFTAP_TAG=sim` (24 sample book tags picker), and `server/dev-tls/shelftap-dev.crt` is auto-trusted for `https://localhost:8443`. Each desktop process holds its own in-memory jCardSim blank card (`Thẻ trắng mới` resets it); click **Sang kiosk** (on desk) or **Về máy thủ thư** (on kiosk) in the `Giả lập` bar to move that card between stations in the same process (`F-02`, `F-18`, `F-26`).
 - **UI-only offline mode (no server/DB needed, preloaded with overdue/fee-due/fine test fixtures):**
   ```bash
   SHELFTAP_API=fake SHELFTAP_MODE=desk ./gradlew :desktop:run
@@ -153,7 +153,7 @@ export ANDROID_HOME=/home/cleanse/Android/Sdk
 | Sample Member 5 | `duc.vo@shelftap.test` (Võ Minh Đức) | `$SHELFTAP_DEV_MEMBER_PASSWORD` | `STUDENT`, CCCD `048205000105`, balance `0 đ`, fee +1y, no card |
 | `fake`-mode Staff | `librarian` / `admin` | `fake-librarian-pass` / `fake-admin-pass` | Desktop `SHELFTAP_API=fake` only (also seeds overdue/fine/fee-due members) |
 | Gate secret | `X-Gate-Key` header | `$SHELFTAP_GATE_KEY` from `server/.env` | Used by `GET /api/gate/{tagId}` |
-| Smart card (jCardSim) | Blank until issued | Member chooses 6-digit PIN at issue (e.g. `482913`) | Click **Thẻ trắng mới** in desktop `Giả lập` bar for a new blank card |
+| Smart card (jCardSim) | Blank until issued | Member chooses 6-digit PIN at issue (e.g. `482913`) | Click **Thẻ trắng mới** in desktop `Giả lập` bar for a new blank card; use **Sang kiosk** / **Về máy thủ thư** to switch stations with the same card |
 
 **Seeded catalog (13 titles, 24 copies):**
 - Tags `00000000000104E0` .. `00000000001804E0`, barcodes `SHELF-0001` .. `SHELF-0024`.
@@ -481,15 +481,16 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 
 ### F-18: Librarian login, card status bar & simulator bar
 
-- **Summary:** Opens directly to the staff login screen (`SHELFTAP_MODE=desk`), displays live smart-card state (`C8`) at the bottom, and provides the `Giả lập` bar (`Đặt thẻ vào`, `Lấy thẻ ra`, `Thẻ trắng mới`) when `SHELFTAP_CARD=sim`.
+- **Summary:** Opens directly to the staff login screen (`SHELFTAP_MODE=desk`), displays live smart-card state (`C8`) at the bottom, and provides the `Giả lập` bar (`Đặt thẻ vào`, `Lấy thẻ ra`, `Thẻ trắng mới`, plus **Sang kiosk** on desk / **Về máy thủ thư** on kiosk) when running with a simulated card (`SHELFTAP_CARD=sim` or `SHELFTAP_API=fake`).
 - **Demo steps:**
   1. Run `SHELFTAP_MODE=desk ./gradlew :desktop:run`.
   2. Log in with `librarian` / `shelftap-dev-librarian-2026` (or `admin`).
   3. Toggle **Đặt thẻ vào** / **Lấy thẻ ra** / **Thẻ trắng mới** in the top `Giả lập` bar and watch the bottom status bar.
-- **Expected result:** Top bar shows `Thủ thư: librarian` (plus **Quản trị** tab if `ADMIN`), bottom bar shows card state (`BLANK` / `ACTIVE` / `BLOCKED`), tries left, and `máy chủ thật` (or `máy chủ giả lập` in `fake` mode).
+  4. Click **Sang kiosk** (right of **Thẻ trắng mới**) to hand the current in-memory card over to the kiosk waiting screen in the same process, then click **Về máy thủ thư** in the kiosk bottom `Giả lập` bar to return to librarian login (`F-02`, `F-26`).
+- **Expected result:** Top bar shows `Thủ thư: librarian` (plus **Quản trị** tab if `ADMIN`), bottom bar shows card state (`BLANK` / `ACTIVE` / `BLOCKED`), tries left, and `máy chủ thật` (or `máy chủ giả lập` in `fake` mode). Pressing **Sang kiosk** or **Về máy thủ thư** ends active staff/member sessions and card PIN state while keeping the card in the reader.
 - **Edge cases:**
   - `SHELFTAP_MODE=invalid` → fails cleanly at startup with an explicit error dialog.
-  - Logging out (`Đăng xuất`) clears staff & member sessions, reinserts/clears card transient auth, and returns to login (`desk` mode) or kiosk waiting screen (`kiosk` mode).
+  - Clicking **Đăng xuất** on desk clears the staff session, clears card transient auth, and returns to the desk login screen; with a real smart-card reader (`SHELFTAP_CARD=pcsc`), the entire `Giả lập` bar (including **Sang kiosk** / **Về máy thủ thư**) is hidden.
 
 ### F-19: Member search, full detail (audited), registration & profile edit
 
