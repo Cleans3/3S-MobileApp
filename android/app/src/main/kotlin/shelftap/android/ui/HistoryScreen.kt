@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,7 +48,8 @@ import shelftap.android.ui.theme.riseIn
 import shelftap.android.ui.theme.shelfTap
 
 class HistoryViewModel(private val repo: Repository) : ViewModel() {
-    data class UiState(val items: Load<List<HistoryItem>> = Load.Loading, val needsPassword: Boolean = false)
+    /** [error]: a later ask failed; the list stays and this is said above it, as on the loans. */
+    data class UiState(val items: Load<List<HistoryItem>> = Load.Loading, val needsPassword: Boolean = false, val error: UiText? = null)
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -62,28 +64,31 @@ class HistoryViewModel(private val repo: Repository) : ViewModel() {
 
     fun load() {
         _state.value = UiState()
-        fetches.restart { _state.value = fetch(failed = { it.toFailed() }) }
+        fetches.restart { _state.value = fetch(failed = { UiState(it.toFailed()) }) }
     }
 
     /**
-     * Pull to ask again (a book returned at the desk joins the history). Only by a pull, not on coming back to the screen: history is
-     * personal data that a card session may not read, so a quiet re-ask would only turn into a password prompt. The list stays while
-     * it asks; a failure shows its error and retry, and a refused card session shows the password card, as a first load would.
+     * Asks again (a book returned at the desk joins the history), by a pull ([pulled]) or quietly when the screen comes back into view,
+     * like the loans. The list stays on screen while it asks; a failure keeps it and says why above it, and the next pull or return
+     * asks again. Before the list has loaded it is the plain load (its skeleton or its retry), so a first load that failed offline
+     * recovers by itself. While the password card shows (a card session may not read history) nothing is asked: it would only be
+     * refused again. A card session refused on a refresh shows the password card, as a first load would.
      */
-    fun refresh() {
+    fun refresh(pulled: Boolean = false) {
+        if (_state.value.needsPassword) return
         if (_state.value.items !is Load.Ready) {
             if (!fetches.running) load()
             return
         }
-        fetches.again(pulled = true) { _state.value = fetch(failed = { it.toFailed() }) }
+        fetches.again(pulled) { _state.value = fetch(failed = { _state.value.copy(error = it.userMessage()) }) }
     }
 
-    private suspend fun fetch(failed: (ApiException) -> Load<List<HistoryItem>>): UiState = try {
+    private suspend fun fetch(failed: (ApiException) -> UiState): UiState = try {
         UiState(Load.Ready(repo.history()))
     } catch (e: ApiException) {
         // A card session may not read history (403 STEP_UP_REQUIRED): offer the password login instead of an error.
         if (e is ApiException.Http && e.code == ErrorCode.STEP_UP_REQUIRED) UiState(needsPassword = true)
-        else UiState(failed(e))
+        else failed(e)
     }
 }
 
@@ -108,13 +113,18 @@ fun HistoryScreen(onAccount: () -> Unit = {}) {
         Box(Modifier.fillMaxSize().padding(pagePadding()), contentAlignment = Alignment.Center) { StepUpCard(onLogin = { askPassword = true }) }
     } else {
         val refreshing by vm.refreshing.collectAsStateWithLifecycle()
-        RefreshBox(refreshing, onRefresh = vm::refresh) {
+        LifecycleResumeEffect(Unit) {
+            vm.refresh()
+            onPauseOrDispose { }
+        }
+        RefreshBox(refreshing, onRefresh = { vm.refresh(pulled = true) }) {
             LoadView(state.items, onRetry = vm::load, loading = { SkeletonList(modifier = Modifier.fillMaxSize()) }) { items ->
                 val rise = rememberRiseIn()
                 LazyColumn(
                     Modifier.fillMaxSize(), state = rememberPreparedListState(), contentPadding = pagePadding(GlassSize.page, Spacing.s),
                     verticalArrangement = Arrangement.spacedBy(Spacing.m - Spacing.xs / 2),
                 ) {
+                    state.error?.let { item { ErrorText(it) } }
                     // Empty, it is still a list, so the pull reaches it.
                     if (items.isEmpty()) item { EmptyState(R.string.history_empty, modifier = Modifier.fillParentMaxSize()) }
                     itemsIndexed(items) { index, h -> HistoryEntry(h, Modifier.then(itemMotion()).riseIn(index, rise)) }

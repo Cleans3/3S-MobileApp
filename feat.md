@@ -837,6 +837,8 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Expected result:** History is cleared and returned loans are unlinked server-side.
 - **Edge cases:**
   - Opening **Lịch sử đọc** or toggling privacy on a card session or a password session older than 15 minutes → shows `"Cần mật khẩu"` step-up screen/dialog; cancelling keeps the existing session unchanged.
+  - Pull the list down, or leave **Lịch sử đọc** and come back: a book returned at the desk in the meantime joins the list, like **Đang mượn** (a card session that was asked for the password once is not asked again on every return).
+  - Pull with the network off (or the server down): the list stays and `"Can't reach the server. Check your connection."` shows above it (the same on **Ví** and **Đang mượn**); with the network back, the next pull or return clears the message and brings the list up to date, no **Retry** needed.
 
 ### F-47: Personalized book recommendations (on-device)
 

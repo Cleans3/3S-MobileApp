@@ -96,6 +96,8 @@ class WalletViewModel(
         val topupError: UiText? = null,
         /** A card session may not spend (403 STEP_UP_REQUIRED): the password dialog is open and the top-up runs once more after it. */
         val needsPassword: Boolean = false,
+        /** A later ask for the balance failed: the figures stay and this is said above them, as on the loans. */
+        val refreshError: UiText? = null,
     )
 
     private val _state = MutableStateFlow(UiState())
@@ -113,7 +115,7 @@ class WalletViewModel(
 
     /** Loads from scratch: the skeleton shows until the answer comes. The first load and the retry button. */
     fun load() {
-        _state.update { it.copy(wallet = Load.Loading) }
+        _state.update { it.copy(wallet = Load.Loading, refreshError = null) }
         walletFetches.restart {
             val loaded = try { Load.Ready(repo.wallet()) } catch (e: ApiException) { e.toFailed() }
             _state.update { it.copy(wallet = loaded) }
@@ -123,8 +125,8 @@ class WalletViewModel(
     /**
      * Asks the server again each time the screen comes into view (opened from the menu, or the app back in front): the view model
      * lives as long as the session, and money also moves at the kiosk and the desk, so a balance kept from earlier would be stale.
-     * The figures stay on screen while it asks; a failure replaces them with the error and its retry rather than leaving a balance
-     * that may be out of date. Does nothing while a load is still running (the first load and this one both start on opening).
+     * The figures stay on screen while it asks; a failure keeps them and says why above them (the next pull or return asks again), as
+     * the loans do. Does nothing while a load is still running (the first load and this one both start on opening).
      * [pulled]: the member pulled the list down, and the indicator turns while it asks.
      */
     fun refreshWallet(pulled: Boolean = false) {
@@ -133,8 +135,12 @@ class WalletViewModel(
             return
         }
         walletFetches.again(pulled) {
-            val fresh = try { Load.Ready(repo.wallet()) } catch (e: ApiException) { e.toFailed() }
-            _state.update { it.copy(wallet = fresh) }
+            try {
+                val fresh = repo.wallet()
+                _state.update { it.copy(wallet = Load.Ready(fresh), refreshError = null) }
+            } catch (e: ApiException) {
+                _state.update { it.copy(refreshError = e.userMessage()) }
+            }
         }
     }
 
@@ -333,6 +339,7 @@ fun WalletScreen() {
                 contentPadding = pagePadding(GlassSize.page, Spacing.s),
                 verticalArrangement = Arrangement.spacedBy(Spacing.m),
             ) {
+                state.refreshError?.let { item { ErrorText(it) } }
                 item { WalletSummary(wallet) }
                 item {
                     TopupSection(
