@@ -83,6 +83,32 @@ class CatalogTest extends IntegrationTest {
         assertEquals("VALIDATION_FAILED", get("/api/titles/not-a-uuid", null).code());
     }
 
+    @Test
+    void searchFoldsVietnameseDiacriticsAndDd() throws Exception {
+        String tag = randomHex(3);
+        TitleFixture kieu = newTitle("Truyện Kiều " + tag, 1);
+        jdbc.sql("update title set authors = array['Nguyễn Du'], subjects = array['Văn học Việt Nam'] where id = :id")
+                .param("id", kieu.titleId()).update();
+        TitleFixture duong = newTitle("Đường Kách Mệnh " + tag, 1);
+        jdbc.sql("update title set authors = array['Đoàn Trần Nghiệp'], subjects = array['Lịch sử Đảng'] where id = :id")
+                .param("id", duong.titleId()).update();
+
+        for (String q : new String[]{
+                "truyen kieu " + tag, "TRUYEN KIEU " + tag, "Truyện Kiều " + tag,
+                "nguyen du", "van hoc viet nam"
+        }) {
+            JsonNode page = get("/api/titles?q=" + q, null).body();
+            assertTrue(contains(page, kieu.titleId()), q);
+        }
+        for (String q : new String[]{
+                "duong kach menh " + tag, "Đường Kách Mệnh " + tag,
+                "doan tran nghiep", "lich su dang"
+        }) {
+            JsonNode page = get("/api/titles?q=" + q, null).body();
+            assertTrue(contains(page, duong.titleId()), q);
+        }
+    }
+
     private static boolean contains(JsonNode page, UUID titleId) {
         for (JsonNode item : page.get("items")) {
             if (item.get("titleId").asString().equals(titleId.toString())) {
