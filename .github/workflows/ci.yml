@@ -129,8 +129,9 @@ jobs:
         env:
           MIN_VERSION_CODE: ${{ vars.SHELFTAP_MIN_VERSION_CODE }}
         run: |
-          mkdir -p out/site/download
-          cp deploy/Dockerfile deploy/compose.yml deploy/Caddyfile deploy/make-env.sh out/
+          mkdir -p out/site/download out/caddy
+          cp deploy/Dockerfile deploy/compose.yml deploy/make-env.sh out/
+          cp deploy/Caddyfile out/caddy/Caddyfile
           cp "$(ls server/build/libs/*.jar | grep -v -- -plain)" out/shelftap-server.jar
           cp android/app/build/outputs/apk/release/app-release.apk out/site/download/shelftap.apk
           sum=$(sha256sum out/site/download/shelftap.apk | cut -d' ' -f1)
@@ -170,7 +171,7 @@ jobs:
           echo "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           echo "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           rsync -rlt --delete-after --exclude .env --exclude backups out/ "deploy@$HOST:/opt/shelftap/"
-          ssh "deploy@$HOST" 'cd /opt/shelftap && bash make-env.sh && docker compose up -d --build --remove-orphans && docker image prune -f'
+          ssh "deploy@$HOST" 'cd /opt/shelftap && bash make-env.sh && docker compose up -d --build --remove-orphans && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile && docker image prune -f'
       - name: Health check
         run: |
           for i in $(seq 1 30); do

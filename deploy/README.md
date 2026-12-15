@@ -8,7 +8,7 @@ page (`site/`). A push to `main` deploys itself once the tests pass (the `deploy
 |---|---|
 | `compose.yml` | The three services. The server listens on plain HTTP inside the private network only |
 | `Dockerfile` | Server image around the jar CI builds (`./gradlew :server:bootJar`) |
-| `Caddyfile` | HTTPS, routing, APK content type |
+| `Caddyfile` | HTTPS, routing (`/api/*`, `/staff/`), security headers, APK content type (mounted via `./caddy:/etc/caddy:ro` on the VPS and reloaded on deploy) |
 | `make-env.sh` | Writes `.env` with random secrets, once; later runs (CI runs it before every deploy) only append a key a newer server needs, such as `SHELFTAP_PII_KEY` |
 | `vps-setup.sh` | One-time host setup: Docker, `deploy` user, firewall (22/80/443), no SSH passwords, swap, nightly backup |
 | `site/index.html` | Download page; CI fills in version, date, commit and the APK's SHA-256 |
