@@ -9,6 +9,8 @@ import java.util.List;
 public final class StaffForm {
     public static final int PASSWORD_MIN = 15;
     public static final int PASSWORD_MAX = 128;
+    /** The server's username rule: 3 to 50 of letters, digits, dot, underscore and dash. */
+    public static final java.util.regex.Pattern USERNAME = java.util.regex.Pattern.compile("[A-Za-z0-9._-]{3,50}");
 
     private StaffForm() {
     }
@@ -24,8 +26,8 @@ public final class StaffForm {
     public static List<String> createProblems(String username, String password, String role) {
         List<String> out = new ArrayList<>();
         String name = username == null ? "" : username.strip();
-        if (name.length() < 3 || name.length() > 50) {
-            out.add("Tên đăng nhập phải dài từ 3 đến 50 ký tự.");
+        if (!USERNAME.matcher(name).matches()) {
+            out.add("Tên đăng nhập dài 3 đến 50 ký tự, chỉ gồm chữ không dấu, chữ số, dấu chấm, gạch dưới và gạch ngang.");
         }
         String weak = passwordProblem(password);
         if (weak != null) {

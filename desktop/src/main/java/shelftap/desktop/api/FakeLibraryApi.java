@@ -61,6 +61,8 @@ public final class FakeLibraryApi implements LibraryApi {
     private static final Pattern HEX_16 = Pattern.compile("[0-9A-F]{16}");
     private static final Pattern CCCD = Pattern.compile("\\d{12}");
     private static final Pattern PHONE = Pattern.compile("\\+?\\d{8,15}");
+    private static final Pattern ISBN = Pattern.compile("[0-9Xx-]{10,17}");
+    private static final Pattern USERNAME = Pattern.compile("[A-Za-z0-9._-]{3,50}");
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private static final class Member {
@@ -658,7 +660,7 @@ public final class FakeLibraryApi implements LibraryApi {
     public synchronized TitleDetail createTitle(TitleInput in) {
         requireLogin();
         checkTitle(in);
-        if (titles.values().stream().anyMatch(t -> t.isbn.equals(in.isbn().strip()))) {
+        if (titles.values().stream().anyMatch(t -> t.isbn.equalsIgnoreCase(in.isbn().strip()))) {
             throw new ApiException(409, "CONFLICT");
         }
         Title t = new Title();
@@ -674,7 +676,7 @@ public final class FakeLibraryApi implements LibraryApi {
         requireLogin();
         Title t = findTitle(titleId);
         checkTitle(in);
-        if (titles.values().stream().anyMatch(o -> o != t && o.isbn.equals(in.isbn().strip()))) {
+        if (titles.values().stream().anyMatch(o -> o != t && o.isbn.equalsIgnoreCase(in.isbn().strip()))) {
             throw new ApiException(409, "CONFLICT");
         }
         fill(t, in);
@@ -823,7 +825,7 @@ public final class FakeLibraryApi implements LibraryApi {
     public synchronized StaffItem createStaff(String username, String password, String role) {
         requireAdmin();
         String name = username == null ? "" : username.strip();
-        if (name.length() < 3 || name.length() > 50 || !STAFF_ROLES.contains(role)) {
+        if (!USERNAME.matcher(name).matches() || !STAFF_ROLES.contains(role)) {
             throw new ApiException(400, "VALIDATION_FAILED");
         }
         checkStaffPassword(password);
@@ -864,6 +866,9 @@ public final class FakeLibraryApi implements LibraryApi {
         checkStaffPassword(password);
         s.password = password;
         audit.add("STAFF_PASSWORD " + s.staffId + " OK");
+        if (s.staffId.equals(session.staffId())) {
+            session = null; // like the server: resetting its own password ends the caller's session too
+        }
     }
 
     private static void checkStaffPassword(String password) {
@@ -885,15 +890,17 @@ public final class FakeLibraryApi implements LibraryApi {
     }
 
     private static void checkTitle(TitleInput in) {
-        if (in == null || blank(in.isbn()) || in.isbn().strip().length() > 20 || blank(in.title())
-                || in.title().strip().length() > 300 || in.authors().isEmpty()
-                || in.authors().stream().anyMatch(FakeLibraryApi::blank)) {
+        if (in == null || blank(in.isbn()) || !ISBN.matcher(in.isbn().strip()).matches() || blank(in.title())
+                || in.title().strip().length() > 300 || in.authors().isEmpty() || in.authors().size() > 20
+                || in.authors().stream().anyMatch(a -> blank(a) || a.length() > 200)
+                || in.subjects().size() > 20 || in.subjects().stream().anyMatch(s -> s.length() > 100)
+                || (!blank(in.coverUrl()) && !in.coverUrl().strip().matches("(?i)https?://\\S+"))) {
             throw new ApiException(400, "VALIDATION_FAILED");
         }
     }
 
     private static void fill(Title t, TitleInput in) {
-        t.isbn = in.isbn().strip();
+        t.isbn = in.isbn().strip().toUpperCase(Locale.ROOT);
         t.title = in.title().strip();
         t.authors = in.authors().stream().map(String::strip).toList();
         t.subjects = in.subjects().stream().filter(s -> !blank(s)).map(String::strip).toList();

@@ -141,7 +141,7 @@ public class CatalogController {
             Ui.status(titleMessage, "Đã xóa đầu sách " + t.title() + ".", true);
             search(null);
         }, e -> Ui.status(titleMessage, e instanceof ApiException a && "CONFLICT".equals(a.code())
-                ? "Chỉ xóa được đầu sách chưa có bản sao nào." : Ui.message(e), false));
+                ? "Không xóa được: đầu sách còn bản sao hoặc đặt trước." : Ui.message(e), false));
     }
 
     @FXML

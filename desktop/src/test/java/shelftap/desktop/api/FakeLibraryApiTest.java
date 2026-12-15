@@ -265,6 +265,16 @@ class FakeLibraryApiTest {
     }
 
     @Test
+    void resettingYourOwnPasswordEndsYourOwnSession() {
+        loginAdmin();
+        String self = api.staffMe().staffId();
+        api.resetStaffPassword(self, "a-brand-new-long-password");
+        assertTrue(api.currentStaff().isEmpty());
+        assertEquals(ApiException.NOT_LOGGED_IN, code(() -> api.staff()));
+        api.login(FakeLibraryApi.ADMIN_USERNAME, "a-brand-new-long-password");
+    }
+
+    @Test
     void policyIsReadOnlyAndMatchesTheFakeRules() {
         login();
         Policy p = api.policy();
@@ -300,6 +310,9 @@ class FakeLibraryApiTest {
         assertEquals("INVALID_CREDENTIALS", code(() -> api.login("newlib", "another-long-password")));
 
         loginAdmin();
+        assertEquals("VALIDATION_FAILED", code(() -> api.createStaff("has space", "a-long-enough-password", "LIBRARIAN")));
+        assertEquals("VALIDATION_FAILED", code(() -> api.createTitle(
+                new TitleInput("123", "x", List.of("A"), List.of(), null))), "isbn rule");
         String self = api.staffMe().staffId();
         assertEquals("CONFLICT", code(() -> api.updateStaff(self, "ADMIN", false)), "no self-lockout");
         assertEquals("CONFLICT", code(() -> api.updateStaff(self, "LIBRARIAN", true)), "no self-demotion");

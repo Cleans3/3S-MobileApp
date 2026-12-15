@@ -26,11 +26,17 @@ class CatalogFormTest {
 
     @Test
     void titleNeedsIsbnNameAuthorAndAWebCover() {
-        assertTrue(CatalogForm.titleProblems(title("978", "Tên", List.of("A"), null)).isEmpty());
-        assertTrue(CatalogForm.titleProblems(title("978", "Tên", List.of("A"), "https://x.test/c.jpg")).isEmpty());
+        assertTrue(CatalogForm.titleProblems(title("978-604-0000-01-1", "Tên", List.of("A"), null)).isEmpty());
+        assertTrue(CatalogForm.titleProblems(title("080442957x", "Tên", List.of("A"), "https://x.test/c.jpg")).isEmpty());
+        assertEquals(1, CatalogForm.titleProblems(title("978", "Tên", List.of("A"), null)).size(), "ISBN too short");
+        assertEquals(1, CatalogForm.titleProblems(title("97860400000AB", "Tên", List.of("A"), null)).size());
+        assertEquals(1, CatalogForm.titleProblems(new TitleInput("9786040000011", "Tên",
+                java.util.Collections.nCopies(21, "A"), List.of(), null)).size(), "at most 20 authors");
+        assertEquals(1, CatalogForm.titleProblems(new TitleInput("9786040000011", "Tên", List.of("A"),
+                java.util.Collections.nCopies(21, "S"), null)).size(), "at most 20 subjects");
         assertEquals(3, CatalogForm.titleProblems(title(" ", "", List.of(), null)).size());
-        assertEquals(1, CatalogForm.titleProblems(title("978", "Tên", List.of("A"), "ftp://x")).size());
-        assertEquals(1, CatalogForm.titleProblems(title("1".repeat(21), "Tên", List.of("A"), null)).size());
+        assertEquals(1, CatalogForm.titleProblems(title("9786040000011", "Tên", List.of("A"), "ftp://x")).size());
+        assertEquals(1, CatalogForm.titleProblems(title("1".repeat(18), "Tên", List.of("A"), null)).size());
     }
 
     @Test
@@ -58,6 +64,8 @@ class CatalogFormTest {
     void staffFormChecksNameRoleAndPasswordLength() {
         assertTrue(StaffForm.createProblems("newlib", "a".repeat(15), "LIBRARIAN").isEmpty());
         assertEquals(3, StaffForm.createProblems("ab", "short", "ROOT").size());
+        assertEquals(1, StaffForm.createProblems("lib rarian", "a".repeat(15), "LIBRARIAN").size(), "space in username");
+        assertTrue(StaffForm.createProblems("lib.rar_ian-2", "a".repeat(15), "ADMIN").isEmpty());
         assertEquals(null, StaffForm.passwordProblem("a".repeat(128)));
         assertTrue(StaffForm.passwordProblem("a".repeat(129)) != null);
         assertEquals("Quản trị viên", StaffForm.roleLabel("ADMIN"));

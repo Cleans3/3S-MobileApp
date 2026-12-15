@@ -118,9 +118,24 @@ public class AdminController {
         if (s == null) {
             return;
         }
+        boolean self = ctx.api().currentStaff().map(c -> s.staffId().equals(c.staffId())).orElse(false);
         Dialogs.staffPassword(s).ifPresent(p -> ctx.runVoid(() -> ctx.api().resetStaffPassword(s.staffId(), p),
-                () -> Ui.status(message, "Đã đặt lại mật khẩu của " + s.username()
-                        + ". Các phiên đăng nhập của tài khoản này đã bị thu hồi.", true),
-                e -> Ui.status(message, Ui.message(e), false)));
+                () -> {
+                    if (self) {
+                        endOwnSession();
+                    } else {
+                        Ui.status(message, "Đã đặt lại mật khẩu của " + s.username()
+                                + ". Các phiên đăng nhập của tài khoản này đã bị thu hồi.", true);
+                    }
+                }, e -> Ui.status(message, Ui.message(e), false)));
+    }
+
+    /** Resetting its own password ends the caller's session on the server: drop the tokens and go back to login. */
+    private void endOwnSession() {
+        ctx.selectedMember().set(null);
+        ctx.runVoid(() -> ctx.api().logout(), () -> {
+            Ui.showInfo("Đã đổi mật khẩu. Phiên đăng nhập đã kết thúc, vui lòng đăng nhập lại.");
+            ctx.showAfterLogout();
+        }, e -> ctx.showAfterLogout());
     }
 }
