@@ -1,6 +1,23 @@
 package shelftap.desktop.ui;
 
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.application.Platform;
+import javafx.event.EventHandler;
 import javafx.fxml.FXML;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.PasswordField;
+import javafx.scene.input.InputEvent;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import javafx.stage.Window;
+import javafx.util.Duration;
+import shelftap.desktop.util.IdleLock;
+import java.time.Clock;
+import java.util.List;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
@@ -18,6 +35,8 @@ import shelftap.desktop.card.SimulatedCard;
 public class MainController {
     private final AppContext ctx;
 
+    @FXML private BorderPane root;
+    @FXML private Button changePasswordButton;
     @FXML private Label staffLabel;
     @FXML private Button reinsertButton;
     @FXML private Button logoutButton;
@@ -35,6 +54,14 @@ public class MainController {
     @FXML private ReportsController reportsPaneController;
     @FXML private AdminController adminPaneController;
 
+    private final Clock clock = Clock.systemUTC();
+    private final IdleLock idle = new IdleLock(IdleLock.configured(), clock);
+    private final Timeline idleTicker = new Timeline();
+    private final EventHandler<InputEvent> activity = e -> idle.touch();
+    private Scene watchedScene;
+    /** What the window held before the lock replaced it; null while unlocked. */
+    private Node[] unlocked;
+
     public MainController(AppContext ctx) {
         this.ctx = ctx;
     }
@@ -47,6 +74,7 @@ public class MainController {
                 .orElse("Chưa đăng nhập"));
         boolean simulated = ctx.card() instanceof SimulatedCard;
         reinsertButton.disableProperty().bind(ctx.busy());
+        changePasswordButton.disableProperty().bind(ctx.busy());
         logoutButton.disableProperty().bind(ctx.busy());
         busyIndicator.visibleProperty().bind(ctx.busy());
         backendLabel.setText((simulated ? "Thẻ giả lập" : "Đầu đọc thẻ") + " · "
@@ -69,6 +97,11 @@ public class MainController {
                 ctx.requestedTab().set(null);
             }
         });
+        root.sceneProperty().addListener((obs, old, scene) -> {
+            if (scene != null) {
+                startIdleLock(scene);
+            }
+        });
         // The Admin tab exists only for an ADMIN, as the server says (GET /api/staff/me), not as a client claim.
         tabs.getTabs().remove(adminTab);
         ctx.run(() -> ctx.api().staffMe(), me -> {
@@ -78,6 +111,98 @@ public class MainController {
         }, e -> {
             // no answer or no permission: the tab stays hidden
         });
+    }
+
+    // ---- Desk idle lock (S13) ----
+
+    private void startIdleLock(Scene scene) {
+        watchedScene = scene;
+        idle.touch();
+        scene.addEventFilter(InputEvent.ANY, activity);
+        idleTicker.getKeyFrames().add(new KeyFrame(Duration.seconds(5), e -> checkIdle()));
+        idleTicker.setCycleCount(Timeline.INDEFINITE);
+        idleTicker.play();
+    }
+
+    private void stopIdleLock() {
+        idleTicker.stop();
+        if (watchedScene != null) {
+            watchedScene.removeEventFilter(InputEvent.ANY, activity);
+            watchedScene = null;
+        }
+    }
+
+    private void checkIdle() {
+        if (!Ui.isActive(root)) {
+            if (root.getScene() != null) {
+                stopIdleLock(); // the stage moved on (logout)
+            }
+            return;
+        }
+        if (unlocked == null && idle.expired()) {
+            lock();
+        }
+    }
+
+    /**
+     * Replaces the window by the lock screen and closes every dialog still open (their windows are not watched for
+     * input and would otherwise keep showing what they hold). The server session stays; the password is checked with
+     * {@code POST /api/staff/reauth}.
+     */
+    private void lock() {
+        for (Window w : List.copyOf(Window.getWindows())) {
+            if (w.isShowing() && w != watchedScene.getWindow()) {
+                w.hide();
+            }
+        }
+        Label title = new Label("Phiên làm việc đã khóa do không hoạt động " + idle.timeout().toMinutes() + " phút.");
+        title.getStyleClass().add("section");
+        Label who = new Label(ctx.api().currentStaff().map(StaffSession::username).orElse(""));
+        PasswordField password = new PasswordField();
+        password.setPromptText("Nhập lại mật khẩu để mở khóa");
+        password.setMaxWidth(320);
+        Label message = new Label();
+        Button open = new Button("Mở khóa");
+        open.setDefaultButton(true);
+        Button logout = new Button("Đăng xuất");
+        open.disableProperty().bind(ctx.busy());
+        Runnable tryUnlock = () -> {
+            String pw = password.getText();
+            password.clear();
+            if (pw == null || pw.isEmpty()) {
+                Ui.status(message, "Vui lòng nhập mật khẩu.", false);
+                return;
+            }
+            ctx.runVoid(() -> ctx.api().reauth(pw), this::unlock, e -> {
+                Ui.status(message, Ui.message(e), false);
+                password.requestFocus();
+            });
+        };
+        open.setOnAction(e -> tryUnlock.run());
+        password.setOnAction(e -> tryUnlock.run());
+        logout.setOnAction(e -> onLogout());
+        VBox box = new VBox(12, title, who, password, new HBox(8, open, logout), message);
+        box.setAlignment(Pos.CENTER);
+        unlocked = new Node[] {root.getTop(), root.getCenter(), root.getBottom()};
+        root.setTop(null);
+        root.setBottom(null);
+        root.setCenter(box);
+        Platform.runLater(password::requestFocus);
+    }
+
+    private void unlock() {
+        root.setTop(unlocked[0]);
+        root.setCenter(unlocked[1]);
+        root.setBottom(unlocked[2]);
+        unlocked = null;
+        idle.touch();
+    }
+
+    @FXML
+    private void onChangePassword() {
+        Dialogs.changePassword(false, null).ifPresent(c -> ctx.runVoid(
+                () -> ctx.api().changeOwnPassword(c.current(), c.next()),
+                () -> Ui.showInfo("Đã đổi mật khẩu."), Ui::showError));
     }
 
     private static void shown(Tab tab, Runnable onShown) {
@@ -111,6 +236,7 @@ public class MainController {
 
     @FXML
     private void onLogout() {
+        stopIdleLock();
         ctx.selectedMember().set(null);
         ctx.runVoid(() -> {
             try {

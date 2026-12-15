@@ -16,9 +16,18 @@ public interface MemberSession {
 
     /**
      * {@code POST /api/cards/{cardId}/auth}: sends the card's RSA signature over {@code cardId ‖ nonce} and stores the
-     * resulting {@code MEMBER} tokens in RAM.
+     * resulting {@code MEMBER} tokens in RAM (possession of the card only, {@code amr = ["card"]}).
      */
-    void cardAuth(String cardId, byte[] nonce, byte[] signature);
+    default void cardAuth(String cardId, byte[] nonce, byte[] signature) {
+        cardAuth(cardId, nonce, signature, false);
+    }
+
+    /**
+     * As {@link #cardAuth(String, byte[], byte[])}; with {@code pinBound} the signature is the card's AUTHENTICATE_PIN
+     * one over {@code "PIN1" ‖ cardId ‖ nonce} and the request says {@code mode = CARD_PIN}, so the server issues the token
+     * with {@code amr = ["card","pin"]} that money routes require. Needs a fresh {@link #cardChallenge} nonce.
+     */
+    void cardAuth(String cardId, byte[] nonce, byte[] signature, boolean pinBound);
 
     /** True when this session currently holds an active member token in RAM. */
     boolean isActive();

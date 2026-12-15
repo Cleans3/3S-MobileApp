@@ -48,6 +48,36 @@ abstract class CardServiceContract {
     }
 
     @Test
+    void authenticatePinSignsThePinDomainAndNeedsTheVerifiedPin() throws Exception {
+        card.issue(CARD_ID, PIN, K_ADMIN); // ISSUE leaves the PIN verified in this session
+        byte[] nonce = new byte[32];
+        new SecureRandom().nextBytes(nonce);
+        byte[] sig;
+        try {
+            sig = card.authenticatePin(nonce);
+        } catch (CardException e) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(e.sw() != 0x6D00, "this applet has no AUTHENTICATE_PIN yet");
+            throw e;
+        }
+        Signature pinDomain = Signature.getInstance("SHA256withRSA");
+        pinDomain.initVerify(card.publicKey());
+        pinDomain.update("PIN1".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        pinDomain.update(CARD_ID);
+        pinDomain.update(nonce);
+        assertTrue(pinDomain.verify(sig), "signature over \"PIN1\" || cardId || nonce");
+        Signature plainDomain = Signature.getInstance("SHA256withRSA");
+        plainDomain.initVerify(card.publicKey());
+        plainDomain.update(CARD_ID);
+        plainDomain.update(nonce);
+        assertFalse(plainDomain.verify(sig), "never valid as the possession-only login");
+
+        card.reinsert(); // the session ends: no verified PIN any more
+        assertEquals(0x6982, assertThrows(CardException.class, () -> card.authenticatePin(nonce)).sw());
+        assertTrue(card.verifyPin(PIN).isOk());
+        assertEquals(256, card.authenticatePin(nonce).length);
+    }
+
+    @Test
     void newBlankCardWorksWithNothingInTheReader() {
         card.issue(CARD_ID, PIN, K_ADMIN);
         card.setPresent(false);

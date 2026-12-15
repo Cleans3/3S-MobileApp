@@ -47,6 +47,19 @@ final class FormDialog<T> {
         return field;
     }
 
+    /** A line of explanation across both columns, in the hint style. */
+    void note(String text) {
+        Label label = new Label(text);
+        label.getStyleClass().add("hint");
+        label.setWrapText(true);
+        grid.add(label, 0, row++, 2, 1);
+    }
+
+    /** Puts a problem above the form before it is shown, e.g. why the last attempt was refused. */
+    void problem(String text) {
+        problems.setText(text == null ? "" : text);
+    }
+
     /** Shows the form; OK is refused (and the problems listed) until {@code check} of {@code build} is empty. */
     Optional<T> show(Supplier<T> build, Function<T, List<String>> check) {
         dialog.getDialogPane().setContent(new VBox(6, grid, problems));

@@ -10,13 +10,14 @@
 <?import javafx.scene.layout.Region?>
 
 <BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
-            fx:controller="shelftap.desktop.ui.MainController">
+            fx:id="root" fx:controller="shelftap.desktop.ui.MainController">
     <top>
         <HBox styleClass="top-bar" spacing="10" alignment="CENTER_LEFT">
             <Label text="ShelfTap" styleClass="section"/>
             <fx:include source="simbar.fxml"/>
             <Region HBox.hgrow="ALWAYS"/>
             <Label fx:id="staffLabel"/>
+            <Button fx:id="changePasswordButton" text="Đổi mật khẩu" onAction="#onChangePassword"/>
             <Button fx:id="reinsertButton" text="Rút thẻ / cắm lại" onAction="#onReinsert"/>
             <Button fx:id="logoutButton" text="Đăng xuất" onAction="#onLogout"/>
         </HBox>

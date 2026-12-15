@@ -215,6 +215,26 @@ public final class FakeCardService implements SimulatedCard {
     }
 
     @Override
+    public synchronized byte[] authenticatePin(byte[] nonce) {
+        requirePresent();
+        if (nonce.length != 32) {
+            throw new IllegalArgumentException("nonce phải dài 32 byte");
+        }
+        requireActive();
+        requirePin(); // the applet answers 6982 until VERIFY PIN succeeded in this session
+        try {
+            Signature s = Signature.getInstance("SHA256withRSA");
+            s.initSign(keyPair.getPrivate());
+            s.update("PIN1".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            s.update(cardId);
+            s.update(nonce);
+            return s.sign();
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Override
     public synchronized void reinsert() {
         requirePresent();
         pinOk = false;

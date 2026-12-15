@@ -21,6 +21,8 @@ public final class Apdu {
     public static final int INS_PHOTO_READ = 0x44;
     public static final int INS_GET_STATUS = 0x50;
     public static final int INS_AUTHENTICATE = 0x60;
+    /** AUTHENTICATE_PIN (contract B3): C7's signature over {@code "PIN1" ‖ cardId ‖ nonce}, only after VERIFY PIN, contact only. */
+    public static final int INS_AUTHENTICATE_PIN = 0x64;
     public static final int INS_GET_PUBLIC_KEY = 0x62;
 
     public static final int SW_OK = 0x9000;

@@ -23,6 +23,23 @@ public final class StaffForm {
         return null;
     }
 
+    /** Problems with the own-password change form, empty when it can be sent. */
+    public static List<String> changeProblems(String current, String next, String repeat) {
+        List<String> out = new ArrayList<>();
+        if (current == null || current.isEmpty()) {
+            out.add("Vui lòng nhập mật khẩu hiện tại.");
+        }
+        String weak = passwordProblem(next);
+        if (weak != null) {
+            out.add(weak);
+        } else if (next.equals(current)) {
+            out.add("Mật khẩu mới phải khác mật khẩu hiện tại.");
+        } else if (!next.equals(repeat)) {
+            out.add("Hai lần nhập mật khẩu mới không giống nhau.");
+        }
+        return out;
+    }
+
     public static List<String> createProblems(String username, String password, String role) {
         List<String> out = new ArrayList<>();
         String name = username == null ? "" : username.strip();

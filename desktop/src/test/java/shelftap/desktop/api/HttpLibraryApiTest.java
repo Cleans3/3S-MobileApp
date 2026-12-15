@@ -488,7 +488,7 @@ class HttpLibraryApiTest {
 
         StaffMe me = api.staffMe();
 
-        assertEquals(new StaffMe(STAFF_ID, "admin", "ADMIN"), me);
+        assertEquals(new StaffMe(STAFF_ID, "admin", "ADMIN", false), me);
         assertTrue(me.isAdmin());
     }
 
@@ -648,6 +648,163 @@ class HttpLibraryApiTest {
         ApiException forbidden = assertThrows(ApiException.class, () -> api.staff());
         assertEquals("FORBIDDEN", forbidden.code());
         assertEquals(403, forbidden.status());
+    }
+
+    // ---- step-up, own password, forced change ----
+
+    @Test
+    void stepUpRequiredAsksThePasswordReauthsAndRepeatsTheCallOnceWithTheFreshToken() throws Exception {
+        loggedIn("A1", "R1", 900);
+        server.on("POST /api/staff/reauth", r -> Response.json(200, freshAccess("A2", 900)));
+        server.on("POST /api/staff", r -> "A2".equals(marker(r))
+                ? Response.json(201, "{\"staffId\":\"" + STAFF_ID + "\",\"username\":\"new.one\",\"role\":\"LIBRARIAN\","
+                        + "\"active\":true,\"createdAt\":\"2026-11-29T08:00:00Z\"}")
+                : Response.problem(403, "STEP_UP_REQUIRED"));
+        List<String> asked = new java.util.ArrayList<>();
+        api.setStepUpPrompt(err -> {
+            asked.add(String.valueOf(err));
+            return java.util.Optional.of("my-password-15-chars");
+        });
+
+        StaffItem created = api.createStaff("new.one", "a-long-enough-password", "LIBRARIAN");
+
+        assertEquals("new.one", created.username());
+        assertEquals(List.of("null"), asked, "asked once, with no earlier error");
+        List<StubServer.Request> posts = server.requests("POST /api/staff");
+        assertEquals(2, posts.size(), "the original call, then exactly one repeat");
+        assertEquals("A1", marker(posts.get(0)));
+        assertEquals("A2", marker(posts.get(1)));
+        JsonNode reauth = JSON.readTree(server.requests("POST /api/staff/reauth").get(0).body());
+        assertEquals("my-password-15-chars", reauth.get("password").asText());
+        assertEquals(1, reauth.size());
+        assertEquals(0, server.requests("POST /api/auth/refresh").size(), "re-auth keeps the session, no refresh");
+        // the fresh token is what later calls carry
+        server.on("GET /api/staff", r -> Response.json(200, "[]"));
+        api.staff();
+        assertEquals("A2", marker(server.requests("GET /api/staff").get(0)));
+    }
+
+    @Test
+    void aCancelledStepUpLeavesTheServersAnswerAndDoesNotRepeatTheCall() {
+        loggedIn("A1", "R1", 900);
+        server.on("POST /api/staff", r -> Response.problem(403, "STEP_UP_REQUIRED"));
+        api.setStepUpPrompt(err -> java.util.Optional.empty());
+
+        ApiException e = assertThrows(ApiException.class, () -> api.createStaff("new.one", "a-long-enough-password", "LIBRARIAN"));
+
+        assertEquals("STEP_UP_REQUIRED", e.code());
+        assertEquals(403, e.status());
+        assertEquals(1, server.requests("POST /api/staff").size());
+        assertEquals(0, server.requests("POST /api/staff/reauth").size());
+    }
+
+    @Test
+    void withoutAPromptStepUpRequiredIsJustTheError() {
+        loggedIn("A1", "R1", 900);
+        server.on("POST /api/staff", r -> Response.problem(403, "STEP_UP_REQUIRED"));
+
+        assertEquals("STEP_UP_REQUIRED", assertThrows(ApiException.class,
+                () -> api.createStaff("new.one", "a-long-enough-password", "LIBRARIAN")).code());
+        assertEquals(1, server.requests("POST /api/staff").size());
+    }
+
+    @Test
+    void aWrongStepUpPasswordIsAskedAgainWithTheErrorAndIsNeverRetriedBehindTheUsersBack() {
+        loggedIn("A1", "R1", 900);
+        AtomicInteger tries = new AtomicInteger();
+        server.on("POST /api/staff/reauth", r -> tries.incrementAndGet() < 2
+                ? Response.problem(401, "INVALID_CREDENTIALS")
+                : Response.json(200, freshAccess("A2", 900)));
+        server.on("POST /api/staff", r -> "A2".equals(marker(r))
+                ? Response.json(201, "{\"staffId\":\"" + STAFF_ID + "\",\"username\":\"n\",\"role\":\"LIBRARIAN\",\"active\":true,"
+                        + "\"createdAt\":\"2026-11-29T08:00:00Z\"}")
+                : Response.problem(403, "STEP_UP_REQUIRED"));
+        List<String> errors = new java.util.ArrayList<>();
+        api.setStepUpPrompt(err -> {
+            errors.add(err);
+            return java.util.Optional.of("pw-" + errors.size());
+        });
+
+        api.createStaff("new.one", "a-long-enough-password", "LIBRARIAN");
+
+        assertEquals(2, errors.size());
+        assertEquals(null, errors.get(0));
+        assertEquals(ApiException.messageFor("INVALID_CREDENTIALS"), errors.get(1));
+        // each wrong password hit the server once: a 401 for it must not trigger a token refresh and a second try
+        assertEquals(2, server.requests("POST /api/staff/reauth").size());
+        assertEquals(0, server.requests("POST /api/auth/refresh").size());
+    }
+
+    @Test
+    void threeWrongStepUpPasswordsGiveUpWithTheLastError() {
+        loggedIn("A1", "R1", 900);
+        server.on("POST /api/staff/reauth", r -> Response.problem(401, "INVALID_CREDENTIALS"));
+        server.on("POST /api/staff", r -> Response.problem(403, "STEP_UP_REQUIRED"));
+        api.setStepUpPrompt(err -> java.util.Optional.of("nope"));
+
+        ApiException e = assertThrows(ApiException.class, () -> api.createStaff("n.n", "a-long-enough-password", "LIBRARIAN"));
+
+        assertEquals("INVALID_CREDENTIALS", e.code());
+        assertEquals(StepUpPrompt.MAX_ATTEMPTS, server.requests("POST /api/staff/reauth").size());
+        assertEquals(1, server.requests("POST /api/staff").size());
+    }
+
+    @Test
+    void reauthCarriesTheBearerAndLockoutIsSurfaced() {
+        loggedIn("A1", "R1", 900);
+        server.on("POST /api/staff/reauth", r -> Response.problem(403, "ACCOUNT_LOCKED"));
+
+        assertEquals("ACCOUNT_LOCKED", assertThrows(ApiException.class, () -> api.reauth("whatever-password")).code());
+        assertEquals("A1", marker(server.requests("POST /api/staff/reauth").get(0)));
+        assertEquals("INVALID_CREDENTIALS", assertThrows(ApiException.class, () -> api.reauth("")).code());
+    }
+
+    @Test
+    void staffMeCarriesTheForcedChangeFlagAndTheOwnPasswordChangeUsesTheContractBody() throws Exception {
+        loggedIn("A1", "R1", 900);
+        server.on("GET /api/staff/me", r -> Response.json(200, "{\"staffId\":\"" + STAFF_ID
+                + "\",\"username\":\"new.one\",\"role\":\"LIBRARIAN\",\"mustChangePassword\":true}"));
+        server.on("POST /api/staff/me/password", r -> Response.empty(204));
+
+        assertTrue(api.staffMe().mustChangePassword());
+        api.changeOwnPassword("old-password-15-chars", "new-password-15-chars");
+
+        StubServer.Request req = server.requests("POST /api/staff/me/password").get(0);
+        JsonNode body = JSON.readTree(req.body());
+        assertEquals("old-password-15-chars", body.get("currentPassword").asText());
+        assertEquals("new-password-15-chars", body.get("newPassword").asText());
+        assertEquals(2, body.size());
+        assertEquals("A1", marker(req));
+    }
+
+    @Test
+    void aWrongCurrentPasswordIsNotMistakenForAnExpiredToken() {
+        loggedIn("A1", "R1", 900);
+        server.on("POST /api/staff/me/password", r -> Response.problem(401, "INVALID_CREDENTIALS"));
+
+        assertEquals("INVALID_CREDENTIALS", assertThrows(ApiException.class,
+                () -> api.changeOwnPassword("wrong", "new-password-15-chars")).code());
+        assertEquals(1, server.requests("POST /api/staff/me/password").size());
+        assertEquals(0, server.requests("POST /api/auth/refresh").size());
+    }
+
+    @Test
+    void passwordChangeRequiredAnswersMapToTheirMessage() {
+        loggedIn("A1", "R1", 900);
+        server.on("GET /api/members", r -> Response.problem(403, "PASSWORD_CHANGE_REQUIRED"));
+
+        ApiException e = assertThrows(ApiException.class, () -> api.searchMembers("x"));
+        assertEquals("PASSWORD_CHANGE_REQUIRED", e.code());
+        assertEquals(ApiException.messageFor("PASSWORD_CHANGE_REQUIRED"), e.getMessage());
+    }
+
+    private static String freshAccess(String marker, long ttl) {
+        Base64.Encoder b64 = Base64.getUrlEncoder().withoutPadding();
+        String payload = b64.encodeToString(("{\"sub\":\"" + STAFF_ID + "\",\"role\":\"LIBRARIAN\",\"m\":\"" + marker + "\"}")
+                .getBytes(StandardCharsets.UTF_8));
+        String jwt = b64.encodeToString("{\"alg\":\"HS256\"}".getBytes(StandardCharsets.UTF_8)) + "." + payload + ".sig";
+        TOKEN_BY_MARKER.put(jwt, marker);
+        return "{\"accessToken\":\"" + jwt + "\",\"expiresIn\":" + ttl + "}";
     }
 
     // ---- helpers ----
