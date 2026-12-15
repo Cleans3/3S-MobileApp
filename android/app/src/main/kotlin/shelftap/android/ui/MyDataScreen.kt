@@ -120,7 +120,7 @@ fun MyDataScreen() {
 
     // The page's name is in the top bar; the page starts below the bar and ends above the screen's foot ([pagePadding]).
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding(GlassSize.page, Spacing.s)),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding(GlassSize.page, BelowBand)),
         verticalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
         Text(stringResource(R.string.mydata_notice), style = MaterialTheme.typography.bodyMedium, color = c.ink2)

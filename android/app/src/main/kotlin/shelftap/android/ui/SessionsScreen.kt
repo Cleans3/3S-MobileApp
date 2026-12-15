@@ -133,7 +133,7 @@ fun SessionsScreen() {
     Column(Modifier.fillMaxSize()) {
         LoadView(state.items, onRetry = vm::load, loading = { SkeletonList(modifier = Modifier.fillMaxSize()) }) { items ->
             LazyColumn(
-                Modifier.fillMaxSize(), contentPadding = pagePadding(GlassSize.page, Spacing.s),
+                Modifier.fillMaxSize(), contentPadding = pagePadding(GlassSize.page, BelowBand),
                 verticalArrangement = Arrangement.spacedBy(Spacing.m),
             ) {
                 if (state.error != null) item { ErrorText(state.error) }

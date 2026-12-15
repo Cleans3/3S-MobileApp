@@ -205,7 +205,7 @@ internal fun ChangePasswordContent(forced: Boolean, busy: Boolean, error: UiText
     Box(Modifier.fillMaxSize()) {
         if (!split) SoftBackdrop(Modifier.fillMaxWidth().height(GateSize.backdrop).then(if (glass != null) Modifier.recordBackdrop(glass) else Modifier))
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding()).padding(horizontal = Spacing.l),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding(vertical = if (forced) Spacing.none else BelowBand)).padding(horizontal = Spacing.l),
             verticalArrangement = if (split) Arrangement.Center else Arrangement.Top,
         ) {
             Column(Modifier.padding(horizontal = Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.m - Spacing.xs / 2)) {

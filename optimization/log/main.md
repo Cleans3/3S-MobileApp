@@ -323,3 +323,11 @@
 - **Đo trước → sau:** không đo, chỉ là bố cục.
 - **AI:** người dùng phát hiện trên máy và chỉ ra rằng mọi trang con của Tài khoản đều lỗi, trừ Lịch sử đọc. Claude Opus 5.5 tìm ra nguyên nhân chung ở `titleOf` và cách vẽ dải kính.
 - **Kiểm thử:** Android 237/237, build debug thành công. Bố cục chưa được kiểm chứng bằng mắt: test không vẽ giao diện, và Claude không đăng nhập được vào tài khoản trên VPS.
+
+## 2026-12-16 · App Android: nội dung đầu các trang con của Tài khoản không còn bị mờ
+
+- **Vấn đề (người dùng báo trên 0.1.80):** dòng đầu của ba trang Đổi mật khẩu, Thiết bị đã đăng nhập, Dữ liệu của tôi hơi mờ. Dải kính dưới thanh tiêu đề (`GlassBand`) cao bằng thanh cộng thêm `Spacing.l` (16 dp), và độ mờ giảm dần trong 16 dp đó. Nội dung ba trang lại bắt đầu chỉ cách thanh 8 dp (Đổi mật khẩu là 0 dp), nên dòng chữ đầu nằm trong vùng còn mờ.
+- **Thay đổi:** thêm hằng `BelowBand` = 24 dp (PageInsets.kt). Ba trang bắt đầu nội dung cách thanh 24 dp, ra hẳn khỏi vùng mờ. Màn đổi mật khẩu bắt buộc lần đầu không có thanh nên giữ nguyên.
+- **Đo trước → sau:** không đo, chỉ là bố cục.
+- **AI:** người dùng phát hiện trên máy. Claude Opus 5.5 đọc `GlassBand` để tìm ra chiều cao vùng mờ.
+- **Kiểm thử:** Android 237/237, build debug thành công. Chưa kiểm chứng bằng mắt.

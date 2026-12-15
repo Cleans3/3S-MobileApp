@@ -17,6 +17,12 @@ data class PageInsets(val top: Dp = Spacing.none, val bottom: Dp = Spacing.none)
 
 val LocalPageInsets = compositionLocalOf { PageInsets() }
 
+/**
+ * The top bar's glass band reaches [Spacing.l] below the bar and fades out over that height ([GlassBand]): a page whose first line
+ * is text starts this far below the bar, so the line is not drawn in the band's blur.
+ */
+val BelowBand = Spacing.xl
+
 /** Padding for the content of a scrolling page: its own [horizontal] and [vertical] margins plus the room the bars take. */
 @Composable
 fun pagePadding(horizontal: Dp = Spacing.none, vertical: Dp = Spacing.none): PaddingValues {
