@@ -18,6 +18,7 @@ import kotlinx.coroutines.withTimeout
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -39,11 +40,15 @@ internal class PathServer(h: ApiHarness) {
     val delayMs = ConcurrentHashMap<String, Long>()
     val counts = ConcurrentHashMap<String, AtomicInteger>()
 
+    /** True: every request is cut at once, as when the phone has no network or the server is down (an [shelftap.android.api.ApiException.Network]). */
+    @Volatile var down = false
+
     init {
         h.server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.url.encodedPath
                 counts.computeIfAbsent(path) { AtomicInteger() }.incrementAndGet()
+                if (down) return MockResponse.Builder().onRequestStart(SocketEffect.CloseSocket()).build()
                 val (code, body) = bodies[path] ?: return MockResponse.Builder().code(404).build()
                 return MockResponse.Builder().code(code).addHeader("Content-Type", "application/json").body(body)
                     .headersDelay(delayMs[path] ?: 0L, TimeUnit.MILLISECONDS).build()
@@ -218,7 +223,101 @@ class ScreenRefreshTest {
         vm.state.await { it.needsPassword }
     }
 
+    @Test
+    fun theHistoryAsksAgainOnComingBackToTheScreenLikeTheLoans(): Unit = ApiHarness().use { h ->
+        val s = PathServer(h)
+        s.bodies["/api/me/history"] = 200 to "[]"
+        val vm = HistoryViewModel(h.repo)
+        vm.state.await { it.items is Load.Ready }
+        vm.fetches.awaitIdle()
+
+        // A book is borrowed and returned at the desk while the member looks at the catalog.
+        s.bodies["/api/me/history"] = 200 to """[{"titleId":"t1","title":"Lão Hạc","outAt":"2026-12-15T00:00:00Z","returnedAt":"2026-12-16T00:00:00Z"}]"""
+        vm.refresh() // the screen's resume effect
+        assertTrue(vm.state.value.items is Load.Ready, "the list stays while it asks, no skeleton")
+        assertFalse(vm.refreshing.value, "coming back turns no indicator")
+        vm.state.await { (it.items as? Load.Ready)?.value?.size == 1 }
+        assertEquals(2, s.count("/api/me/history"))
+    }
+
+    @Test
+    fun aHistoryPullWithNoNetworkKeepsTheListWithTheMessageAndTheNextAskRecovers(): Unit = ApiHarness().use { h ->
+        val s = PathServer(h)
+        val book = """{"titleId":"t1","title":"Truyện Kiều","outAt":"2026-12-15T00:00:00Z","returnedAt":"2026-12-16T00:00:00Z"}"""
+        val other = book.replace("t1", "t2").replace("Truyện Kiều", "Lão Hạc")
+        s.bodies["/api/me/history"] = 200 to "[$book]"
+        val vm = HistoryViewModel(h.repo)
+        vm.state.await { it.items is Load.Ready }
+        vm.fetches.awaitIdle()
+
+        s.down = true
+        vm.refresh(pulled = true)
+        val offline = vm.state.await { it.error != null }
+        assertEquals(1, (offline.items as Load.Ready).value.size, "the cached list is kept, not a full-screen 'no connection'")
+        assertFalse(offline.needsPassword)
+        vm.refreshing.await { !it }
+        vm.fetches.awaitIdle()
+
+        // Back online: coming back to the screen (no Retry button) brings the list up to date and clears the message.
+        s.down = false
+        s.bodies["/api/me/history"] = 200 to "[$book,$other]"
+        vm.refresh()
+        val back = vm.state.await { (it.items as? Load.Ready)?.value?.size == 2 }
+        assertEquals(null, back.error)
+    }
+
+    @Test
+    fun aHistoryFirstLoadThatFailedOfflineLoadsAgainOnComingBack(): Unit = ApiHarness().use { h ->
+        val s = PathServer(h)
+        s.down = true
+        val vm = HistoryViewModel(h.repo)
+        vm.state.await { it.items is Load.Failed }
+        vm.fetches.awaitIdle()
+
+        s.down = false
+        s.bodies["/api/me/history"] = 200 to "[]"
+        vm.refresh()
+        vm.state.await { it.items is Load.Ready }
+    }
+
+    @Test
+    fun theHistoryPasswordCardIsNotAskedAgainOnComingBack(): Unit = ApiHarness().use { h ->
+        val s = PathServer(h)
+        s.bodies["/api/me/history"] = 403 to """{"type":"about:blank","title":"x","status":403,"code":"STEP_UP_REQUIRED"}"""
+        val vm = HistoryViewModel(h.repo)
+        vm.state.await { it.needsPassword }
+        vm.fetches.awaitIdle()
+
+        vm.refresh()
+        vm.refresh(pulled = true)
+        assertEquals(1, s.count("/api/me/history"), "a card session is refused once; asking on every return would only be refused again")
+        assertTrue(vm.state.value.needsPassword)
+    }
+
     // --- Wallet ---
+
+    @Test
+    fun aWalletPullWithNoNetworkKeepsTheFiguresWithTheMessageAndTheNextAskRecovers(): Unit = ApiHarness().use { h ->
+        val s = PathServer(h)
+        s.bodies["/api/me/wallet"] = 200 to walletJson
+        val vm = WalletViewModel(h.repo)
+        vm.state.await { it.wallet is Load.Ready }
+        vm.walletFetches.awaitIdle()
+
+        s.down = true
+        vm.refreshWallet(pulled = true)
+        val offline = vm.state.await { it.refreshError != null }
+        assertEquals(20_000L, (offline.wallet as Load.Ready).value.balanceVnd, "the figures stay, not a full-screen 'no connection'")
+        vm.refreshing.await { !it }
+        vm.walletFetches.awaitIdle()
+
+        s.down = false
+        s.bodies["/api/me/wallet"] = 200 to walletJson.replace("20000", "70000")
+        vm.refreshWallet() // the screen comes back into view
+        val back = vm.state.await { (it.wallet as? Load.Ready)?.value?.balanceVnd == 70_000L }
+        assertEquals(null, back.refreshError)
+        vm.stopPolling()
+    }
 
     @Test
     fun aWalletPullTurnsTheIndicatorAndShowsTheNewBalance(): Unit = ApiHarness().use { h ->

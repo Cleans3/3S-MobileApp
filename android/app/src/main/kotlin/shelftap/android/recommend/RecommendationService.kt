@@ -82,7 +82,13 @@ class RecommendationService(
         if (s is State.Idle || s is State.Failed) load()
     }
 
-    suspend fun refresh() = load()
+    /**
+     * Works the suggestions out again. [quiet]: the ones on screen stay while it asks and after a failure (the catalog's pull to refresh:
+     * the copies left on the shelf changed, the strip is not to blink out); a loud refresh shows [State.Loading] and [State.Failed].
+     */
+    suspend fun refresh(quiet: Boolean = false) {
+        lock.withLock { loadLocked(quiet) }
+    }
 
     /** "Not interested": the book leaves the list now and stays out until the session ends. */
     fun dismiss(titleId: String) {
@@ -110,8 +116,10 @@ class RecommendationService(
         lock.withLock { loadLocked() }
     }
 
-    private suspend fun loadLocked() {
-        _state.value = State.Loading
+    private suspend fun loadLocked(quiet: Boolean = false) {
+        val before = _state.value
+        val keep = quiet && before is State.Ready
+        if (!keep) _state.value = State.Loading
         try {
             val me = source.me()
             val loans = source.loans()
@@ -158,7 +166,7 @@ class RecommendationService(
             pool = found.values.toList()
             rescore()
         } catch (e: ApiException) {
-            _state.value = State.Failed(e)
+            if (!keep) _state.value = State.Failed(e)
         }
     }
 

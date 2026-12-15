@@ -208,7 +208,7 @@ class WalletViewModelTest {
     }
 
     @Test
-    fun aFailedRefreshShowsTheErrorRatherThanAStaleBalance() = ApiHarness().use { h ->
+    fun aFailedRefreshKeepsTheFiguresWithTheMessageAboveThemAndTheNextOneClearsIt() = ApiHarness().use { h ->
         h.enqueue(200, initialWallet)
         val vm = WalletViewModel(h.repo)
         vm.await { it.wallet is Load.Ready }
@@ -216,12 +216,13 @@ class WalletViewModelTest {
 
         h.enqueueProblem(500, "INTERNAL")
         vm.refreshWallet()
-        assertTrue(vm.await { it.wallet is Load.Failed }.wallet is Load.Failed)
+        val failed = vm.await { it.refreshError != null }
+        assertTrue(failed.wallet is Load.Ready, "the figures stay, as the loans keep their list")
         vm.walletFetches.awaitIdle()
 
         h.enqueue(200, initialWallet)
-        vm.refreshWallet() // not Ready: a refresh loads again from scratch
-        assertTrue(vm.await { it.wallet is Load.Ready }.wallet is Load.Ready)
+        vm.refreshWallet()
+        assertEquals(null, vm.await { it.wallet is Load.Ready && it.refreshError == null }.refreshError)
         assertEquals(3, h.server.requestCount)
     }
 
