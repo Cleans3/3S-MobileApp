@@ -93,6 +93,7 @@ public class MembersController {
     @FXML private Label formMessage;
 
     @FXML private Button editButton;
+    @FXML private Button suspendButton;
     @FXML private Button lostButton;
     @FXML private Button reissueButton;
 
@@ -167,6 +168,7 @@ public class MembersController {
         searchButton.disableProperty().bind(ctx.busy());
         registerButton.disableProperty().bind(ctx.busy());
         editButton.disableProperty().bind(hasDetail.not().or(ctx.busy()));
+        suspendButton.disableProperty().bind(hasDetail.not().or(ctx.busy()));
         reissueButton.disableProperty().bind(hasDetail.not().or(ctx.busy()));
         lostButton.disableProperty().bind(ctx.busy().or(Bindings.createBooleanBinding(
                 () -> !canMarkLost(cardsTable.getSelectionModel().getSelectedItem()),
@@ -230,6 +232,7 @@ public class MembersController {
         MemberDetail d = full.detail();
         current = d;
         hasDetail.set(true);
+        suspendButton.setText(isSuspended(d) ? "Mở khóa thành viên" : "Tạm khóa thành viên");
         dName.setText(d.fullName());
         dEmail.setText(d.email());
         dDob.setText(Ui.date(d.dateOfBirth()));
@@ -266,6 +269,7 @@ public class MembersController {
     private void clearDetail() {
         current = null;
         hasDetail.set(false);
+        suspendButton.setText("Tạm khóa thành viên");
         for (Label l : List.of(dName, dEmail, dDob, dCccd, dPhone, dType, dStatus, dId)) {
             l.setText("–");
         }
@@ -306,6 +310,37 @@ public class MembersController {
             }
             ctx.serverDataChanged();
         }, e -> Ui.status(detailMessage, Ui.message(e), false)));
+    }
+
+    private static boolean isSuspended(MemberDetail d) {
+        return "SUSPENDED".equals(d.status());
+    }
+
+    /** Suspend or reactivate the selected member; suspending signs the member out on every device. */
+    @FXML
+    private void onToggleSuspend() {
+        MemberDetail d = current;
+        int i = table.getSelectionModel().getSelectedIndex();
+        if (d == null) {
+            return;
+        }
+        boolean suspend = !isSuspended(d);
+        String target = suspend ? "SUSPENDED" : "ACTIVE";
+        if (!Ui.confirm(suspend
+                ? "Tạm khóa thành viên " + d.fullName() + "? Thành viên sẽ bị đăng xuất khỏi mọi thiết bị và không mượn, gia hạn hay đặt trước được cho đến khi mở khóa."
+                : "Mở khóa thành viên " + d.fullName() + "?")) {
+            return;
+        }
+        ctx.runVoid(() -> ctx.api().setMemberStatus(d.memberId(), target), () -> {
+            Ui.status(detailMessage, suspend ? "Đã tạm khóa " + d.fullName() + "." : "Đã mở khóa " + d.fullName() + ".", true);
+            if (i >= 0 && i < table.getItems().size() && table.getItems().get(i).memberId().equals(d.memberId())) {
+                MemberSummary old = table.getItems().get(i);
+                table.getItems().set(i, new MemberSummary(old.memberId(), old.fullName(), old.email(), old.memberType(),
+                        target, old.cccdMasked()));
+                table.getSelectionModel().select(i);
+            }
+            ctx.serverDataChanged();
+        }, e -> Ui.status(detailMessage, Ui.message(e), false));
     }
 
     @FXML

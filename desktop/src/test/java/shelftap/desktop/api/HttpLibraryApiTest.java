@@ -568,6 +568,25 @@ class HttpLibraryApiTest {
     }
 
     @Test
+    void memberStatusPutsTheStatusAndExpects204() throws Exception {
+        loggedIn("A1", "R1", 900);
+        server.on("PUT /api/members/" + MEMBER_ID + "/status", r -> Response.empty(204));
+
+        api.setMemberStatus(MEMBER_ID, "SUSPENDED");
+
+        StubServer.Request req = server.requests("PUT /api/members/" + MEMBER_ID + "/status").get(0);
+        JsonNode body = JSON.readTree(req.body());
+        assertEquals("SUSPENDED", body.get("status").asText());
+        assertEquals(1, body.size());
+        assertTrue(req.header("Authorization").startsWith("Bearer "));
+        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> api.setMemberStatus(MEMBER_ID, "GONE")).code());
+        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> api.setMemberStatus("../x", "ACTIVE")).code());
+
+        server.on("PUT /api/members/" + MEMBER_ID + "/status", r -> Response.problem(404, "NOT_FOUND"));
+        assertEquals("NOT_FOUND", assertThrows(ApiException.class, () -> api.setMemberStatus(MEMBER_ID, "ACTIVE")).code());
+    }
+
+    @Test
     void finesAndReportsPassTheirQuery() {
         loggedIn("A1", "R1", 900);
         server.on("GET /api/fines", r -> Response.json(200, "{\"items\":[{\"fineId\":\"" + MEMBER_ID

@@ -225,6 +225,20 @@ class FakeLibraryApiTest {
     }
 
     @Test
+    void suspendedMemberCannotBorrowUntilReactivated() {
+        login();
+        String an = api.searchMembers("Nguyễn Văn An").get(0).memberId();
+        api.setMemberStatus(an, "SUSPENDED");
+        assertEquals("SUSPENDED", api.member(an).status());
+        assertEquals("FORBIDDEN", code(() -> api.deskCheckout(an, "00000000000104E0")));
+        api.setMemberStatus(an, "ACTIVE");
+        assertEquals("ACTIVE", api.searchMembers("Nguyễn Văn An").get(0).status());
+        api.deskCheckout(an, "00000000000104E0");
+        assertEquals("VALIDATION_FAILED", code(() -> api.setMemberStatus(an, "GONE")));
+        assertEquals("NOT_FOUND", code(() -> api.setMemberStatus("00000000-0000-4000-8000-0000000000ff", "ACTIVE")));
+    }
+
+    @Test
     void finesListFiltersAndPages() {
         login();
         Page<FineEntry> unpaid = api.fines("UNPAID", 0, 20);

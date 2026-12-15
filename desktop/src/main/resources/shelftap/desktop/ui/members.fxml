@@ -67,6 +67,7 @@
             </GridPane>
             <HBox spacing="6">
                 <Button fx:id="editButton" text="Sửa hồ sơ" onAction="#onEditMember"/>
+                <Button fx:id="suspendButton" text="Tạm khóa thành viên" onAction="#onToggleSuspend"/>
             </HBox>
             <Label text="Thẻ đã phát hành" styleClass="section"/>
             <TableView fx:id="cardsTable" prefHeight="120">

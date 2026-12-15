@@ -333,6 +333,14 @@ public final class HttpLibraryApi implements LibraryApi {
     }
 
     @Override
+    public void setMemberStatus(String memberId, String status) {
+        if (status == null || !MEMBER_STATUSES.contains(status)) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        expect(authed("PUT", "/api/members/" + uuid(memberId) + "/status", Map.of("status", status)), 204);
+    }
+
+    @Override
     public Page<TitleSummary> searchTitles(String q, int page, int size) {
         if (page < 0 || size < 1) {
             throw new ApiException(400, "VALIDATION_FAILED");

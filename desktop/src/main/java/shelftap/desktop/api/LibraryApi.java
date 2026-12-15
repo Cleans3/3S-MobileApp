@@ -34,6 +34,9 @@ public interface LibraryApi {
     /** Values of the {@code status} filter of {@link #fines}. */
     List<String> FINE_FILTERS = List.of("UNPAID", "PAID", "ALL");
 
+    /** Member statuses of {@link MemberSummary#status()}, the values {@link #setMemberStatus} takes. */
+    List<String> MEMBER_STATUSES = List.of("ACTIVE", "SUSPENDED");
+
     /** Default page size of {@code GET /api/members}; the server caps {@code size} at 50. */
     int DEFAULT_PAGE_SIZE = 20;
 
@@ -104,6 +107,9 @@ public interface LibraryApi {
 
     /** {@code PUT /api/members/{memberId}}: edits the profile fields; 409 {@code CONFLICT} for a duplicate email or CCCD. */
     MemberDetail updateMember(String memberId, MemberEdit edit);
+
+    /** {@code PUT /api/members/{memberId}/status}, one of {@link #MEMBER_STATUSES}; suspending ends every session of the member. */
+    void setMemberStatus(String memberId, String status);
 
     // ---- Catalog ----
 

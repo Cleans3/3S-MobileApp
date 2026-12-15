@@ -635,6 +635,17 @@ public final class FakeLibraryApi implements LibraryApi {
     }
 
     @Override
+    public synchronized void setMemberStatus(String memberId, String status) {
+        requireLogin();
+        Member m = findMember(memberId);
+        if (status == null || !MEMBER_STATUSES.contains(status)) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        m.status = status;
+        audit.add("MEMBER_STATUS " + m.id + " OK");
+    }
+
+    @Override
     public synchronized Page<TitleSummary> searchTitles(String q, int page, int size) {
         requireLogin();
         String needle = q == null ? "" : q.strip().toLowerCase(Locale.ROOT);
