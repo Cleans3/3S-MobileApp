@@ -246,9 +246,10 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
   3. Click **Sang kiosk** in the `Giả lập` bar (top, right of **Thẻ trắng mới**). The librarian is signed out and the kiosk waiting screen appears; within 1 s it notices the card by itself. (A default `./gradlew :desktop:run` starts in kiosk mode with a *blank* card: click **Về máy thủ thư** at the bottom left, log in and do steps 2–3 there.)
 - **Expected result:** Status line shows `"Đang đọc thẻ..."` then `"Thẻ hợp lệ. Mời nhập PIN 6 chữ số."` under the heading **Nhập mã PIN**, with the PIN field and the 12-key keypad (**1**..**9**, **Xóa**, **0**, **OK**). No server session exists yet (the card is only proved to be active; `audit_log` has no `CARD_AUTH` row before the PIN).
 - **Edge cases:**
-  - Blank card inserted (click **Thẻ trắng mới** on the kiosk) → shows `"Thẻ chưa phát hành. Vui lòng gặp thủ thư."` with NO PIN prompt.
+  - Blank card inserted (click **Thẻ trắng mới** on the kiosk and confirm with **Đồng ý**; the confirmation is always asked) → shows `"Thẻ chưa phát hành. Vui lòng gặp thủ thư."` with NO PIN prompt.
   - Card marked `REVOKED` or `LOST` on server (via Web UI `/staff/` while the card is in jCardSim, or **Báo mất thẻ** at the desk before **Sang kiosk**) → fails C7 with invalid/revoked message and NEVER shows the PIN keypad.
-  - Card marked `BLOCKED` on chip (`triesLeft = 0`, see `F-03`) → shows `"Thẻ bị khóa, vui lòng gặp thủ thư."` immediately without prompting for PIN.
+  - Card marked `BLOCKED` on chip (`triesLeft = 0`, see `F-03`) → shows `"Thẻ bị khóa, vui lòng gặp thủ thư."` immediately without prompting for PIN, also when **Sang kiosk** is clicked with that card already in the reader.
+  - Switching twice (desk → kiosk → desk → kiosk) resets the waiting screen and its timers cleanly, with no stale state.
 
 > **Kiosk without a reader (jCardSim, the default `SHELFTAP_CARD=sim`).** jCardSim keeps its one simulated card in the memory of the process that runs it, and the kiosk has no librarian login (S13). So the card is issued and handed to the kiosk inside **one** desktop process: start it as a desk (`SHELFTAP_MODE=desk`), issue the card (F-01), then click **Sang kiosk** in the `Giả lập` bar at the top of the librarian window. The librarian is signed out, the card stays in the reader, and the kiosk waiting screen starts. **Về máy thủ thư** in the `Giả lập` bar at the bottom of every kiosk screen goes back to the librarian login (the card keeps its state). Both buttons exist only for a simulated card; with `SHELFTAP_CARD=pcsc` the `Giả lập` bar is hidden, the kiosk is its own process (`SHELFTAP_MODE=kiosk`) and the card lives in the reader. The kiosk still reads the card, has the server check it (C7) and asks for the PIN: nothing is skipped.
 
@@ -267,6 +268,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
   - Submitting non-6-digit input → rejected locally without decrementing card tries.
   - Server unreachable at try 3 → the kiosk shows the block message plus a warning that the report failed; the chip stays blocked either way.
   - The blocked card is what `F-05` unlocks: click **Về máy thủ thư**, log in and open the unlock tab.
+  - Both 60 s kiosk idle timeouts (PIN keypad → `"Hết thời gian nhập PIN. Vui lòng lấy thẻ ra."`; member screen → `MEMBER LOGOUT`, wiped UI, waiting screen, `F-31`) fire the same way after a **Sang kiosk** switch.
 
 ### F-04: Member PIN change at kiosk (C3)
 
@@ -293,6 +295,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Edge cases:**
   - Unlocking a `LOST` or `REVOKED` card → server refuses `POST /api/cards/{cardId}/admin-response` with `403 CARD_NOT_ACTIVE` (and audits `CARD_LOST`/`CARD_REVOKED`).
   - Blank card or weak new PIN → refused locally.
+  - Full round trip: block the card with 3 wrong PINs at the kiosk (`BLOCKED_BY_CARD`) → **Về máy thủ thư** → unlock and new PIN here (`CARD_ADMIN_AUTH` `OK`, `CARD_STATUS` `ACTIVE`) → **Sang kiosk** opens the member screen under the new PIN.
 
 ### F-06: Card profile compare, rewrite & photo update (C5, C6, C9, C10)
 
@@ -594,6 +597,8 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
   - Card with old applet missing `AUTHENTICATE_PIN` (`6D00`) → refuses session with unsupported-applet error.
   - Waiting screen has NO librarian login button; the only button towards the desk is **Về máy thủ thư** in the `Giả lập` bar, which a real reader never shows (`SHELFTAP_CARD=pcsc`: the bar is hidden and a desk machine is a separate process with `SHELFTAP_MODE=desk`).
   - Pressing **Sang kiosk** or **Về máy thủ thư** ends every session first (librarian token, member session, PIN state on the card): the kiosk after the switch still needs the PIN.
+  - **Về máy thủ thư** while the member screen is open revokes the member session (`MEMBER LOGOUT`) and clears the PIN state; after logging in and **Sang kiosk** again the full PIN is asked again.
+  - Return on the waiting screen does nothing: the `Giả lập` buttons are not keyboard-focus targets, and **Thẻ trắng mới** always asks **Đồng ý** / **Hủy** before wiping the simulated card.
   - Real reader: the card is in the reader, so start `SHELFTAP_CARD=pcsc SHELFTAP_MODE=kiosk ./gradlew :desktop:run`; nothing above applies.
 
 ### F-27: Kiosk profile, photo, loans table & renewal
@@ -624,9 +629,11 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
   1. At the kiosk member screen (`F-26`), click **Nạp tiền bằng QR**.
   2. Click preset `100.000 đ` (or enter custom amount `50000` and click **Tạo mã QR**).
   3. Observe QR image + 10:00 countdown, then click **Giả lập đã chuyển khoản**.
-  4. Click **Lịch sử giao dịch** to inspect `TOPUP_QR` (and `ANNUAL_FEE` if fee was due).
+  4. Click **Lịch sử giao dịch** to inspect `TOPUP_QR` (and `ANNUAL_FEE` if fee was due); close it with **Đóng**.
 - **Expected result:** Dialog polls every 2 s, confirms payment, closes/updates **Số dư**, and automatically settles overdue annual fee if balance now covers it.
 - **Edge cases:**
+  - The amount step has its own **Hủy** (Esc too) that closes the dialog without creating a top-up.
+  - Under jCardSim the **Nạp tiền bằng QR** dialog is application-modal, so **Lấy thẻ ra** on the parent window's `Giả lập` bar is blocked until the dialog closes (physical PC/SC removal still closes it). The 60 s kiosk idle timer pauses while it is open.
   - Amount outside `10,000..2,000,000` → rejected; dialog pauses the 60 s kiosk idle timer while open, and closes automatically if the card is removed.
 
 ### F-30: Kiosk fine payment from wallet balance
@@ -634,10 +641,10 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Summary:** Member pays unpaid fines directly from their wallet balance after an explicit confirmation prompt.
 - **Demo steps:**
   1. At the kiosk member screen (`F-26`) with an unpaid fine and sufficient wallet balance (in `SHELFTAP_API=fake`, or after an overdue return + QR top-up), click **Trả bằng số dư** on the fine row.
-  2. Confirm the dialog showing the fine amount and remaining balance.
+  2. Confirm the dialog showing the fine amount and remaining balance with **Đồng ý** (the other button is **Hủy**).
 - **Expected result:** Fine status becomes `Đã trả`, balance decreases, `FINE_PAYMENT` appears in wallet history, and borrowing unlocks.
 - **Edge cases:**
-  - Clicking **Hủy** leaves balance and fine unchanged; insufficient balance shows `"Số dư không đủ"`.
+  - Clicking **Hủy** leaves balance and fine unchanged (all desktop dialog buttons are Vietnamese: **Đồng ý**, **Hủy**, **Đóng**); insufficient balance shows `"Số dư không đủ"`.
 
 ### F-31: Kiosk automatic session end (manual, card removal, 60 s idle, block)
 
@@ -647,6 +654,8 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Expected result:** Every trigger closes any open dialogs, wipes profile/photo/loans/fines/wallet, revokes server tokens, and returns to `"Mời đặt thẻ thư viện vào đầu đọc"`.
 - **Edge cases:**
   - After **Kết thúc** while the card is still in the reader, kiosk waits until the card is removed (`kioskNeedsRemoval`) before starting a new session.
+  - Removing the card during the 3 s `"Phiên đã kết thúc, vui lòng lấy thẻ"` banner returns straight to `"Mời đặt thẻ thư viện vào đầu đọc"`; removing and re-inserting before the banner ends holds `"Vui lòng lấy thẻ ra khỏi đầu đọc rồi đặt lại."` (`kioskNeedsRemoval`).
+  - Both 60 s idle timeouts (PIN keypad, member screen) behave the same after a **Sang kiosk** switch (`F-03`).
 
 ---
 

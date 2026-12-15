@@ -16,7 +16,8 @@ final class FxTestSupport {
     private FxTestSupport() {
     }
 
-    static void start(boolean keepRunningWithoutWindows) throws Exception {
+    /** Starts the toolkit once per JVM and keeps it alive when a test closes the last window (implicit exit would end it for every later test). */
+    static void start() throws Exception {
         if (GraphicsEnvironment.isHeadless()) {
             if (System.getenv("CI") != null) {
                 throw new AssertionError("no display on CI: run the desktop tests under xvfb-run, or the UI tests do not run");
@@ -30,8 +31,6 @@ final class FxTestSupport {
             started.complete(null);
         }
         started.get(20, TimeUnit.SECONDS);
-        if (keepRunningWithoutWindows) {
-            Platform.setImplicitExit(false);
-        }
+        Platform.setImplicitExit(false);
     }
 }

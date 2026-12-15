@@ -49,7 +49,7 @@ class KioskFlowTest {
 
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.start(true);
+        FxTestSupport.start();
     }
 
     @BeforeEach

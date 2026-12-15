@@ -98,7 +98,10 @@ public final class TopupDialog {
         customField.setOnAction(e -> createCustom());
         HBox custom = new HBox(8, customField, createButton);
         custom.setAlignment(Pos.CENTER_LEFT);
-        pickBox.getChildren().addAll(title, quick, custom);
+        Button cancelButton = new Button("Hủy");
+        cancelButton.setCancelButton(true);
+        cancelButton.setOnAction(e -> close());
+        pickBox.getChildren().addAll(title, quick, custom, cancelButton);
 
         qrView.setPreserveRatio(true);
         amountLabel.getStyleClass().add("title");
