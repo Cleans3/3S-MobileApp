@@ -135,8 +135,15 @@ public final class HttpMemberSession implements MemberSession {
     }
 
     @Override
-    public void reportBlocked() {
-        expect(authed("POST", "/api/me/card/blocked", null), 204);
+    public void reportBlocked(String cardId, byte[] nonce, byte[] signature) {
+        String id = HttpLibraryApi.cardId(cardId);
+        if (nonce == null || nonce.length != 32 || signature == null || signature.length != 256) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("nonce", Base64.getEncoder().encodeToString(nonce));
+        body.put("signature", Base64.getEncoder().encodeToString(signature));
+        expect(send(request("POST", "/api/cards/" + id + "/blocked", body)), 204);
     }
 
     @Override

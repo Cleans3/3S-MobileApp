@@ -51,10 +51,12 @@ public interface MemberSession {
     ReturnResult returnBook(String tagId);
 
     /**
-     * {@code POST /api/me/card/blocked}: tells the server that the card of this session was blocked after 3 wrong PINs.
-     * The server takes the card from the session, never from the client, so no librarian login is needed.
+     * {@code POST /api/cards/{cardId}/blocked}: tells the server that the card was blocked after 3 wrong PINs. It needs no
+     * session (the kiosk has none then: the PIN failed, and the server refuses a plain card login from a device that never
+     * signed in with a password, SEC-119). The card's plain signature over {@code cardId ‖ nonce}, with a fresh
+     * {@link #cardChallenge} nonce, proves possession; no librarian login is needed either.
      */
-    void reportBlocked();
+    void reportBlocked(String cardId, byte[] nonce, byte[] signature);
 
     /** {@code GET /api/me/wallet}: balance, annual fee status and the 20 newest transactions. */
     Wallet wallet();

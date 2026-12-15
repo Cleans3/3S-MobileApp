@@ -36,7 +36,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 new Group("login", "POST", Pattern.compile("/api/auth/login"), credentials),
                 new Group("staff-login", "POST", Pattern.compile("/api/staff/login"), credentials),
                 new Group("refresh", "POST", Pattern.compile("/api/auth/refresh"), credentials),
-                new Group("card", "POST", Pattern.compile("/api/cards/[^/]+/(challenge|auth)"), credentials),
+                new Group("card", "POST", Pattern.compile("/api/cards/[^/]+/(challenge|auth|blocked)"), credentials),
                 new Group("gate", "GET", Pattern.compile("/api/gate/[^/]+"), limits.gateMaxRequests()),
                 new Group("public", "GET", Pattern.compile("/api/titles(/[^/]+)?|/api/catalog"), limits.publicMaxRequests()));
     }

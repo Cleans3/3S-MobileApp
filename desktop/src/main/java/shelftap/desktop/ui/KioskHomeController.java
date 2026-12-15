@@ -21,14 +21,16 @@ import java.util.List;
 /**
  * The waiting screen of the kiosk, like an ATM: "Mời đặt thẻ thư viện vào đầu đọc". Once a second it asks the reader
  * whether a card is there (on the worker thread, skipped while another job runs). When a card appears it reads the
- * status (C8), authenticates the card with the server (C7) and shows the PIN keypad:
+ * status (C8), has the server confirm the card is ACTIVE (a C7 challenge; no session yet, because the server refuses a plain
+ * card login from the kiosk) and shows the PIN keypad:
  * <ul>
  *   <li>blank card: "Thẻ chưa phát hành"; blocked card or a failed C7: the message, and no PIN is asked;</li>
  *   <li>right PIN: the member screen; wrong PIN: the tries left; the third wrong PIN blocks the card and reports it
- *       through {@code POST /api/me/card/blocked}, so no librarian has to be logged in.</li>
+ *       through {@code POST /api/cards/{cardId}/blocked} with the card's own signature, so neither a session nor a librarian
+ *       is needed.</li>
  * </ul>
- * After the right PIN the card signs a fresh server nonce again with AUTHENTICATE_PIN and the member session is replaced
- * by the {@code CARD_PIN} login (S2); a card without that command shows a clear error. There is no librarian login on this
+ * After the right PIN the card signs a fresh server nonce with AUTHENTICATE_PIN and the member session starts with the
+ * {@code CARD_PIN} login (S2); a card without that command shows a clear error. There is no librarian login on this
  * screen (S13): librarians use a machine started with {@code SHELFTAP_MODE=desk}.
  * After an error the card must be taken out before the next one is read. The PIN is never sent to the server.
  */
@@ -151,7 +153,7 @@ public class KioskHomeController {
         message.setText("");
     }
 
-    /** Steps 1 and 2 (SPEC.md §3.3): C8 status, then C7 challenge-response with the server. */
+    /** Step 1 (SPEC.md §3.3): C8 status, then the server's check that the card is ACTIVE. */
     private void startCard() {
         state = State.CHECKING;
         Ui.status(message, "Đang đọc thẻ...", true);
@@ -160,7 +162,7 @@ public class KioskHomeController {
             if (status.state() != CardStatus.State.ACTIVE) {
                 return new CardCheck(status, null);
             }
-            return new CardCheck(status, ctx.flows().authenticateCard(ctx.memberSession()));
+            return new CardCheck(status, ctx.flows().checkCard(ctx.memberSession()));
         }, check -> {
             if (state != State.CHECKING) {
                 return;

@@ -1010,7 +1010,7 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 
 **Kiosk: three wrong PINs block the card and report it**: status **VERIFIED**
 
-- **Mechanism:** On `BLOCKED` the kiosk calls `POST /api/me/card/blocked` (no librarian); a failed report is shown as a warning but the card stays blocked
+- **Mechanism:** On `BLOCKED` the kiosk reports it with no librarian; a failed report is shown as a warning but the card stays blocked. Since SEC-119 (2026-12-16) the kiosk has no session at that point, so it calls `POST /api/cards/{cardId}/blocked` with the card's plain signature over a fresh nonce instead of `POST /api/me/card/blocked` (which still works from an existing card session)
 - **Code:** `desktop/src/main/java/shelftap/desktop/ui/flow/CardFlows.java:287`, `desktop/src/main/java/shelftap/desktop/api/HttpMemberSession.java:136`
 - **Tests (green in this audit):** `CardFlowsTest#kioskThreeWrongPinsReportBlockedThroughTheMemberSessionWithoutALibrarian` (desktop); `CardFlowsTest#kioskBlockedReportWithoutASessionIsAWarning` (desktop); `CardFlowsTest#blockedReportFailureIsAWarningNotACrash` (desktop); `CardFlowsTest#threeWrongPinsBlockTheCardAndTheServerCard` (desktop); `FakeMemberSessionTest#reportBlockedBlocksTheCardOfTheSessionAndEndsIt` (desktop); `CardBlockedUnitTest#blocksTheCardOfThisSessionAndRevokesItsTokens` (server)
 - **Threat stopped / standard:** Unlimited PIN guessing at an unattended kiosk.

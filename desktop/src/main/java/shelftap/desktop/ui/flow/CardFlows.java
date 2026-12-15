@@ -196,11 +196,12 @@ public final class CardFlows {
     public static final String CARD_INVALID_MESSAGE = "Thẻ không hợp lệ hoặc đã bị thu hồi, gặp thủ thư.";
 
     /**
-     * Kiosk session steps 1–2 (SPEC.md §3.3): reads C8 status, requests a 32-byte nonce from the server, signs
-     * {@code cardId ‖ nonce} on the card (C7), and authenticates with {@code POST /api/cards/{cardId}/auth}.
-     * Must succeed before the kiosk asks for a PIN.
+     * Kiosk step 1 (SPEC.md §3.3), before the PIN is asked: reads the C8 status and asks the server for a challenge, which it
+     * gives only for an ACTIVE card, so a lost or revoked card is refused before any PIN is typed. It opens no session: the
+     * server refuses a plain card login from the kiosk (SEC-119), so the first session is the PIN-bound one of
+     * {@link #authenticateWithPin}. The unused nonce expires after 60 s.
      */
-    public String authenticateCard(MemberSession memberSession) {
+    public String checkCard(MemberSession memberSession) {
         Objects.requireNonNull(memberSession);
         memberSession.logout();
         CardStatus s = card.status();
@@ -212,18 +213,12 @@ public final class CardFlows {
         }
         String cardId = serverCardId(s);
         try {
-            byte[] nonce = memberSession.cardChallenge(cardId);
-            byte[] signature = card.authenticate(nonce);
-            memberSession.cardAuth(cardId, nonce, signature);
+            memberSession.cardChallenge(cardId);
             return cardId;
         } catch (ApiException e) {
-            memberSession.logout();
             if (isTransientOrTransportError(e.code())) {
                 throw e;
             }
-            throw new IllegalStateException(CARD_INVALID_MESSAGE, e);
-        } catch (CardException e) {
-            memberSession.logout();
             throw new IllegalStateException(CARD_INVALID_MESSAGE, e);
         }
     }
@@ -231,9 +226,8 @@ public final class CardFlows {
     /**
      * Kiosk step after the right PIN (S2): a fresh server nonce, AUTHENTICATE_PIN on the card (which only signs when this
      * card session verified the PIN) and {@code POST /api/cards/{cardId}/auth} with {@code mode = CARD_PIN}. The member
-     * session then holds the token with {@code amr = ["card","pin"]} that the money routes need. The earlier
-     * {@link #authenticateCard} token is replaced; on any failure the session is logged out. The PIN itself never leaves
-     * the card.
+     * session then holds the token with {@code amr = ["card","pin"]} that the money routes need. This is the first session of
+     * a kiosk visit ({@link #checkCard} opens none); on any failure it is logged out. The PIN itself never leaves the card.
      *
      * @throws shelftap.desktop.card.CardException with a clear message when the applet has no AUTHENTICATE_PIN
      */
@@ -269,8 +263,8 @@ public final class CardFlows {
     }
 
     /**
-     * VERIFY PIN at the kiosk: when the card answers BLOCKED, reports it with {@link MemberSession#reportBlocked()}
-     * (the server takes the card from the session), so no librarian has to be logged in. With a null
+     * VERIFY PIN at the kiosk: when the card answers BLOCKED, reports it with {@link MemberSession#reportBlocked} (the card signs
+     * a fresh server nonce, no session needed), so no librarian has to be logged in. With a null
      * {@code memberSession} it uses the librarian's {@code PUT status} like {@link #verifyPin(String)}.
      */
     public PinCheck verifyPin(String pin, MemberSession memberSession) {
@@ -304,12 +298,15 @@ public final class CardFlows {
 
     /**
      * Tells the server the card is BLOCKED; returns null on success, else the Vietnamese error. With a member session
-     * the call is {@code POST /api/me/card/blocked}, otherwise the librarian's {@code PUT /api/cards/{id}/status}.
+     * the call is {@code POST /api/cards/{id}/blocked} with the card's own signature, otherwise the librarian's
+     * {@code PUT /api/cards/{id}/status}.
      */
     private String reportBlocked(MemberSession memberSession) {
         try {
             if (memberSession != null) {
-                memberSession.reportBlocked();
+                String cardId = serverCardId(card.status());
+                byte[] nonce = memberSession.cardChallenge(cardId);
+                memberSession.reportBlocked(cardId, nonce, card.authenticate(nonce)); // a blocked card still signs a plain nonce
             } else {
                 api.setCardStatus(serverCardId(card.status()), LibraryApi.CARD_BLOCKED);
             }

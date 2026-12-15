@@ -66,10 +66,7 @@ class FakeMemberSessionTest {
 
     @Test
     void cardAuthAndBorrowRenewReturnShareStateWithStaffApi() {
-        byte[] nonce = member.cardChallenge(cardId);
-        byte[] sig = card.authenticate(nonce);
-        member.cardAuth(cardId, nonce, sig);
-        assertTrue(member.isActive());
+        loginWithCard();
         assertEquals("Nguyễn Văn An", member.me().fullName());
 
         // Borrow at kiosk -> visible at staff desk.
@@ -143,11 +140,12 @@ class FakeMemberSessionTest {
         loginWithCard();
         Topup t = member.createTopup(100_000);
 
-        // a possession-only login (Android NFC) must not confirm money
+        // a possession-only login is refused here, as the server refuses it from a device with no password login (SEC-119)
         member.logout();
         byte[] nonce = member.cardChallenge(cardId);
-        member.cardAuth(cardId, nonce, card.authenticate(nonce));
-        assertEquals("STEP_UP_REQUIRED", assertThrows(ApiException.class, () -> member.devConfirmTopup(t.topupId())).code());
+        assertEquals("DEVICE_NOT_TRUSTED", assertThrows(ApiException.class,
+                () -> member.cardAuth(cardId, nonce, card.authenticate(nonce))).code());
+        assertFalse(member.isActive());
 
         // another member's top-up reads as unknown
         String otherId = staff.searchMembers("Trần Thị Bình").get(0).memberId();
@@ -283,13 +281,29 @@ class FakeMemberSessionTest {
     }
 
     @Test
-    void reportBlockedBlocksTheCardOfTheSessionAndEndsIt() {
-        loginWithCard();
-        member.reportBlocked();
-        assertFalse(member.isActive());
+    void reportBlockedBlocksTheCardWithItsOwnSignatureAndNeedsNoSession() {
+        byte[] nonce = member.cardChallenge(cardId);
+        member.reportBlocked(cardId, nonce, card.authenticate(nonce));
         assertEquals(LibraryApi.CARD_BLOCKED, staff.member(memberId).cards().get(0).status());
-        assertTrue(staff.auditLog().contains("CARD_STATUS " + cardId + " OK_MEMBER"));
-        assertEquals(ApiException.NOT_LOGGED_IN, assertThrows(ApiException.class, member::reportBlocked).code());
+        assertTrue(staff.auditLog().contains("CARD_STATUS " + cardId + " OK_BY_CARD"));
+        assertEquals("CARD_NOT_ACTIVE", assertThrows(ApiException.class, () -> member.cardChallenge(cardId)).code());
+    }
+
+    @Test
+    void reportBlockedEndsTheCardsOpenSession() {
+        loginWithCard();
+        byte[] nonce = member.cardChallenge(cardId);
+        member.reportBlocked(cardId, nonce, card.authenticate(nonce));
+        assertFalse(member.isActive());
+    }
+
+    @Test
+    void reportBlockedNeedsTheCardsOwnSignature() {
+        byte[] nonce = member.cardChallenge(cardId);
+        byte[] bad = card.authenticate(nonce);
+        bad[0] ^= 0x01;
+        assertEquals("CARD_AUTH_FAILED", assertThrows(ApiException.class, () -> member.reportBlocked(cardId, nonce, bad)).code());
+        assertEquals(LibraryApi.CARD_ACTIVE, staff.member(memberId).cards().get(0).status());
     }
 
     @Test

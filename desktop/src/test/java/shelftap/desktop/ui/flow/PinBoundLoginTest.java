@@ -45,29 +45,38 @@ class PinBoundLoginTest {
     }
 
     @Test
-    void theRightPinThenAuthenticatePinUpgradesThePlainLogin() {
+    void theRightPinThenAuthenticatePinOpensThePinBoundSession() {
         CardFlows flows = new CardFlows(card, api);
-        assertEquals(cardId, flows.authenticateCard(session));
-        assertTrue(session.isActive());
-        assertFalse(session.pinBound(), "before the PIN the session is possession-only");
+        assertEquals(cardId, flows.checkCard(session));
+        assertFalse(session.isActive(), "before the PIN there is no session: the server refuses a plain card login here (SEC-119)");
 
         assertTrue(flows.verifyPin(PIN, session).result().isOk());
         flows.authenticateWithPin(session);
 
         assertTrue(session.isActive());
         assertTrue(session.pinBound());
-        assertTrue(api.auditLog().stream().filter(l -> l.startsWith("CARD_AUTH " + cardId)).count() >= 2);
+        assertTrue(api.auditLog().contains("CARD_AUTH " + cardId + " OK"));
+    }
+
+    @Test
+    void aPlainLoginIsRefusedLikeTheServerRefusesIt() {
+        byte[] nonce = session.cardChallenge(cardId);
+
+        ApiException e = assertThrows(ApiException.class, () -> session.cardAuth(cardId, nonce, card.authenticate(nonce)));
+
+        assertEquals("DEVICE_NOT_TRUSTED", e.code());
+        assertFalse(session.isActive());
     }
 
     @Test
     void withoutAVerifiedPinTheCardRefusesAndTheSessionEnds() {
         CardFlows flows = new CardFlows(card, api);
-        flows.authenticateCard(session);
+        flows.checkCard(session);
 
         CardException e = assertThrows(CardException.class, () -> flows.authenticateWithPin(session));
 
         assertEquals(0x6982, e.sw());
-        assertFalse(session.isActive(), "a half-finished upgrade must not leave the plain login behind");
+        assertFalse(session.isActive(), "no session without a verified PIN");
     }
 
     @Test
@@ -84,7 +93,7 @@ class PinBoundLoginTest {
                     }
                 });
         CardFlows flows = new CardFlows(old, api);
-        flows.authenticateCard(session);
+        flows.checkCard(session);
         flows.verifyPin(PIN, session);
 
         CardException e = assertThrows(CardException.class, () -> flows.authenticateWithPin(session));

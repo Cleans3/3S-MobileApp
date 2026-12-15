@@ -29,6 +29,9 @@ class CardController {
                        @Size(max = 60) String deviceName, CardService.AuthMode mode) {
     }
 
+    record BlockedRequest(@NotBlank @Size(max = 64) String nonce, @NotBlank @Size(max = 400) String signature) {
+    }
+
     record IssueRequest(@NotNull UUID memberId) {
     }
 
@@ -59,6 +62,13 @@ class CardController {
     TokenPair auth(@PathVariable String cardId, @Valid @RequestBody AuthRequest request) {
         return cards.authenticate(cardId, request.nonce(), request.signature(), request.deviceId(), request.deviceName(),
                 request.mode() == null ? CardService.AuthMode.CARD : request.mode());
+    }
+
+    /** The kiosk's report that the card's PIN is blocked: a plain card signature, no session (SEC-119 refuses a plain login there). */
+    @PostMapping("/{cardId}/blocked")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void blocked(@PathVariable String cardId, @Valid @RequestBody BlockedRequest request) {
+        cards.reportBlocked(cardId, request.nonce(), request.signature());
     }
 
     @PostMapping

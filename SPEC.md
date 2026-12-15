@@ -91,7 +91,7 @@ Exact APDUs, key sizes and algorithms go in `smart-card/card-spec.md`, fixed aft
 One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on the ATM-style kiosk home screen without requiring a librarian login; a small "Đăng nhập thủ thư" button opens librarian mode.
 
 **Kiosk mode** (default startup screen, no librarian account):
-- Idle screen waits for a card; when inserted, runs C8 + C7 card authentication, then asks for PIN (C2).
+- Idle screen waits for a card; when inserted, runs C8 and has the server confirm the card is active (a C7 challenge; no session yet, the server refuses a plain card login from the kiosk), then asks for PIN (C2). The member session opens after the right PIN, with the PIN-bound card login.
 - Member screen: profile & photo (C5, C10), borrow, return, renew, change PIN (C3), view current loans and fines, pay fines from wallet balance (with confirmation), view wallet balance, annual fee status, transaction history, and top up via simulated QR.
 - Ends session automatically on card removal, "Kết thúc", or 60 seconds of inactivity.
 

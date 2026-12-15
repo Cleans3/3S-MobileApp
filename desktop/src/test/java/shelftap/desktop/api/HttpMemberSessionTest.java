@@ -227,7 +227,7 @@ class HttpMemberSessionTest {
         server.on("POST /api/dev/topups/" + TOPUP_ID + "/confirm", r ->
                 Response.json(200, topupJson.formatted(TOPUP_ID, TOPUP_ID, "PAID", "\"2026-12-01T10:01:00Z\"")));
         server.on("POST /api/me/fines/" + FINE_ID + "/pay-from-balance", r -> Response.json(200, fineJson("2026-12-01T10:02:00Z")));
-        server.on("POST /api/me/card/blocked", r -> Response.empty(204));
+        server.on("POST /api/cards/" + CARD_ID + "/blocked", r -> Response.empty(204));
 
         Me me = member.me();
         assertEquals(70_000, me.balanceVnd());
@@ -258,10 +258,12 @@ class HttpMemberSessionTest {
 
         assertFalse(member.payFineFromBalance(FINE_ID).isUnpaid());
 
-        member.reportBlocked();
-        StubServer.Request blocked = server.requests("POST /api/me/card/blocked").get(0);
-        assertEquals("", blocked.body()); // the card comes from the session, never from the client
-        assertNotNull(blocked.header("Authorization"));
+        member.reportBlocked(CARD_ID, new byte[32], new byte[256]);
+        StubServer.Request blocked = server.requests("POST /api/cards/" + CARD_ID + "/blocked").get(0);
+        JsonNode sent = JSON.readTree(blocked.body());
+        assertTrue(sent.has("nonce") && sent.has("signature") && sent.size() == 2);
+        assertNull(blocked.header("Authorization"), "the card's signature is the proof, there is no session to send");
+        assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> member.reportBlocked(CARD_ID, new byte[5], new byte[256])).code());
 
         assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> member.topupStatus("../x")).code());
     }

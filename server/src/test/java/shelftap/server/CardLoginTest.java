@@ -157,6 +157,55 @@ class CardLoginTest extends IntegrationTest {
                 .param("id", member.id()).query(Long.class).single(), "exactly the two other families are still live");
     }
 
+    // --- The kiosk's report of a blocked card, with no session (SEC-119 refuses its plain login) ---
+
+    Res reportBlocked(IssuedCard card, String nonce, byte[] signature) throws Exception {
+        return post("/api/cards/" + card.cardId() + "/blocked", Map.of("nonce", nonce, "signature", Base64.getEncoder().encodeToString(signature)), null);
+    }
+
+    String cardStatus(IssuedCard card) {
+        return jdbc.sql("select status from card where card_id = :c").param("c", card.cardId()).query(String.class).single();
+    }
+
+    @Test
+    void theKioskReportsABlockedCardWithTheCardsSignatureAndNoSession() throws Exception {
+        Account member = newMember();
+        IssuedCard card = issueCard(member.id(), true);
+        Session open = cardSession(card);
+        assertEquals("DEVICE_NOT_TRUSTED", tap(card, UUID.randomUUID()).code(), "the kiosk has no plain login");
+
+        String nonce = challenge(card.cardId()).body().get("nonce").asString();
+        byte[] signature = card.applet().sign(Base64.getDecoder().decode(nonce));
+        Res reported = reportBlocked(card, nonce, signature);
+        assertEquals(204, reported.status());
+
+        assertEquals("BLOCKED", cardStatus(card));
+        assertEquals("TOKEN_INVALID", post("/api/auth/refresh", Map.of("refreshToken", open.refresh(), "deviceId", open.device().toString()), null).code(),
+                "the card's sessions end");
+        assertEquals("CARD_NOT_ACTIVE", challenge(card.cardId()).code());
+        assertEquals(1L, jdbc.sql("select count(*) from audit_log where action = 'CARD_STATUS' and target = :c and outcome = 'BLOCKED_BY_CARD'")
+                .param("c", card.cardId()).query(Long.class).single());
+    }
+
+    @Test
+    void aBlockedReportNeedsTheCardsOwnFreshSignature() throws Exception {
+        Account member = newMember();
+        IssuedCard card = issueCard(member.id(), true);
+        IssuedCard other = issueCard(newMember().id(), true);
+
+        String nonce = challenge(card.cardId()).body().get("nonce").asString();
+        byte[] byOther = other.applet().sign(Base64.getDecoder().decode(nonce));
+        assertEquals("CARD_AUTH_FAILED", reportBlocked(card, nonce, byOther).code(), "another card's signature");
+        assertEquals("ACTIVE", cardStatus(card));
+        assertEquals("CHALLENGE_EXPIRED", reportBlocked(card, nonce, card.applet().sign(Base64.getDecoder().decode(nonce))).code(),
+                "the nonce was spent by the failed attempt");
+
+        assertEquals("CHALLENGE_EXPIRED", reportBlocked(card, Base64.getEncoder().encodeToString(new byte[32]), byOther).code(), "a nonce the server never gave");
+        assertEquals(400, post("/api/cards/" + card.cardId() + "/blocked", Map.of("nonce", "", "signature", ""), null).status());
+        assertEquals("ACTIVE", cardStatus(card));
+
+    }
+
     // --- CARD_PIN (B3) ---
 
     Res authMode(IssuedCard card, String mode, boolean pinSignature, UUID device) throws Exception {

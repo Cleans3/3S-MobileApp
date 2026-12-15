@@ -189,7 +189,7 @@ class CardFlowsTest {
         var session = new shelftap.desktop.api.FakeMemberSession(api);
         String cardId = issue().cardId();
         card.reinsert();
-        assertEquals(cardId, flows.authenticateCard(session));
+        assertEquals(cardId, flows.checkCard(session));
         api.logout(); // no librarian is logged in at the kiosk
 
         assertEquals(PinResult.wrong(2), flows.verifyPin(WRONG, session).result());
@@ -198,18 +198,33 @@ class CardFlowsTest {
         assertEquals(PinResult.Outcome.BLOCKED, third.result().outcome());
         assertNull(third.serverWarning());
         assertEquals(CardStatus.State.BLOCKED, card.status().state());
-        assertFalse(session.isActive(), "the server revokes the card's tokens");
+        assertFalse(session.isActive());
 
         api.login(FakeLibraryApi.LIBRARIAN_USERNAME, FakeLibraryApi.LIBRARIAN_PASSWORD);
         assertEquals(LibraryApi.CARD_BLOCKED, api.member(memberId).cards().get(0).status());
-        assertTrue(api.auditLog().contains("CARD_STATUS " + cardId + " OK_MEMBER"));
+        assertTrue(api.auditLog().contains("CARD_STATUS " + cardId + " OK_BY_CARD"));
     }
 
     @Test
-    void kioskBlockedReportWithoutASessionIsAWarning() {
+    void kioskBlockedReportNeedsNoSessionAndNoCardCheckFirst() {
         var session = new shelftap.desktop.api.FakeMemberSession(api); // never authenticated
-        issue();
+        String cardId = issue().cardId();
         card.reinsert();
+        flows.verifyPin(WRONG, session);
+        flows.verifyPin(WRONG, session);
+        CardFlows.PinCheck c = flows.verifyPin(WRONG, session);
+        assertEquals(PinResult.Outcome.BLOCKED, c.result().outcome());
+        assertNull(c.serverWarning());
+        assertEquals(LibraryApi.CARD_BLOCKED, api.member(memberId).cards().get(0).status());
+        assertTrue(api.auditLog().contains("CARD_STATUS " + cardId + " OK_BY_CARD"));
+    }
+
+    @Test
+    void kioskBlockedReportTheServerRefusesIsAWarning() {
+        var session = new shelftap.desktop.api.FakeMemberSession(api);
+        String cardId = issue().cardId();
+        card.reinsert();
+        api.setCardStatus(cardId, LibraryApi.CARD_REVOKED); // the server no longer has it ACTIVE
         flows.verifyPin(WRONG, session);
         flows.verifyPin(WRONG, session);
         CardFlows.PinCheck c = flows.verifyPin(WRONG, session);
@@ -327,20 +342,22 @@ class CardFlowsTest {
     }
 
     @Test
-    void kioskAuthenticateCardRunsBeforePinAndRejectsRevokedCards() {
+    void kioskCardCheckRunsBeforePinOpensNoSessionAndRejectsRevokedCards() {
         var session = new shelftap.desktop.api.FakeMemberSession(api);
         // Blank card rejected before server call.
-        assertThrows(IllegalStateException.class, () -> flows.authenticateCard(session));
+        assertThrows(IllegalStateException.class, () -> flows.checkCard(session));
         assertFalse(session.isActive());
 
-        // Issued active card authenticates via C7 challenge-response and opens MemberSession.
+        // An issued active card passes the server's check, which opens no session (SEC-119 refuses a plain login here).
         String cardId = issue().cardId();
         card.reinsert();
-        assertEquals(cardId, flows.authenticateCard(session));
-        assertTrue(session.isActive());
+        assertEquals(cardId, flows.checkCard(session));
+        assertFalse(session.isActive());
 
-        // Then PIN succeeds and member borrows, renews, returns.
+        // Then PIN succeeds, the PIN-bound login opens the session, and the member borrows, renews, returns.
         assertTrue(flows.verifyPin(PIN).result().isOk());
+        flows.authenticateWithPin(session);
+        assertTrue(session.isActive());
         var loan = session.borrow("00000000000104E0");
         assertEquals("Truyện Kiều", loan.title());
         assertEquals(1, api.memberLoans(memberId).size());
@@ -352,7 +369,7 @@ class CardFlowsTest {
         session.logout();
         assertFalse(session.isActive());
         api.setCardStatus(cardId, LibraryApi.CARD_REVOKED);
-        IllegalStateException revoked = assertThrows(IllegalStateException.class, () -> flows.authenticateCard(session));
+        IllegalStateException revoked = assertThrows(IllegalStateException.class, () -> flows.checkCard(session));
         assertEquals(CardFlows.CARD_INVALID_MESSAGE, revoked.getMessage());
         assertFalse(session.isActive());
     }

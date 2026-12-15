@@ -150,11 +150,10 @@ class KioskFlowTest {
         assertTrue(home.lookupAll(".button").stream().noneMatch(b -> ((javafx.scene.control.Button) b).getText().contains("thủ thư")),
                 "S13: no librarian login on the kiosk screen");
 
-        card.setPresent(true); // "Đặt thẻ vào": the kiosk notices it by itself, reads C8 and authenticates (C7)
+        card.setPresent(true); // "Đặt thẻ vào": the kiosk notices it by itself, reads C8 and has the server check the card
         await("PIN keypad", pinBox::isVisible);
-        assertTrue(ctx.memberSession().isActive(), "C7 done before the PIN is asked");
-        assertFalse(((FakeMemberSession) ctx.memberSession()).pinBound(), "possession only until the PIN is verified");
-        assertTrue(api.auditLog().stream().anyMatch(a -> a.startsWith("CARD_AUTH ") && a.endsWith(" OK")));
+        assertFalse(ctx.memberSession().isActive(), "no session before the PIN: the server refuses a plain card login here (SEC-119)");
+        assertTrue(api.auditLog().stream().noneMatch(a -> a.startsWith("CARD_AUTH ")));
 
         // Wrong PIN first: stays on the keypad with the tries left.
         PasswordField pin = (PasswordField) home.lookup("#pinField");
@@ -228,7 +227,7 @@ class KioskFlowTest {
         await("blocked message", () -> message.getText().contains("Thẻ bị khóa"));
         assertFalse(pinBox.isVisible());
         assertFalse(ctx.memberSession().isActive());
-        assertTrue(api.auditLog().stream().anyMatch(a -> a.startsWith("CARD_STATUS ") && a.endsWith(" OK_MEMBER")));
+        assertTrue(api.auditLog().stream().anyMatch(a -> a.startsWith("CARD_STATUS ") && a.endsWith(" OK_BY_CARD")));
         api.login(FakeLibraryApi.LIBRARIAN_USERNAME, FakeLibraryApi.LIBRARIAN_PASSWORD);
         assertEquals(LibraryApi.CARD_BLOCKED, api.member(memberId).cards().get(0).status());
     }
@@ -239,9 +238,9 @@ class KioskFlowTest {
         // and that nothing is paid by itself.
         api.addUnpaidFine(memberId, 50_000);
         card.setPresent(true);
-        byte[] nonce = ctx.memberSession().cardChallenge(CardFlows.serverCardId(card.status()));
-        ctx.memberSession().cardAuth(CardFlows.serverCardId(card.status()), nonce, card.authenticate(nonce));
         card.verifyPin(PIN);
+        byte[] nonce = ctx.memberSession().cardChallenge(CardFlows.serverCardId(card.status()));
+        ctx.memberSession().cardAuth(CardFlows.serverCardId(card.status()), nonce, card.authenticatePin(nonce), true);
         Parent member = show("kiosk-member.fxml");
         Label balance = (Label) member.lookup("#balanceLabel");
         await("wallet block", () -> balance.getText().equals("Số dư: 20.000 đ"));
