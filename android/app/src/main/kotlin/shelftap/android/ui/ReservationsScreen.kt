@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,15 +68,39 @@ class ReservationsViewModel(private val repo: Repository) : ViewModel() {
     private val _state = MutableStateFlow(ListState<Reservation>())
     val state: StateFlow<ListState<Reservation>> = _state.asStateFlow()
 
+    internal val fetches = Fetches(viewModelScope)
+    /** True while a pull-to-refresh runs (the indicator). */
+    val refreshing: StateFlow<Boolean> = fetches.pulling
+
     init {
         load()
     }
 
     fun load() {
         _state.value = ListState()
-        viewModelScope.launch {
+        fetches.restart {
             val list = try { Load.Ready(repo.reservations()) } catch (e: ApiException) { e.toFailed() }
             _state.update { it.copy(list = list) }
+        }
+    }
+
+    /**
+     * Asks again (a returned copy is now held for the member: WAITING became READY), by a pull ([pulled]) or quietly when the screen
+     * comes back into view. The list stays while it asks; a failure keeps it and says why above it. Before the list has loaded it is
+     * the plain load, and nothing runs twice.
+     */
+    fun refresh(pulled: Boolean = false) {
+        if (_state.value.list !is Load.Ready) {
+            if (!fetches.running) load()
+            return
+        }
+        fetches.again(pulled) {
+            try {
+                val list = repo.reservations()
+                _state.update { it.copy(list = Load.Ready(list), error = null) }
+            } catch (e: ApiException) {
+                _state.update { it.copy(error = e.userMessage()) }
+            }
         }
     }
 
@@ -117,43 +142,50 @@ fun ReservationsScreen() {
     val state by vm.state.collectAsStateWithLifecycle()
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
-    LoadView(state.list, onRetry = vm::load, loading = { SkeletonList(modifier = Modifier.fillMaxSize()) }) { reservations ->
-        val rise = rememberRiseIn()
-        val selected = reservations.firstOrNull { it.reservationId == selectedId && it.reservationId !in state.confirmed }
-            ?: reservations.firstOrNull { it.reservationId !in state.confirmed }
-        val card: @Composable (Reservation, Modifier) -> Unit = { r, mod ->
-            ReservationCard(
-                r, asking = asking == r.reservationId, busy = state.busyId == r.reservationId, canTap = state.busyId == null,
-                onAsk = { asking = r.reservationId }, onKeep = { asking = null },
-                onCancel = { vm.cancel(r); asking = null },
-                modifier = mod,
-            )
-        }
-        val listContent: @Composable (Boolean) -> Unit = { twoPane ->
-            LazyColumn(
-                Modifier.fillMaxSize(), state = rememberPreparedListState(), contentPadding = pagePadding(GlassSize.page, Spacing.s),
-                verticalArrangement = Arrangement.spacedBy(Spacing.m + Spacing.xs),
-            ) {
-                item { ErrorText(state.error) }
-                if (reservations.isEmpty()) item { EmptyState(R.string.reservations_empty, R.string.reservations_empty_hint, Modifier.fillParentMaxSize()) }
-                itemsIndexed(reservations, key = { _, it -> it.reservationId }) { index, r ->
-                    val mod = Modifier.then(itemMotion()).riseIn(index, rise)
-                    when {
-                        r.reservationId in state.confirmed -> CancelledNotice(r.title, mod)
-                        // Beside a detail pane the list holds short rows; the card with its buttons is the pane.
-                        twoPane -> ReservationRow(r, selected = r.reservationId == selected?.reservationId, onClick = { selectedId = r.reservationId }, modifier = mod)
-                        else -> card(r, mod)
+    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        vm.refresh()
+        onPauseOrDispose { }
+    }
+    RefreshBox(refreshing, onRefresh = { vm.refresh(pulled = true) }) {
+        LoadView(state.list, onRetry = vm::load, loading = { SkeletonList(modifier = Modifier.fillMaxSize()) }) { reservations ->
+            val rise = rememberRiseIn()
+            val selected = reservations.firstOrNull { it.reservationId == selectedId && it.reservationId !in state.confirmed }
+                ?: reservations.firstOrNull { it.reservationId !in state.confirmed }
+            val card: @Composable (Reservation, Modifier) -> Unit = { r, mod ->
+                ReservationCard(
+                    r, asking = asking == r.reservationId, busy = state.busyId == r.reservationId, canTap = state.busyId == null,
+                    onAsk = { asking = r.reservationId }, onKeep = { asking = null },
+                    onCancel = { vm.cancel(r); asking = null },
+                    modifier = mod,
+                )
+            }
+            val listContent: @Composable (Boolean) -> Unit = { twoPane ->
+                LazyColumn(
+                    Modifier.fillMaxSize(), state = rememberPreparedListState(), contentPadding = pagePadding(GlassSize.page, Spacing.s),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.m + Spacing.xs),
+                ) {
+                    item { ErrorText(state.error) }
+                    if (reservations.isEmpty()) item { EmptyState(R.string.reservations_empty, R.string.reservations_empty_hint, Modifier.fillParentMaxSize()) }
+                    itemsIndexed(reservations, key = { _, it -> it.reservationId }) { index, r ->
+                        val mod = Modifier.then(itemMotion()).riseIn(index, rise)
+                        when {
+                            r.reservationId in state.confirmed -> CancelledNotice(r.title, mod)
+                            // Beside a detail pane the list holds short rows; the card with its buttons is the pane.
+                            twoPane -> ReservationRow(r, selected = r.reservationId == selected?.reservationId, onClick = { selectedId = r.reservationId }, modifier = mod)
+                            else -> card(r, mod)
+                        }
                     }
                 }
             }
-        }
-        if (reservations.isEmpty()) {
-            listContent(false)
-        } else {
-            TwoPane(
-                detailTitle = stringResource(R.string.res_detail_title), list = listContent,
-                detail = { selected?.let { card(it, Modifier) } },
-            )
+            if (reservations.isEmpty()) {
+                listContent(false)
+            } else {
+                TwoPane(
+                    detailTitle = stringResource(R.string.res_detail_title), list = listContent,
+                    detail = { selected?.let { card(it, Modifier) } },
+                )
+            }
         }
     }
 }

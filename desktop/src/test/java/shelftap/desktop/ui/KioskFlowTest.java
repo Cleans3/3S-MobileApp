@@ -20,7 +20,6 @@ import shelftap.desktop.card.FakeCardService;
 import shelftap.desktop.tag.SimulatedTagReader;
 import shelftap.desktop.ui.flow.CardFlows;
 
-import java.awt.GraphicsEnvironment;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -31,7 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 /**
  * The kiosk screens driven through their controllers on a real stage with fake backends: a card put into the
@@ -51,15 +49,7 @@ class KioskFlowTest {
 
     @BeforeAll
     static void startFx() throws Exception {
-        assumeFalse(GraphicsEnvironment.isHeadless(), "no display");
-        CompletableFuture<Void> started = new CompletableFuture<>();
-        try {
-            Platform.startup(() -> started.complete(null));
-        } catch (IllegalStateException alreadyRunning) {
-            started.complete(null);
-        }
-        started.get(20, TimeUnit.SECONDS);
-        Platform.setImplicitExit(false);
+        FxTestSupport.start(true);
     }
 
     @BeforeEach

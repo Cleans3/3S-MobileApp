@@ -10,27 +10,18 @@ import javafx.scene.layout.VBox;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import java.awt.GraphicsEnvironment;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 /** The desk idle lock screen (S13): its two buttons sit centred under the password field, not flush left (F-56). */
 class IdleLockScreenTest {
 
     @BeforeAll
     static void startFx() throws Exception {
-        assumeFalse(GraphicsEnvironment.isHeadless(), "no display");
-        CompletableFuture<Void> started = new CompletableFuture<>();
-        try {
-            Platform.startup(() -> started.complete(null));
-        } catch (IllegalStateException alreadyRunning) {
-            started.complete(null);
-        }
-        started.get(20, TimeUnit.SECONDS);
+        FxTestSupport.start(false);
     }
 
     @Test

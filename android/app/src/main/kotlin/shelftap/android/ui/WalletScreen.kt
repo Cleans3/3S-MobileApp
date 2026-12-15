@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -46,6 +48,12 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -66,6 +74,8 @@ import shelftap.android.api.Wallet
 import shelftap.android.api.WalletTx
 import shelftap.android.api.WalletTxKind
 import shelftap.android.data.Repository
+import shelftap.android.ui.icons.LucideIcon
+import shelftap.android.ui.icons.LucideIcons
 import shelftap.android.ui.theme.AccountSize
 import shelftap.android.ui.theme.GlassSize
 import shelftap.android.ui.theme.Radius
@@ -92,17 +102,39 @@ class WalletViewModel(
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var pollJob: Job? = null
+    internal val walletFetches = Fetches(viewModelScope)
+    /** True while a pull-to-refresh runs (the indicator). */
+    val refreshing: StateFlow<Boolean> = walletFetches.pulling
     private var visible = false
 
     init {
         load()
     }
 
+    /** Loads from scratch: the skeleton shows until the answer comes. The first load and the retry button. */
     fun load() {
         _state.update { it.copy(wallet = Load.Loading) }
-        viewModelScope.launch {
+        walletFetches.restart {
             val loaded = try { Load.Ready(repo.wallet()) } catch (e: ApiException) { e.toFailed() }
             _state.update { it.copy(wallet = loaded) }
+        }
+    }
+
+    /**
+     * Asks the server again each time the screen comes into view (opened from the menu, or the app back in front): the view model
+     * lives as long as the session, and money also moves at the kiosk and the desk, so a balance kept from earlier would be stale.
+     * The figures stay on screen while it asks; a failure replaces them with the error and its retry rather than leaving a balance
+     * that may be out of date. Does nothing while a load is still running (the first load and this one both start on opening).
+     * [pulled]: the member pulled the list down, and the indicator turns while it asks.
+     */
+    fun refreshWallet(pulled: Boolean = false) {
+        if (_state.value.wallet !is Load.Ready) {
+            if (!walletFetches.running) load()
+            return
+        }
+        walletFetches.again(pulled) {
+            val fresh = try { Load.Ready(repo.wallet()) } catch (e: ApiException) { e.toFailed() }
+            _state.update { it.copy(wallet = fresh) }
         }
     }
 
@@ -287,62 +319,45 @@ fun WalletScreen() {
     if (state.needsPassword) StepUpDialog(onDismiss = vm::stepUpDismissed, onDone = vm::stepUpDone)
 
     LifecycleResumeEffect(Unit) {
+        vm.refreshWallet()
         vm.setScreenVisible(true)
         onPauseOrDispose { vm.setScreenVisible(false) }
     }
 
-    LoadView(state.wallet, onRetry = vm::load, loading = { SkeletonList(modifier = Modifier.fillMaxSize()) }) { wallet ->
-        val c = MaterialTheme.shelfTap
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            state = rememberPreparedListState(),
-            contentPadding = pagePadding(GlassSize.page, Spacing.s),
-            verticalArrangement = Arrangement.spacedBy(Spacing.m),
-        ) {
-            item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.m - Spacing.xs / 2)) {
-                    StatTile(
-                        stringResource(R.string.wallet_balance_label),
-                        formatVnd(wallet.balanceVnd),
-                        Modifier.weight(1f),
-                    )
-                    StatTile(
-                        stringResource(R.string.wallet_fee_label),
-                        formatVnd(wallet.annualFeeVnd),
-                        Modifier.weight(1f),
-                    )
-                }
-            }
-            item {
-                Text(
-                    stringResource(R.string.wallet_fee_until, formatLocalDate(wallet.feePaidUntil)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = c.ink2,
-                )
-            }
-            item {
-                TopupSection(
-                    state = state,
-                    onAmountChange = vm::onAmountChange,
-                    onSelectPreset = vm::selectPreset,
-                    onCreate = vm::createTopup,
-                    onDismiss = vm::dismissTopup,
-                )
-            }
-            item {
-                Text(
-                    stringResource(R.string.wallet_tx_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = Spacing.xs),
-                )
-            }
-            if (wallet.transactions.isEmpty()) {
+    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+    RefreshBox(refreshing, onRefresh = { vm.refreshWallet(pulled = true) }) {
+        LoadView(state.wallet, onRetry = vm::load, loading = { SkeletonList(modifier = Modifier.fillMaxSize()) }) { wallet ->
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                state = rememberPreparedListState(),
+                contentPadding = pagePadding(GlassSize.page, Spacing.s),
+                verticalArrangement = Arrangement.spacedBy(Spacing.m),
+            ) {
+                item { WalletSummary(wallet) }
                 item {
-                    EmptyState(R.string.wallet_tx_empty, modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.l))
+                    TopupSection(
+                        state = state,
+                        onAmountChange = vm::onAmountChange,
+                        onSelectPreset = vm::selectPreset,
+                        onCreate = vm::createTopup,
+                        onDismiss = vm::dismissTopup,
+                    )
                 }
-            } else {
-                items(wallet.transactions, key = { it.txId }) { tx ->
-                    WalletTxRow(tx)
+                item {
+                    Text(
+                        stringResource(R.string.wallet_tx_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = Spacing.xs),
+                    )
+                }
+                if (wallet.transactions.isEmpty()) {
+                    item {
+                        EmptyState(R.string.wallet_tx_empty, modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.l))
+                    }
+                } else {
+                    items(wallet.transactions, key = { it.txId }) { tx ->
+                        WalletTxRow(tx)
+                    }
                 }
             }
         }
@@ -478,42 +493,112 @@ private fun TopupActiveCard(topup: Topup, error: UiText?, onNewTopup: () -> Unit
     }
 }
 
+/** True when the annual fee is past due: the day it is paid until lies before today. The same rule as the kiosk (`Wallet.feeDue`). */
+internal fun feeOverdue(feePaidUntil: String?, today: LocalDate = LocalDate.now()): Boolean =
+    try { feePaidUntil != null && LocalDate.parse(feePaidUntil).isBefore(today) } catch (_: DateTimeParseException) { false }
+
+private val DAY_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+
+/** A transaction time (ISO instant) in the phone's time zone, with the minute. */
+internal fun formatDayTime(iso: String, zone: ZoneId = ZoneId.systemDefault()): String =
+    try { Instant.parse(iso).atZone(zone).format(DAY_TIME) } catch (_: DateTimeParseException) { iso }
+
+/** An amount with its direction: "+50.000 ₫" for money in, "−20.000 ₫" (a real minus sign) for money out. */
+internal fun formatSignedVnd(amount: Long): String = when {
+    amount > 0 -> "+" + formatVnd(amount)
+    amount < 0 -> "\u2212" + formatVnd(abs(amount))
+    else -> formatVnd(0)
+}
+
+/** What the member reads for a ledger kind (the same words as the kiosk); a kind this app does not know gets a neutral name. */
+internal fun walletKindLabel(kind: WalletTxKind): Int = when (kind) {
+    WalletTxKind.TOPUP_QR -> R.string.wallet_tx_topup_qr
+    WalletTxKind.TOPUP_CASH -> R.string.wallet_tx_topup_cash
+    WalletTxKind.ANNUAL_FEE -> R.string.wallet_tx_annual_fee
+    WalletTxKind.FINE_PAYMENT -> R.string.wallet_tx_fine_payment
+    WalletTxKind.OTHER -> R.string.wallet_tx_other
+}
+
+/**
+ * Balance and annual fee in two figures. A member with no fee (STAFF) sees "Free"; an overdue fee turns its figure red and says
+ * in words, with an icon, what happens next, like the kiosk does; otherwise the figure is the day the fee is paid until.
+ */
+@Composable
+private fun WalletSummary(wallet: Wallet) {
+    val c = MaterialTheme.shelfTap
+    val overdue = wallet.annualFeeVnd > 0 && feeOverdue(wallet.feePaidUntil)
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.m - Spacing.xs / 2)) {
+            StatTile(stringResource(R.string.wallet_balance_label), formatVnd(wallet.balanceVnd), Modifier.weight(1f))
+            when {
+                wallet.annualFeeVnd == 0L ->
+                    StatTile(stringResource(R.string.wallet_fee_label), stringResource(R.string.wallet_fee_free), Modifier.weight(1f))
+                overdue -> StatTile(
+                    stringResource(R.string.wallet_fee_label), stringResource(R.string.wallet_fee_unpaid), Modifier.weight(1f),
+                    container = c.dangerBg, labelColor = c.danger, valueColor = c.danger,
+                )
+                else -> StatTile(
+                    stringResource(R.string.wallet_fee_paid_until), formatLocalDate(wallet.feePaidUntil), Modifier.weight(1f),
+                )
+            }
+        }
+        if (overdue) {
+            // Said in words and with an icon, not only by the colour of the figure.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs + Spacing.xs / 2)) {
+                LucideIcon(LucideIcons.CircleAlert, tint = c.danger, size = Spacing.l)
+                Text(
+                    stringResource(R.string.wallet_fee_due_note, formatVnd(wallet.annualFeeVnd)),
+                    style = MaterialTheme.typography.labelLarge, color = c.danger,
+                )
+            }
+        } else if (wallet.annualFeeVnd > 0) {
+            Text(
+                stringResource(R.string.wallet_fee_per_year, formatVnd(wallet.annualFeeVnd)),
+                style = MaterialTheme.typography.bodySmall, color = c.ink2,
+            )
+        }
+    }
+}
+
+/** One ledger row. TalkBack reads it as one sentence, with "plus" or "minus" in words instead of a sign. */
 @Composable
 private fun WalletTxRow(tx: WalletTx) {
     val c = MaterialTheme.shelfTap
-    val label = stringResource(
-        when (tx.kind) {
-            WalletTxKind.TOPUP_QR -> R.string.wallet_tx_topup_qr
-            WalletTxKind.TOPUP_CASH -> R.string.wallet_tx_topup_cash
-            WalletTxKind.ANNUAL_FEE -> R.string.wallet_tx_annual_fee
-            WalletTxKind.FINE_PAYMENT -> R.string.wallet_tx_fine_payment
-        },
+    val label = stringResource(walletKindLabel(tx.kind))
+    val amountText = formatSignedVnd(tx.amountVnd)
+    val day = formatDayTime(tx.at)
+    val after = formatVnd(tx.balanceAfter)
+    val spoken = stringResource(
+        R.string.wallet_tx_description, label,
+        stringResource(if (tx.amountVnd < 0) R.string.wallet_debit else R.string.wallet_credit, formatVnd(abs(tx.amountVnd))), day, after,
     )
-    val positive = tx.amountVnd >= 0
-    val amountText = (if (positive) "+" else "-") + formatVnd(kotlin.math.abs(tx.amountVnd))
     Row(
         Modifier.fillMaxWidth()
             .heightIn(min = AccountSize.rowTall)
             .clip(RoundedCornerShape(Radius.card))
             .background(c.glass.copy(alpha = CARD_FILL))
-            .padding(horizontal = Spacing.l, vertical = Spacing.m),
+            .padding(horizontal = Spacing.l, vertical = Spacing.m)
+            .clearAndSetSemantics { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs / 2)) {
-            Text(label, style = MaterialTheme.typography.titleSmall)
-            Text(formatDay(tx.at), style = MaterialTheme.typography.bodySmall, color = c.ink2)
+            Text(label, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+            Text(day, style = MaterialTheme.typography.bodySmall, color = c.ink2)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.xs / 2)) {
+            // Money in is green; money out stays in the text colour (a fee or a fine is not an error).
             Text(
                 amountText,
                 style = MaterialTheme.typography.titleSmall,
-                color = if (positive) c.ok else c.danger,
+                color = if (tx.amountVnd > 0) c.ok else c.ink,
+                textAlign = TextAlign.End,
             )
             Text(
-                stringResource(R.string.wallet_tx_balance_after, formatVnd(tx.balanceAfter)),
+                stringResource(R.string.wallet_tx_balance_after, after),
                 style = MaterialTheme.typography.bodySmall,
                 color = c.ink3,
+                textAlign = TextAlign.End,
             )
         }
     }

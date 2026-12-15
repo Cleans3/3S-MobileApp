@@ -204,3 +204,73 @@
   - Người dùng chọn chỉ cập nhật tài liệu.
 - **Kiểm thử:** `StaffAdminTest` nằm trong lần chạy `./gradlew :server:test` 280/280 hôm 2026-12-15.
 - **Ghi chú cho báo cáo:** sửa chính sách mượn và quản lý khoá thẻ là quyết định để lại, không phải lỗi. Báo cáo nên nói rõ lý do (SPEC §6.2; xoay khoá master cần có thẻ thật).
+
+## 2026-12-16 · Màn Ví Android: tải lại số dư khi quay lại, phí quá hạn, giờ giao dịch, TalkBack
+
+- **Vấn đề:** màn Ví trên main (bản của Cleans3, có nạp QR trong app) chỉ tải ví một lần lúc tạo ViewModel. ViewModel sống theo phiên, nên sau khi nạp tiền ở kiosk hoặc quầy, quay lại màn Ví vẫn thấy số dư cũ. Ngoài ra:
+  - phí năm quá hạn không có cảnh báo, chỉ có dòng "Đã đóng đến";
+  - giao dịch không có giờ và dùng dấu `-`;
+  - TalkBack đọc từng ô chữ riêng;
+  - một loại giao dịch mới từ server (kind lạ) làm hỏng cả màn;
+  - `Wallet` in số dư ra log qua `toString()`.
+- **Thay đổi:** chuyển các phần tốt của bản `opt/ui-ux` sang bản của Cleans3, giữ nguyên phần nạp QR.
+  - `WalletViewModel.refreshWallet()` được gọi trong `LifecycleResumeEffect`. Số cũ vẫn hiện trong lúc hỏi lại; nếu lỗi thì hiện lỗi kèm nút thử lại, không giữ số dư có thể đã cũ. Không hỏi trùng khi lần tải đầu còn đang chạy. `load()` huỷ lần tải trước.
+  - `WalletSummary`: STAFF hiện "Miễn phí"; phí quá hạn hiện ô đỏ, icon và câu hướng dẫn; còn lại hiện ngày đã đóng đến và mức phí/năm.
+  - Dòng giao dịch có ngày giờ theo múi giờ máy, dùng dấu trừ thật `−`, tiền vào màu xanh, tiền ra màu chữ thường. TalkBack đọc cả dòng thành một câu ("cộng/trừ").
+  - `WalletTxKind.OTHER` làm mặc định cho kind lạ (nhờ `coerceInputValues`). `Wallet` và `WalletTx` không in số tiền trong `toString()`.
+  - Chuỗi mới có cả tiếng Việt và tiếng Anh.
+- **Đo trước → sau:** không đo hiệu năng. Thêm một lần gọi `GET /api/me/wallet` mỗi khi màn Ví hiện lại.
+- **AI:** Claude Opus 5.5 so sánh hai bản, đề xuất giữ bản của Cleans3 làm gốc và chuyển các ưu điểm sang. Người dùng đồng ý.
+- **Kiểm thử:** `WalletViewModelTest` thêm 7 test (tải lại, không hỏi trùng, lỗi khi tải lại, phí quá hạn, dấu tiền, giờ, tên loại giao dịch). `WalletApiTest` thêm 5 test (Bearer, kind lạ, refresh token, 401 lần hai, không in số dư).
+
+## 2026-12-16 · App Android: kéo xuống để tải lại, và tự hỏi lại server khi quay lại màn
+
+- **Vấn đề:** các ViewModel sống suốt phiên đăng nhập và chỉ tải dữ liệu một lần, khi được tạo. Mượn hoặc trả ở quầy, sách được giữ cho mình, nộp phạt ở quầy: màn Sách đang mượn, Đặt trước, Lịch sử không đổi, phải tắt app hoặc đăng xuất mới thấy. App cũng không có cách làm mới bằng tay nào (không có pull-to-refresh).
+- **Thay đổi:**
+  - `Fetches` (Common.kt): mỗi màn chỉ có một lần gọi server tại một thời điểm.
+    - `restart` là tải từ đầu: lần đầu, hoặc nút Thử lại.
+    - `again` là hỏi lại khi màn đã có dữ liệu: khi kéo xuống (có vòng quay) hoặc lặng lẽ khi quay lại màn. Đang có lần gọi chạy thì không gọi thêm.
+  - `RefreshBox`: Material 3 `PullToRefreshBox` theo màu của theme.
+  - **Sách đang mượn:** kéo xuống, và tự hỏi lại khi quay lại màn. Lấy lại lượt mượn, tiền phạt và số dư. Danh sách vẫn hiện trong lúc chờ; nếu lỗi thì giữ danh sách và báo lỗi ở trên.
+  - **Đặt trước:** kéo xuống và tự hỏi lại khi quay lại màn, nên thấy WAITING chuyển sang READY.
+  - **Lịch sử:** chỉ kéo xuống. Không tự hỏi lại, vì phiên đăng nhập bằng thẻ không được đọc lịch sử, tự hỏi lại sẽ chỉ bật hộp nhập mật khẩu. Lịch sử trống vẫn là một danh sách cuộn được, nên kéo được.
+  - **Ví:** thêm kéo xuống. Tự hỏi lại khi quay lại màn đã có từ trước, nay dùng chung `Fetches`.
+- **Đo trước → sau:** không đo hiệu năng. Mỗi lần mở lại màn Sách đang mượn tốn thêm 3 request (lượt mượn, tiền phạt, ví), màn Đặt trước thêm 1 request.
+- **AI:** Claude Opus 5.5 phát hiện app không có cách làm mới và đề xuất sửa. Người dùng đồng ý làm ngay để kịp demo.
+- **Kiểm thử:** `ScreenRefreshTest` có 8 test:
+  - mượn ở quầy hiện ra khi quay lại màn mà không hiện khung tải;
+  - kéo xuống thì hiện vòng quay; lỗi thì giữ danh sách;
+  - lần tự hỏi lại ngay sau lần tải đầu không gọi trùng;
+  - kéo xuống trong lúc đang tự hỏi lại thì chỉ gọi một lần;
+  - kéo xuống khi lần tải đầu chưa xong thì vòng quay tắt đúng lúc lần tải đó xong;
+  - đặt trước chuyển READY;
+  - lịch sử kéo xuống, và trả 403 thì hiện thẻ nhập mật khẩu;
+  - ví kéo xuống.
+  - Kết quả: Android 229/229. Chạy lại 3 lớp test liên quan thêm 2 lần, đều qua.
+- **Lỗi bắt được khi viết test:** bản đầu của `Fetches` coi lần gọi là xong ngay khi các lệnh con vừa được khởi chạy. Hậu quả là kéo xuống đúng lúc lần tải đầu chưa xong thì vòng quay không bao giờ tắt. Đã sửa bằng `coroutineScope`: lần gọi chỉ xong khi mọi câu trả lời đã về.
+
+## 2026-12-16 · App Android: tải lại trang chi tiết sách và danh mục, giữ kết quả 15 giây; sửa vị trí vòng quay
+
+- **Vấn đề:**
+  - Trang chi tiết sách tải một lần cho mỗi quyển và giữ suốt phiên đăng nhập. Số "còn N bản" và ảnh bìa vừa sửa không đổi, kể cả khi mở lại.
+  - Danh mục và "Tất cả sách" chỉ tải lúc mở app, nên sách thủ thư vừa thêm không hiện.
+  - Lỗi trong bản 0.1.72: các trang cuộn dưới thanh tiêu đề dạng kính, nên vòng quay kéo-để-tải-lại bị thanh tiêu đề che mất.
+- **Thay đổi:**
+  - **Trang chi tiết sách:** hỏi lại server mỗi khi mở hoặc quay lại trang. `LifecycleResumeEffect` lấy `titleId` làm khoá, nên chọn quyển khác ở bố cục hai cột cũng hỏi lại. Thêm kéo xuống để tải lại. Lỗi khi hỏi lại thì giữ trang và báo dưới tên sách.
+  - **Giữ kết quả 15 giây** (`FRESH_MS`): mở lại cùng quyển trong vòng 15 giây thì dùng kết quả vừa có, không gửi request. Lý do: các route danh mục tính chung 120 request/phút cho mỗi IP, mà điện thoại dùng chung Wi-Fi thư viện thì chung một IP. Kéo xuống thì luôn hỏi lại.
+  - **Danh mục (trang chủ) và Tất cả sách:** kéo xuống để tải lại trang đầu với từ khoá đang tìm, thay cho các trang đã tải. Đang tải một trang thì kéo không làm gì. Lỗi thì giữ danh sách và báo ở cuối.
+  - **`RefreshBox`:** vòng quay nằm dưới thanh tiêu đề (`LocalPageInsets.top`), cộng thêm `indicatorTop` ở chế độ danh sách, nơi ô tìm kiếm nổi trên các dòng.
+- **Đo trước → sau:**
+  - Mở trang sách: trước đây 1 request cho mỗi quyển trong cả phiên; nay 1 request mỗi lần mở, nếu lần hỏi trước đã quá 15 giây.
+  - Mỗi lần kéo xuống: 1 request.
+  - Chưa đo trên máy thật.
+- **AI:** Claude Opus 5.5 đề xuất làm phần này cùng việc giữ kết quả để giảm request trên Wi-Fi dùng chung, người dùng đồng ý. Claude tự phát hiện lỗi vòng quay bị che khi đọc `pagePadding`.
+- **Kiểm thử:**
+  - `CatalogRefreshTest` có 5 test:
+    - mở lại trong 15 giây không gửi request, đủ 15 giây thì hỏi lại;
+    - kéo xuống luôn hỏi lại và cập nhật ảnh bìa;
+    - lỗi thì giữ trang;
+    - kéo xuống ở danh mục thì hiện sách mới;
+    - kéo xuống lúc đang tải không gửi thêm, lỗi thì giữ danh sách.
+  - Android 234/234. Chạy lại 3 lớp test liên quan thêm 2 lần, đều qua.
+  - Vị trí vòng quay chưa được kiểm chứng bằng mắt, vì test không vẽ giao diện.
