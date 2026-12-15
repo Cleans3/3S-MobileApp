@@ -2,6 +2,7 @@ package shelftap.android.data
 
 import shelftap.android.api.ApiException
 import shelftap.android.api.ChangePasswordRequest
+import shelftap.android.api.ErasureRequest
 import shelftap.android.api.ErrorCode
 import shelftap.android.api.Fine
 import shelftap.android.api.HistoryItem
@@ -12,6 +13,7 @@ import shelftap.android.api.Page
 import shelftap.android.api.PrivacyRequest
 import shelftap.android.api.Reservation
 import shelftap.android.api.ReservationRequest
+import shelftap.android.api.SessionItem
 import shelftap.android.api.ShelfTapApi
 import shelftap.android.api.TitleDetail
 import shelftap.android.api.TitleSummary
@@ -61,6 +63,19 @@ class Repository(private val api: ShelfTapApi, private val session: SessionManag
 
     suspend fun loans(): List<Loan> = call { api.loans() }
 
+    /** The member's data as the server sends it (JSON bytes). Needs a fresh password login (STEP_UP_REQUIRED otherwise). */
+    suspend fun exportMyData(): ByteArray = call { api.export().use { it.bytes() } }
+
+    /** Erases the account. The password is asked again; 409 ACCOUNT_HAS_OPEN_ITEMS while a book is out or a fine is unpaid. */
+    suspend fun eraseAccount(password: String) = call { api.erase(ErasureRequest(password)) }
+
+    /** The member's signed-in devices. Ending one needs a password login (a card session gets STEP_UP_REQUIRED). */
+    suspend fun sessions(): List<SessionItem> = call { api.sessions() }
+
+    suspend fun endSession(sessionId: String) = call { api.endSession(sessionId) }
+
+    suspend fun endOtherSessions() = call { api.endOtherSessions() }
+
     suspend fun fines(): List<Fine> = call { api.fines() }
 
     suspend fun history(): List<HistoryItem> = call { api.history() }
@@ -68,7 +83,8 @@ class Repository(private val api: ShelfTapApi, private val session: SessionManag
     suspend fun reservations(): List<Reservation> = call { api.reservations() }
 
     /** Self-checkout: the server decides whether this copy may leave; the answer (a loan or an error code) is shown as is. */
-    suspend fun checkout(tagId: String): Loan = call { api.checkout(LoanRequest(tagId)) }
+    suspend fun checkout(tagId: String, idempotencyKey: String = java.util.UUID.randomUUID().toString()): Loan =
+        call { api.checkout(LoanRequest(tagId), idempotencyKey) } // one key per tap, so a request the network repeated cannot become "already on loan"
 
     suspend fun renew(loanId: String): Loan = call { api.renew(loanId) }
 

@@ -24,15 +24,20 @@ public class RateLimiter {
         this.windowMs = props.rateLimit().window().toMillis();
     }
 
-    /** Counts one request. Returns 0 when allowed, else the seconds until the window resets. */
+    /** Counts one request against the per-address limit. */
     public int hit(String key) {
+        return hit(key, max);
+    }
+
+    /** Counts one request against `limit`. Returns 0 when allowed, else the seconds until the window resets. */
+    public int hit(String key, int limit) {
         long now = clock.millis();
         int[] retryAfter = {0};
         windows.compute(key, (k, cur) -> {
             if (cur == null || now - cur.startMs() >= windowMs) {
                 return new Window(now, 1);
             }
-            if (cur.count() >= max) {
+            if (cur.count() >= limit) {
                 retryAfter[0] = (int) Math.max(1, (cur.startMs() + windowMs - now + 999) / 1000);
                 return cur;
             }

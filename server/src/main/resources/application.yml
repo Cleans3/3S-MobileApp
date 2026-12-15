@@ -26,6 +26,11 @@ server:
     key-store-type: PKCS12
     enabled-protocols: TLSv1.3,TLSv1.2
   max-http-request-header-size: 8KB
+  # Behind a reverse proxy or load balancer the client address is the proxy's, so the per-address rate limit and the audit IP
+  # would be the proxy's too. Behind one, set BOTH of these (and only then; trusting X-Forwarded-For from anyone lets a client
+  # choose its own address). The regex is the proxy's address:
+  #   forward-headers-strategy: native
+  #   tomcat.remoteip.internal-proxies: 10\.0\.0\.\d{1,3}
   error:
     include-message: never
     include-stacktrace: never

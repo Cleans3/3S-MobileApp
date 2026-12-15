@@ -109,6 +109,7 @@ import shelftap.android.ui.theme.bannerScrim
 import shelftap.android.ui.theme.shelfTap
 import shelftap.android.ui.theme.rememberRiseIn
 import shelftap.android.ui.theme.riseIn
+import shelftap.android.ui.theme.itemMotion
 
 class CatalogViewModel(private val repo: Repository) : ViewModel() {
     data class UiState(
@@ -342,7 +343,7 @@ private fun CatalogHome(
                 }
                 if (recommendations.isNotEmpty() && onRecommend != null) item(key = "recommend") { RecommendStrip(recommendations, onOpen, onAll = onRecommend) }
                 items(strips, key = { it.subject ?: "" }) { strip ->
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                    Column(Modifier.then(itemMotion()), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
                         SectionHeader(
                             title = strip.subject ?: stringResource(R.string.catalog_library_strip),
                             actionLabel = stringResource(R.string.see_all),
@@ -351,6 +352,7 @@ private fun CatalogHome(
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
                             items(strip.books, key = { it.titleId }) { book ->
                                 BookCard(
+                                    modifier = Modifier.then(itemMotion()),
                                     title = book.title, author = book.authors.joinToString(", "),
                                     status = if (book.copiesAvailable > 0) stringResource(R.string.catalog_available, book.copiesAvailable) else stringResource(R.string.catalog_all_on_loan),
                                     onClick = { onOpen(book.titleId) },
@@ -446,14 +448,14 @@ private fun CatalogList(
         }
         if (columns == 1) {
             itemsIndexed(state.items, key = { _, item -> item.titleId }) { index, item ->
-                TitleRow(item, onClick = { onOpen(item.titleId) }, modifier = Modifier.riseIn(index, rise))
+                TitleRow(item, onClick = { onOpen(item.titleId) }, modifier = Modifier.then(itemMotion()).riseIn(index, rise))
                 if (index == state.items.lastIndex) LaunchedEffect(state.items.size) { onLoadMore() }
             }
         } else {
             val rows = state.items.chunked(columns)
             itemsIndexed(rows, key = { _, row -> row.first().titleId }) { index, row ->
                 // The two cards of a row are as high as the taller one.
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                Row(Modifier.then(itemMotion()).fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
                     row.forEachIndexed { i, item -> TitleRow(item, onClick = { onOpen(item.titleId) }, modifier = Modifier.weight(1f).fillMaxHeight().riseIn(index * columns + i, rise)) }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) } // the last row may be short: its book keeps the width of one column
                 }

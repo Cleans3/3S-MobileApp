@@ -15,6 +15,7 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import shelftap.server.auth.RefreshTokenRepository;
 import shelftap.server.config.ShelfTapProperties;
 import shelftap.server.member.MemberRepository;
 import shelftap.server.web.ErrorCode;
@@ -22,6 +23,7 @@ import shelftap.server.web.Problems;
 import shelftap.server.web.RateLimitFilter;
 import shelftap.server.web.RateLimiter;
 import shelftap.server.web.RequestSizeFilter;
+import shelftap.server.web.UserRateLimitFilter;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
@@ -39,7 +41,7 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain api(HttpSecurity http, JsonMapper mapper, RateLimiter limiter, MemberRepository members,
-                            ShelfTapProperties props,
+                            RefreshTokenRepository refreshTokens, ShelfTapProperties props,
                             org.springframework.core.env.Environment env) throws Exception {
         AuthenticationEntryPoint unauthenticated = (request, response, e) -> {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
@@ -75,6 +77,9 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/cards/*/challenge", "/api/cards/*/auth").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/titles", "/api/titles/*", "/api/gate/*", "/actuator/health").permitAll()
                         .requestMatchers("/api/me/**", "/api/loans/**", "/api/reservations/**").hasRole("MEMBER")
+                        .requestMatchers(HttpMethod.PUT, "/api/members/*/status").hasAnyRole("LIBRARIAN", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/members/*/sessions").hasAnyRole("LIBRARIAN", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/members/*/sessions").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/members", "/api/cards", "/api/cards/*/admin-response",
                                 "/api/desk/loans", "/api/desk/returns", "/api/fines/*/pay", "/api/members/*/wallet/cash-topup").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/members", "/api/members/*",
@@ -83,6 +88,8 @@ class SecurityConfig {
                         .anyRequest().denyAll(); })
                 .addFilterBefore(new RequestSizeFilter(props.maxRequestBody().toBytes(), mapper), BearerTokenAuthenticationFilter.class)
                 .addFilterBefore(new RateLimitFilter(limiter, mapper), BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(new SessionRevokedFilter(refreshTokens, mapper), BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(new UserRateLimitFilter(limiter, props.rateLimit().userMaxRequests(), mapper), BearerTokenAuthenticationFilter.class)
                 .addFilterAfter(new PasswordChangeGateFilter(members, mapper), BearerTokenAuthenticationFilter.class);
         return http.build();
     }

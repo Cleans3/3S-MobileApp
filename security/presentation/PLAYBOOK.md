@@ -4,7 +4,7 @@
 
 ## 1. Câu chuyện trong một đoạn
 
-ShelfTap là ứng dụng thư viện NFC; phần bảo mật theo nguyên tắc ứng dụng chỉ yêu cầu, server quyết định. Nhóm theo dõi [[N]] cơ chế bảo mật trong `security/EVIDENCE.md`: [[N status=VERIFIED]] đã kiểm chứng bằng kiểm thử tự động, [[N status=IMPLEMENTED]] đã cài đặt chưa có kiểm thử tự động, [[N status=PARTIAL]] làm một phần, [[N status="KNOWN LIMIT"]] hạn chế đã biết, [[N status=PLANNED]] mới lên kế hoạch. Dữ liệu được kiểm kê thành [[PT sec=all]] mục, phân loại theo Luật 91/2025/QH15 và NĐ 356/2025/NĐ-CP, mỗi loại có nơi lưu và phương án mã hoá kèm lý do chọn và loại. Một khoảng trống cần nói thẳng: CCCD, ngày sinh, số điện thoại còn lưu rõ trong PostgreSQL (SEC-79, kế hoạch việc số 1). Chưa có quét MobSF hay JADX, chưa có video demo, chưa thử trên thẻ thật.
+ShelfTap là ứng dụng thư viện NFC; phần bảo mật theo nguyên tắc ứng dụng chỉ yêu cầu, server quyết định. Nhóm theo dõi [[N]] cơ chế bảo mật trong `security/EVIDENCE.md`: [[N status=VERIFIED]] đã kiểm chứng bằng kiểm thử tự động, [[N status=IMPLEMENTED]] đã cài đặt chưa có kiểm thử tự động, [[N status=PARTIAL]] làm một phần, [[N status="KNOWN LIMIT"]] hạn chế đã biết, [[N status=PLANNED]] mới lên kế hoạch; [[N batch=merge]] cơ chế trong số đó (SEC-84 đến SEC-99) do nhánh làm cứng thêm sau đợt kiểm tra. Mối đe doạ được liệt kê đầy đủ ở `security/threat-model.md`. Dữ liệu được kiểm kê thành [[PT sec=all]] mục, phân loại theo Luật 91/2025/QH15 và NĐ 356/2025/NĐ-CP, mỗi loại có nơi lưu và phương án mã hoá kèm lý do chọn và loại. Một khoảng trống cần nói thẳng: CCCD, ngày sinh, số điện thoại còn lưu rõ trong PostgreSQL (SEC-79, kế hoạch việc số 1). Chưa có quét MobSF hay JADX, chưa có video demo, chưa thử trên thẻ thật.
 
 ## 2. Sản phẩm và cách build
 
@@ -43,6 +43,7 @@ Không sửa tệp trong `out/` bằng tay; sửa nguồn rồi build lại. C�
 
 ```
 mã nguồn @ main 6da6f4d ──► kiểm thử + log (security/evidence/) ──► security/EVIDENCE.md (SEC-01..SEC-83, trạng thái)
+nhánh làm cứng gộp ──► test-runs/after-merge/ ─────────────────► EVIDENCE.md §Addendum (SEC-84..SEC-99)
                                                                           │
 security/phan-tich-du-lieu-ma-hoa.md (kiểm kê dữ liệu, Luật 91 và NĐ 356, nơi lưu, mã hoá)
                                                                           │
@@ -70,21 +71,21 @@ Năm phần: A Mở đầu, B Dữ liệu và lưu trữ, C Tính năng bảo m�
 | 7 | B · Dữ liệu và lưu trữ | Nơi lưu trữ: chọn gì, loại gì | 60 giây | 4:10–5:10 |
 | 8 | B · Dữ liệu và lưu trữ | Mã hoá theo từng loại dữ liệu | 60 giây | 5:10–6:10 |
 | 9 | B · Dữ liệu và lưu trữ | Mã hoá cột CCCD, ngày sinh, số điện thoại: so sánh phương án | 45 giây | 6:10–6:55 |
-| 10 | B · Dữ liệu và lưu trữ | Mối đe doạ chính và biện pháp tương ứng | 45 giây | 6:55–7:40 |
-| 11 | C · Tính năng bảo mật | Danh sách tính năng bảo mật theo nhóm MASVS | 50 giây | 7:40–8:30 |
-| 12 | C · Tính năng bảo mật · MASVS-AUTH | Xác thực và phiên đăng nhập (MASVS-AUTH) | 60 giây | 8:30–9:30 |
-| 13 | C · Tính năng bảo mật · MASVS-STORAGE, CRYPTO | Lưu trữ và mật mã trên thiết bị (MASVS-STORAGE, CRYPTO) | 60 giây | 9:30–10:30 |
-| 14 | C · Tính năng bảo mật · MASVS-NETWORK | Giao tiếp mạng (MASVS-NETWORK) | 45 giây | 10:30–11:15 |
-| 15 | C · Tính năng bảo mật · MASVS-AUTH, CRYPTO, PLATFORM | Thẻ thư viện và NFC | 55 giây | 11:15–12:10 |
-| 16 | C · Tính năng bảo mật · MASVS-AUTH, CODE | Server quyết định: phân quyền, nghiệp vụ, ví | 50 giây | 12:10–13:00 |
-| 17 | C · Tính năng bảo mật · MASVS-PLATFORM, RESILIENCE, PRIVACY | Nền tảng, chống can thiệp và quyền riêng tư | 50 giây | 13:00–13:50 |
-| 18 | D · Bằng chứng và tiến độ | Kiểm chứng: kiểm thử đã chạy | 50 giây | 13:50–14:40 |
-| 19 | D · Bằng chứng và tiến độ | Demo | 120 giây | 14:40–16:40 |
-| 20 | D · Bằng chứng và tiến độ | Đã xong, chưa xong | 55 giây | 16:40–17:35 |
-| 21 | D · Bằng chứng và tiến độ | Phát hiện từ đợt kiểm tra | 45 giây | 17:35–18:20 |
-| 22 | D · Bằng chứng và tiến độ | Kế hoạch tiếp theo | 50 giây | 18:20–19:10 |
-| 23 | E · Kết thúc | Kết luận | 30 giây | 19:10–19:40 |
-| **23** | | **Tổng phần chính** | **19:40** | |
+| 10 | B · Dữ liệu và lưu trữ | Mối đe doạ chính và biện pháp tương ứng | 50 giây | 6:55–7:45 |
+| 11 | C · Tính năng bảo mật | Danh sách tính năng bảo mật theo nhóm MASVS | 50 giây | 7:45–8:35 |
+| 12 | C · Tính năng bảo mật · MASVS-AUTH | Xác thực và phiên đăng nhập (MASVS-AUTH) | 75 giây | 8:35–9:50 |
+| 13 | C · Tính năng bảo mật · MASVS-STORAGE, CRYPTO | Lưu trữ và mật mã trên thiết bị (MASVS-STORAGE, CRYPTO) | 60 giây | 9:50–10:50 |
+| 14 | C · Tính năng bảo mật · MASVS-NETWORK | Giao tiếp mạng (MASVS-NETWORK) | 50 giây | 10:50–11:40 |
+| 15 | C · Tính năng bảo mật · MASVS-AUTH, CRYPTO, PLATFORM | Thẻ thư viện và NFC | 55 giây | 11:40–12:35 |
+| 16 | C · Tính năng bảo mật · MASVS-AUTH, CODE | Server quyết định: phân quyền, nghiệp vụ, ví | 60 giây | 12:35–13:35 |
+| 17 | C · Tính năng bảo mật · MASVS-PLATFORM, RESILIENCE, PRIVACY | Nền tảng, chống can thiệp và quyền riêng tư | 55 giây | 13:35–14:30 |
+| 18 | D · Bằng chứng và tiến độ | Kiểm chứng: kiểm thử đã chạy | 60 giây | 14:30–15:30 |
+| 19 | D · Bằng chứng và tiến độ | Demo | 120 giây | 15:30–17:30 |
+| 20 | D · Bằng chứng và tiến độ | Đã xong, chưa xong | 60 giây | 17:30–18:30 |
+| 21 | D · Bằng chứng và tiến độ | Phát hiện từ đợt kiểm tra | 55 giây | 18:30–19:25 |
+| 22 | D · Bằng chứng và tiến độ | Kế hoạch tiếp theo | 55 giây | 19:25–20:20 |
+| 23 | E · Kết thúc | Kết luận | 30 giây | 20:20–20:50 |
+| **23** | | **Tổng phần chính** | **20:50** | |
 
 Slide dự phòng (không tính giờ): D1 Thành phần và trạng thái, D2 Căn cứ pháp lý và chuẩn, D3 Hạn chế đã biết, D4 Lệnh chạy kiểm thử, D5 Đối chiếu yêu cầu của đề cương.
 <!-- TIMING:END -->
@@ -94,9 +95,9 @@ Slide dự phòng (không tính giờ): D1 Thành phần và trạng thái, D2 C
 | Người nói | Slide | Mốc | Chuyển lượt |
 |---|---|---|---|
 | Người 1: {{NHÓM: tên}} | 1 đến 6 (mở đầu, loại dữ liệu, phân loại pháp lý) | 0:00–4:10 | "Phần tiếp theo là nơi lưu trữ và mã hoá" |
-| Người 2: {{NHÓM: tên}} | 7 đến 11 (nơi lưu, mã hoá, mối đe doạ, ma trận MASVS) | 4:10–8:30 | "Bạn X sẽ đi qua từng nhóm tính năng" |
-| Người 3: {{NHÓM: tên}} | 12 đến 17 (AUTH, STORAGE, NETWORK, thẻ, server, nền tảng) | 8:30–13:50 | "Bạn Y sẽ nói về bằng chứng và chạy demo" |
-| Người 4: {{NHÓM: tên}} | 18 đến 23 (kiểm thử, demo, đã xong chưa xong, kế hoạch, kết luận) | 13:50–19:40 | mời đặt câu hỏi |
+| Người 2: {{NHÓM: tên}} | 7 đến 11 (nơi lưu, mã hoá, mối đe doạ, ma trận MASVS) | 4:10–8:35 | "Bạn X sẽ đi qua từng nhóm tính năng" |
+| Người 3: {{NHÓM: tên}} | 12 đến 17 (AUTH, STORAGE, NETWORK, thẻ, server, nền tảng) | 8:35–14:30 | "Bạn Y sẽ nói về bằng chứng và chạy demo" |
+| Người 4: {{NHÓM: tên}} | 18 đến 23 (kiểm thử, demo, đã xong chưa xong, kế hoạch, kết luận) | 14:30–20:50 | mời đặt câu hỏi |
 
 Người 4 gõ lệnh demo (slide 19). Người 1 giữ máy dự phòng đã mở sẵn `demo-log/` và `EVIDENCE.md`. Mỗi người tự trả lời câu hỏi thuộc phần mình; câu hỏi chéo thì chuyển cho người nói phần đó theo bảng slide trong câu trả lời ở KICH-BAN.md.
 
@@ -177,18 +178,18 @@ Dự phòng: `cat security/presentation/demo-log/demo3-server-lockout.txt` (tho�
 | bước 3 báo `java.io.IOException: Unable to delete directory '.../server/build/test-results/test/binary'` | chạy lại đúng lệnh một lần (lỗi khoá tệp trên ổ NTFS, lần chạy lại qua); nếu lỗi lặp lại thì dùng dòng tiếp theo |
 | một lệnh lỗi hoặc treo quá 30 giây | Ctrl+C, nói "lệnh này cần môi trường đầy đủ", mở tệp `demo-log/` tương ứng: có lệnh, đầu ra, mã thoát và ngày chạy |
 | Docker không chạy (bước 3) | bỏ lệnh trực tiếp, mở `demo-log/demo3-server-lockout.txt` |
-| cả ba lệnh hỏng | mở `security/evidence/test-runs/{card,server,desktop,android}.txt`: dòng đầu có `total N pass N fail N error N skip N`, phía dưới là từng ca; nói đây là kết quả chạy ngày 08/12/2026 ở main @ 6da6f4d |
+| cả ba lệnh hỏng | mở `security/evidence/test-runs/{card,server,desktop,android}.txt`: dòng đầu có `total N pass N fail N error N skip N`, phía dưới là từng ca; nói đây là kết quả chạy ngày 08/12/2026 ở main @ 6da6f4d; bản chạy sau khi gộp nằm ở `test-runs/after-merge/` |
 | máy không mở được terminal | dùng slide 18 (bảng kiểm thử) và D4 (lệnh chạy) |
 
 Không bao giờ nói kết quả dự phòng là kết quả chạy trực tiếp: nói "đây là kết quả đã chạy trước, ghi ngày giờ ở đầu tệp".
 
 ## 7. Hỏi đáp
 
-Danh sách đầy đủ câu hỏi dự kiến và câu trả lời có nguồn nằm ở `KICH-BAN.md` §Câu hỏi dự kiến. Tám câu hay gặp nhất, để nhớ nhanh:
+Danh sách đầy đủ câu hỏi dự kiến và câu trả lời có nguồn nằm ở `KICH-BAN.md` §Câu hỏi dự kiến. Chín câu hay gặp nhất, để nhớ nhanh:
 
 | Câu hỏi | Trả lời ngắn | Slide, nguồn |
 |---|---|---|
-| Chưa quét MobSF, JADX sao? | chưa làm, là việc số 3; sẽ quét rồi xác minh từng phát hiện, không dựa riêng vào cảnh báo | 22, D5; R4, R8 |
+| Chưa quét MobSF, JADX sao? | chưa làm, là việc số 4; sẽ quét rồi xác minh từng phát hiện, không dựa riêng vào cảnh báo | 22, D5; R4, R8 |
 | VERIFIED có nghĩa là an toàn? | không: chỉ là có mã và kiểm thử tự động xanh cho một hành vi cụ thể | 3, 23; Bảng 16 |
 | CCCD lưu rõ sao không mã hoá? | đúng, SEC-79 PLANNED; đề xuất AES-256-GCM và blind index HMAC | 9, 22; phan-tich §5.2 |
 | Vì sao tiền không nằm trên thẻ? | thẻ có thể bị khôi phục trạng thái cũ; server là nguồn chân lý | 7, 16; SPEC.md §8 |
@@ -196,6 +197,7 @@ Danh sách đầy đủ câu hỏi dự kiến và câu trả lời có nguồn 
 | Máy root thì sao? | chỉ cảnh báo; server quyết định | 17, D3; SEC-67 |
 | Sao slide nhắc Nghị định 13? | mã từng trích (F-1), đã hết hiệu lực; đã thay bằng Luật 91 và NĐ 356 (SEC-83) | 6, 21; NĐ 356 Điều 42 |
 | Số trên slide lấy ở đâu? | build.py đếm từ EVIDENCE.md và test-runs | D1, D4; README.md |
+| Đăng xuất rồi token còn dùng được không? | không, từ khi gộp nhánh làm cứng: phiên bị thu hồi thì token bị từ chối ngay (SEC-84) | 12, 21 |
 
 Nguyên tắc trả lời:
 
@@ -214,7 +216,7 @@ Nguyên tắc trả lời:
 
 **Trước buổi trình bày**
 - [ ] Nhóm đã điền chỗ trống NHÓM: bìa (thành viên, lớp, giảng viên, ngày), slide 22 (ngày từng việc), bảng phân công mục 5.
-- [ ] Bấm giờ một lượt đầy đủ, gồm demo: phần chính 19:40.
+- [ ] Bấm giờ một lượt đầy đủ, gồm demo: phần chính 20:50.
 - [ ] Chạy thử ba lệnh demo trên máy trình bày, Docker đang chạy.
 - [ ] Mở sẵn `security/EVIDENCE.md` (dòng SEC-44, SEC-53, SEC-04) và `demo-log/`.
 - [ ] Mang bản PDF của slide (`out/pdf/Slide-BaoMat.pdf`) phòng khi máy chiếu không mở được pptx; slide chạy được khi không có mạng.

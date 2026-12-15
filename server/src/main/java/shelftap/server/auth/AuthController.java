@@ -17,7 +17,7 @@ import java.util.UUID;
 @RequestMapping("/api")
 class AuthController {
     record LoginRequest(@NotBlank @Size(max = 254) String email, @NotBlank @Size(max = 128) String password,
-                        @NotNull UUID deviceId) {
+                        @NotNull UUID deviceId, @Size(max = 60) String deviceName) {
     }
 
     record RefreshRequest(@NotBlank @Size(max = 100) String refreshToken, @NotNull UUID deviceId) {
@@ -38,7 +38,7 @@ class AuthController {
 
     @PostMapping("/auth/login")
     TokenPair login(@Valid @RequestBody LoginRequest request) {
-        return auth.login(request.email(), request.password(), request.deviceId());
+        return auth.login(request.email(), request.password(), request.deviceId(), request.deviceName());
     }
 
     @PostMapping("/auth/refresh")

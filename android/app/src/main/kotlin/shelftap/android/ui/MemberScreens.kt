@@ -111,7 +111,7 @@ class CheckoutViewModel(private val repo: Repository) : ViewModel() {
         data object Working : UiState
         data class Done(val loan: Loan) : UiState
         /** [unpaidFine]: the server refused because of a fine, so the way on is the loans screen, where it is shown. */
-        data class Failed(val message: UiText, val unpaidFine: Boolean = false) : UiState
+        data class Failed(val message: UiText, val unpaidFine: Boolean = false, val alreadyYours: Boolean = false) : UiState
     }
 
     private val _state = MutableStateFlow<UiState>(UiState.Idle)
@@ -130,7 +130,11 @@ class CheckoutViewModel(private val repo: Repository) : ViewModel() {
             _state.value = try {
                 UiState.Done(repo.checkout(tagId))
             } catch (e: ApiException) {
-                UiState.Failed(e.userMessage(), unpaidFine = e is ApiException.Http && e.code == ErrorCode.UNPAID_FINE)
+                UiState.Failed(
+                    e.userMessage(),
+                    unpaidFine = e is ApiException.Http && e.code == ErrorCode.UNPAID_FINE,
+                    alreadyYours = e is ApiException.Http && e.code == ErrorCode.ALREADY_BORROWED_BY_YOU,
+                )
             }
         }
     }
@@ -251,6 +255,10 @@ internal fun FailedCard(s: CheckoutViewModel.UiState.Failed, onAgain: () -> Unit
         )
         if (s.unpaidFine) {
             PillAction(stringResource(R.string.checkout_view_fines), onClick = onLoans, container = dangerSolid, ink = Color.White)
+            TextAction(stringResource(R.string.checkout_try_other), onClick = onAgain, modifier = Modifier.align(Alignment.CenterHorizontally), ink = c.ink2)
+        } else if (s.alreadyYours) {
+            // The book is already among the member's loans (a second tap, a second phone): show them where it is.
+            PillAction(stringResource(R.string.checkout_view_loans), onClick = onLoans, container = c.primary, ink = c.onPrimary)
             TextAction(stringResource(R.string.checkout_try_other), onClick = onAgain, modifier = Modifier.align(Alignment.CenterHorizontally), ink = c.ink2)
         } else {
             PillAction(stringResource(R.string.action_retry), onClick = onAgain, container = dangerSolid, ink = Color.White)

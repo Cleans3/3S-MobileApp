@@ -14,7 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import shelftap.android.data.ThemeMode
 import shelftap.android.session.LogoutReason
-import shelftap.android.session.SessionState
+import shelftap.android.session.idleLogoutDue
 import shelftap.android.ui.AppRoot
 import shelftap.android.ui.LocalContainer
 import shelftap.android.ui.theme.EffectTier
@@ -26,9 +26,12 @@ import shelftap.android.ui.theme.rememberEffectTier
 class MainActivity : FragmentActivity() {
     private val container get() = (application as ShelfTapApp).container
     private val handler = Handler(Looper.getMainLooper())
+    @Volatile
+    private var touchedSinceSave = false
     private val idleCheck = object : Runnable {
         override fun run() {
             logoutIfIdle()
+            if (touchedSinceSave) saveActivity()
             handler.postDelayed(this, IDLE_POLL_MS)
         }
     }
@@ -64,20 +67,28 @@ class MainActivity : FragmentActivity() {
     override fun onUserInteraction() {
         super.onUserInteraction()
         container.inactivity.touch()
+        touchedSinceSave = true
     }
 
     override fun onStop() {
         handler.removeCallbacks(idleCheck)
+        saveActivity()
         // A rotation also stops the activity; only a real trip to the background locks.
         if (!isChangingConfigurations) container.appScope.launch { container.session.lockIfEnabled() }
         super.onStop()
     }
 
+    /** Keeps the last interaction on disk (every 15 s while the app is used, and when it leaves the screen), so a killed process still knows it. */
+    private fun saveActivity() {
+        touchedSinceSave = false
+        val idle = container.inactivity.idleMs()
+        container.appScope.launch { container.activity.save(idle) }
+    }
+
     /** Idle time keeps running while the app is in the background, so a long absence logs out on return. */
     private fun logoutIfIdle() {
-        if (!container.inactivity.expired()) return
         val state = container.session.state.value
-        if (state is SessionState.Active || state is SessionState.PasswordChangeRequired) {
+        if (idleLogoutDue(container.inactivity, state)) {
             container.appScope.launch { container.session.logout(LogoutReason.INACTIVITY) }
             container.inactivity.touch()
         }

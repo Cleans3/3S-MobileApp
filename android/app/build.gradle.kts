@@ -21,8 +21,18 @@ apiPins.forEach { require(Regex("sha256/[A-Za-z0-9+/]{43}=").matches(it)) { "bad
 require(signingCertSha256.isEmpty() || Regex("[0-9a-f]{64}").matches(signingCertSha256)) {
     "shelftap.signingCertSha256 must be 64 hex chars"
 }
-if (apiPins.isEmpty() && gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }) {
-    logger.warn("WARNING: release built WITHOUT certificate pinning (shelftap.apiPins is empty)")
+// A release build must pin the API host with two keys: the one in use and a backup (Android: without a backup pin, a key
+// change locks every installed app out until an update). -Pshelftap.allowUnpinnedRelease=true is the way out for a local
+// build that has no server certificate yet; it prints a warning.
+val allowUnpinnedRelease = prop("shelftap.allowUnpinnedRelease", "false").toBoolean()
+if (gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) } && apiPins.distinct().size < 2) {
+    if (!allowUnpinnedRelease) {
+        throw GradleException(
+            "A release build needs two different certificate pins (-Pshelftap.apiPins=sha256/<current>,sha256/<backup>); " +
+                "found ${apiPins.distinct().size}. For a local build without a server certificate pass -Pshelftap.allowUnpinnedRelease=true.",
+        )
+    }
+    logger.warn("WARNING: release built WITHOUT full certificate pinning (${apiPins.distinct().size} pin(s), allowUnpinnedRelease)")
 }
 
 android {
@@ -105,6 +115,8 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.okhttp.tls)
+    testImplementation(libs.kotlinx.coroutines.test)
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)

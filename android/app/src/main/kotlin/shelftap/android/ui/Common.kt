@@ -65,6 +65,7 @@ sealed interface Load<out T> {
 fun Throwable.userMessage(): UiText = when (this) {
     is ApiException.Http -> when (code) {
         ErrorCode.VALIDATION_FAILED -> uiText(R.string.err_validation)
+        ErrorCode.PASSWORD_TOO_WEAK -> uiText(R.string.err_password_weak)
         ErrorCode.INVALID_CREDENTIALS -> uiText(R.string.err_invalid_credentials)
         ErrorCode.ACCOUNT_LOCKED -> uiText(R.string.err_account_locked)
         ErrorCode.TOKEN_INVALID -> uiText(R.string.err_token_invalid)
@@ -76,11 +77,13 @@ fun Throwable.userMessage(): UiText = when (this) {
         ErrorCode.CARD_AUTH_FAILED -> uiText(R.string.err_card_auth_failed)
         ErrorCode.CHALLENGE_EXPIRED -> uiText(R.string.err_challenge_expired)
         ErrorCode.COPY_NOT_AVAILABLE -> uiText(R.string.err_copy_not_available)
+        ErrorCode.ALREADY_BORROWED_BY_YOU -> uiText(R.string.err_already_yours)
         ErrorCode.LOAN_LIMIT_REACHED -> uiText(R.string.err_loan_limit)
         ErrorCode.UNPAID_FINE -> uiText(R.string.err_unpaid_fine)
         ErrorCode.RENEWAL_NOT_ALLOWED -> uiText(R.string.err_renewal_not_allowed)
         ErrorCode.RESERVED_BY_OTHER -> uiText(R.string.err_reserved_by_other)
         ErrorCode.ALREADY_RESERVED -> uiText(R.string.err_already_reserved)
+        ErrorCode.ACCOUNT_HAS_OPEN_ITEMS -> uiText(R.string.err_open_items)
         ErrorCode.RATE_LIMITED -> retryAfterSeconds?.let { uiText(R.string.err_rate_limited_retry, it) } ?: uiText(R.string.err_rate_limited)
         ErrorCode.STEP_UP_REQUIRED -> uiText(R.string.err_step_up)
         ErrorCode.KEY_ALREADY_REGISTERED, ErrorCode.UNKNOWN -> uiText(R.string.err_server, status) // key registration is staff-only

@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Clip sheet</title>
+<style>
+:root{--bg:#161616;--fg:#ddd}
+body{margin:0;background:var(--bg);color:var(--fg);font:12px/1.4 system-ui,sans-serif}
+.row{padding:4px 6px 10px}.h{padding:2px 0 4px;font-weight:600}canvas{display:block;max-width:100%}
+</style>
+<div id="rows"></div>
+<script>
+// Contact sheet of one or more clips: ?src=/report/video/w/b/01-x.mp4,/report/video/w/b/02-y.mp4&n=10&w=120
+// For each clip: n frames at even times from start to end; under each, its time and how much the picture changed since the previous tile
+// (mean absolute grey difference, 0..255; 0 = same picture). The header gives duration and size.
+const q = new URLSearchParams(location.search), N = +(q.get('n') || 10), tw = +(q.get('w') || 120);
+async function sheet(src) {
+  const row = document.createElement('div'); row.className = 'row';
+  const h = document.createElement('div'); h.className = 'h'; h.textContent = src.split('/').slice(-3).join('/') + ' …'; row.append(h);
+  const c = document.createElement('canvas'); row.append(c); document.getElementById('rows').append(row);
+  const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.src = src;
+  await new Promise((ok, bad) => { v.onloadedmetadata = ok; v.onerror = () => bad(new Error('cannot play')); }).catch(e => { h.textContent += ' ' + e.message; });
+  if (!v.duration) return;
+  const d = v.duration, th = Math.round(tw * v.videoHeight / v.videoWidth), lab = 16;
+  c.width = N * tw; c.height = th + lab;
+  const g = c.getContext('2d'), t = document.createElement('canvas'); t.width = 40; t.height = Math.max(8, Math.round(40 * th / tw));
+  const tg = t.getContext('2d', {willReadFrequently: true}); let prev = null;
+  g.fillStyle = '#161616'; g.fillRect(0, 0, c.width, c.height); g.font = '10px system-ui';
+  for (let k = 0; k < N; k++) {
+    await new Promise(r => { v.onseeked = r; v.currentTime = Math.min(d - 0.04, k * (d - 0.04) / (N - 1)); });
+    g.drawImage(v, k * tw, 0, tw - 2, th);
+    tg.drawImage(v, 0, 0, t.width, t.height);
+    const px = tg.getImageData(0, 0, t.width, t.height).data, grey = new Float32Array(px.length / 4); let df = 0;
+    for (let i = 0; i < grey.length; i++) grey[i] = (px[4 * i] + px[4 * i + 1] + px[4 * i + 2]) / 3;
+    if (prev) { for (let i = 0; i < grey.length; i++) df += Math.abs(grey[i] - prev[i]); df /= grey.length; }
+    prev = grey;
+    g.fillStyle = '#ddd'; g.fillText(v.currentTime.toFixed(1) + 's' + (k ? ' Δ' + df.toFixed(0) : ''), k * tw + 2, th + 12);
+  }
+  h.textContent = src.split('/').slice(-3).join('/') + ' — ' + d.toFixed(1) + ' s, ' + v.videoWidth + '×' + v.videoHeight;
+}
+(async () => { for (const s of (q.get('src') || '').split(',').filter(Boolean)) await sheet(s); window.sheetDone = true; })();
+</script>

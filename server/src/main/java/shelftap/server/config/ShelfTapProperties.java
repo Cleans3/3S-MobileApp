@@ -28,7 +28,11 @@ public record ShelfTapProperties(
     public record Jwt(String key,
                       @DefaultValue("PT15M") Duration accessTtl,
                       @DefaultValue("P30D") Duration refreshTtl,
-                      @DefaultValue("shelftap") String issuer) {
+                      /** A session ends this long after its login however often it is refreshed (ASVS 10.4.8, NIST SP 800-63B-4 overall timeout). */
+                      @DefaultValue("P90D") Duration refreshAbsoluteTtl,
+                      @DefaultValue("shelftap") String issuer,
+                      /** The service the token is for (RFC 9068 `aud`); a token for another audience is refused. */
+                      @DefaultValue("shelftap-api") String audience) {
         public Jwt {
             Secrets.check("SHELFTAP_JWT_KEY", key);
         }
@@ -64,15 +68,28 @@ public record ShelfTapProperties(
     }
 
     public record Auth(@DefaultValue("5") int maxFailedLogins,
-                       @DefaultValue("PT15M") Duration lockoutWindow) {
+                       @DefaultValue("PT15M") Duration lockoutWindow,
+                       /** Signed-in sessions per member; a login beyond it ends the least recently used one. */
+                       @DefaultValue("5") int maxSessions,
+                       /** How old the password login behind a token may be for the actions that need a fresh one (history, privacy, ending sessions). */
+                       @DefaultValue("PT15M") Duration stepUpAge) {
     }
 
     public record RateLimit(@DefaultValue("20") int maxRequests,
-                            @DefaultValue("PT1M") Duration window) {
+                            @DefaultValue("PT1M") Duration window,
+                            /** Requests a signed-in caller (by token subject) may make per window. */
+                            @DefaultValue("120") int userMaxRequests) {
     }
 
-    /** De-identification (Law 91/2025/QH15 Điều 2 khoản 11): returned loans lose their member link after this long. */
-    public record Privacy(@DefaultValue("P365D") Duration historyRetention) {
+    /** De-identification (Law 91/2025/QH15 Điều 2 khoản 11; data kept only as long as the purpose needs): returned loans lose their member link after this long. */
+    public record Privacy(@DefaultValue("P365D") Duration historyRetention,
+                          /** After this long an audit row loses actor, IP, device and a member-id target (the event stays). The database allows it from 30 days. */
+                          @DefaultValue("P365D") Duration auditRetention) {
+        public Privacy {
+            if (auditRetention.compareTo(Duration.ofDays(30)) < 0) {
+                throw new IllegalStateException("shelftap.privacy.audit-retention must be at least 30 days (the database refuses to clear younger rows)");
+            }
+        }
     }
 
     /** Annual membership fees per member type (VND/year). */

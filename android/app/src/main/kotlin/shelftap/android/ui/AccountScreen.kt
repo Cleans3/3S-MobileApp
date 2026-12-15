@@ -174,7 +174,7 @@ class AccountViewModel(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AccountScreen(onHistory: () -> Unit, onChangePassword: () -> Unit) {
+fun AccountScreen(onHistory: () -> Unit, onChangePassword: () -> Unit, onSessions: () -> Unit, onMyData: () -> Unit) {
     val vm = appViewModel { AccountViewModel(it.repository, it.session, it.vault) }
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -231,6 +231,8 @@ fun AccountScreen(onHistory: () -> Unit, onChangePassword: () -> Unit) {
                 )
                 GroupDivider()
                 LinkItem(stringResource(R.string.account_history), onClick = onHistory)
+                GroupDivider()
+                LinkItem(stringResource(R.string.account_my_data), onClick = onMyData)
             }
         }
         val notifications: @Composable () -> Unit = {
@@ -276,6 +278,8 @@ fun AccountScreen(onHistory: () -> Unit, onChangePassword: () -> Unit) {
                 )
                 GroupDivider()
                 LinkItem(stringResource(R.string.account_change_password), onClick = onChangePassword)
+                GroupDivider()
+                LinkItem(stringResource(R.string.account_sessions), onClick = onSessions)
                 GroupDivider()
                 InfoItem(stringResource(R.string.account_auto_logout, BuildConfig.INACTIVITY_LIMIT_MS / 60_000))
                 InfoItem(stringResource(R.string.account_session_key, state.keyProtection))

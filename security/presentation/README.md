@@ -1,8 +1,8 @@
 # Bộ thuyết trình bảo mật ShelfTap: báo cáo tiến độ
 
-Ngày 08/12/2026 · Chủ đề: bảo mật ứng dụng di động · Mốc mã nguồn: `main` @ `6da6f4d`
+Ngày 08/12/2026 · Chủ đề: bảo mật ứng dụng di động · Mốc mã nguồn: `main` @ `6da6f4d` (đợt kiểm tra) và `ed509eb8` (sau khi gộp nhánh làm cứng)
 
-Thư mục này chứa nguồn Markdown và công cụ sinh ra ba sản phẩm cho buổi báo cáo tiến độ môn bảo mật ứng dụng di động: báo cáo viết (.docx), slide (.pptx) và kịch bản lời nói (.docx). Mọi con số lấy từ `security/EVIDENCE.md` (cơ chế SEC-nn, trạng thái, kiểm thử) và `security/phan-tich-du-lieu-ma-hoa.md` (dữ liệu, phân loại pháp lý, nơi lưu trữ, mã hoá). Gói này không có mã nguồn ứng dụng, không sửa tệp nào ngoài `security/presentation/`.
+Thư mục này chứa nguồn Markdown và công cụ sinh ra ba sản phẩm cho buổi báo cáo tiến độ môn bảo mật ứng dụng di động: báo cáo viết (.docx), slide (.pptx) và kịch bản lời nói (.docx). Mọi con số lấy từ `security/EVIDENCE.md` (cơ chế SEC-nn, trạng thái, kiểm thử) và `security/phan-tich-du-lieu-ma-hoa.md` (dữ liệu, phân loại pháp lý, nơi lưu trữ, mã hoá); bảng mối đe doạ đầy đủ ở `security/threat-model.md`. Gói này không có mã nguồn ứng dụng, không sửa tệp nào ngoài `security/presentation/`.
 
 ## Sản phẩm
 
@@ -27,7 +27,7 @@ python3 security/presentation/build.py --check         # bảng thời lượng 
 python3 security/presentation/build.py outline         # in đề cương nhóm kèm số đoạn Pnn để soát trích dẫn
 ```
 
-Cần `python-docx`, `python-pptx`, `markdown-it-py`, `Pillow` và LibreOffice (`soffice`). `build.py` tính mọi số đếm từ `EVIDENCE.md`, `co-che.tsv` và các log trong `security/evidence/test-runs/` qua macro hai ngoặc vuông (`N` đếm cơ chế, `T` đếm ca kiểm thử, `PT` đếm mục dữ liệu, `ST` trạng thái, `TABLE` bảng); trong nguồn Markdown không gõ tay số đếm. Mỗi lần chạy kiểm tra: mọi SEC-nn được trích có trong EVIDENCE.md; trạng thái viết cạnh mã (ví dụ `SEC-04 · VERIFIED`) khớp EVIDENCE.md; mỗi slide có dòng `Nguồn:`; không có địa chỉ e-mail; không dòng nào trích Nghị định 13/2023 mà không nói nghị định đó đã hết hiệu lực.
+Cần `python-docx`, `python-pptx`, `markdown-it-py`, `Pillow` và LibreOffice (`soffice`). `build.py` tính mọi số đếm từ `EVIDENCE.md`, `co-che.tsv` và các log trong `security/evidence/test-runs/` qua macro hai ngoặc vuông (`N` đếm cơ chế, `T` đếm ca kiểm thử, `PT` đếm mục dữ liệu, `ST` trạng thái, `TABLE` bảng). `N batch=audit` đếm SEC-01 đến SEC-83 của đợt kiểm tra, `N batch=merge` đếm các dòng phụ lục do nhánh làm cứng thêm; `T run=merge …` đọc log trong `test-runs/after-merge/`, không ghi `run` là lần chạy của đợt kiểm tra; trong nguồn Markdown không gõ tay số đếm. Mỗi lần chạy kiểm tra: mọi SEC-nn được trích có trong EVIDENCE.md; trạng thái viết cạnh mã (ví dụ `SEC-04 · VERIFIED`) khớp EVIDENCE.md; mỗi slide có dòng `Nguồn:`; không có địa chỉ e-mail; không dòng nào trích Nghị định 13/2023 mà không nói nghị định đó đã hết hiệu lực.
 
 ## Yêu cầu của giảng viên
 
@@ -91,4 +91,5 @@ Nhóm MASVS trên slide là cách nhóm của nhóm thuyết trình theo mục �
 - Chưa có video demo và chưa có công cụ quét độc lập (MobSF, JADX): đề cương yêu cầu (R4, R5, R8).
 - Tên thành viên, lớp, giảng viên, ngày: để trống có chủ đích (`{{NHÓM}}`).
 - Căn cứ pháp lý đọc từ văn bản trên vbpl.vn do orchestrator lưu; ánh xạ điều khoản vào cơ chế là cách đọc của nhóm, chưa có ý kiến pháp lý (xem `EVIDENCE.md` finding F-1).
-- Gói được sinh ở `main` @ `6da6f4d`. Khi EVIDENCE.md đổi, chạy lại `build.py`; số đếm và bảng tự cập nhật, câu văn thì phải đọc lại.
+- Gói được sinh ở `main` @ `6da6f4d`, rồi cập nhật cho bản gộp nhánh làm cứng (`ed509eb8`, SEC-84 đến SEC-99). SEC-01 đến SEC-83 không được kiểm tra lại ở bản gộp. Khi EVIDENCE.md đổi, chạy lại `build.py`; số đếm và bảng tự cập nhật, câu văn thì phải đọc lại.
+- Máy dựng lần cập nhật này không có LibreOffice: PDF trong `out/pdf/` được xuất bằng Microsoft Word và PowerPoint, không qua `build.py --pdf`.

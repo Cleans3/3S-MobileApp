@@ -1,5 +1,6 @@
 package shelftap.server.loan;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import shelftap.server.audit.AuditService;
@@ -31,6 +32,8 @@ public class LoanService {
     private final FineRepository fines;
     private final ReservationRepository reservations;
     private final ReservationService reservationService;
+    private final Retention retention;
+    private final JdbcClient jdbc;
     private final AuditService audit;
     private final Clock clock;
     private final shelftap.server.config.LibraryCalendar calendar;
@@ -38,7 +41,7 @@ public class LoanService {
     private final ShelfTapProperties.Fees fees;
 
     LoanService(MemberRepository members, CopyRepository copies, LoanRepository loans, FineRepository fines,
-                ReservationRepository reservations, ReservationService reservationService, AuditService audit,
+                ReservationRepository reservations, ReservationService reservationService, Retention retention, JdbcClient jdbc, AuditService audit,
                 Clock clock, ShelfTapProperties props, shelftap.server.config.LibraryCalendar calendar) {
         this.calendar = calendar;
         this.members = members;
@@ -47,6 +50,8 @@ public class LoanService {
         this.fines = fines;
         this.reservations = reservations;
         this.reservationService = reservationService;
+        this.retention = retention;
+        this.jdbc = jdbc;
         this.audit = audit;
         this.clock = clock;
         this.policy = props.loan();
@@ -57,14 +62,37 @@ public class LoanService {
      * Self-checkout. Locks the member row, then the copy row (always in that order, so no deadlock): the limit
      * check cannot be raced by two taps of one member, and two taps on one tag cannot both win.
      */
-    @Transactional(noRollbackFor = ApiException.class)
+    @Transactional(noRollbackFor = ApiException.class) // the call below bypasses the proxy, so this overload needs its own
     public UUID checkout(UUID memberId, String tagId) {
+        return checkout(memberId, tagId, null);
+    }
+
+    /**
+     * `idempotencyKey` (may be null): a retry with the same key and tag by the same member returns the loan the first call made.
+     * The member row is locked first, so two concurrent calls with one key run one after the other.
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public UUID checkout(UUID memberId, String tagId, String idempotencyKey) {
         if (!TAG_ID.matcher(tagId).matches()) {
             throw new ApiException(ErrorCode.VALIDATION_FAILED, "tagId must be 16 uppercase hex characters");
         }
         Member member = members.lockById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
+        if (idempotencyKey != null) {
+            var earlier = jdbc.sql("select tag_id, loan_id from idempotency_key where member_id = :m and key = :k")
+                    .param("m", memberId).param("k", idempotencyKey).query((rs, n) -> new String[]{rs.getString("tag_id"), rs.getString("loan_id")}).optional();
+            if (earlier.isPresent()) {
+                if (!earlier.get()[0].equals(tagId)) {
+                    throw new ApiException(ErrorCode.VALIDATION_FAILED, "Idempotency-Key was used for another tag");
+                }
+                return UUID.fromString(earlier.get()[1]);
+            }
+        }
         Copy copy = copies.lockByTagId(tagId).orElseThrow(() -> deny("LOAN_OUT", tagId, ErrorCode.NOT_FOUND, "no book with this tag"));
-        if (copy.status != Copy.Status.LENDABLE || loans.existsByCopyIdAndReturnedAtIsNull(copy.id)) {
+        Loan open = loans.findFirstByCopyIdAndReturnedAtIsNull(copy.id).orElse(null);
+        if (open != null && memberId.equals(open.memberId)) {
+            throw deny("LOAN_OUT", tagId, ErrorCode.ALREADY_BORROWED_BY_YOU, "this copy is already on loan to you");
+        }
+        if (copy.status != Copy.Status.LENDABLE || open != null) {
             throw deny("LOAN_OUT", tagId, ErrorCode.COPY_NOT_AVAILABLE, "this copy is not available");
         }
         if (member.status != Member.Status.ACTIVE) {
@@ -95,10 +123,24 @@ public class LoanService {
 
         Reservation own = held != null ? held
                 : reservations.findFirstByTitleIdAndMemberIdAndStatus(copy.titleId, memberId, Reservation.Status.WAITING).orElse(null);
+        if (own == null) {
+            // Borrowing another copy of a title whose copy is being held for this member: the reservation is served, and the held copy goes on.
+            own = reservations.findFirstByTitleIdAndMemberIdAndStatus(copy.titleId, memberId, Reservation.Status.READY).orElse(null);
+        }
         if (own != null) {
+            UUID freedCopy = own.heldCopyId != null && !own.heldCopyId.equals(copy.id) ? own.heldCopyId : null;
             own.status = Reservation.Status.FULFILLED;
             own.heldCopyId = null;
             reservations.save(own);
+            if (freedCopy != null) {
+                copies.findById(freedCopy).ifPresent(reservationService::promoteNext);
+            }
+        }
+        if (idempotencyKey != null) {
+            loans.flush(); // the key row points at the loan: it has to be in the database first
+            jdbc.sql("insert into idempotency_key (member_id, key, tag_id, loan_id, created_at) values (:m, :k, :t, :l, :at)")
+                    .param("m", memberId).param("k", idempotencyKey).param("t", tagId).param("l", loan.id)
+                    .param("at", LoanViews.odt(now)).update();
         }
         audit.log("LOAN_OUT", loan.id.toString(), "OK");
         return loan.id;
@@ -159,6 +201,7 @@ public class LoanService {
         UUID memberId = loan.memberId;
         if (!fined && !members.findById(memberId).orElseThrow().historyEnabled) {
             loan.memberId = null;
+            retention.scrubAuditOf(loan.id);
         }
         loans.save(loan);
         reservationService.promoteNext(copies.findById(loan.copyId).orElseThrow());

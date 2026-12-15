@@ -25,21 +25,21 @@ Quy tắc:
 | 7 | B · Dữ liệu và lưu trữ | Nơi lưu trữ: chọn gì, loại gì | 60 giây | 4:10–5:10 |
 | 8 | B · Dữ liệu và lưu trữ | Mã hoá theo từng loại dữ liệu | 60 giây | 5:10–6:10 |
 | 9 | B · Dữ liệu và lưu trữ | Mã hoá cột CCCD, ngày sinh, số điện thoại: so sánh phương án | 45 giây | 6:10–6:55 |
-| 10 | B · Dữ liệu và lưu trữ | Mối đe doạ chính và biện pháp tương ứng | 45 giây | 6:55–7:40 |
-| 11 | C · Tính năng bảo mật | Danh sách tính năng bảo mật theo nhóm MASVS | 50 giây | 7:40–8:30 |
-| 12 | C · Tính năng bảo mật · MASVS-AUTH | Xác thực và phiên đăng nhập (MASVS-AUTH) | 60 giây | 8:30–9:30 |
-| 13 | C · Tính năng bảo mật · MASVS-STORAGE, CRYPTO | Lưu trữ và mật mã trên thiết bị (MASVS-STORAGE, CRYPTO) | 60 giây | 9:30–10:30 |
-| 14 | C · Tính năng bảo mật · MASVS-NETWORK | Giao tiếp mạng (MASVS-NETWORK) | 45 giây | 10:30–11:15 |
-| 15 | C · Tính năng bảo mật · MASVS-AUTH, CRYPTO, PLATFORM | Thẻ thư viện và NFC | 55 giây | 11:15–12:10 |
-| 16 | C · Tính năng bảo mật · MASVS-AUTH, CODE | Server quyết định: phân quyền, nghiệp vụ, ví | 50 giây | 12:10–13:00 |
-| 17 | C · Tính năng bảo mật · MASVS-PLATFORM, RESILIENCE, PRIVACY | Nền tảng, chống can thiệp và quyền riêng tư | 50 giây | 13:00–13:50 |
-| 18 | D · Bằng chứng và tiến độ | Kiểm chứng: kiểm thử đã chạy | 50 giây | 13:50–14:40 |
-| 19 | D · Bằng chứng và tiến độ | Demo | 120 giây | 14:40–16:40 |
-| 20 | D · Bằng chứng và tiến độ | Đã xong, chưa xong | 55 giây | 16:40–17:35 |
-| 21 | D · Bằng chứng và tiến độ | Phát hiện từ đợt kiểm tra | 45 giây | 17:35–18:20 |
-| 22 | D · Bằng chứng và tiến độ | Kế hoạch tiếp theo | 50 giây | 18:20–19:10 |
-| 23 | E · Kết thúc | Kết luận | 30 giây | 19:10–19:40 |
-| **23** | | **Tổng phần chính** | **19:40** | |
+| 10 | B · Dữ liệu và lưu trữ | Mối đe doạ chính và biện pháp tương ứng | 50 giây | 6:55–7:45 |
+| 11 | C · Tính năng bảo mật | Danh sách tính năng bảo mật theo nhóm MASVS | 50 giây | 7:45–8:35 |
+| 12 | C · Tính năng bảo mật · MASVS-AUTH | Xác thực và phiên đăng nhập (MASVS-AUTH) | 75 giây | 8:35–9:50 |
+| 13 | C · Tính năng bảo mật · MASVS-STORAGE, CRYPTO | Lưu trữ và mật mã trên thiết bị (MASVS-STORAGE, CRYPTO) | 60 giây | 9:50–10:50 |
+| 14 | C · Tính năng bảo mật · MASVS-NETWORK | Giao tiếp mạng (MASVS-NETWORK) | 50 giây | 10:50–11:40 |
+| 15 | C · Tính năng bảo mật · MASVS-AUTH, CRYPTO, PLATFORM | Thẻ thư viện và NFC | 55 giây | 11:40–12:35 |
+| 16 | C · Tính năng bảo mật · MASVS-AUTH, CODE | Server quyết định: phân quyền, nghiệp vụ, ví | 60 giây | 12:35–13:35 |
+| 17 | C · Tính năng bảo mật · MASVS-PLATFORM, RESILIENCE, PRIVACY | Nền tảng, chống can thiệp và quyền riêng tư | 55 giây | 13:35–14:30 |
+| 18 | D · Bằng chứng và tiến độ | Kiểm chứng: kiểm thử đã chạy | 60 giây | 14:30–15:30 |
+| 19 | D · Bằng chứng và tiến độ | Demo | 120 giây | 15:30–17:30 |
+| 20 | D · Bằng chứng và tiến độ | Đã xong, chưa xong | 60 giây | 17:30–18:30 |
+| 21 | D · Bằng chứng và tiến độ | Phát hiện từ đợt kiểm tra | 55 giây | 18:30–19:25 |
+| 22 | D · Bằng chứng và tiến độ | Kế hoạch tiếp theo | 55 giây | 19:25–20:20 |
+| 23 | E · Kết thúc | Kết luận | 30 giây | 20:20–20:50 |
+| **23** | | **Tổng phần chính** | **20:50** | |
 
 Slide dự phòng (không tính giờ): D1 Thành phần và trạng thái, D2 Căn cứ pháp lý và chuẩn, D3 Hạn chế đã biết, D4 Lệnh chạy kiểm thử, D5 Đối chiếu yêu cầu của đề cương.
 <!-- TIMING:END -->
@@ -54,17 +54,17 @@ Slide dự phòng (không tính giờ): D1 Thành phần và trạng thái, D2 C
 
 **Thao tác.** [Mở slide bìa, dừng một nhịp rồi chuyển.]
 
-**Lưu ý.** Chưa nêu con số nào ở slide này. Mốc mã nguồn: main @ 6da6f4d.
+**Lưu ý.** Chưa nêu con số nào ở slide này. Mốc mã nguồn: đợt kiểm tra ở main @ 6da6f4d, cộng nhánh làm cứng gộp sau đó (EVIDENCE.md §Addendum).
 
 ## Slide 2. Nội dung và tiến độ tổng quát (0:20–1:00)
 
 *A · Mở đầu · 40 giây*
 
-**Lời nói.** Bài gồm năm phần: dữ liệu và nơi lưu trữ, tính năng theo khung OWASP MASVS, bằng chứng, việc đã xong và chưa xong, rồi kế hoạch. Nhóm theo dõi [[N]] cơ chế bảo mật. Trong đó [[N status=VERIFIED]] cơ chế đã kiểm chứng bằng kiểm thử tự động, [[N status=IMPLEMENTED]] đã cài đặt nhưng chưa có kiểm thử tự động, [[N status=PARTIAL]] làm một phần, [[N status="KNOWN LIMIT"]] là hạn chế đã biết và [[N status=PLANNED]] mới lên kế hoạch.
+**Lời nói.** Bài gồm năm phần: dữ liệu và nơi lưu trữ, tính năng theo khung OWASP MASVS, bằng chứng, việc đã xong và chưa xong, rồi kế hoạch. Nhóm theo dõi [[N]] cơ chế bảo mật. Trong đó [[N status=VERIFIED]] cơ chế đã kiểm chứng bằng kiểm thử tự động, [[N status=IMPLEMENTED]] đã cài đặt nhưng chưa có kiểm thử tự động, [[N status=PARTIAL]] làm một phần, [[N status="KNOWN LIMIT"]] là hạn chế đã biết và [[N status=PLANNED]] mới lên kế hoạch. [[N batch=merge]] cơ chế trong số đó thêm sau đợt kiểm tra.
 
 **Thao tác.** [Chỉ vào bảng trạng thái, đọc theo thứ tự từ trên xuống.]
 
-**Lưu ý.** Mọi số đếm từ security/EVIDENCE.md bảng "Count by status"; build.py tính lại mỗi lần build. Chỉ nói "đã kiểm chứng" cho VERIFIED.
+**Lưu ý.** Mọi số đếm từ security/EVIDENCE.md bảng "Count by status" và §Addendum; build.py tính lại mỗi lần build. Chỉ nói "đã kiểm chứng" cho VERIFIED.
 
 ## Slide 3. Phạm vi và cách kiểm chứng (1:00–1:40)
 
@@ -136,17 +136,17 @@ Slide dự phòng (không tính giờ): D1 Thành phần và trạng thái, D2 C
 
 **Lưu ý.** phan-tich §5.2 (bảng so sánh và kết luận đề xuất); NIST SP 800-38D; FIPS 198-1. Đây là đề xuất, chưa cài đặt.
 
-## Slide 10. Mối đe doạ chính và biện pháp tương ứng (6:55–7:40)
+## Slide 10. Mối đe doạ chính và biện pháp tương ứng (6:55–7:45)
 
-*B · Dữ liệu và lưu trữ · 45 giây*
+*B · Dữ liệu và lưu trữ · 50 giây*
 
-**Lời nói.** Bảng này nối kịch bản tấn công với biện pháp. Đoán mật khẩu từ xa bị chặn bằng khoá tài khoản, giới hạn tần suất và băm Argon2id. Nhặt được thẻ thì có PIN và khoá không rời chip. Nghe lén mạng thì có TLS. Người dùng vượt quyền thì có phân quyền, chống IDOR và nhật ký chỉ ghi thêm. Hai dòng cần nói thẳng: nếu lấy được bản sao cơ sở dữ liệu thì CCCD vẫn đọc được, và máy root chỉ bị cảnh báo, không bị chặn.
+**Lời nói.** Bảng này nối kịch bản tấn công với biện pháp. Đoán mật khẩu từ xa bị chặn bằng khoá tài khoản, giới hạn tần suất và băm Argon2id. Nhặt được thẻ thì có PIN và khoá không rời chip. Nghe lén mạng thì có TLS. Token bị lấy thì chết ngay khi phiên bị thu hồi. Điện thoại đang mở bị nhặt thì xem lịch sử vẫn phải nhập lại mật khẩu. Vượt quyền thì có phân quyền và chống IDOR. Nói thẳng: bản sao cơ sở dữ liệu vẫn lộ CCCD, và máy root chỉ bị cảnh báo. Bảng đầy đủ ở tệp threat model.
 
 **Thao tác.** [Chỉ hai dòng cuối khi nói câu cuối.]
 
-**Lưu ý.** EVIDENCE.md, dòng "Threat stopped / standard" của SEC-04, 05, 01, 07, 53, 44, 47, 52, 34, 66, 65, 11, 12, 26, 14, 49, 79, 67, 64.
+**Lưu ý.** EVIDENCE.md, dòng "Threat stopped / standard" của SEC-04, 05, 01, 07, 53, 84, 87, 85, 76, 44, 47, 52, 34, 66, 65, 11, 12, 26, 14, 49, 79, 67, 64. Danh sách đầy đủ với STRIDE và trạng thái: security/threat-model.md §4 và §5; không đọc số mối đe doạ trên slide vì build.py không đếm tệp đó.
 
-## Slide 11. Danh sách tính năng bảo mật theo nhóm MASVS (7:40–8:30)
+## Slide 11. Danh sách tính năng bảo mật theo nhóm MASVS (7:45–8:35)
 
 *C · Tính năng bảo mật · 50 giây*
 
@@ -156,17 +156,17 @@ Slide dự phòng (không tính giờ): D1 Thành phần và trạng thái, D2 C
 
 **Lưu ý.** Ma trận do build.py sinh từ security/EVIDENCE.md và security/presentation/co-che.tsv. Nhóm MASVS theo mục đích là phân loại của nhóm (README.md §Từ vựng).
 
-## Slide 12. Xác thực và phiên đăng nhập (MASVS-AUTH) (8:30–9:30)
+## Slide 12. Xác thực và phiên đăng nhập (MASVS-AUTH) (8:35–9:50)
 
-*C · Tính năng bảo mật · 60 giây*
+*C · Tính năng bảo mật · 75 giây*
 
-**Lời nói.** Về xác thực. Mật khẩu băm Argon2id theo mức tối thiểu của OWASP. Sai năm lần trong mười lăm phút thì khoá tài khoản, trả mã 423; hạn chế là kẻ xấu có thể khoá nạn nhân mười lăm phút. Access token chỉ nhận HS256, chặn alg none. Refresh token chỉ lưu SHA-256 và xoay vòng; dùng lại token cũ thì thu hồi cả họ. Android thử làm mới một lần mỗi lỗi 401; nếu server báo TOKEN_REUSED thì xoá kho và đăng xuất. Khoá sinh trắc và tự đăng xuất đã có logic nhưng chưa chạy trên máy có vân tay, nên mới là PARTIAL.
+**Lời nói.** Về xác thực. Mật khẩu băm Argon2id theo mức tối thiểu của OWASP. Sai năm lần trong mười lăm phút thì khoá tài khoản, trả mã 423; hạn chế là kẻ xấu có thể khoá nạn nhân mười lăm phút. Mật khẩu mới phải dài mười lăm đến một trăm hai mươi tám ký tự và không nằm trong danh sách chặn, theo NIST. Access token chỉ nhận HS256, có kiểu at+jwt và audience; khi phiên bị thu hồi thì token bị từ chối ngay, không còn sống thêm mười lăm phút. Refresh token chỉ lưu SHA-256 và xoay vòng; dùng lại token cũ thì thu hồi cả họ. Thành viên xem và kết thúc từng phiên, tối đa năm phiên, mỗi phiên sống tối đa chín mươi ngày; xem lịch sử hay xoá tài khoản cần đăng nhập mật khẩu trong mười lăm phút gần nhất. Khoá sinh trắc và tự đăng xuất đã có logic nhưng chưa chạy trên máy có vân tay, nên mới là PARTIAL.
 
 **Thao tác.** [Chỉ từng dòng của bảng; dòng cuối nói chậm.]
 
-**Lưu ý.** SEC-01, 04, 06, 07, 56, 55, 57 và tên ca kiểm thử trên slide; RFC 8725 §3.1-3.2; RFC 9700 §4.14. Hạn chế khoá nạn nhân: SEC-04 trong D3.
+**Lưu ý.** SEC-01, 04, 06, 07, 56, 55, 57, 84 đến 88, 90, 96 và tên ca kiểm thử trên slide; RFC 8725 §3.1-3.2; RFC 9700 §4.14; NIST SP 800-63B-4. Hạn chế khoá nạn nhân: SEC-04 trong D3. Chín mươi ngày là lựa chọn của dự án, NIST khuyên tối đa ba mươi (SEC-86, D3).
 
-## Slide 13. Lưu trữ và mật mã trên thiết bị (MASVS-STORAGE, CRYPTO) (9:30–10:30)
+## Slide 13. Lưu trữ và mật mã trên thiết bị (MASVS-STORAGE, CRYPTO) (9:50–10:50)
 
 *C · Tính năng bảo mật · 60 giây*
 
@@ -176,17 +176,17 @@ Slide dự phòng (không tính giờ): D1 Thành phần và trạng thái, D2 C
 
 **Lưu ý.** SEC-06, 07, 53, 56, 54; AesGcmTest#aChangedBlobIsRejected (demo bước 2 chạy cả lớp, 6 ca); RFC 9700 §4.14; NIST SP 800-38D.
 
-## Slide 14. Giao tiếp mạng (MASVS-NETWORK) (10:30–11:15)
+## Slide 14. Giao tiếp mạng (MASVS-NETWORK) (10:50–11:40)
 
-*C · Tính năng bảo mật · 45 giây*
+*C · Tính năng bảo mật · 50 giây*
 
-**Lời nói.** Về mạng. Server chỉ phục vụ TLS ở cổng 8443, không có cổng HTTP. Ứng dụng Android chỉ dùng TLS, cấm cleartext, bản release chỉ tin CA hệ thống. Desktop kiểm tra chứng chỉ và hostname, có kiểm thử chứng chỉ đúng nhưng sai host thì bị từ chối. Ghim chứng chỉ đã có cơ chế nhưng chưa cấu hình pin vì chưa có server production, nên là hạn chế đã biết.
+**Lời nói.** Về mạng. Server chỉ phục vụ TLS ở cổng 8443, không có cổng HTTP. Ứng dụng Android chỉ dùng TLS, cấm cleartext, bản release chỉ tin CA hệ thống. Desktop kiểm tra chứng chỉ và hostname, có kiểm thử chứng chỉ đúng nhưng sai host thì bị từ chối. Ghim chứng chỉ: bản release thiếu hai pin thì build lỗi, và có kiểm thử bắt tay TLS thật; nhưng chưa có server production nên chưa có bản release nào có pin, vì vậy vẫn là hạn chế đã biết. Từ Android 16 ứng dụng bật Certificate Transparency.
 
 **Thao tác.** [Chỉ dòng cuối của bảng.]
 
-**Lưu ý.** SEC-34 (application.yml:22), SEC-66 (Net.kt:42), SEC-72, SEC-65, SEC-82; MASVS-NETWORK.
+**Lưu ý.** SEC-34 (application.yml:22), SEC-66 (Net.kt:42), SEC-72, SEC-65, SEC-82, SEC-97, SEC-98 (IMPLEMENTED, chưa chạy trên máy Android 16); MASVS-NETWORK.
 
-## Slide 15. Thẻ thư viện và NFC (11:15–12:10)
+## Slide 15. Thẻ thư viện và NFC (11:40–12:35)
 
 *C · Tính năng bảo mật · 55 giây*
 
@@ -196,37 +196,37 @@ Slide dự phòng (không tính giờ): D1 Thành phần và trạng thái, D2 C
 
 **Lưu ý.** SEC-44, 14, 49, 48, 47, 52, 18; smart-card/card-spec.md; RFC 8017 §8.2. Hạn chế KEK: D3. Thẻ thật: SEC-52, SEC-80.
 
-## Slide 16. Server quyết định: phân quyền, nghiệp vụ, ví (12:10–13:00)
+## Slide 16. Server quyết định: phân quyền, nghiệp vụ, ví (12:35–13:35)
 
-*C · Tính năng bảo mật · 50 giây*
+*C · Tính năng bảo mật · 60 giây*
 
-**Lời nói.** Server quyết định. Route nào không liệt kê thì bị từ chối. Đối tượng của người khác trả 404 chứ không phải 403. Mượn sách là một giao dịch khoá dòng thành viên rồi bản sách; có kiểm thử hai thành viên chạm cùng thẻ sách thì không thể cả hai cùng thắng. Phiên đăng nhập bằng thẻ chỉ chứng minh sở hữu, không xem được lịch sử. Ví ghi nợ không âm và mỗi thay đổi một dòng sổ cái; phần khoá dòng của ví mới là PARTIAL vì chưa có kiểm thử song song.
+**Lời nói.** Server quyết định. Route nào không liệt kê thì bị từ chối. Đối tượng của người khác trả 404 chứ không phải 403. Mượn sách là một giao dịch khoá dòng thành viên rồi bản sách; có kiểm thử hai thành viên chạm cùng thẻ sách thì không thể cả hai cùng thắng; mỗi lần chạm gửi một Idempotency-Key nên gửi lại không tạo khoản mượn thứ hai. Mỗi tài khoản tối đa một trăm hai mươi yêu cầu mỗi phút, và nhân viên tạm ngưng thành viên thì mọi phiên kết thúc ngay. Phiên đăng nhập bằng thẻ chỉ chứng minh sở hữu, không xem được lịch sử. Ví ghi nợ không âm và mỗi thay đổi một dòng sổ cái; phần khoá dòng của ví mới là PARTIAL vì chưa có kiểm thử song song.
 
 **Thao tác.** [Chỉ dòng Ví khi nói câu cuối.]
 
-**Lưu ý.** SEC-11, 12, 22, 13, 36, 37, 38, 26; OWASP ASVS 4.0.3 V4.1. SEC-37 PARTIAL: slide 20.
+**Lưu ý.** SEC-11, 12, 22, 95, 89, 91, 13, 36, 37, 38, 26; OWASP ASVS 4.0.3 V4.1. SEC-37 PARTIAL: slide 20.
 
-## Slide 17. Nền tảng, chống can thiệp và quyền riêng tư (13:00–13:50)
+## Slide 17. Nền tảng, chống can thiệp và quyền riêng tư (13:35–14:30)
 
-*C · Tính năng bảo mật · 50 giây*
+*C · Tính năng bảo mật · 55 giây*
 
-**Lời nói.** Nền tảng: ứng dụng tắt sao lưu, chỉ MainActivity được export, cấm cleartext, FLAG_SECURE bảo vệ cả cửa sổ. Chống can thiệp: R8 thu gọn mã và xoá toàn bộ Log; cờ root, emulator, debugger, chữ ký sai chỉ cảnh báo chứ không quyết định, vì kiểm tra ở client có thể bị bỏ qua. Quyền riêng tư: người dùng tắt ghi lịch sử; hết hạn lưu 365 ngày thì gỡ liên kết thành viên khỏi khoản mượn đã trả; nhắc hạn và gợi ý sách tính trên điện thoại, không dùng dịch vụ push.
+**Lời nói.** Nền tảng: ứng dụng tắt sao lưu, chỉ MainActivity được export, cấm cleartext, FLAG_SECURE bảo vệ cả cửa sổ. Chống can thiệp: R8 thu gọn mã và xoá toàn bộ Log; cờ root, emulator, debugger, chữ ký sai chỉ cảnh báo chứ không quyết định, vì kiểm tra ở client có thể bị bỏ qua. Quyền riêng tư: người dùng tắt ghi lịch sử; hết hạn lưu 365 ngày thì gỡ liên kết thành viên khỏi khoản mượn đã trả, kể cả trong nhật ký kiểm toán. Thành viên tải được mọi dữ liệu của mình và xoá được tài khoản, trừ khi còn sách, phạt hoặc tiền. Nhắc hạn và gợi ý sách tính trên điện thoại, không dùng dịch vụ push.
 
 **Thao tác.** [Chỉ ba nhóm PLATFORM, RESILIENCE, PRIVACY.]
 
-**Lưu ý.** SEC-61, 63, 64, 67, 27, 68, 70; Luật 91 Điều 3 khoản 3, Điều 14 (URL ở D2).
+**Lưu ý.** SEC-61, 63, 64, 67, 27, 94, 92, 93, 68, 70; Luật 91 Điều 3 khoản 3, Điều 14 (URL ở D2).
 
-## Slide 18. Kiểm chứng: kiểm thử đã chạy (13:50–14:40)
+## Slide 18. Kiểm chứng: kiểm thử đã chạy (14:30–15:30)
 
-*D · Bằng chứng và tiến độ · 50 giây*
+*D · Bằng chứng và tiến độ · 60 giây*
 
-**Lời nói.** Kiểm thử đã chạy lại toàn bộ ở commit 6da6f4d ngày tám tháng mười hai năm 2026, không dùng bộ nhớ đệm. Thẻ [[T module=card field=total]] ca, server [[T module=server field=total]], desktop [[T module=desktop field=total]] gồm [[T module=desktop field=pass]] đạt và [[T module=desktop field=skip]] bỏ qua, Android [[T module=android field=total]]. Cột lỗi đều bằng không. Giới hạn: chưa có kết quả quét độc lập MobSF hay JADX, và kiểm thử instrumented của Android chưa chạy.
+**Lời nói.** Kiểm thử chạy hai lần trong ngày tám tháng mười hai năm 2026, không dùng bộ nhớ đệm. Lần đầu là đợt kiểm tra ở commit 6da6f4d: thẻ [[T module=card field=total]] ca, server [[T module=server field=total]], desktop [[T module=desktop field=total]] gồm [[T module=desktop field=pass]] đạt và [[T module=desktop field=skip]] bỏ qua, Android [[T module=android field=total]]. Lần hai sau khi gộp nhánh làm cứng: server [[T run=merge module=server field=total]] ca, Android [[T run=merge module=android field=total]], và desktop chạy trên máy có màn hình nên cả [[T run=merge module=desktop field=total]] ca đều đạt. Cột lỗi đều bằng không. Giới hạn: chưa có kết quả quét độc lập MobSF hay JADX, và kiểm thử instrumented của Android chưa chạy.
 
 **Thao tác.** [Chỉ vào bảng, dừng ở cột "Bỏ qua" của desktop.]
 
-**Lưu ý.** security/evidence/test-runs/{card,server,desktop,android}.txt (dòng đầu "total N pass N fail N error N skip N"); EVIDENCE.md §Test runs. Bảy ca desktop bỏ qua vì JRE không có màn hình (F-7).
+**Lưu ý.** security/evidence/test-runs/{card,server,desktop,android}.txt và test-runs/after-merge/ (dòng "total N pass N fail N error N skip N" ở đầu danh sách từng ca); EVIDENCE.md §Test runs và §Addendum. Đợt kiểm tra bỏ qua bảy ca desktop vì JRE không có màn hình (F-7); lần chạy sau đã chạy chúng, nhưng trạng thái SEC-76 chưa được đánh giá lại nên vẫn nói IMPLEMENTED.
 
-## Slide 19. Demo (14:40–16:40)
+## Slide 19. Demo (15:30–17:30)
 
 *D · Bằng chứng và tiến độ · 120 giây*
 
@@ -236,37 +236,37 @@ Slide dự phòng (không tính giờ): D1 Thành phần và trạng thái, D2 C
 
 **Lưu ý.** Lệnh, kết quả mong đợi và thời gian chạy: PLAYBOOK.md §6; kết quả đã ghi: demo-log/demo1-card-pin.txt (1 ca, 1,5 giây), demo2-android-aesgcm.txt (6 ca, 1,9 giây), demo3-server-lockout.txt (1 ca, 10,2 giây); đều thoát 0 ngày 08/12/2026. Đây là kiểm thử tự động chạy trực tiếp; chưa có video quay sẵn (README.md, R5).
 
-## Slide 20. Đã xong, chưa xong (16:40–17:35)
+## Slide 20. Đã xong, chưa xong (17:30–18:30)
 
-*D · Bằng chứng và tiến độ · 55 giây*
+*D · Bằng chứng và tiến độ · 60 giây*
 
-**Lời nói.** Phần đã xong và chưa xong, nói như nhau. Có [[N status=PARTIAL]] cơ chế PARTIAL: ví khoá dòng chưa có kiểm thử song song, khoá sinh trắc chưa chạy trên máy có vân tay, tự đăng xuất chưa kiểm thử phần nối vào MainActivity. Có [[N status="KNOWN LIMIT"]] hạn chế đã biết: ghim chứng chỉ chưa cấu hình pin. Có [[N status=PLANNED]] mục PLANNED: webhook thanh toán thật, mã hoá cột CCCD, thẻ thật, chức năng quản trị và TLS production.
+**Lời nói.** Phần đã xong và chưa xong, nói như nhau. Có [[N status=PARTIAL]] cơ chế PARTIAL: ví khoá dòng chưa có kiểm thử song song, khoá sinh trắc chưa chạy trên máy có vân tay, tự đăng xuất chưa kiểm thử phần nối vào MainActivity, và phần giữ giới hạn không hoạt động sau khi tắt app chưa chạy trên điện thoại. Có [[N status="KNOWN LIMIT"]] hạn chế đã biết: ghim chứng chỉ, vì chưa có server production để lấy pin. CI, Dependabot và Certificate Transparency đã cài đặt nhưng chưa chạy lần nào. Có [[N status=PLANNED]] mục PLANNED: webhook thanh toán thật, mã hoá cột CCCD, thẻ thật, chức năng quản trị và TLS production.
 
 **Thao tác.** [Chỉ cột "Còn thiếu".]
 
-**Lưu ý.** EVIDENCE.md SEC-37, 55, 57 (PARTIAL), SEC-65 (KNOWN LIMIT), SEC-78 đến SEC-82 (PLANNED). Không cắt slide này khi thiếu giờ (PLAYBOOK §3).
+**Lưu ý.** EVIDENCE.md SEC-37, 55, 57, 96 (PARTIAL), SEC-65 (KNOWN LIMIT), SEC-97 đến SEC-99, SEC-78 đến SEC-82 (PLANNED). Không cắt slide này khi thiếu giờ (PLAYBOOK §3).
 
-## Slide 21. Phát hiện từ đợt kiểm tra (17:35–18:20)
+## Slide 21. Phát hiện từ đợt kiểm tra (18:30–19:25)
 
-*D · Bằng chứng và tiến độ · 45 giây*
+*D · Bằng chứng và tiến độ · 55 giây*
 
-**Lời nói.** Đợt kiểm tra lại toàn bộ tài liệu cũ ra tám phát hiện, F-1 đến F-8. F-1 là về pháp lý: mã, giao diện và đặc tả từng trích Nghị định 13 đã hết hiệu lực; SEC-83 ghi việc đã thay. Các phát hiện khác: cờ toàn vẹn chỉ ghi ở nhật ký đăng nhập, đồng hồ sáu mươi giây chỉ tạm dừng ở hộp thoại nạp QR, ví chưa có kiểm thử cho ràng buộc, chưa cấu hình pin, [[T module=desktop field=skip]] ca desktop bị bỏ qua. Chỗ sai trong README cũ đã được sửa hoặc hạ trạng thái.
+**Lời nói.** Đợt kiểm tra lại toàn bộ tài liệu cũ ra tám phát hiện, F-1 đến F-8. F-1 là về pháp lý: mã, giao diện và đặc tả từng trích Nghị định 13 đã hết hiệu lực; SEC-83 ghi việc đã thay. Các phát hiện khác: cờ toàn vẹn chỉ ghi ở nhật ký đăng nhập, đồng hồ sáu mươi giây chỉ tạm dừng ở hộp thoại nạp QR, ví chưa có kiểm thử cho ràng buộc, chưa cấu hình pin, [[T module=desktop field=skip]] ca desktop bị bỏ qua. Chỗ sai trong README cũ đã được sửa hoặc hạ trạng thái. Sau đó nhánh làm cứng được gộp, thêm [[N batch=merge]] cơ chế và đóng hạn chế access token sống thêm mười lăm phút.
 
 **Thao tác.** [Không thao tác.]
 
-**Lưu ý.** EVIDENCE.md §Audit findings (F-1 đến F-8) và §Old README check.
+**Lưu ý.** EVIDENCE.md §Audit findings (F-1 đến F-8), §Old README check và §Addendum; security/standards-check.md; SEC-84.
 
-## Slide 22. Kế hoạch tiếp theo (18:20–19:10)
+## Slide 22. Kế hoạch tiếp theo (19:25–20:20)
 
-*D · Bằng chứng và tiến độ · 50 giây*
+*D · Bằng chứng và tiến độ · 55 giây*
 
-**Lời nói.** Kế hoạch có sáu việc theo thứ tự, mỗi việc gắn với một khoảng trống. Một: mã hoá cột CCCD, ngày sinh, số điện thoại bằng AES-256-GCM và blind index. Hai: kiểm thử song song cho ví, chạy test instrumented và test giao diện desktop. Ba: quét độc lập bằng MobSF và JADX rồi xác minh từng phát hiện. Bốn: webhook thanh toán thật. Năm: thẻ thật. Sáu: production. {{NHÓM: ngày cho từng việc}}
+**Lời nói.** Kế hoạch có bảy việc theo thứ tự, mỗi việc gắn với một khoảng trống. Một: mã hoá cột CCCD, ngày sinh, số điện thoại bằng AES-256-GCM và blind index. Hai: thêm vào desktop nút báo mất thẻ và tạm ngưng thành viên; API server đã có, chỉ thiếu giao diện. Ba: kiểm thử song song cho ví, chạy test instrumented, test giao diện desktop và CI lần đầu. Bốn: quét độc lập bằng MobSF và JADX rồi xác minh từng phát hiện. Năm: webhook thanh toán thật. Sáu: thẻ thật. Bảy: production. {{NHÓM: ngày cho từng việc}}
 
 **Thao tác.** [Chỉ cột "Gắn với" khi nói từng việc.]
 
-**Lưu ý.** EVIDENCE.md §Not done; phan-tich §5; đề cương R4 và R8. Ngày: nhóm tự chốt, chưa có trong dữ liệu.
+**Lưu ý.** EVIDENCE.md §Not done; security/threat-model.md §6 (việc 2 là T36 và T46); phan-tich §5; đề cương R4 và R8. Ngày: nhóm tự chốt, chưa có trong dữ liệu.
 
-## Slide 23. Kết luận (19:10–19:40)
+## Slide 23. Kết luận (20:20–20:50)
 
 *E · Kết thúc · 30 giây*
 
@@ -282,7 +282,7 @@ Mỗi câu trả lời dựa trên mã SEC-nn hoặc mục nguồn; nếu cần 
 
 ### Câu 1. Vì sao chưa có kết quả quét MobSF hay JADX?
 
-**Trả lời.** Chưa làm. Đây là việc số 3 của kế hoạch (slide 22). Đề cương không cho dựa riêng vào cảnh báo của MobSF, nên nhóm sẽ quét rồi xác minh thủ công từng phát hiện, không chép cảnh báo sang báo cáo. Hiện toàn bộ bằng chứng là mã nguồn và kiểm thử tự động.
+**Trả lời.** Chưa làm. Đây là việc số 4 của kế hoạch (slide 22). Đề cương không cho dựa riêng vào cảnh báo của MobSF, nên nhóm sẽ quét rồi xác minh thủ công từng phát hiện, không chép cảnh báo sang báo cáo. Hiện toàn bộ bằng chứng là mã nguồn và kiểm thử tự động.
 
 **Nguồn.** slide 18, 22, D5; README.md §Yêu cầu, R4 và R8; đề cương P117, P185.
 
@@ -330,9 +330,9 @@ Mỗi câu trả lời dựa trên mã SEC-nn hoặc mục nguồn; nếu cần 
 
 ### Câu 9. Sau khi khoá tài khoản, kẻ xấu còn dùng được access token không?
 
-**Trả lời.** Còn tối đa 15 phút, đó là hạn chế đã biết. Refresh token thì bị thu hồi nên không gia hạn được. Nhóm chấp nhận vì access token chỉ sống 15 phút và kiểm tra thu hồi từng yêu cầu sẽ thêm truy vấn mỗi lần gọi.
+**Trả lời.** Không. Đợt kiểm tra ghi đây là hạn chế: token còn sống tối đa 15 phút. Nhánh làm cứng gộp sau đó đã đóng nó: mỗi yêu cầu, server tra họ refresh của token bằng một truy vấn có chỉ mục; phiên đã bị thu hồi do đăng xuất, đổi mật khẩu, khoá thẻ, tạm ngưng hay xoá tài khoản thì token bị từ chối ngay (SEC-84, VERIFIED). Cái giá là thêm một truy vấn mỗi yêu cầu.
 
-**Nguồn.** D3; SEC-06, SEC-07; phan-tich §5.1 điểm 5.
+**Nguồn.** slide 12, 21; SEC-06, SEC-07, SEC-84; EVIDENCE.md §Known limits and gaps.
 
 ### Câu 10. Khoá tài khoản sau 5 lần sai có bị lợi dụng để khoá người khác không?
 
@@ -342,9 +342,9 @@ Mỗi câu trả lời dựa trên mã SEC-nn hoặc mục nguồn; nếu cần 
 
 ### Câu 11. Ghim chứng chỉ đã làm chưa?
 
-**Trả lời.** Cơ chế ghim SPKI đã có trong mã nhưng chưa cấu hình pin vì chưa có server production, nên nhóm xếp là hạn chế đã biết, không xếp là đã kiểm chứng. Bản release hiện chỉ tin CA hệ thống.
+**Trả lời.** Cơ chế ghim SPKI đã có, và từ khi gộp nhánh làm cứng thì bản release thiếu hai pin là build lỗi; kiểm thử dựng server TLS cục bộ chứng minh pin đúng thì kết nối, pin sai thì từ chối (SEC-97, VERIFIED). Nhưng chưa có server production nên chưa có pin thật, vì vậy SEC-65 vẫn là hạn chế đã biết.
 
-**Nguồn.** slide 14, 20; SEC-65, SEC-66, SEC-82.
+**Nguồn.** slide 14, 20; SEC-65, SEC-66, SEC-82, SEC-97.
 
 ### Câu 12. Vì sao slide có nhắc Nghị định 13 mà lại nói hết hiệu lực?
 
@@ -360,9 +360,9 @@ Mỗi câu trả lời dựa trên mã SEC-nn hoặc mục nguồn; nếu cần 
 
 ### Câu 14. Bảy ca kiểm thử desktop bị bỏ qua là ca nào?
 
-**Trả lời.** Là các ca giao diện JavaFX, bị bỏ qua vì JRE trong môi trường kiểm thử không có màn hình. Nhóm ghi rõ là bỏ qua, không tính là đạt: 155 đạt trên 162 ca.
+**Trả lời.** Là các ca giao diện JavaFX (KioskFlowTest, FxmlLoadTest). Ở đợt kiểm tra chúng bị bỏ qua vì JRE không có màn hình, và nhóm không tính là đạt: [[T module=desktop field=pass]] đạt trên [[T module=desktop field=total]] ca. Lần chạy sau khi gộp trên máy có màn hình thì cả [[T run=merge module=desktop field=total]] ca đều đạt; trạng thái SEC-76 chưa được đánh giá lại theo lần chạy đó.
 
-**Nguồn.** slide 18, 21 (F-7); security/evidence/test-runs/desktop.txt.
+**Nguồn.** slide 18, 21 (F-7); security/evidence/test-runs/desktop.txt, test-runs/after-merge/desktop.txt.
 
 ### Câu 15. Dữ liệu trong demo có phải dữ liệu thật của thành viên không?
 
@@ -400,6 +400,18 @@ Mỗi câu trả lời dựa trên mã SEC-nn hoặc mục nguồn; nếu cần 
 
 **Nguồn.** README.md §Cách build; PLAYBOOK.md §3; slide D1, D4.
 
+### Câu 21. Nhóm có threat model chưa?
+
+**Trả lời.** Có, ở security/threat-model.md, bản nháp 2 cập nhật sau khi gộp nhánh làm cứng. Tệp liệt kê ranh giới tin cậy, tài sản, kẻ tấn công và từng mối đe doạ theo STRIDE, mỗi dòng có biện pháp, mã SEC và trạng thái Mitigated, Partial, Open hay Accepted. Ba mối còn Open: khoá nạn nhân bằng cách sai mật khẩu, PIN gõ trên bàn phím máy quầy, và CCCD lưu rõ. Đây là threat model do nhóm tự dựng, chưa có pentest hay chuyên gia đánh giá.
+
+**Nguồn.** slide 10; security/threat-model.md §4 đến §6; đề cương Bảng 16.
+
+### Câu 22. Xoá tài khoản thì tiền trong ví và sách đang mượn xử lý thế nào?
+
+**Trả lời.** Server từ chối xoá khi còn sách chưa trả, còn phạt chưa đóng, hoặc ví còn số dư hay đã có giao dịch, và trả mã ACCOUNT_HAS_OPEN_ITEMS. Sổ cái ví chỉ ghi thêm, nên một thành viên từng có giao dịch phải để quầy xử lý; luồng đó chưa có. Xoá cần mật khẩu và đăng nhập trong 15 phút gần nhất (SEC-93, SEC-87, đều VERIFIED).
+
+**Nguồn.** slide 17; SEC-93, SEC-87, SEC-38; EVIDENCE.md §Known limits and gaps.
+
 ## Chuẩn bị trước buổi trình bày
 
 - [ ] `python3 security/presentation/build.py --strict --pdf` thoát 0; không còn chỗ trống ngoài `{{NHÓM…}}`.
@@ -407,6 +419,6 @@ Mỗi câu trả lời dựa trên mã SEC-nn hoặc mục nguồn; nếu cần 
 - [ ] Đếm lại số liệu: slide 2 và 23 so với bảng "Count by status" trong `security/EVIDENCE.md`.
 - [ ] Chạy thử ba lệnh demo (PLAYBOOK.md §6) trên máy trình bày; Docker đang chạy (bước 3 cần).
 - [ ] Mở sẵn `security/EVIDENCE.md` ở dòng SEC-44, SEC-53, SEC-04 và thư mục `security/presentation/demo-log/`.
-- [ ] Bấm giờ một lượt đầy đủ: phần chính 19:40, cộng hỏi đáp.
+- [ ] Bấm giờ một lượt đầy đủ: phần chính 20:50, cộng hỏi đáp.
 - [ ] Mang bản PDF của slide phòng khi máy chiếu không mở được pptx.
 - [ ] Đọc lại slide 20, 21 và D3: phần chưa xong phải nói rõ như phần đã xong.
