@@ -85,6 +85,13 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/members", "/api/members/*",
                                 "/api/members/*/loans", "/api/members/*/fines", "/api/members/*/wallet").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/cards/*/public-key", "/api/cards/*/status").hasAnyRole("LIBRARIAN", "ADMIN")
+                        // Staff admin routes. GET /api/titles and /api/titles/* above stay public; the verbs below do not exist for the public.
+                        .requestMatchers(HttpMethod.GET, "/api/staff/me").hasAnyRole("LIBRARIAN", "ADMIN")
+                        .requestMatchers("/api/staff", "/api/staff/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/titles", "/api/titles/*/copies").hasAnyRole("LIBRARIAN", "ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/titles/*", "/api/copies/*", "/api/members/*").hasAnyRole("LIBRARIAN", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/titles/*").hasAnyRole("LIBRARIAN", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/titles/*/copies", "/api/fines", "/api/reports/*", "/api/policy").hasAnyRole("LIBRARIAN", "ADMIN")
                         .anyRequest().denyAll(); })
                 .addFilterBefore(new RequestSizeFilter(props.maxRequestBody().toBytes(), mapper), BearerTokenAuthenticationFilter.class)
                 .addFilterBefore(new RateLimitFilter(limiter, mapper), BearerTokenAuthenticationFilter.class)

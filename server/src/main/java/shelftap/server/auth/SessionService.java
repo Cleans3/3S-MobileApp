@@ -66,6 +66,12 @@ public class SessionService {
         return ended;
     }
 
+    /** Ends every session of a staff account (deactivated, demoted or given a new password by an admin); the caller writes the audit row. */
+    @Transactional
+    public int revokeAllForStaff(UUID staffId) {
+        return refreshTokens.revokeAllExcept(staffId, new UUID(0, 0), clock.instant());
+    }
+
     /**
      * Called before a new member session is created: if the member already has [maxSessions] live ones, the least recently used
      * are ended so that, with the new one, the limit holds.

@@ -24,6 +24,11 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
 
     boolean existsByCccd(String cccd);
 
+    @Query("select count(m) > 0 from Member m where lower(m.email) = lower(:email) and m.id <> :id")
+    boolean emailTakenByOther(String email, UUID id);
+
+    boolean existsByCccdAndIdNot(String cccd, UUID id);
+
     /**
      * Staff search. {@code p} is a lower-cased {@code %q%} with LIKE wildcards escaped by {@code !}; the CCCD and the phone
      * only match whole, so a partial national ID or phone number cannot be probed. Empty {@code q} matches all.
