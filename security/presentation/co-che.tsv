@@ -103,3 +103,7 @@ SEC-101	HTTPS ở Caddy và chỉ tin header proxy từ Caddy	S	NETWORK
 SEC-102	Khoá ký bản release và bí mật CI	A	RESILIENCE
 SEC-103	Sao lưu cơ sở dữ liệu hằng đêm	S	STORAGE
 SEC-104	Server demo công khai chạy profile dev	S	CODE
+SEC-117	Triển khai là bước thủ công, qua môi trường production	S	RESILIENCE
+SEC-118	Server kết nối cơ sở dữ liệu bằng vai chỉ sửa dòng	S	STORAGE
+SEC-119	Chạm thẻ thường chỉ đăng nhập trên điện thoại đã nhập mật khẩu	S	AUTH
+SEC-120	Ghim khoá của server và khoá dự phòng ngoại tuyến	A	NETWORK

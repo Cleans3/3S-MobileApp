@@ -1,4 +1,4 @@
-# Build and test on every push and pull request. Not run from here: this file was written without a GitHub runner to try it on.
+# Build and test on every push and pull request; deploy only on a manual start on main (see the deploy job).
 name: CI
 
 on:
@@ -89,8 +89,8 @@ jobs:
           name: android-test-reports
           path: android/app/build/reports/tests
 
-  # Push to main, after both test jobs pass: build the server jar and the signed release APK, copy them with deploy/ to
-  # the VPS and restart the stack. Off until the repository variable DEPLOY_HOST is set. Setup: deploy/README.md.
+  # Manual start on main (workflow_dispatch), after the test jobs pass: build the server jar and the signed release APK, copy them
+  # with deploy/ to the VPS and restart the stack. Off until the repository variable DEPLOY_HOST is set. Setup: deploy/README.md.
   deploy:
     name: Deploy to the VPS
     needs: [server, android, web]

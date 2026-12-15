@@ -45,7 +45,7 @@ Re-run of all four suites at `ed509eb8` (the merge plus documentation commits), 
 
 ### Addendum 2: deployment (2026-12-15)
 
-The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs the server, PostgreSQL and Caddy on one VPS at `https://103-188-242-182.sslip.io`; CI deploys `main` after the tests pass. It closes SEC-82 and the pinning gap of SEC-65, and adds SEC-100 to SEC-104. None of these rows has an automated test, so none is VERIFIED; each says what was checked by hand. Checks on 2026-12-15: CI run 49467422310 green for server, Android and deploy (its health check passed); the live site answered health, catalog, download page and APK with 200; the APK from the live site, installed on the `test34` emulator (Android 14), loaded the catalog from the server as a guest with no pinning error in logcat.
+The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs the server, PostgreSQL and Caddy on one VPS at `https://103-188-242-182.sslip.io`; CI deploys `main` when someone starts the `CI` workflow on it by hand, after the tests pass (SEC-117; a push only tests). It closes SEC-82 and the pinning gap of SEC-65, and adds SEC-100 to SEC-104. None of these rows has an automated test, so none is VERIFIED; each says what was checked by hand. Checks on 2026-12-15: CI run 49467422310 green for server, Android and deploy (its health check passed); the live site answered health, catalog, download page and APK with 200; the APK from the live site, installed on the `test34` emulator (Android 14), loaded the catalog from the server as a guest with no pinning error in logcat.
 
 ## Count by status
 
@@ -1494,12 +1494,60 @@ Fresh runs in this branch: `./gradlew :card:test --rerun-tasks` 23/23, `./gradle
 
 **Deferred findings of the 2026-12-15 audit**: status **KNOWN LIMIT**
 
-- **Mechanism:** Not built in this round: S3 second factor (owner's decision), S7 encryption of date of birth and phone and of the backups (the CCCD is done, SEC-79), S8 database roles, S10 environment approval, SHA-pinned actions and rootless Docker, S11 second approver, S12 desk money caps, S15 JWT key rotation, S16 device-bound refresh, S18 cover host allow-list, and the desktop items S13 and S17.
+- **Mechanism:** Not built in this round: S3 second factor (owner's decision), S7 encryption of date of birth and phone and of the backups (the CCCD is done, SEC-79), ~~S8 database roles~~ (done, SEC-118), ~~S10 environment approval~~ (done, SEC-117), SHA-pinned actions and rootless Docker, S11 second approver, S12 desk money caps, S15 JWT key rotation, S16 device-bound refresh, S18 cover host allow-list, and the desktop items S13 and S17.
 - **Code:** `security/README.md` (Known limits)
 - **Tests (green in addendum 3):** none
 - **Threat stopped / standard:** These gaps are listed in the order of the audit; each has its reason in `security/README.md`.
 - **Reason chosen (source):** Owner's scoping of audit round 1, 2026-12-15.
 - **How it works:** See Known limits.
+
+### SEC-117
+
+**Deploy is a manual step**: status **IMPLEMENTED**
+
+- **Mechanism:** A push to `main` only builds and tests. The `deploy` job runs when someone starts the `CI` workflow on `main` (`workflow_dispatch`) and is attached to the `production` environment, so a repository admin can add required reviewers to it.
+- **Code:** `.github/workflows/ci.yml` (`on.workflow_dispatch`, job `deploy`)
+- **Tests (green in addendum 4):** none (workflow file; a workflow runs only on a GitHub runner)
+- **Threat stopped / standard:** A push, or a stolen write token, reaching the production server without a deliberate step (S10).
+- **Reason chosen (source):** `security/README.md` S10.
+- **How it works:** `deploy/README.md`: run the workflow from the Actions page or `gh workflow run CI --ref main`.
+- **Note:** Required reviewers on the `production` environment need a repository admin and are not set yet.
+
+### SEC-118
+
+**The server connects as a rows-only database role**: status **VERIFIED**
+
+- **Mechanism:** Flyway migrates as the owner; after every migrate `AppDbRole` creates or updates the role in `spring.datasource.username` with login, schema usage and select/insert/update/delete on the tables, no DELETE on `audit_log`, no UPDATE or DELETE on `wallet_tx`, nothing on `flyway_schema_history`. It owns nothing.
+- **Code:** `server/src/main/java/shelftap/server/config/AppDbRole.java`, `server/src/main/resources/application.yml`, `deploy/compose.yml`
+- **Tests (green in addendum 4):** `AppDbRoleTest#theServerConnectsAsAnUnprivilegedRoleThatOwnsNothing`, `AppDbRoleTest#itCannotChangeTheSchemaOrSwitchOffTheTriggers`, `AppDbRoleTest#itCannotTruncateOrDeleteTheLogsOrReadTheMigrationHistory`, `AppDbRoleTest#itCanStillChangeRows` (and every integration test runs as that role)
+- **Threat stopped / standard:** A SQL flaw dropping or altering a table, truncating, or switching off the audit and ledger triggers (S8).
+- **Reason chosen (source):** `security/README.md` S8.
+- **How it works:** The grants are re-applied on every start, so a table added by a later migration is covered. With no `SHELFTAP_DB_APP_USER` the server runs as the owner and logs a warning.
+- **Note:** The owner's password is in the same `.env`, so a full server compromise still reaches it.
+
+### SEC-119
+
+**A plain card tap logs in only on a phone signed in with the password**: status **VERIFIED**
+
+- **Mechanism:** Mode `CARD` (possession only, the card refuses PIN entry over NFC) is accepted only from a `deviceId` where the card's member signed in with the password within 90 days; otherwise 403 `DEVICE_NOT_TRUSTED`, after the signature check and audited. Ending a phone's session, signing out elsewhere, a password change, staff ending all sessions and erasure remove the trust. The kiosk (`CARD_PIN`) is not affected; before the PIN it asks only for a challenge and a blocked card is reported with `POST /api/cards/{cardId}/blocked`.
+- **Code:** `server/src/main/java/shelftap/server/auth/TrustedDevices.java`, `server/src/main/java/shelftap/server/card/CardService.java`, `server/src/main/resources/db/migration/V12__trusted_device.sql`
+- **Tests (green in addendum 4):** `CardLoginTest#aTapOnAPhoneThatNeverSignedInWithThePasswordIsRefused`, `CardLoginTest#aPasswordLoginOnThePhoneLetsTheTapInThereOnly`, `CardLoginTest#theTrustLapsesNinetyDaysAfterTheLastPasswordLogin`, `CardLoginTest#signingOutEverywhereElseForgetsTheOtherPhones`, `CardLoginTest#theKioskReportsABlockedCardWithTheCardsSignatureAndNoSession`, `CardLoginTest#aBlockedReportNeedsTheCardsOwnFreshSignature`
+- **Threat stopped / standard:** A found or skimmed card logging in on the finder's own phone (SEC-13).
+- **Reason chosen (source):** `security/README.md`, known limits.
+- **How it works:** `trusted_device` holds (member, device, time of the last password login); `V12` trusts the phones of live password sessions of the last 90 days.
+- **Note:** The `deviceId` is a client-chosen UUID kept in the app's storage, so someone who copies it from an unlocked phone could still pass.
+
+### SEC-120
+
+**Release pins: the server's own key and an offline backup key**: status **IMPLEMENTED**
+
+- **Mechanism:** Caddy keeps one P-256 key across renewals (`tls { key_type p256; reuse_private_keys }`); `deploy/api-pins.txt` holds its pin and the pin of a backup key kept offline, and CI builds every release with both.
+- **Code:** `deploy/api-pins.txt`, `deploy/Caddyfile`, `.github/workflows/ci.yml`
+- **Tests (green in addendum 4):** none (checked by hand 2026-12-15: the pin matches the live certificate and Caddy's stored key, `curl --pinnedpubkey` passes with the set and fails with the backup alone; the move to the backup key was not rehearsed)
+- **Threat stopped / standard:** Any other certificate for the host, even a real Let's Encrypt one, passing the pin (MASVS-NETWORK-2).
+- **Reason chosen (source):** `security/README.md` SEC-120.
+- **How it works:** `deploy/README.md`, Certificate pins.
+- **Note:** If both keys are lost, installed apps reach the server only after a new APK is installed from the download page.
 
 ## Known limits and gaps
 
@@ -1508,10 +1556,10 @@ Fresh runs in this branch: `./gradlew :card:test --rerun-tasks` 23/23, `./gradle
 | ~~Access token stays valid up to 15 minutes after a block, suspension or password change~~. Closed by the merge: a revoked session's access token is refused at once | SEC-06, SEC-15, SEC-84 | README; addendum |
 | Rate limiter is in memory on one node and keys on the socket address (behind a proxy all clients share one IP unless the two settings commented in `application.yml` are set; the deployment sets them, SEC-101); the per-caller limit (SEC-89) has the same single-node limit | SEC-05, SEC-89 | README; `RateLimiter.java:10` |
 | Lockout keys on account plus client address (5 in 15 minutes) with a per-account ceiling of 50 across addresses; the ceiling can still be used to lock an account for everybody, and there is no staff-lockout alert | SEC-04, SEC-113 | Addendum 3 |
-| The deferred findings of the 2026-12-15 audit: staff second factor (declined), column and backup encryption, database roles, CI environment approval and SHA pins, insider card issue, desk money caps, JWT key rotation, device-bound refresh, cover host allow-list, desktop items | SEC-116, SEC-79, SEC-103 | Addendum 3 |
+| The deferred findings of the 2026-12-15 audit: staff second factor (declined), column and backup encryption, SHA pins (database roles and the CI environment are done, SEC-117, SEC-118), insider card issue, desk money caps, JWT key rotation, device-bound refresh, cover host allow-list, desktop items | SEC-116, SEC-79, SEC-103 | Addendum 3 |
 | Member date of birth and phone are stored in clear in PostgreSQL (the CCCD is encrypted since migration V10, SEC-79); the DB connection has no TLS by default | SEC-79 | README (column encryption "a candidate next step"); `application.yml` datasource URL (audit) |
 | ~~There is no production server, so no release with real pins exists~~. Closed by addendum 2: CI builds pinned releases for the demo server. A release build without two pins still fails unless `-Pshelftap.allowUnpinnedRelease=true` is passed | SEC-65, SEC-82, SEC-97 | README; `android/app/build.gradle.kts:27` |
-| Release builds pin the Let's Encrypt roots, not the server key, so any Let's Encrypt certificate for the host passes; a Let's Encrypt root change needs a new APK before the switch | SEC-65 | Addendum 2 |
+| ~~Release builds pin the Let's Encrypt roots, not the server key, so any Let's Encrypt certificate for the host passes; a Let's Encrypt root change needs a new APK before the switch~~. Closed by SEC-120: the pins are the server's own key and an offline backup key. The cost is that the server key must not be lost (`deploy/README.md`, Certificate pins) | SEC-65, SEC-120 | Addendum 4 |
 | The public demo server runs the dev profile: demo accounts and the simulated top-up confirmation are live there. The confirmation now needs the owner's token and has a daily cap (SEC-111) but still credits unpaid money | SEC-104, SEC-42, SEC-111 | Addendum 2, 3 |
 | Backups are on the same VPS, no off-site copy, restore not rehearsed; the CI deploy user is root-equivalent through the `docker` group | SEC-103, SEC-102 | Addendum 2 |
 | Biometric lock never run on a phone with an enrolled fingerprint | SEC-55 | README |
