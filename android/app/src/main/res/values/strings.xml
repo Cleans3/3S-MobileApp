@@ -42,6 +42,7 @@
     <string name="err_not_found">Không tìm thấy.</string>
     <string name="err_card_not_active">Thẻ này đã bị khóa, báo mất hoặc thu hồi. Hãy gặp thủ thư.</string>
     <string name="err_card_auth_failed">Không xác minh được thẻ.</string>
+    <string name="err_device_not_trusted">Điện thoại này chưa đăng nhập bằng mật khẩu. Hãy đăng nhập bằng email và mật khẩu một lần, sau đó chạm thẻ sẽ dùng được trên máy này.</string>
     <string name="err_challenge_expired">Quá lâu rồi. Hãy giữ thẻ sát điện thoại và thử lại.</string>
     <string name="err_copy_not_available">Bản sách này đang được mượn hoặc không cho mượn.</string>
     <string name="err_already_yours">Bạn đang mượn quyển này rồi.</string>

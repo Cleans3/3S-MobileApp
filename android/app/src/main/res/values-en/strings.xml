@@ -42,6 +42,7 @@
     <string name="err_not_found">Not found.</string>
     <string name="err_card_not_active">This card is blocked, lost or revoked. See a librarian.</string>
     <string name="err_card_auth_failed">The card could not be verified.</string>
+    <string name="err_device_not_trusted">This phone has not been signed in with your password. Sign in with your email and password once; after that, a card tap works on this phone.</string>
     <string name="err_challenge_expired">Took too long. Hold the card on the phone and try again.</string>
     <string name="err_copy_not_available">This copy is already on loan or cannot be lent.</string>
     <string name="err_already_yours">You already have this book on loan.</string>

@@ -9,6 +9,7 @@ import shelftap.server.auth.RefreshToken;
 import shelftap.server.auth.RefreshTokenRepository;
 import shelftap.server.auth.TokenPair;
 import shelftap.server.auth.TokenService;
+import shelftap.server.auth.TrustedDevices;
 import shelftap.server.member.Member;
 import shelftap.server.member.MemberRepository;
 import shelftap.server.wallet.FeeService;
@@ -47,9 +48,12 @@ public class CardService {
     private final AuditService audit;
     private final Clock clock;
     private final FeeService fees;
+    private final TrustedDevices trustedDevices;
 
     CardService(CardRepository cards, CardChallengeRepository challenges, MemberRepository members,
-                RefreshTokenRepository refreshTokens, TokenService tokens, CardCrypto crypto, AuditService audit, Clock clock, FeeService fees) {
+                RefreshTokenRepository refreshTokens, TokenService tokens, CardCrypto crypto, AuditService audit, Clock clock, FeeService fees,
+                TrustedDevices trustedDevices) {
+        this.trustedDevices = trustedDevices;
         this.fees = fees;
         this.cards = cards;
         this.challenges = challenges;
@@ -99,6 +103,12 @@ public class CardService {
         if (nonce.length != 32 || !crypto.verify(card, nonce, signature, pinBound)) {
             audit.log(Actor.ANON, deviceId, "CARD_AUTH", cardId, "BAD_SIGNATURE");
             throw new ApiException(ErrorCode.CARD_AUTH_FAILED, "signature does not verify");
+        }
+        // A plain tap proves only that someone holds the card (the card refuses PIN entry over NFC), so it logs in only on a phone
+        // where the member signed in with the password (SEC-119). Checked after the signature: only the card's holder learns this.
+        if (!pinBound && !trustedDevices.isTrusted(card.memberId, deviceId)) {
+            audit.log(Actor.ANON, deviceId, "CARD_AUTH", cardId, "DENIED_UNTRUSTED_DEVICE");
+            throw new ApiException(ErrorCode.DEVICE_NOT_TRUSTED, "sign in with the password on this phone once, then the card tap works here");
         }
         // The fee check locks and loads the member row first. Loading the member unlocked before it would leave a stale
         // balance in the persistence context, which the locking query does not refresh (lost update on the wallet).

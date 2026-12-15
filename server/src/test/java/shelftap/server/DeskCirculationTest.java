@@ -133,8 +133,10 @@ class DeskCirculationTest extends IntegrationTest {
 
         String nonce = post("/api/cards/" + cardId + "/challenge", null, null).body().get("nonce").asString();
         byte[] sig = applet.sign(Base64.getDecoder().decode(nonce));
+        UUID phone = UUID.randomUUID();
+        trustDevice(cardId, phone);
         Res cardAuth = post("/api/cards/" + cardId + "/auth",
-                Map.of("nonce", nonce, "signature", Base64.getEncoder().encodeToString(sig), "deviceId", UUID.randomUUID().toString()), null);
+                Map.of("nonce", nonce, "signature", Base64.getEncoder().encodeToString(sig), "deviceId", phone.toString()), null);
         assertEquals(200, cardAuth.status());
         String token = cardAuth.body().get("accessToken").asString();
 

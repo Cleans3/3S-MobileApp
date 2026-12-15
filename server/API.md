@@ -33,6 +33,7 @@ This is the wire contract between `server/` and its clients (`android/` now, `de
 | `NOT_FOUND` | 404 | unknown id (also for resources owned by someone else) |
 | `CARD_NOT_ACTIVE` | 403 | card is blocked, lost or revoked |
 | `CARD_AUTH_FAILED` | 401 | signature does not verify |
+| `DEVICE_NOT_TRUSTED` | 403 | a plain card tap (`mode: CARD`) from a phone where the card's member has not signed in with the password within `shelftap.auth.trusted-device-age` (default 90 days) |
 | `CHALLENGE_EXPIRED` | 401 | nonce unknown, used or older than 60 s |
 | `COPY_NOT_AVAILABLE` | 409 | copy on loan to someone else, or not lendable |
 | `ALREADY_BORROWED_BY_YOU` | 409 | the copy is already on loan to this member (a second tap, a second device, a retried request); the app shows it among the member's loans |
@@ -117,6 +118,8 @@ CSRF: on these three routes in cookie mode the request must carry the header and
 | `POST /api/cards/{cardId}/auth` | `{ nonce, signature, deviceId, deviceName?, mode? }` | 200 `TokenPair` for the card's member |
 
 `mode` is `CARD` (default) or `CARD_PIN`. The server verifies `signature` with `SHA256withRSA` against the public key registered for `cardId` and requires card status `ACTIVE`. Mode `CARD` checks the message `cardId (8 raw bytes) ‖ nonce (32 bytes)`, which the applet signs without a PIN (also over NFC): it proves possession of the card only, so the access token carries `amr: ["card"]`. Mode `CARD_PIN` checks `"PIN1" (4 ASCII bytes) ‖ cardId ‖ nonce`, which the applet signs only after VERIFY PIN in the same card session over the contact reader (`smart-card/card-spec.md` §5, AUTHENTICATE PIN): the signature proves that the PIN was entered, so the token carries `amr: ["card","pin"]`. A signature of one mode never verifies as the other. Password logins carry `amr: ["pwd"]`. The annual fee is collected at card login only in mode `CARD_PIN` (and at a password login, `POST /api/auth/login`); a plain `CARD` login never collects it. An unknown `mode` is 400 `VALIDATION_FAILED`.
+
+**Trusted phone for a plain tap (SEC-119).** The card refuses PIN entry over NFC, so a plain tap proves only that someone holds the card. Mode `CARD` therefore logs in only from a `deviceId` where the card's member signed in with the password (`POST /api/auth/login`) within `shelftap.auth.trusted-device-age` (default `P90D`; each password login renews it); otherwise 403 `DEVICE_NOT_TRUSTED`, checked after the signature (only the card's holder sees it) and audited as `CARD_AUTH` `DENIED_UNTRUSTED_DEVICE`. Mode `CARD_PIN` (the kiosk, PIN proved) does not need it. A phone loses the trust when its session is ended (`DELETE /api/me/sessions/{id}`), when the member signs out everywhere else (`DELETE /api/me/sessions`) or changes the password (every phone but the current one), when staff end all of the member's sessions, and with the account (erasure).
 
 **Money routes** need `amr` to contain `pwd` or `pin`, otherwise 403 `STEP_UP_REQUIRED`: `POST /api/me/topups`, `POST /api/me/fines/{fineId}/pay-from-balance` and the annual fee collection above. Loans, returns, renewals and reservations stay open to a tap without PIN (the Android NFC login).
 

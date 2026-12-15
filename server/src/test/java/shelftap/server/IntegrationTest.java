@@ -96,6 +96,17 @@ abstract class IntegrationTest {
     @Autowired
     MutableClock clock;
 
+    /**
+     * Marks a phone as one where the card's member signed in with the password, which a plain card tap needs (SEC-119). Tests of
+     * other card behaviour call it so they need not log in first; TrustedDeviceTest covers the rule itself.
+     */
+    void trustDevice(String cardId, UUID device) {
+        jdbc.sql("insert into trusted_device (member_id, device_id, trusted_at) select member_id, :d, :at from card where card_id = :c"
+                + " on conflict (member_id, device_id) do update set trusted_at = excluded.trusted_at")
+                .param("d", device).param("c", cardId)
+                .param("at", java.time.OffsetDateTime.ofInstant(clock.instant(), java.time.ZoneOffset.UTC)).update(); // the test clock, not the database's
+    }
+
     static String randomKey() {
         byte[] key = new byte[32];
         RANDOM.nextBytes(key);

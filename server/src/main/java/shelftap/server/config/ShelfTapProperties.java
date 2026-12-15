@@ -94,7 +94,9 @@ public record ShelfTapProperties(
                        /** How old a staff password login may be for the money, card and staff-admin actions. */
                        @DefaultValue("PT5M") Duration staffStepUpAge,
                        /** Failed logins for one account from all addresses together before it is locked for everybody (the per-address limit is maxFailedLogins). */
-                       @DefaultValue("50") int maxFailedLoginsPerAccount) {
+                       @DefaultValue("50") int maxFailedLoginsPerAccount,
+                       /** A plain card tap logs in only on a phone with a password login of the member this recent (TrustedDevices). */
+                       @DefaultValue("P90D") Duration trustedDeviceAge) {
     }
 
     public record RateLimit(@DefaultValue("20") int maxRequests,

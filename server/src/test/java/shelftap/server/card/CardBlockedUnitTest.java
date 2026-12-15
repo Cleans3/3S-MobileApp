@@ -42,7 +42,8 @@ class CardBlockedUnitTest {
         refreshTokens = mock(RefreshTokenRepository.class);
         service = new CardService(cards, mock(CardChallengeRepository.class), mock(MemberRepository.class), refreshTokens,
                 mock(TokenService.class), mock(CardCrypto.class), mock(AuditService.class),
-                Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC), mock(FeeService.class));
+                Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC), mock(FeeService.class),
+                mock(shelftap.server.auth.TrustedDevices.class));
         memberId = UUID.randomUUID();
         family = UUID.randomUUID();
         card = new Card();

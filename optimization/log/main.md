@@ -120,3 +120,40 @@
 - **Ghi chú cho báo cáo:**
   - Mật khẩu owner vẫn nằm cùng file `.env` trên VPS. Ai chiếm được cả server vẫn lấy được, nên S8 chỉ chặn lỗi SQL trong server chứ không chặn việc chiếm máy.
   - Thủ thư hay thành viên vẫn sửa được dữ liệu đúng như trước. Role này không thay cho phân quyền ở tầng ứng dụng.
+
+## 2026-12-16 00:10 · Chạm thẻ chỉ đăng nhập trên điện thoại đã tin cậy (A4, SEC-119)
+
+- **Vấn đề:** SEC-13. Đăng nhập Android bằng chạm thẻ (mode `CARD`) chỉ chứng minh người đó đang cầm thẻ. Thẻ cố ý từ chối VERIFY PIN qua NFC (card-spec §4), nên điện thoại không nhập được PIN. Người nhặt được thẻ có thể dùng điện thoại của mình để đăng nhập, xem các khoản đang mượn, và mượn hay gia hạn sách dưới tên chủ thẻ.
+- **Thay đổi:**
+  - Người dùng chọn cách "chỉ máy đã tin cậy". Ba cách khác bị bỏ: thêm PIN ứng dụng (nhiều việc), cho phiên thẻ chỉ được xem (giảm ích lợi của chạm thẻ), cho nhập PIN qua NFC (đi ngược quyết định trong card-spec).
+  - `V12__trusted_device.sql` tạo bảng `trusted_device (member_id, device_id, trusted_at)`, xoá theo thành viên. Migration này cũng đánh dấu tin cậy sẵn cho các điện thoại đang có phiên mật khẩu còn sống trong 90 ngày, để người đang dùng app không bị chặn sau khi deploy.
+  - `auth/TrustedDevices.java`:
+    - Đăng nhập bằng mật khẩu đánh dấu tin cậy cho điện thoại đó (`AuthService.login`).
+    - Các trường hợp gỡ tin cậy:
+      - Kết thúc phiên của một điện thoại thì gỡ điện thoại đó.
+      - "Đăng xuất mọi nơi khác" và đổi mật khẩu thì gỡ mọi điện thoại trừ máy hiện tại.
+      - Thủ thư kết thúc mọi phiên thì gỡ tất cả.
+      - Xoá tài khoản thì gỡ theo.
+  - `CardService.authenticate`:
+    - Mode `CARD` từ điện thoại chưa tin cậy, hoặc tin cậy đã quá `shelftap.auth.trusted-device-age` (mặc định P90D), nhận 403 `DEVICE_NOT_TRUSTED` và ghi audit `DENIED_UNTRUSTED_DEVICE`.
+    - Việc kiểm tra nằm sau bước kiểm chữ ký, nên chỉ người cầm thẻ mới thấy lỗi này.
+    - `CARD_PIN` (kiosk) không bị ảnh hưởng.
+  - `server/API.md`: thêm mã lỗi mới và đoạn "Trusted phone for a plain tap".
+  - Android: thêm `ErrorCode.DEVICE_NOT_TRUSTED` và thông báo vi/en hướng dẫn đăng nhập bằng mật khẩu một lần.
+  - `security/README.md`: SEC-119 (VERIFIED), ghi chú giới hạn.
+- **Đo trước → sau:** thẻ nhặt được, chạm trên điện thoại của người nhặt: đăng nhập được → bị từ chối (test `aTapOnAPhoneThatNeverSignedInWithThePasswordIsRefused`). Thời gian: chưa đo. Mỗi lần chạm thẻ thêm một truy vấn theo khoá chính.
+- **AI:**
+  - Claude Opus 5.5 phát hiện việc nhập PIN qua NFC bị thẻ cấm, nên đưa ra 4 cách. Người dùng chọn cách "chỉ máy đã tin cậy".
+  - Claude thêm phần đánh dấu tin cậy sẵn trong migration, để người đang dùng app không bị chặn ngay sau khi deploy.
+- **Kiểm thử:**
+  - Server: `./gradlew :server:test` 280/280 đạt, trước khi thêm phần đánh dấu tin cậy sẵn. Sau đó chạy lại `TrustedDeviceMigrationTest`, `EncryptCccdMigrationTest` và `CardLoginTest`, đều đạt.
+  - Test mới trong `CardLoginTest`:
+    - Điện thoại chưa tin cậy bị từ chối, không tạo phiên, có dòng audit; `CARD_PIN` vẫn qua.
+    - Đăng nhập mật khẩu chỉ làm tin cậy đúng điện thoại đó.
+    - Hết hạn sau 90 ngày.
+    - "Đăng xuất mọi nơi khác" gỡ điện thoại kia.
+  - `TrustedDeviceMigrationTest`: chỉ phiên mật khẩu còn sống trong 90 ngày được đánh dấu sẵn. Phiên bị thu hồi, phiên thẻ, phiên quá cũ và token đã xoay vòng thì không.
+  - Android: `testDebugUnitTest` 209/209 đạt.
+- **Ghi chú cho báo cáo:**
+  - `deviceId` là UUID do app tự tạo và lưu trong DataStore (S16). Ai lấy được nó từ một điện thoại đang mở khoá vẫn giả được máy tin cậy, nên đây là ràng buộc theo thiết bị chứ chưa phải attestation.
+  - App cũ (chưa có mã lỗi mới) sẽ hiện thông báo lỗi chung cho tới khi cài APK mới.

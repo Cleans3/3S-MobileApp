@@ -29,8 +29,11 @@ public class SessionService {
     private final AuditService audit;
     private final Clock clock;
     private final int maxSessions;
+    private final TrustedDevices trustedDevices;
 
-    SessionService(JdbcClient jdbc, RefreshTokenRepository refreshTokens, AuditService audit, Clock clock, ShelfTapProperties props) {
+    SessionService(JdbcClient jdbc, RefreshTokenRepository refreshTokens, AuditService audit, Clock clock, ShelfTapProperties props,
+                   TrustedDevices trustedDevices) {
+        this.trustedDevices = trustedDevices;
         this.jdbc = jdbc;
         this.refreshTokens = refreshTokens;
         this.audit = audit;
@@ -62,6 +65,7 @@ public class SessionService {
     public int revokeAllFor(UUID memberId) {
         requireMember(memberId);
         int ended = refreshTokens.revokeAllExcept(memberId, new UUID(0, 0), clock.instant());
+        trustedDevices.forgetAllBut(memberId, null);
         audit.log("SESSION_REVOKE_STAFF", memberId.toString(), "OK_" + ended);
         return ended;
     }
@@ -107,6 +111,7 @@ public class SessionService {
             throw new ApiException(ErrorCode.NOT_FOUND, "session not found");
         }
         refreshTokens.revokeFamily(sessionId, clock.instant());
+        trustedDevices.forgetDeviceOf(memberId, sessionId);
         audit.log("SESSION_REVOKE", sessionId.toString(), "OK");
     }
 
@@ -114,6 +119,7 @@ public class SessionService {
     @Transactional
     public int revokeOthers(UUID memberId, UUID currentFamily) {
         int ended = refreshTokens.revokeAllExcept(memberId, currentFamily, clock.instant());
+        trustedDevices.forgetAllBut(memberId, currentFamily);
         audit.log("SESSION_REVOKE_OTHERS", memberId.toString(), "OK_" + ended);
         return ended;
     }

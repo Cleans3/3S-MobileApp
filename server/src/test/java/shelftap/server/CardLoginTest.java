@@ -62,6 +62,7 @@ class CardLoginTest extends IntegrationTest {
     }
 
     Res auth(String cardId, String nonce, byte[] signature, UUID device) throws Exception {
+        trustDevice(cardId, device);
         return post("/api/cards/" + cardId + "/auth", Map.of("nonce", nonce, "signature", Base64.getEncoder().encodeToString(signature),
                 "deviceId", device.toString()), null);
     }
@@ -166,6 +167,9 @@ class CardLoginTest extends IntegrationTest {
                 "deviceId", device.toString()));
         if (mode != null) {
             body.put("mode", mode);
+        }
+        if (!"CARD_PIN".equals(mode)) {
+            trustDevice(card.cardId(), device);
         }
         return post("/api/cards/" + card.cardId() + "/auth", body, null);
     }
@@ -407,5 +411,65 @@ class CardLoginTest extends IntegrationTest {
         mac.update("ShelfTap-admin".getBytes(StandardCharsets.US_ASCII));
         mac.update(HexFormat.of().parseHex(cardId));
         return Arrays.copyOf(mac.doFinal(), 16);
+    }
+
+    // --- A plain tap only on a phone signed in with the password (SEC-119) ---
+
+    /** A plain tap (mode CARD) from this phone, with no trust set up by the test. */
+    Res tap(IssuedCard card, UUID device) throws Exception {
+        String nonce = challenge(card.cardId()).body().get("nonce").asString();
+        byte[] signature = card.applet().sign(Base64.getDecoder().decode(nonce));
+        return post("/api/cards/" + card.cardId() + "/auth", Map.of("nonce", nonce, "signature", Base64.getEncoder().encodeToString(signature),
+                "deviceId", device.toString()), null);
+    }
+
+    @Test
+    void aTapOnAPhoneThatNeverSignedInWithThePasswordIsRefused() throws Exception {
+        Account member = newMember();
+        IssuedCard card = issueCard(member.id(), true);
+        UUID finderPhone = UUID.randomUUID();
+        Res refused = tap(card, finderPhone);
+        assertEquals(403, refused.status());
+        assertEquals("DEVICE_NOT_TRUSTED", refused.code());
+        assertEquals(0L, jdbc.sql("select count(*) from refresh_token where subject_id = :m").param("m", member.id()).query(Long.class).single(),
+                "no session was created");
+        assertEquals(1L, jdbc.sql("select count(*) from audit_log where action = 'CARD_AUTH' and target = :c and outcome = 'DENIED_UNTRUSTED_DEVICE'")
+                .param("c", card.cardId()).query(Long.class).single());
+        // the kiosk's PIN-bound login does not depend on the phone
+        assertEquals(200, authMode(card, "CARD_PIN", true, UUID.randomUUID()).status());
+    }
+
+    @Test
+    void aPasswordLoginOnThePhoneLetsTheTapInThereOnly() throws Exception {
+        Account member = newMember();
+        IssuedCard card = issueCard(member.id(), true);
+        Session own = login(member);
+        Res tapped = tap(card, own.device());
+        assertEquals(200, tapped.status());
+        assertEquals(403, tap(card, UUID.randomUUID()).status(), "another phone is still refused");
+    }
+
+    @Test
+    void theTrustLapsesNinetyDaysAfterTheLastPasswordLogin() throws Exception {
+        Account member = newMember();
+        IssuedCard card = issueCard(member.id(), true);
+        Session own = login(member);
+        clock.advance(Duration.ofDays(89));
+        assertEquals(200, tap(card, own.device()).status());
+        clock.advance(Duration.ofDays(2));
+        Res lapsed = tap(card, own.device());
+        assertEquals(403, lapsed.status());
+        assertEquals("DEVICE_NOT_TRUSTED", lapsed.code());
+    }
+
+    @Test
+    void signingOutEverywhereElseForgetsTheOtherPhones() throws Exception {
+        Account member = newMember();
+        IssuedCard card = issueCard(member.id(), true);
+        Session lostPhone = login(member);
+        Session newPhone = login(member);
+        assertEquals(204, delete("/api/me/sessions", newPhone.access()).status());
+        assertEquals(403, tap(card, lostPhone.device()).status(), "the phone signed out from elsewhere is no longer trusted");
+        assertEquals(200, tap(card, newPhone.device()).status(), "the phone that signed the others out stays trusted");
     }
 }

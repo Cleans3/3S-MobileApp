@@ -45,10 +45,12 @@ public class AuthService {
     private final Clock clock;
     private final FeeService fees;
     private final EntityManager em;
+    private final TrustedDevices trustedDevices;
 
     AuthService(MemberRepository members, StaffRepository staff, CardRepository cards, RefreshTokenRepository refreshTokens,
                 TokenService tokens, LockoutService lockout, Passwords passwords, AuditService audit, Clock clock,
-                FeeService fees, EntityManager em) {
+                FeeService fees, EntityManager em, TrustedDevices trustedDevices) {
+        this.trustedDevices = trustedDevices;
         this.members = members;
         this.staff = staff;
         this.cards = cards;
@@ -80,6 +82,7 @@ public class AuthService {
         // The fee check locks and loads the row itself, so drop the copy read above (a stale balance would be written back).
         em.detach(member);
         fees.chargeIfDue(member.id);
+        trustedDevices.trust(member.id, deviceId); // a later plain card tap may log in on this phone (SEC-119)
         return tokens.issue(memberSubject(member), deviceId, PWD, null, null, null, deviceName);
     }
 
@@ -218,6 +221,7 @@ public class AuthService {
         member.mustChangePassword = false;
         members.save(member);
         int ended = refreshTokens.revokeAllExcept(memberId, currentFamily, clock.instant());
+        trustedDevices.forgetAllBut(memberId, currentFamily);
         audit.log("PASSWORD_CHANGE", memberId.toString(), "OK_SESSIONS_ENDED_" + ended);
     }
 

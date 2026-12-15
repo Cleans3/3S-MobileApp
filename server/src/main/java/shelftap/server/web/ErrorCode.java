@@ -14,6 +14,7 @@ public enum ErrorCode {
     NOT_FOUND(404, "Not found"),
     CARD_NOT_ACTIVE(403, "Card not active"),
     CARD_AUTH_FAILED(401, "Card authentication failed"),
+    DEVICE_NOT_TRUSTED(403, "Card tap needs a phone signed in with the password"),
     CHALLENGE_EXPIRED(401, "Challenge expired"),
     COPY_NOT_AVAILABLE(409, "Copy not available"),
     ALREADY_BORROWED_BY_YOU(409, "Already borrowed by you"),

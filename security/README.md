@@ -20,12 +20,12 @@ Audit of 2026-12-08 at `main@6da6f4d`. The security-hardening branch was merged 
 
 | Status | Rows |
 |---|---|
-| VERIFIED | 78 (54 audited + 13 in the addendum + 10 from addendum 3 + SEC-118) |
+| VERIFIED | 79 (54 audited + 13 in the addendum + 10 from addendum 3 + SEC-118, SEC-119) |
 | IMPLEMENTED | 30 (20 + 2 + 6 from addendum 2 + 1 from addendum 3 + SEC-117) |
 | PARTIAL | 5 (3 + 1 + SEC-79 since 2026-12-15) |
 | KNOWN LIMIT | 2 (SEC-104, SEC-116) |
 | PLANNED | 3 |
-| **Total** | **118** (83 + 16 + 5 + 12 + 2) |
+| **Total** | **119** (83 + 16 + 5 + 12 + 3) |
 
 Test runs, all fresh and green: card 17/17, server 123/123, desktop 155/162 (7 UI tests skipped: headless JRE), Android unit 127/127. Logs: `evidence/test-runs/`. Addendum run after the merge: server 198/198, Android unit 167/167. Android instrumented tests were not run. Re-run commands are at the end of this file.
 
@@ -191,6 +191,7 @@ Generated from `EVIDENCE.md`; paths are relative to the repo root and lines are 
 | SEC-116 | Findings of the 2026-12-15 audit that were deferred (see Known limits) | KNOWN LIMIT | `security/README.md` |
 | SEC-117 | Deploy is a manual step: a push to main only tests; the deploy job runs on a manual start on main, in the `production` environment | IMPLEMENTED | `.github/workflows/ci.yml:94` |
 | SEC-118 | The server connects as a rows-only database role; Flyway migrates as the owner | VERIFIED | `server/src/main/java/shelftap/server/config/AppDbRole.java`; test `AppDbRoleTest` (and every integration test runs as that role) |
+| SEC-119 | A plain card tap (Android NFC login, possession only) logs in only on a phone where the member signed in with the password in the last 90 days; ending that phone's session, signing out elsewhere or a password change removes the trust | VERIFIED | `server/src/main/java/shelftap/server/auth/TrustedDevices.java`, `server/src/main/java/shelftap/server/card/CardService.java`; tests `CardLoginTest` (untrusted phone refused, password login trusts that phone only, 90-day lapse, sign-out elsewhere) |
 
 ## Known limits
 
@@ -204,7 +205,7 @@ Full list with sources in `EVIDENCE.md` (Known limits and gaps). The ones to sta
 - The public demo server runs the dev profile: demo accounts and the simulated top-up confirmation are live there, so use made-up data only (SEC-104, SEC-42). The confirmation is no longer public: only the member who owns the order can confirm it with a password or card-PIN session, up to 5 000 000 VND a day, and the server logs a WARN at every start (SEC-111). It still credits money nobody paid, so it is for a demo only. A real gateway webhook with an HMAC is still PLANNED (SEC-78).
 - Backups stay on the same VPS with no off-site copy and no rehearsed restore; the CI deploy user is root-equivalent through the `docker` group (SEC-103, SEC-102).
 - Biometric lock never run on a phone with an enrolled fingerprint (SEC-55).
-- A plain card login (`mode: CARD`, the Android NFC login) still proves possession only: history and privacy need a password login, and it cannot spend (SEC-13, SEC-110). The kiosk's `CARD_PIN` login proves the PIN, but only as far as the card is honest: a cloned applet that signs without checking the PIN would pass (needs the real card, SEC-109).
+- A plain card login (`mode: CARD`, the Android NFC login) still proves possession only: history and privacy need a password login, and it cannot spend (SEC-13, SEC-110). Since SEC-119 it works only on a phone where the member signed in with the password in the last 90 days, so a found card is no use on the finder's phone; the phone's `deviceId` is a client-chosen UUID kept in the app's storage (S16), so someone who copies it from an unlocked phone could still pass. The kiosk's `CARD_PIN` login proves the PIN, but only as far as the card is honest: a cloned applet that signs without checking the PIN would pass (needs the real card, SEC-109).
 - Wallet is demo-grade: dev-only QR confirmation, nightly fee job on one node, no refund flow, only a per-request cap on librarian cash top-ups (SEC-42, SEC-40, SEC-43, SEC-78).
 - The 60 s idle end and the fine-payment confirmation are desktop (client) behaviour; the server still checks every payment (SEC-76, SEC-41).
 - Due-date reminders are re-set only when the app opens; after a reboot or a desk return one can be missing or fire once for a returned book (SEC-68).
