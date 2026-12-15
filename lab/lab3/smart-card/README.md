@@ -193,3 +193,15 @@ Kết quả mong đợi: truy vấn "kiểm tra sổ khớp số dư" trả 0 d�
 
 - Mã QR chứa chuỗi giả lập (`SHELFTAP-TOPUP|<mã>|<số tiền>`), không phải VietQR; nút **Giả lập đã chuyển khoản** gọi `POST /api/dev/topups/{id}/confirm`, chỉ có ở profile `dev`. Bản thật cần webhook của cổng thanh toán ký HMAC.
 - Hết phiên 60 giây và hộp thoại xác nhận trả phạt do desktop xử lý, chưa có test tự động; kiểm tra bằng tay theo bước 6 và 8.
+
+## Thủ thư: danh mục, tiền phạt, báo cáo, quản trị
+
+Chế độ `fake` (`SHELFTAP_API=fake SHELFTAP_MODE=desk`): đăng nhập `librarian` / `fake-librarian-pass` hoặc `admin` / `fake-admin-pass`. Các tab mới tải dữ liệu khi được mở lần đầu.
+
+| Tab | Việc làm được | Ghi chú |
+|---|---|---|
+| **Danh mục sách** | Tìm đầu sách (tên, tác giả, ISBN, chủ đề); thêm, sửa, xóa đầu sách; chọn đầu sách để xem, thêm, sửa bản sao (mã vạch, tag NFC, kệ, trạng thái). Nút **Đọc tag** trong form bản sao dùng đầu đọc tag (`SHELFTAP_TAG`) | Chỉ xóa được đầu sách chưa có bản sao nào. Không đổi trạng thái bản sao sang không cho mượn khi đang có người mượn |
+| **Tiền phạt** | Danh sách phạt của mọi thành viên (lọc Chưa thu / Đã thu / Tất cả, phân trang), **Ghi nhận đã thu** tiền mặt | Cùng khoản phạt hiện ở tab **Thành viên** |
+| **Báo cáo** | Sách quá hạn; sách mượn nhiều và thành viên mượn nhiều trong N ngày qua (1 đến 365 ngày, 1 đến 100 dòng) | Thành viên tắt lưu lịch sử đọc không được tính vào báo cáo thành viên |
+| **Quản trị** (chỉ vai trò ADMIN, theo `GET /api/staff/me`) | Tài khoản nhân viên: thêm, đổi vai trò, khóa, đặt lại mật khẩu (15 đến 128 ký tự); xem quy định mượn trả và phí thường niên | Quy định chỉ xem, đặt trong cấu hình máy chủ. Không tự hạ quyền hoặc tự khóa chính mình |
+| **Thành viên** | **Tạm khóa / Mở khóa thành viên** (xác nhận; tạm khóa đăng xuất thành viên khỏi mọi thiết bị, không mượn, gia hạn, đặt trước được); **Sửa hồ sơ (họ tên, email, ngày sinh, CCCD, SĐT, loại); chọn thẻ rồi **Báo mất thẻ** (có xác nhận); **Phát hành lại thẻ** (xác nhận, rồi chuyển sang tab **Phát hành thẻ** với thẻ trắng; thẻ đang dùng cũ bị thu hồi khi thẻ mới được phát hành) | Sửa hồ sơ không ghi lên thẻ: dùng **Sửa hồ sơ trên thẻ** để ghi lại |

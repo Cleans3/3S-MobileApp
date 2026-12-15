@@ -24,7 +24,7 @@ Keep each subject as its own module or feature area, so that one subject's code 
 
 ## Current state
 
-The product spec is `SPEC.md`. The system is a Java Card applet, a JavaFX desktop app, a Java server with PostgreSQL, and an Android app. The card, the server and the Android app exist. The desktop app now covers checkpoint 1, circulation (desk checkout/return/fines) and an ATM-style kiosk (card insert starts a C7 + PIN session, server-side wallet with annual fee and simulated QR top-up, 60 s idle end).
+The product spec is `SPEC.md`. The system is a Java Card applet, a JavaFX desktop app, a Java server with PostgreSQL, and an Android app. The card, the server and the Android app exist. The desktop app covers SPEC §4: checkpoint 1, circulation (desk checkout/return/fines), the librarian catalog, fines, reports and Admin tabs (staff accounts and read-only loan policy, shown only for the ADMIN role), member edit, card mark-lost and re-issue, and an ATM-style kiosk (card insert starts a C7 + PIN session, server-side wallet with annual fee and simulated QR top-up, 60 s idle end).
 
 Build: Gradle 9.4.1 through the wrapper, one multi-project build rooted at `settings.gradle` (`card`, `server`, `desktop`), running on JDK 21. `android/` is its own Gradle build with its own wrapper, so the root build does not need the Android SDK.
 
@@ -32,8 +32,8 @@ Build: Gradle 9.4.1 through the wrapper, one multi-project build rooted at `sett
 |---|---|---|
 | `card/` | Java Card 2.2.2 applet `shelftap.card.LibraryCardApplet`, the wire contract in `smart-card/card-spec.md` | Built, 17 jCardSim tests |
 | `server/` | Spring Boot REST API + PostgreSQL. The wire contract is `server/API.md`, and run steps are in `server/README.md` | Staff cards, member & desk circulation, fines |
-| `android/` | Kotlin + Jetpack Compose member app, run steps in `android/README.md` | Barebone |
-| `desktop/` | JavaFX 21 librarian + kiosk app over `CardService` (jCardSim, PC/SC), `TagReader` (`SHELFTAP_TAG=sim\|pcsc`), `LibraryApi` and `MemberSession` (REST). Run steps in `lab/lab3/smart-card/README.md` (checkpoint 1 notes: `smart-card/checkpoint-1.md`) | Checkpoint 1 + circulation + ATM-style kiosk and wallet (`SHELFTAP_MODE=kiosk\|desk`) |
+| `android/` | Kotlin + Jetpack Compose member app, run steps in `android/README.md` | Member app: account + NFC card login, offline catalog search, reserve, loans/renew, self-checkout, reading history, wallet + fine payment, due + reservation-ready notifications |
+| `desktop/` | JavaFX 21 librarian + kiosk app over `CardService` (jCardSim, PC/SC), `TagReader` (`SHELFTAP_TAG=sim\|pcsc`), `LibraryApi` and `MemberSession` (REST). Run steps in `lab/lab3/smart-card/README.md` (checkpoint 1 notes: `smart-card/checkpoint-1.md`) | Covers SPEC §4: librarian mode (members incl. edit, cards incl. mark lost + re-issue, circulation, catalog, fines, reports, Admin tab for ADMIN only) + ATM-style kiosk and wallet (`SHELFTAP_MODE=kiosk\|desk`) |
 
 Deployment (one VPS, Docker Compose, CI deploys `main`): `deploy/README.md`.
 

@@ -125,6 +125,31 @@ public final class Ui {
         }));
     }
 
+    /** Table cell text from a row: {@code col(nameCol, Person::name)}. */
+    public static <S> void col(javafx.scene.control.TableColumn<S, String> c, java.util.function.Function<S, String> f) {
+        c.setCellValueFactory(cd -> new javafx.beans.property.ReadOnlyStringWrapper(
+                cd.getValue() == null ? "" : f.apply(cd.getValue())));
+    }
+
+    /** dd/MM/yyyy text <-> date for a {@link javafx.scene.control.DatePicker}; unreadable text gives null. */
+    public static javafx.util.StringConverter<LocalDate> dateConverter() {
+        return new javafx.util.StringConverter<>() {
+            @Override
+            public String toString(LocalDate d) {
+                return date(d);
+            }
+
+            @Override
+            public LocalDate fromString(String s) {
+                try {
+                    return s == null || s.isBlank() ? null : LocalDate.parse(s.strip(), DATE);
+                } catch (RuntimeException e) {
+                    return null;
+                }
+            }
+        };
+    }
+
     public static String date(LocalDate d) {
         return d == null ? "" : DATE.format(d);
     }

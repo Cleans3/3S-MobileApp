@@ -65,6 +65,10 @@
                 <Label text="Mã thành viên" GridPane.rowIndex="7"/>
                 <Label fx:id="dId" GridPane.rowIndex="7" GridPane.columnIndex="1"/>
             </GridPane>
+            <HBox spacing="6">
+                <Button fx:id="editButton" text="Sửa hồ sơ" onAction="#onEditMember"/>
+                <Button fx:id="suspendButton" text="Tạm khóa thành viên" onAction="#onToggleSuspend"/>
+            </HBox>
             <Label text="Thẻ đã phát hành" styleClass="section"/>
             <TableView fx:id="cardsTable" prefHeight="120">
                 <columns>
@@ -75,6 +79,10 @@
                 </columns>
                 <placeholder><Label text="Chưa có thẻ"/></placeholder>
             </TableView>
+            <HBox spacing="6">
+                <Button fx:id="lostButton" text="Báo mất thẻ" onAction="#onMarkLost"/>
+                <Button fx:id="reissueButton" text="Phát hành lại thẻ" onAction="#onReissue"/>
+            </HBox>
 
             <Label text="Sách đang mượn" styleClass="section"/>
             <TableView fx:id="loansTable" prefHeight="135">

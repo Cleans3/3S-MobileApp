@@ -23,6 +23,20 @@ public interface LibraryApi {
     /** Member types of API.md, for {@link NewMember#memberType()}. */
     List<String> MEMBER_TYPES = List.of("STUDENT", "STAFF", "PUBLIC");
 
+    /** Roles of {@link StaffMe#role()} and {@link StaffItem#role()}. */
+    String ROLE_LIBRARIAN = "LIBRARIAN";
+    String ROLE_ADMIN = "ADMIN";
+    List<String> STAFF_ROLES = List.of(ROLE_LIBRARIAN, ROLE_ADMIN);
+
+    /** Copy statuses of {@link CopyItem#status()}. */
+    List<String> COPY_STATUSES = List.of("LENDABLE", "WITHDRAWN", "LOST");
+
+    /** Values of the {@code status} filter of {@link #fines}. */
+    List<String> FINE_FILTERS = List.of("UNPAID", "PAID", "ALL");
+
+    /** Member statuses of {@link MemberSummary#status()}, the values {@link #setMemberStatus} takes. */
+    List<String> MEMBER_STATUSES = List.of("ACTIVE", "SUSPENDED");
+
     /** Default page size of {@code GET /api/members}; the server caps {@code size} at 50. */
     int DEFAULT_PAGE_SIZE = 20;
 
@@ -34,6 +48,9 @@ public interface LibraryApi {
 
     /** {@code POST /api/auth/logout}: revokes this session's refresh token on the server and forgets the tokens. */
     void logout();
+
+    /** {@code GET /api/staff/me}: who the server says is logged in (the role decides whether the Admin tab shows). */
+    StaffMe staffMe();
 
     /** {@code POST /api/members}; returns the new {@code memberId}. */
     String createMember(NewMember member);
@@ -87,4 +104,64 @@ public interface LibraryApi {
 
     /** {@code POST /api/members/{memberId}/wallet/cash-topup { amountVnd }}: cash taken at the desk, 10 000 to 2 000 000 VND. */
     Wallet cashTopup(String memberId, long amountVnd);
+
+    /** {@code PUT /api/members/{memberId}}: edits the profile fields; 409 {@code CONFLICT} for a duplicate email or CCCD. */
+    MemberDetail updateMember(String memberId, MemberEdit edit);
+
+    /** {@code PUT /api/members/{memberId}/status}, one of {@link #MEMBER_STATUSES}; suspending ends every session of the member. */
+    void setMemberStatus(String memberId, String status);
+
+    // ---- Catalog ----
+
+    /** {@code GET /api/titles?q=&page=&size=}, page 0-based, size 1..50. */
+    Page<TitleSummary> searchTitles(String q, int page, int size);
+
+    /** {@code POST /api/titles}; 409 {@code CONFLICT} for a duplicate ISBN. */
+    TitleDetail createTitle(TitleInput title);
+
+    /** {@code PUT /api/titles/{titleId}}. */
+    TitleDetail updateTitle(String titleId, TitleInput title);
+
+    /** {@code DELETE /api/titles/{titleId}}; 409 {@code CONFLICT} while the title has any copy. */
+    void deleteTitle(String titleId);
+
+    /** {@code GET /api/titles/{titleId}/copies}, ordered by barcode. */
+    List<CopyItem> titleCopies(String titleId);
+
+    /** {@code POST /api/titles/{titleId}/copies}: a new LENDABLE copy; {@code status} of the input is ignored. */
+    CopyItem createCopy(String titleId, CopyInput copy);
+
+    /** {@code PUT /api/copies/{copyId}}: barcode, tag, shelf and status; 409 when not LENDABLE while on loan. */
+    CopyItem updateCopy(String copyId, CopyInput copy);
+
+    // ---- Fines and reports ----
+
+    /** {@code GET /api/fines?status=&page=&size=}, {@code status} one of {@link #FINE_FILTERS}, size 1..50. */
+    Page<FineEntry> fines(String status, int page, int size);
+
+    /** {@code GET /api/reports/overdue}: open loans past their due date, oldest due first. */
+    List<OverdueRow> overdueReport();
+
+    /** {@code GET /api/reports/popular?days=&limit=}: days 1..365, limit 1..100. */
+    List<PopularRow> popularReport(int days, int limit);
+
+    /** {@code GET /api/reports/active-members?days=&limit=}: same ranges; members with history off are undercounted. */
+    List<ActiveRow> activeMembersReport(int days, int limit);
+
+    /** {@code GET /api/policy}: read-only loan and fee rules. */
+    Policy policy();
+
+    // ---- Staff accounts (ADMIN only; a LIBRARIAN gets 403 {@code FORBIDDEN}) ----
+
+    /** {@code GET /api/staff}, ordered by username. */
+    List<StaffItem> staff();
+
+    /** {@code POST /api/staff}; 409 {@code CONFLICT} for a duplicate username, 400 for a weak password. */
+    StaffItem createStaff(String username, String password, String role);
+
+    /** {@code PUT /api/staff/{staffId}}; 409 {@code CONFLICT} when the caller demotes or deactivates itself. */
+    StaffItem updateStaff(String staffId, String role, boolean active);
+
+    /** {@code POST /api/staff/{staffId}/password}: resets the password and ends that account's sessions. */
+    void resetStaffPassword(String staffId, String password);
 }

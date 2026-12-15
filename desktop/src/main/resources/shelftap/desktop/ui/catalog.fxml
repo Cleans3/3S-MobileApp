@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<SplitPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+           fx:controller="shelftap.desktop.ui.CatalogController" dividerPositions="0.5">
+    <VBox spacing="8">
+        <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+        <Label text="Đầu sách" styleClass="section"/>
+        <HBox spacing="6">
+            <TextField fx:id="searchField" promptText="Tên sách, tác giả, ISBN hoặc chủ đề" HBox.hgrow="ALWAYS"
+                       onAction="#onSearch"/>
+            <Button fx:id="searchButton" text="Tìm" onAction="#onSearch"/>
+        </HBox>
+        <TableView fx:id="titlesTable" VBox.vgrow="ALWAYS">
+            <columns>
+                <TableColumn fx:id="titleCol" text="Tên sách" prefWidth="210"/>
+                <TableColumn fx:id="authorsCol" text="Tác giả" prefWidth="150"/>
+                <TableColumn fx:id="isbnCol" text="ISBN" prefWidth="115"/>
+                <TableColumn fx:id="availCol" text="Còn sẵn" prefWidth="60"/>
+            </columns>
+            <placeholder><Label text="Chưa có kết quả."/></placeholder>
+        </TableView>
+        <HBox spacing="6">
+            <Button fx:id="addTitleButton" text="Thêm đầu sách" onAction="#onAddTitle"/>
+            <Button fx:id="editTitleButton" text="Sửa" onAction="#onEditTitle"/>
+            <Button fx:id="deleteTitleButton" text="Xóa" onAction="#onDeleteTitle"/>
+        </HBox>
+        <Label fx:id="titleMessage" wrapText="true"/>
+    </VBox>
+    <VBox spacing="8">
+        <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+        <Label fx:id="copiesHeader" text="Bản sao" styleClass="section"/>
+        <TableView fx:id="copiesTable" VBox.vgrow="ALWAYS">
+            <columns>
+                <TableColumn fx:id="barcodeCol" text="Mã vạch" prefWidth="95"/>
+                <TableColumn fx:id="tagCol" text="Tag NFC" prefWidth="140"/>
+                <TableColumn fx:id="shelfCol" text="Kệ" prefWidth="70"/>
+                <TableColumn fx:id="copyStatusCol" text="Trạng thái" prefWidth="110"/>
+                <TableColumn fx:id="onLoanCol" text="Mượn" prefWidth="80"/>
+            </columns>
+            <placeholder><Label text="Chọn một đầu sách để xem bản sao."/></placeholder>
+        </TableView>
+        <HBox spacing="6">
+            <Button fx:id="addCopyButton" text="Thêm bản sao" onAction="#onAddCopy"/>
+            <Button fx:id="editCopyButton" text="Sửa bản sao" onAction="#onEditCopy"/>
+        </HBox>
+        <Label fx:id="copyMessage" wrapText="true"/>
+    </VBox>
+</SplitPane>
