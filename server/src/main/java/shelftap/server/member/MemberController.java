@@ -46,6 +46,14 @@ class MemberController {
                            @NotBlank @Size(min = 10, max = 128) String initialPassword) {
     }
 
+    record UpdateRequest(@NotBlank @Size(max = 100) String fullName,
+                         @NotBlank @Email @Size(max = 254) String email,
+                         @NotNull @Past LocalDate dateOfBirth,
+                         @NotBlank @Pattern(regexp = "\\d{12}") String cccd,
+                         @NotBlank @Pattern(regexp = "\\+?\\d{8,15}") String phone,
+                         @NotNull Member.Type memberType) {
+    }
+
     record Registered(UUID memberId) {
     }
 
@@ -62,6 +70,11 @@ class MemberController {
         this.sessions = sessions;
         this.views = views;
         this.fines = fines;
+    }
+
+    @PutMapping("/{memberId}")
+    MemberService.MemberDetail update(@PathVariable UUID memberId, @Valid @RequestBody UpdateRequest r) {
+        return members.update(memberId, r.fullName(), r.email(), r.dateOfBirth(), r.cccd(), r.phone(), r.memberType());
     }
 
     @PutMapping("/{memberId}/status")

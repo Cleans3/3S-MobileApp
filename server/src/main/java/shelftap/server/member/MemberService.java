@@ -79,10 +79,41 @@ public class MemberService {
     @Transactional
     public MemberDetail detail(UUID memberId) {
         Member m = get(memberId);
-        List<MemberCard> memberCards = cards.findByMemberIdOrderByIssuedAtDesc(memberId).stream().map(MemberCard::of).toList();
         audit.log("MEMBER_VIEW", memberId.toString(), "OK");
+        return toDetail(m);
+    }
+
+    private MemberDetail toDetail(Member m) {
+        List<MemberCard> memberCards = cards.findByMemberIdOrderByIssuedAtDesc(m.id).stream().map(MemberCard::of).toList();
         return new MemberDetail(m.id, m.fullName, m.email, m.dateOfBirth, m.cccd, m.phone, m.memberType.name(), m.status.name(),
                 m.mustChangePassword, m.createdAt, memberCards);
+    }
+
+    /**
+     * Staff corrects a member's profile. Row lock like {@link #setStatus}; a duplicate email or CCCD (another member's) is a 409, also
+     * when two edits race into the unique index. The audit row names the member only, never the values.
+     */
+    @Transactional
+    public MemberDetail update(UUID memberId, String fullName, String email, LocalDate dateOfBirth, String cccd, String phone,
+                               Member.Type type) {
+        Member m = members.lockById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
+        String mail = email.strip();
+        if (members.emailTakenByOther(mail, memberId) || members.existsByCccdAndIdNot(cccd, memberId)) {
+            throw new ApiException(ErrorCode.CONFLICT, "email or cccd: already registered to another member");
+        }
+        m.fullName = fullName.strip();
+        m.email = mail;
+        m.dateOfBirth = dateOfBirth;
+        m.cccd = cccd;
+        m.phone = phone;
+        m.memberType = type;
+        try {
+            members.saveAndFlush(m);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw new ApiException(ErrorCode.CONFLICT, "email or cccd: already registered to another member");
+        }
+        audit.log("MEMBER_EDIT", memberId.toString(), "OK");
+        return toDetail(m);
     }
 
     /** Verifies the member exists and records a staff read in the audit log (e.g. MEMBER_LOANS_VIEW, MEMBER_FINES_VIEW). */

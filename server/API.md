@@ -65,6 +65,15 @@ Wallet          { balanceVnd, feePaidUntil (date), annualFeeVnd, transactions [W
 Topup           { topupId, amountVnd, qrPayload, status: PENDING | PAID | EXPIRED, expiresAt, paidAt (null) }
 MemberSummary   { memberId, fullName, email, memberType, status, cccdMasked }
 MemberDetail    { memberId, fullName, email, dateOfBirth (date), cccd, phone, memberType, status, mustChangePassword (bool), createdAt, cards [MemberCard] }
+CopyItem        { copyId, titleId, barcode, tagId (string|null), shelf (string|null), status: LENDABLE | WITHDRAWN | LOST, onLoan (bool) }
+TitleInput      { isbn, title, authors [string] (>=1), subjects [string], coverUrl (string|null) }
+FineRow         { fineId, loanId (null once the loan is anonymised), memberId (null for an erased member), fullName (string|null), title (string|null, null once the loan is anonymised), amountVnd, paidAt (null while unpaid) }
+OverdueRow      { loanId, memberId, fullName, title, barcode, dueAt, daysOverdue (int, rounded up: the days the fine at return would charge) }
+PopularRow      { titleId, title, loans (long) }
+ActiveRow       { memberId, fullName, loans (long) }
+StaffItem       { staffId, username, role: LIBRARIAN | ADMIN, active (bool), createdAt }
+StaffMe         { staffId, username, role }
+Policy          { loanDays, maxLoans, maxRenewals, finePerDayVnd, annualFeeVnd { STUDENT, STAFF, PUBLIC } }
 MemberCard      { cardId, status, issuedAt, keyRegistered (bool) }
 ```
 
@@ -166,18 +175,47 @@ A card-login session proves possession of the card only (at the server), so `GET
 | `POST /api/desk/returns` | `{ tagId }` | 200 `ReturnResult` (`{ loan, fine \| null }`); accrues overdue fine and promotes the next reservation to `READY`; no open loan for that tag is 404 `NOT_FOUND`; malformed `tagId` is 400 `VALIDATION_FAILED`. Audit `LOAN_RETURN` |
 | `POST /api/fines/{fineId}/pay` | – | 200 `Fine` with `paidAt` set; unknown `fineId` is 404 `NOT_FOUND`; already paid is 409 `CONFLICT`. Audit `FINE_PAY` |
 | `POST /api/cards/{cardId}/admin-response` | `{ challenge }` (the 16 bytes C4 GET CHALLENGE returned) | 200 `{ response }` = `AES-128-ECB(K_admin, challenge)`, the data for C4 ADMIN AUTH; for unlocking a blocked card or other admin work on the card. Card must be `ACTIVE` or `BLOCKED`, otherwise 403 `CARD_NOT_ACTIVE`; unknown card 404 `NOT_FOUND`; malformed `cardId` or a challenge that is not 16 bytes 400 `VALIDATION_FAILED` |
+| `GET /api/staff/me` | – | 200 `StaffMe` (the caller, role read from the database) |
+| `PUT /api/members/{memberId}` | `{ fullName, email, dateOfBirth, cccd, phone, memberType }` | 200 `MemberDetail`; same validation as `POST /api/members` (400 `VALIDATION_FAILED`); another member's email or CCCD is 409 `CONFLICT`; 404 `NOT_FOUND`. Status, wallet and fee date are not editable here. Audit `MEMBER_EDIT` (no values in the row) |
+| `GET /api/fines?status=UNPAID\|PAID\|ALL&page=0&size=20` | – | 200 `Page<FineRow>`, default `UNPAID`; unpaid first, then newest assessed; `size` max 50 (larger is capped); an unknown `status`, a negative `page` or `size` below 1 is 400 `VALIDATION_FAILED`. Audit `FINES_VIEW` |
+| `GET /api/reports/overdue` | – | 200 `[OverdueRow]`: open loans past `dueAt`, `dueAt` ascending. Audit `REPORT_VIEW` |
+| `GET /api/reports/popular?days=30&limit=10` | – | 200 `[PopularRow]`: loans whose `outAt` is in the last `days`, per title, most loans first (ties by title). `days` 1..365 and `limit` 1..100, else 400 `VALIDATION_FAILED`. Audit `REPORT_VIEW` |
+| `GET /api/reports/active-members?days=30&limit=20` | – | 200 `[ActiveRow]`, same window and ranges as `popular`. Counts only loans still linked to a member: returned loans of a member with reading history off are anonymised, so such a member is undercounted. Audit `REPORT_VIEW` |
+| `GET /api/policy` | – | 200 `Policy`, read-only: `shelftap.loan.*` and `shelftap.fees.annual.*` as the server runs with them. Editing policy is not an API (SPEC §6.2: set in config) |
 
 Issuing a new card (`POST /api/cards`) revokes the member's other `ACTIVE` and `BLOCKED` cards.
 
 `K_admin` leaves the server once, in the `POST /api/cards` answer, so the desk can write it into the blank card (`smart-card/card-spec.md` §8). After that the server derives it again from `K_master` for each admin response, never stores it and never returns it. Every admin-response request with a well-formed `cardId` and challenge writes an audit row (`CARD_ADMIN_AUTH`, outcome `OK`, `NOT_FOUND` or `CARD_<status>`), denials included. The audit log also records every card issue (`CARD_ISSUE`), every status change (`CARD_STATUS`, including the revocations a new issue causes), every public-key write (`CARD_KEY`), every member registration, detail read, loans read, fines read and wallet read (`MEMBER_REGISTER`, `MEMBER_VIEW`, `MEMBER_LOANS_VIEW`, `MEMBER_FINES_VIEW`, `MEMBER_WALLET_VIEW`), every desk checkout and return (`LOAN_OUT`, `LOAN_RETURN`), every fine payment (`FINE_PAY`), and every wallet top-up and annual fee deduction (`WALLET_QR_TOPUP`, `WALLET_CASH_TOPUP`, `ANNUAL_FEE`). No endpoint takes or stores a PIN: the PIN lives only on the card (`smart-card/card-spec.md` §3).
+
+### Catalog admin (role `LIBRARIAN` or `ADMIN`)
+
+`GET /api/titles` and `GET /api/titles/{titleId}` stay public; the verbs below need a staff token (no token is 401, a member token is 403 `FORBIDDEN`). Every edit changes the catalog snapshot version (`GET /api/catalog`).
+
+| Method, path | Body | 2xx |
+|---|---|---|
+| `POST /api/titles` | `TitleInput` | 201 `TitleDetail`; 409 `CONFLICT` for a duplicate ISBN; 400 `VALIDATION_FAILED`: `isbn` 10..17 of digits, `X` and `-` (stored upper case), `title` max 300, 1..20 `authors` (max 200 chars each), up to 20 `subjects` (max 100), `coverUrl` null or `http(s)://` max 500. Audit `TITLE_CREATE` |
+| `PUT /api/titles/{titleId}` | `TitleInput` | 200 `TitleDetail` (whole record replaced); 404 `NOT_FOUND`; 409 `CONFLICT` for another title's ISBN. Audit `TITLE_EDIT` |
+| `DELETE /api/titles/{titleId}` | – | 204; 404 `NOT_FOUND`; 409 `CONFLICT` while the title has any copy (also a reservation: its row points at the title). Audit `TITLE_DELETE` |
+| `GET /api/titles/{titleId}/copies` | – | 200 `[CopyItem]` ordered by barcode; 404 `NOT_FOUND` |
+| `POST /api/titles/{titleId}/copies` | `{ barcode, tagId?, shelf? }` | 201 `CopyItem` (status `LENDABLE`); `barcode` max 40, `tagId` 16 uppercase hex or null (a copy may be shelved before its tag is encoded), `shelf` max 30 (blank is null); 404 `NOT_FOUND`; 409 `CONFLICT` for a barcode or tag already on another copy; 400 `VALIDATION_FAILED` (bad `tagId`). Audit `COPY_CREATE` |
+| `PUT /api/copies/{copyId}` | `{ barcode, tagId, shelf, status }` | 200 `CopyItem`; `tagId` and `shelf` null clear the value; `status` is `LENDABLE`, `WITHDRAWN` or `LOST`; 404 `NOT_FOUND`; 409 `CONFLICT` for a duplicate barcode or tag, or for a status other than `LENDABLE` while the copy is on loan (`onLoan`). Audit `COPY_EDIT` |
+
+Copies are never deleted (loans point at them); withdraw one with `status = WITHDRAWN`.
+
+### Staff accounts (role `ADMIN` only; a `LIBRARIAN` token gets 403 `FORBIDDEN`)
+
+| Method, path | Body | 2xx |
+|---|---|---|
+| `GET /api/staff` | – | 200 `[StaffItem]` ordered by username |
+| `POST /api/staff` | `{ username, password, role }` | 201 `StaffItem` (active); `username` 3..50 of letters, digits, `.`, `_`, `-`; `password` 15..128 and the same policy as `POST /api/me/password` (400 `PASSWORD_TOO_WEAK`; the username counts as a context word); 409 `CONFLICT` for a username in use (case-insensitive). Audit `STAFF_CREATE` |
+| `PUT /api/staff/{staffId}` | `{ role, active }` | 200 `StaffItem`; 404 `NOT_FOUND`; 409 `CONFLICT` when the caller demotes or deactivates its own account. A deactivation or a role change ends every session of that account (an access token carries the role, so it is refused at once). Audit `STAFF_EDIT` |
+| `POST /api/staff/{staffId}/password` | `{ password }` | 204; same password rules; ends every session of that account (the caller's own too, when it resets itself); 404 `NOT_FOUND`. Audit `STAFF_PASSWORD` |
 
 ### Dev only (`@Profile("dev")`; not registered outside profile `dev`: the route does not exist and the security chain denies it with 401/403)
 
 | Method, path | Body | 2xx |
 |---|---|---|
 | `POST /api/dev/topups/{topupId}/confirm` | – | 200 `Topup`; simulates a bank transfer callback. No bearer token (webhook-style). Idempotent: calling a second time on a `PAID` topup returns 200 without crediting again; an `EXPIRED` topup answers 409 `CONFLICT`; unknown id answers 404 `NOT_FOUND`. Triggers annual fee check if due. **Production note:** a real deployment must replace this with an HMAC-signed payment-gateway webhook. |
-
-Catalog editing and `POST /api/cards/{cardId}/admin-response` (C4) come in a later `desktop/` slice.
 
 ## Loan & annual fee policy
 
