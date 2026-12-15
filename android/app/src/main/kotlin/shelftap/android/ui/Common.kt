@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -192,12 +193,20 @@ class Fetches(private val scope: CoroutineScope) {
     }
 }
 
-/** Pull the list down to ask the server again ([Fetches.again]); the content must scroll (a LazyColumn) for the pull to reach it. */
+/**
+ * Pull the list down to ask the server again ([Fetches.again]); the content must scroll (a LazyColumn, a verticalScroll) for the pull
+ * to reach it. Pages run under the glass top bar, so the indicator comes down below the bar ([LocalPageInsets]) and below
+ * [indicatorTop] more (a search field that floats over the list), not hidden behind them.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RefreshBox(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier.fillMaxSize(), content: @Composable BoxScope.() -> Unit) {
+fun RefreshBox(
+    refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier.fillMaxSize(), indicatorTop: Dp = Spacing.none,
+    content: @Composable BoxScope.() -> Unit,
+) {
     val state = rememberPullToRefreshState()
     val c = MaterialTheme.shelfTap
+    val top = LocalPageInsets.current.top + indicatorTop
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = onRefresh,
@@ -205,7 +214,7 @@ fun RefreshBox(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = 
         state = state,
         indicator = {
             PullToRefreshDefaults.Indicator(
-                state = state, isRefreshing = refreshing, modifier = Modifier.align(Alignment.TopCenter),
+                state = state, isRefreshing = refreshing, modifier = Modifier.align(Alignment.TopCenter).padding(top = top),
                 containerColor = c.surface, color = c.primary,
             )
         },

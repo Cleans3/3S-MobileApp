@@ -135,14 +135,41 @@ class CatalogViewModel(
     val state: StateFlow<UiState> = _state.asStateFlow()
     private var job: Job? = null
 
+    private val _refreshing = MutableStateFlow(false)
+    /** True while a pull-to-refresh runs (the indicator). */
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
     init {
         search("")
     }
 
     fun search(query: String) {
         job?.cancel()
+        _refreshing.value = false
         _state.value = UiState(query = query.trim(), loading = true)
         loadPage(0)
+    }
+
+    /**
+     * Pull to refresh: the first page of the same search again (a book the library just added, the copies left on the shelf), in
+     * place of every page loaded so far. The rows stay while it asks; a failure keeps them and says why at the foot of the list. While
+     * a page is loading it does nothing (that answer is on its way).
+     */
+    fun refresh() {
+        if (_state.value.loading || _refreshing.value) return
+        _refreshing.value = true
+        job = viewModelScope.launch {
+            try {
+                val result = repo.titles(_state.value.query, 0)
+                _state.update {
+                    it.copy(items = result.items, page = 0, total = result.total, error = null, offline = false, fromDevice = false)
+                }
+            } catch (e: ApiException) {
+                _state.update { it.copy(error = e.userMessage(), offline = e is ApiException.Network) }
+            } finally {
+                _refreshing.value = false
+            }
+        }
     }
 
     fun retry() {
@@ -210,6 +237,7 @@ private const val CHIPS = 8
 fun CatalogScreen(onOpen: (String) -> Unit, guest: Boolean = false, onRecommend: (() -> Unit)? = null) {
     val vm = appViewModel { CatalogViewModel(it.repository, it.offlineCatalog::find) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     // A member also gets the strip "Suggestions for you" (worked out on the phone; absent for a guest and while there is nothing to suggest).
     val recommender = if (onRecommend != null && !guest) LocalContainer.current.recommender else null
     LaunchedEffect(recommender) { recommender?.ensureLoaded() }
@@ -288,7 +316,9 @@ fun CatalogScreen(onOpen: (String) -> Unit, guest: Boolean = false, onRecommend:
             }
         }
         Box(Modifier.fillMaxSize().nestedScroll(follow)) {
-            CatalogList(state, onOpen, rise, onLoadMore = vm::loadMore, onRetry = vm::retry, topExtra = searchBlock)
+            RefreshBox(refreshing, onRefresh = vm::refresh, indicatorTop = searchBlock) {
+                CatalogList(state, onOpen, rise, onLoadMore = vm::loadMore, onRetry = vm::retry, topExtra = searchBlock)
+            }
             if (onScreen) {
                 Box(Modifier.align(Alignment.TopCenter).graphicsLayer { alpha = open.value }) {
                     FadeBand(insets.top + searchBlock, fromTop = true)
@@ -330,7 +360,9 @@ fun CatalogScreen(onOpen: (String) -> Unit, guest: Boolean = false, onRecommend:
             search()
             if (guest) GuestNote(Modifier.padding(bottom = Spacing.xs))
         }
-        CatalogHome(state, onOpen, onSubject = { input = it }, onAll = { listAll = true }, onRetry = vm::retry, header = header, recommendations = recommendations, onRecommend = onRecommend)
+        RefreshBox(refreshing, onRefresh = vm::refresh) {
+            CatalogHome(state, onOpen, onSubject = { input = it }, onAll = { listAll = true }, onRetry = vm::retry, header = header, recommendations = recommendations, onRecommend = onRecommend)
+        }
     }
 }
 
@@ -562,7 +594,17 @@ internal fun Cover(coverUrl: String?, title: String, modifier: Modifier, shape: 
     }
 }
 
-class TitleViewModel(private val repo: Repository, private val titleId: String) : ViewModel() {
+/**
+ * [nowMs] is a monotonic clock in milliseconds (a seam for tests). The view model is kept for the session, one per book, so the page
+ * asks the server again each time it opens ([refresh]), unless it got its answer less than [FRESH_MS] ago: a member going back and
+ * forth between the list and the same book does not spend the shared per-address budget of the catalog routes (120 a minute for a
+ * whole library Wi-Fi). A pull always asks.
+ */
+class TitleViewModel(
+    private val repo: Repository,
+    private val titleId: String,
+    private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
+) : ViewModel() {
     data class UiState(
         val title: Load<TitleDetail> = Load.Loading, val busy: Boolean = false, val message: UiText? = null, val error: UiText? = null,
         /** The page is drawn from what the list knew, and the server's answer (the total number of copies) has not arrived yet. */
@@ -579,25 +621,50 @@ class TitleViewModel(private val repo: Repository, private val titleId: String) 
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
 
+    internal val fetches = Fetches(viewModelScope)
+    /** True while a pull-to-refresh runs (the indicator). */
+    val refreshing: StateFlow<Boolean> = fetches.pulling
+    private var answeredAt: Long? = null
+
     init {
-        fetch()
+        fetches.restart { fetch() }
     }
 
     fun load() {
         _state.update { it.copy(title = Load.Loading, partial = false, error = null) }
-        fetch()
+        fetches.restart { fetch() }
     }
 
-    private fun fetch() {
-        viewModelScope.launch {
-            try {
-                val detail = repo.title(titleId)
-                _state.update { it.copy(title = Load.Ready(detail), partial = false) }
-            } catch (e: ApiException) {
-                // With the page already on screen from the list, a failed answer is said under the title, not instead of the page.
-                _state.update { if (it.partial) it.copy(error = e.userMessage()) else it.copy(title = e.toFailed()) }
-            }
+    /**
+     * Asks again for the copies on the shelf (someone borrowed the last one, a copy came back, the cover changed): quietly when the page
+     * opens again, unless the answer is younger than [FRESH_MS], and always on a pull ([pulled]). The page stays while it asks; a
+     * failure is said under the title. Before the page has loaded it is the plain load, and nothing runs twice.
+     */
+    fun refresh(pulled: Boolean = false) {
+        if (_state.value.title !is Load.Ready) {
+            if (!fetches.running) load()
+            return
         }
+        val at = answeredAt
+        if (!pulled && at != null && nowMs() - at < FRESH_MS) return
+        fetches.again(pulled) { fetch() }
+    }
+
+    private suspend fun fetch() {
+        try {
+            val detail = repo.title(titleId)
+            answeredAt = nowMs()
+            _state.update { it.copy(title = Load.Ready(detail), partial = false, error = null) }
+        } catch (e: ApiException) {
+            // With the page already on screen (from the list, or an earlier answer), a failed answer is said under the title, not
+            // instead of the page.
+            _state.update { if (it.title is Load.Ready) it.copy(error = e.userMessage()) else it.copy(title = e.toFailed()) }
+        }
+    }
+
+    companion object {
+        /** An answer younger than this is shown again without asking when the page reopens (a pull always asks). */
+        const val FRESH_MS = 15_000L
     }
 
     fun reserve() {

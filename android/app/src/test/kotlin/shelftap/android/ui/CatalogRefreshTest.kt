@@ -1,0 +1,148 @@
+package shelftap.android.ui
+
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import shelftap.android.api.ApiHarness
+
+/**
+ * The book page asks the server again each time it opens, unless its answer is younger than 15 seconds (the catalog routes share
+ * 120 requests a minute per address, a whole library Wi-Fi); a pull always asks. The catalog list refreshes by a pull.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class CatalogRefreshTest {
+    private fun title(available: Int, total: Int = 2, cover: String? = null) =
+        """{"titleId":"t1","isbn":"9780134685991","title":"Effective Java","authors":["Joshua Bloch"],"subjects":["Java"],""" +
+            """"coverUrl":${cover?.let { "\"$it\"" } ?: "null"},"copiesAvailable":$available,"copiesTotal":$total}"""
+
+    private fun summary(id: String, name: String) =
+        """{"titleId":"$id","isbn":"978000000000$id","title":"$name","authors":["A"],"subjects":["Java"],"coverUrl":null,"copiesAvailable":1}"""
+
+    private fun page(vararg items: String) = """{"items":[${items.joinToString(",")}],"page":0,"size":20,"total":${items.size}}"""
+
+    @Before
+    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun <T> StateFlow<T>.await(what: (T) -> Boolean): T =
+        try { runBlocking { withTimeout(5_000) { first(what) } } } catch (e: TimeoutCancellationException) {
+            throw AssertionError("timed out; last value: $value", e)
+        }
+
+    // --- The book page ---
+
+    @Test
+    fun reopeningTheBookAsksAgainOnlyOnceItsAnswerIsFifteenSecondsOld(): Unit = ApiHarness().use { h ->
+        val s = PathServer(h)
+        val now = AtomicLong(1_000_000)
+        s.bodies["/api/titles/t1"] = 200 to title(available = 1)
+        val vm = TitleViewModel(h.repo, "t1", nowMs = now::get)
+        vm.state.await { (it.title as? Load.Ready)?.value?.copiesAvailable == 1 }
+        vm.fetches.awaitIdle()
+        vm.refresh() // the page's resume effect right after its first answer: nothing to ask
+        assertEquals(1, s.count("/api/titles/t1"))
+
+        // Someone borrows the last copy on the shelf.
+        s.bodies["/api/titles/t1"] = 200 to title(available = 0)
+        now.addAndGet(TitleViewModel.FRESH_MS - 1)
+        vm.refresh()
+        assertEquals(1, s.count("/api/titles/t1"), "back and forth within 15 s: the answer it has is shown again")
+
+        now.addAndGet(1)
+        vm.refresh()
+        val after = vm.state.await { (it.title as? Load.Ready)?.value?.copiesAvailable == 0 }
+        assertEquals(2, (after.title as Load.Ready).value.copiesTotal)
+        assertEquals(2, s.count("/api/titles/t1"))
+    }
+
+    @Test
+    fun aPullAlwaysAsksAndTurnsTheIndicator(): Unit = ApiHarness().use { h ->
+        val s = PathServer(h)
+        s.bodies["/api/titles/t1"] = 200 to title(available = 1)
+        val vm = TitleViewModel(h.repo, "t1", nowMs = { 0L })
+        vm.state.await { it.title is Load.Ready }
+        vm.fetches.awaitIdle()
+
+        s.bodies["/api/titles/t1"] = 200 to title(available = 1, cover = "https://covers.example/effective-java.jpg")
+        s.delayMs["/api/titles/t1"] = 200L
+        vm.refresh(pulled = true) // the clock has not moved: inside the window, and still asked
+        assertTrue(vm.refreshing.value)
+        val after = vm.state.await { (it.title as? Load.Ready)?.value?.coverUrl != null }
+        assertNotNull((after.title as Load.Ready).value.coverUrl, "a cover the librarian fixed shows after a pull")
+        vm.refreshing.await { !it }
+        assertEquals(2, s.count("/api/titles/t1"))
+    }
+
+    @Test
+    fun aFailedReAskKeepsThePageAndSaysWhyUnderTheTitle(): Unit = ApiHarness().use { h ->
+        val s = PathServer(h)
+        s.bodies["/api/titles/t1"] = 200 to title(available = 1)
+        val vm = TitleViewModel(h.repo, "t1", nowMs = { 0L })
+        vm.state.await { it.title is Load.Ready }
+        vm.fetches.awaitIdle()
+
+        s.bodies["/api/titles/t1"] = 500 to """{"type":"about:blank","title":"t","status":500,"code":"INTERNAL"}"""
+        vm.refresh(pulled = true)
+        val failed = vm.state.await { it.error != null }
+        assertEquals(1, (failed.title as Load.Ready).value.copiesAvailable)
+        vm.fetches.awaitIdle()
+
+        s.bodies["/api/titles/t1"] = 200 to title(available = 1)
+        vm.refresh(pulled = true)
+        vm.state.await { it.error == null }
+    }
+
+    // --- The catalog list ---
+
+    @Test
+    fun aPullShowsABookTheLibraryJustAdded(): Unit = ApiHarness().use { h ->
+        val s = PathServer(h)
+        s.bodies["/api/titles"] = 200 to page(summary("1", "Clean Code"))
+        val vm = CatalogViewModel(h.repo)
+        vm.state.await { it.items.size == 1 && !it.loading }
+
+        s.bodies["/api/titles"] = 200 to page(summary("1", "Clean Code"), summary("2", "Effective Java"))
+        s.delayMs["/api/titles"] = 200L
+        vm.refresh()
+        assertTrue(vm.refreshing.value)
+        assertEquals(1, vm.state.value.items.size, "the rows stay while it asks")
+        val after = vm.state.await { it.items.size == 2 }
+        assertEquals(listOf("Clean Code", "Effective Java"), after.items.map { it.title })
+        assertEquals(0, after.page)
+        vm.refreshing.await { !it }
+    }
+
+    @Test
+    fun aFailedPullKeepsTheRowsAndAPullDuringALoadAsksNothing(): Unit = ApiHarness().use { h ->
+        val s = PathServer(h)
+        s.bodies["/api/titles"] = 200 to page(summary("1", "Clean Code"))
+        s.delayMs["/api/titles"] = 200L
+        val vm = CatalogViewModel(h.repo)
+        vm.refresh() // the first page is still loading
+        vm.state.await { it.items.size == 1 && !it.loading }
+        assertEquals(1, s.count("/api/titles"))
+
+        s.delayMs.clear()
+        s.bodies["/api/titles"] = 500 to """{"type":"about:blank","title":"t","status":500,"code":"INTERNAL"}"""
+        vm.refresh()
+        val failed = vm.state.await { it.error != null }
+        assertEquals(1, failed.items.size)
+        vm.refreshing.await { !it }
+    }
+}

@@ -248,3 +248,29 @@
   - ví kéo xuống.
   - Kết quả: Android 229/229. Chạy lại 3 lớp test liên quan thêm 2 lần, đều qua.
 - **Lỗi bắt được khi viết test:** bản đầu của `Fetches` coi lần gọi là xong ngay khi các lệnh con vừa được khởi chạy. Hậu quả là kéo xuống đúng lúc lần tải đầu chưa xong thì vòng quay không bao giờ tắt. Đã sửa bằng `coroutineScope`: lần gọi chỉ xong khi mọi câu trả lời đã về.
+
+## 2026-12-16 · App Android: tải lại trang chi tiết sách và danh mục, giữ kết quả 15 giây; sửa vị trí vòng quay
+
+- **Vấn đề:**
+  - Trang chi tiết sách tải một lần cho mỗi quyển và giữ suốt phiên đăng nhập. Số "còn N bản" và ảnh bìa vừa sửa không đổi, kể cả khi mở lại.
+  - Danh mục và "Tất cả sách" chỉ tải lúc mở app, nên sách thủ thư vừa thêm không hiện.
+  - Lỗi trong bản 0.1.72: các trang cuộn dưới thanh tiêu đề dạng kính, nên vòng quay kéo-để-tải-lại bị thanh tiêu đề che mất.
+- **Thay đổi:**
+  - **Trang chi tiết sách:** hỏi lại server mỗi khi mở hoặc quay lại trang. `LifecycleResumeEffect` lấy `titleId` làm khoá, nên chọn quyển khác ở bố cục hai cột cũng hỏi lại. Thêm kéo xuống để tải lại. Lỗi khi hỏi lại thì giữ trang và báo dưới tên sách.
+  - **Giữ kết quả 15 giây** (`FRESH_MS`): mở lại cùng quyển trong vòng 15 giây thì dùng kết quả vừa có, không gửi request. Lý do: các route danh mục tính chung 120 request/phút cho mỗi IP, mà điện thoại dùng chung Wi-Fi thư viện thì chung một IP. Kéo xuống thì luôn hỏi lại.
+  - **Danh mục (trang chủ) và Tất cả sách:** kéo xuống để tải lại trang đầu với từ khoá đang tìm, thay cho các trang đã tải. Đang tải một trang thì kéo không làm gì. Lỗi thì giữ danh sách và báo ở cuối.
+  - **`RefreshBox`:** vòng quay nằm dưới thanh tiêu đề (`LocalPageInsets.top`), cộng thêm `indicatorTop` ở chế độ danh sách, nơi ô tìm kiếm nổi trên các dòng.
+- **Đo trước → sau:**
+  - Mở trang sách: trước đây 1 request cho mỗi quyển trong cả phiên; nay 1 request mỗi lần mở, nếu lần hỏi trước đã quá 15 giây.
+  - Mỗi lần kéo xuống: 1 request.
+  - Chưa đo trên máy thật.
+- **AI:** Claude Opus 5.5 đề xuất làm phần này cùng việc giữ kết quả để giảm request trên Wi-Fi dùng chung, người dùng đồng ý. Claude tự phát hiện lỗi vòng quay bị che khi đọc `pagePadding`.
+- **Kiểm thử:**
+  - `CatalogRefreshTest` có 5 test:
+    - mở lại trong 15 giây không gửi request, đủ 15 giây thì hỏi lại;
+    - kéo xuống luôn hỏi lại và cập nhật ảnh bìa;
+    - lỗi thì giữ trang;
+    - kéo xuống ở danh mục thì hiện sách mới;
+    - kéo xuống lúc đang tải không gửi thêm, lỗi thì giữ danh sách.
+  - Android 234/234. Chạy lại 3 lớp test liên quan thêm 2 lần, đều qua.
+  - Vị trí vòng quay chưa được kiểm chứng bằng mắt, vì test không vẽ giao diện.

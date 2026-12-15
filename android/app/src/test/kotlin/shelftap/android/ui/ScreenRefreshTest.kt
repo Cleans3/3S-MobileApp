@@ -33,6 +33,27 @@ internal fun Fetches.awaitIdle() {
     }
 }
 
+/** Answers by path from [bodies] (read at each request, so a test can change them), counts the requests, delays when asked. */
+internal class PathServer(h: ApiHarness) {
+    val bodies = ConcurrentHashMap<String, Pair<Int, String>>()
+    val delayMs = ConcurrentHashMap<String, Long>()
+    val counts = ConcurrentHashMap<String, AtomicInteger>()
+
+    init {
+        h.server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.url.encodedPath
+                counts.computeIfAbsent(path) { AtomicInteger() }.incrementAndGet()
+                val (code, body) = bodies[path] ?: return MockResponse.Builder().code(404).build()
+                return MockResponse.Builder().code(code).addHeader("Content-Type", "application/json").body(body)
+                    .headersDelay(delayMs[path] ?: 0L, TimeUnit.MILLISECONDS).build()
+            }
+        }
+    }
+
+    fun count(path: String) = counts[path]?.get() ?: 0
+}
+
 /**
  * Loans, reservations, history and wallet ask the server again (pull to refresh, and loans, reservations and wallet also on coming
  * back to the screen): what changed at the desk shows without signing out, the list stays on screen while it asks, and nothing is
@@ -50,26 +71,6 @@ class ScreenRefreshTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    /** Answers by path from [bodies] (read at each request, so a test can change them), counts the requests, delays when asked. */
-    private class Server(h: ApiHarness) {
-        val bodies = ConcurrentHashMap<String, Pair<Int, String>>()
-        val delayMs = ConcurrentHashMap<String, Long>()
-        val counts = ConcurrentHashMap<String, AtomicInteger>()
-
-        init {
-            h.server.dispatcher = object : Dispatcher() {
-                override fun dispatch(request: RecordedRequest): MockResponse {
-                    val path = request.url.encodedPath
-                    counts.computeIfAbsent(path) { AtomicInteger() }.incrementAndGet()
-                    val (code, body) = bodies[path] ?: return MockResponse.Builder().code(404).build()
-                    return MockResponse.Builder().code(code).addHeader("Content-Type", "application/json").body(body)
-                        .headersDelay(delayMs[path] ?: 0L, TimeUnit.MILLISECONDS).build()
-                }
-            }
-        }
-
-        fun count(path: String) = counts[path]?.get() ?: 0
-    }
 
     private fun <T> kotlinx.coroutines.flow.StateFlow<T>.await(what: (T) -> Boolean): T =
         try { runBlocking { withTimeout(5_000) { first(what) } } } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
@@ -82,7 +83,7 @@ class ScreenRefreshTest {
 
     @Test
     fun aLoanMadeAtTheDeskShowsOnComingBackWithoutTheSkeleton(): Unit = ApiHarness().use { h ->
-        val s = Server(h)
+        val s = PathServer(h)
         s.bodies["/api/me/loans"] = 200 to "[]"
         s.bodies["/api/me/fines"] = 200 to "[]"
         s.bodies["/api/me/wallet"] = 200 to walletJson
@@ -105,7 +106,7 @@ class ScreenRefreshTest {
 
     @Test
     fun aPullTurnsTheIndicatorUntilTheAnswerAndAFailureKeepsTheList(): Unit = ApiHarness().use { h ->
-        val s = Server(h)
+        val s = PathServer(h)
         s.bodies["/api/me/loans"] = 200 to "[$loanJson]"
         s.bodies["/api/me/fines"] = 200 to "[]"
         s.bodies["/api/me/wallet"] = 200 to walletJson
@@ -134,7 +135,7 @@ class ScreenRefreshTest {
 
     @Test
     fun theResumeRightAfterTheFirstLoadDoesNotAskTwice(): Unit = ApiHarness().use { h ->
-        val s = Server(h)
+        val s = PathServer(h)
         s.bodies["/api/me/loans"] = 200 to "[]"
         s.bodies["/api/me/fines"] = 200 to "[]"
         s.bodies["/api/me/wallet"] = 200 to walletJson
@@ -147,7 +148,7 @@ class ScreenRefreshTest {
 
     @Test
     fun aPullWhileAQuietRefreshRunsAsksOnceAndStillTurnsTheIndicator(): Unit = ApiHarness().use { h ->
-        val s = Server(h)
+        val s = PathServer(h)
         s.bodies["/api/me/loans"] = 200 to "[]"
         s.bodies["/api/me/fines"] = 200 to "[]"
         s.bodies["/api/me/wallet"] = 200 to walletJson
@@ -165,7 +166,7 @@ class ScreenRefreshTest {
 
     @Test
     fun aPullDuringTheFirstLoadTurnsTheIndicatorOnlyUntilThatLoadEnds(): Unit = ApiHarness().use { h ->
-        val s = Server(h)
+        val s = PathServer(h)
         s.bodies["/api/me/loans"] = 200 to "[$loanJson]"
         s.bodies["/api/me/fines"] = 200 to "[]"
         s.bodies["/api/me/wallet"] = 200 to walletJson
@@ -181,7 +182,7 @@ class ScreenRefreshTest {
 
     @Test
     fun aReservationThatBecameReadyShowsOnComingBack(): Unit = ApiHarness().use { h ->
-        val s = Server(h)
+        val s = PathServer(h)
         val waiting = """[{"reservationId":"r1","titleId":"t1","title":"Effective Java","placedAt":"2026-12-15T00:00:00Z","readyAt":null,"status":"WAITING"}]"""
         s.bodies["/api/me/reservations"] = 200 to waiting
         val vm = ReservationsViewModel(h.repo)
@@ -200,7 +201,7 @@ class ScreenRefreshTest {
 
     @Test
     fun aPullAddsABookReturnedAtTheDeskAndARefusedCardSessionGetsThePasswordCard(): Unit = ApiHarness().use { h ->
-        val s = Server(h)
+        val s = PathServer(h)
         s.bodies["/api/me/history"] = 200 to "[]"
         val vm = HistoryViewModel(h.repo)
         vm.state.await { it.items is Load.Ready }
@@ -221,7 +222,7 @@ class ScreenRefreshTest {
 
     @Test
     fun aWalletPullTurnsTheIndicatorAndShowsTheNewBalance(): Unit = ApiHarness().use { h ->
-        val s = Server(h)
+        val s = PathServer(h)
         s.bodies["/api/me/wallet"] = 200 to walletJson
         val vm = WalletViewModel(h.repo)
         vm.state.await { it.wallet is Load.Ready }
