@@ -22,9 +22,9 @@ Audit of 2026-12-08 at `main@6da6f4d`. The security-hardening branch was merged 
 |---|---|
 | VERIFIED | 79 (54 audited + 13 in the addendum + 10 from addendum 3 + SEC-118, SEC-119) |
 | IMPLEMENTED | 31 (20 + 2 + 6 from addendum 2 + 1 from addendum 3 + SEC-117, SEC-120) |
-| PARTIAL | 5 (3 + 1 + SEC-79 since 2026-12-15) |
+| PARTIAL | 6 (3 + 1 + SEC-79 since 2026-12-15 + SEC-81) |
 | KNOWN LIMIT | 2 (SEC-104, SEC-116) |
-| PLANNED | 3 |
+| PLANNED | 2 |
 | **Total** | **120** (83 + 16 + 5 + 12 + 4) |
 
 Test runs, all fresh and green: card 17/17, server 123/123, desktop 155/162 (7 UI tests skipped: headless JRE), Android unit 127/127. Logs: `evidence/test-runs/`. Addendum run after the merge: server 198/198, Android unit 167/167. Android instrumented tests were not run. Re-run commands are at the end of this file.
@@ -153,7 +153,7 @@ Generated from `EVIDENCE.md`; paths are relative to the repo root and lines are 
 | SEC-78 | Real payment gateway callback | PLANNED | `server/src/main/java/shelftap/server/wallet/DevTopupController.java:12` |
 | SEC-79 | Column encryption for CCCD, date of birth and phone | PARTIAL | `server/src/main/java/shelftap/server/member/PiiCipher.java`; tests `CccdAtRestTest`, `EncryptCccdMigrationTest` (2026-12-15, branch `sec/cccd-at-rest`). CCCD encrypted; date of birth and phone still in clear |
 | SEC-80 | Real card: CAP file, JCOP install, contactless rule on hardware | PLANNED | `card/src/main/java/shelftap/card/LibraryCardApplet.java:22` |
-| SEC-81 | Admin functions: manage librarian accounts, loan policy, card keys | PLANNED | `server/src/main/java/shelftap/server/member/Staff.java:17` |
+| SEC-81 | Admin functions: manage librarian accounts, loan policy, card keys | PARTIAL | Librarian accounts done: `server/src/main/java/shelftap/server/member/StaffController.java` (`/api/staff/**`, role `ADMIN` only, fresh login), `desktop/src/main/java/shelftap/desktop/ui/AdminController.java`; test `StaffAdminTest` (a librarian gets 403 on every admin route; create, list, deactivate, role change, self-demotion refused, password reset). Loan policy stays configuration (`SPEC.md` §6.2, read-only `GET /api/policy`) and card keys have no admin function (one `K_master`, no rotation) |
 | SEC-82 | Production TLS certificate, pins and server | IMPLEMENTED | `deploy/compose.yml:1` |
 | SEC-83 | Legal citations point to the current law, not the expired Decree 13/2023 | IMPLEMENTED | `server/src/main/java/shelftap/server/loan/Retention.java:18` |
 | SEC-84 | A revoked session's access token is refused at once | VERIFIED | `server/src/main/java/shelftap/server/security/SessionRevokedFilter.java:24` |
@@ -241,7 +241,7 @@ Full list with sources in `EVIDENCE.md` (Known limits and gaps). The ones to sta
 - **SEC-78** Real payment gateway callback: Replace the dev-only confirm endpoint with a gateway webhook that verifies an HMAC signature over the body with a shared secret, checks amount and order, and is idempotent.
 - **SEC-79** Column encryption for CCCD, date of birth and phone: done for the CCCD (2026-12-15): `member.cccd_enc` holds AES-256-GCM ciphertext (random 12-byte IV, column name as associated data) and `member.cccd_idx` an HMAC-SHA-256 blind index with the unique constraint; both keys derive from `SHELFTAP_PII_KEY`, and migration V10 encrypts existing rows and drops the plaintext column. Left: `date_of_birth` and `phone` are still in clear, and a holder of the key and a dump can confirm a guessed CCCD through the index.
 - **SEC-80** Real card: CAP file, JCOP install, contactless rule on hardware: No CAP file is built.
-- **SEC-81** Admin functions: manage librarian accounts, loan policy, card keys: `SPEC.md` §1 gives the Admin actor these duties.
+- **SEC-81** Admin functions: librarian accounts are done (`/api/staff/**`, role `ADMIN` only, and the desktop Admin screen; `StaffAdminTest`). Left, by the owner's decision of 2026-12-15: loan policy stays configuration as `SPEC.md` §6.2 decided (read-only `GET /api/policy`), and card keys have no admin function: one `K_master` derives every card's admin key, with no versioning or rotation, and card issue needs no second approver (S11).
 
 Also open: run the Android instrumented tests on a phone (SEC-54, SEC-55, SEC-62) and the desktop UI tests on a machine with a display (SEC-76); add a parallel-payment race test for the wallet (SEC-37).
 

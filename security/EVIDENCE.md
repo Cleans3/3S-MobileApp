@@ -142,7 +142,7 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 | [SEC-78](#sec-78) | Not done | Real payment gateway callback | PLANNED | 0 |
 | [SEC-79](#sec-79) | Not done | Column encryption for CCCD, date of birth and phone | PLANNED | 0 |
 | [SEC-80](#sec-80) | Not done | Real card: CAP file, JCOP install, contactless rule on hardware | PLANNED | 0 |
-| [SEC-81](#sec-81) | Not done | Admin functions: manage librarian accounts, loan policy, card keys | PLANNED | 0 |
+| [SEC-81](#sec-81) | Not done | Admin functions: manage librarian accounts, loan policy, card keys | PARTIAL (2026-12-15) | 8 |
 | [SEC-82](#sec-82) | Deployment | Production TLS certificate, pins and server | IMPLEMENTED | 0 |
 | [SEC-83](#sec-83) | Legal basis | Legal citations point to the current law, not the expired Decree 13/2023 | IMPLEMENTED | 0 |
 | [SEC-84](#sec-84) | Server session | A revoked session's access token is refused at once | VERIFIED | 4 |
@@ -1076,7 +1076,9 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 
 ### SEC-81
 
-**Admin functions: manage librarian accounts, loan policy, card keys**: status **PLANNED**
+**Admin functions: manage librarian accounts, loan policy, card keys**: status **PARTIAL** (was PLANNED until 2026-12-15)
+
+- **Update 2026-12-15:** the librarian accounts part is built and tested: `/api/staff/**` answers role `ADMIN` only (a librarian gets 403 on every route), with a fresh login for changes (`server/src/main/java/shelftap/server/member/StaffController.java`, `StaffService.java`), and the desktop has an Admin screen (`desktop/src/main/java/shelftap/desktop/ui/AdminController.java`). Tests `StaffAdminTest` (8: me, librarian forbidden, create/list/log in, duplicates and weak passwords refused, deactivation ends sessions, role change ends sessions, no self-demotion, password reset), green in the 2026-12-15 server run. Still not built, by the owner's decision: loan policy editing (stays configuration, `SPEC.md` §6.2) and card key management (one `K_master`, no rotation). The original audit entry below describes the state on 2026-12-08.
 
 - **Mechanism:** `SPEC.md` §1 gives the Admin actor these duties; the server has role `ADMIN` but no endpoint or desktop screen manages staff accounts, policy or keys (policy is configuration; staff rows come from seed/DB)
 - **Code:** `server/src/main/java/shelftap/server/member/Staff.java:17`, `server/src/main/java/shelftap/server/security/SecurityConfig.java:79`

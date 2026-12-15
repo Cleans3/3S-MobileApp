@@ -186,3 +186,21 @@
   - Phải giữ khoá server, nằm trong volume `caddy_data`, và khoá dự phòng. Mất cả hai thì app đã cài không kết nối được, phải cài APK mới. Trang tải APK không bị ảnh hưởng, vì trình duyệt không dùng pin của app.
   - APK cũ ghim root vẫn chạy, vì chứng chỉ vẫn do Let's Encrypt cấp.
   - Bản desktop dùng `SHELFTAP_API_PINS` riêng của nó, không đổi trong lần này.
+
+## 2026-12-16 01:00 · SEC-81 (Admin) chuyển sang PARTIAL theo đúng thực tế (A6, chỉ tài liệu)
+
+- **Vấn đề:** `security/README.md` và `EVIDENCE.md` ghi SEC-81 "Admin functions" là PLANNED, kèm câu "no endpoint or desktop screen manages staff accounts". Thực tế phần quản lý tài khoản thủ thư đã có:
+  - `/api/staff/**` chỉ role ADMIN gọi được, và mọi thao tác đổi cần đăng nhập mới;
+  - desktop có `AdminController`;
+  - có test `StaffAdminTest` (8 test).
+- **Thay đổi:** chỉ sửa tài liệu, không đổi code.
+  - SEC-81 chuyển PLANNED → PARTIAL, kèm bằng chứng.
+  - Bảng tổng: PARTIAL 6, PLANNED 2.
+  - Mục "Not done" ghi rõ hai phần chưa làm: sửa chính sách mượn (vẫn để trong config theo SPEC §6.2) và quản lý khoá thẻ (một `K_master`, không xoay khoá, phát hành thẻ không cần người duyệt thứ hai).
+  - `EVIDENCE.md` thêm đoạn cập nhật ngày 2026-12-15.
+- **Đo trước → sau:** chưa đo, vì chỉ sửa tài liệu.
+- **AI:**
+  - Claude Opus 5.5 rà SPEC §1 với code và thấy phần tài khoản thủ thư đã xong. Claude đưa ra 4 hướng: chỉ sửa tài liệu, cho sửa chính sách mượn, xoay khoá master, Admin duyệt phát hành thẻ.
+  - Người dùng chọn chỉ cập nhật tài liệu.
+- **Kiểm thử:** `StaffAdminTest` nằm trong lần chạy `./gradlew :server:test` 280/280 hôm 2026-12-15.
+- **Ghi chú cho báo cáo:** sửa chính sách mượn và quản lý khoá thẻ là quyết định để lại, không phải lỗi. Báo cáo nên nói rõ lý do (SPEC §6.2; xoay khoá master cần có thẻ thật).
