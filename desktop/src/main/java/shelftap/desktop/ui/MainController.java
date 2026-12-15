@@ -181,13 +181,21 @@ public class MainController {
         open.setOnAction(e -> tryUnlock.run());
         password.setOnAction(e -> tryUnlock.run());
         logout.setOnAction(e -> onLogout());
-        VBox box = new VBox(12, title, who, password, new HBox(8, open, logout), message);
-        box.setAlignment(Pos.CENTER);
+        VBox box = lockBox(title, who, password, open, logout, message);
         unlocked = new Node[] {root.getTop(), root.getCenter(), root.getBottom()};
         root.setTop(null);
         root.setBottom(null);
         root.setCenter(box);
         Platform.runLater(password::requestFocus);
+    }
+
+    /** The lock screen's content: everything centred, the two buttons in a row under the password field. */
+    static VBox lockBox(Label title, Label who, PasswordField password, Button open, Button logout, Label message) {
+        HBox buttons = new HBox(8, open, logout);
+        buttons.setAlignment(Pos.CENTER);
+        VBox box = new VBox(12, title, who, password, buttons, message);
+        box.setAlignment(Pos.CENTER);
+        return box;
     }
 
     private void unlock() {
