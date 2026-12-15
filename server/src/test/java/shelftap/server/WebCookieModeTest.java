@@ -52,7 +52,7 @@ class WebCookieModeTest extends IntegrationTest {
         assertTrue(res.body().get("refreshToken").isNull(), "no refresh token in the body");
         assertFalse(res.body().get("accessToken").asString().isBlank());
         String cookie = setCookie(res);
-        for (String attribute : new String[] {"HttpOnly", "Secure", "SameSite=Strict", "Path=/api/auth", "Max-Age=86400"}) {
+        for (String attribute : new String[] {"HttpOnly", "Secure", "SameSite=Strict", "Path=/api/auth", "Max-Age=86400"}) { // gitleaks:allow (cookie attribute names, not a key)
             assertTrue(cookie.contains(attribute), attribute + " in " + cookie);
         }
         assertTrue(tokenOf(res).length() >= 40);

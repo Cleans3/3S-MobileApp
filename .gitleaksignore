@@ -1,0 +1,2 @@
+# Cookie attribute list in a test ("Max-Age=86400"), not a secret: flagged as generic-api-key.
+3f46b78b9ee09855ca700cbacb48468df244508e:server/src/test/java/shelftap/server/WebCookieModeTest.java:generic-api-key:55
