@@ -245,6 +245,95 @@ class LibraryCardAppletTest {
         ok(card.sendGet(0x60, 0, 0, new byte[32], 128));
     }
 
+    // --- C7-PIN ---
+
+    /** SHA256withRSA over the given prefix, cardId and nonce: what the host verifies. */
+    boolean verifies(byte[] signature, byte[] domain, byte[] nonce) throws Exception {
+        Signature verifier = Signature.getInstance("SHA256withRSA");
+        verifier.initVerify(publicKey());
+        verifier.update(domain);
+        verifier.update(CARD_ID);
+        verifier.update(nonce);
+        return verifier.verify(signature);
+    }
+
+    byte[] signPin(byte[] nonce) {
+        return concat(ok(card.sendGet(0x64, 0, 0, nonce, 128)), ok(card.get(0x64, 1, 0, 128)));
+    }
+
+    @Test
+    void pinBoundSignatureCoversPin1CardIdAndNonceAfterVerifyPin() throws Exception {
+        issue();
+        card.select();
+        assertSw(OK, card.send(0x20, 0, 0, PIN));
+        byte[] nonce = new byte[32];
+        new SecureRandom().nextBytes(nonce);
+        byte[] signature = signPin(nonce);
+        assertEquals(256, signature.length);
+
+        assertTrue(verifies(signature, ascii("PIN1"), nonce));
+        assertFalse(verifies(signature, new byte[0], nonce), "the plain C7 message does not verify it");
+        nonce[0] ^= 1;
+        assertFalse(verifies(signature, ascii("PIN1"), nonce));
+    }
+
+    @Test
+    void plainAuthenticateIsUnchangedAndItsSignatureIsNotPinBound() throws Exception {
+        issue(); // the issuing session has the PIN validated: the plain command must not care
+        byte[] nonce = new byte[32];
+        new SecureRandom().nextBytes(nonce);
+        byte[] signature = concat(ok(card.sendGet(0x60, 0, 0, nonce, 128)), ok(card.get(0x60, 1, 0, 128)));
+        assertTrue(verifies(signature, new byte[0], nonce));
+        assertFalse(verifies(signature, ascii("PIN1"), nonce), "a tap-only signature can never pass as a PIN signature");
+    }
+
+    @Test
+    void pinBoundSignatureIsRefusedUntilThePinWasVerified() {
+        issue();
+        card.select();
+        assertSw(0x6982, card.sendGet(0x64, 0, 0, new byte[32], 128));
+        assertSw(0x63C2, card.send(0x20, 0, 0, WRONG_PIN));
+        assertSw(0x6982, card.sendGet(0x64, 0, 0, new byte[32], 128));
+        assertSw(0x6985, card.get(0x64, 1, 0, 128)); // no half signature was produced by the refusals
+        assertSw(OK, card.send(0x20, 0, 0, PIN));
+        ok(card.sendGet(0x64, 0, 0, new byte[32], 128));
+    }
+
+    @Test
+    void pinBoundSignatureIsRefusedWhenThePinIsBlockedOrTheSessionEnds() {
+        issue();
+        card.select();
+        assertSw(OK, card.send(0x20, 0, 0, PIN));
+        card.select(); // card pulled and put back: the PIN is forgotten
+        assertSw(0x6982, card.sendGet(0x64, 0, 0, new byte[32], 128));
+        for (int i = 0; i < 3; i++) {
+            card.send(0x20, 0, 0, WRONG_PIN);
+        }
+        assertSw(0x6982, card.sendGet(0x64, 0, 0, new byte[32], 128));
+    }
+
+    @Test
+    void pinBoundSignatureNeedsAnActiveCardAndAFullNonce() {
+        assertSw(0x6985, card.sendGet(0x64, 0, 0, new byte[32], 128)); // blank card
+        issue();
+        assertSw(0x6700, card.sendGet(0x64, 0, 0, new byte[31], 128));
+        assertSw(0x6B00, card.sendGet(0x64, 2, 0, new byte[32], 128));
+    }
+
+    @Test
+    void overNfcOnlyTheTapCommandsRunAndPinBoundSigningIsNotOneOfThem() {
+        // jCardSim always reports a contact link (card-spec §9, quirk 7), so the NFC rule is checked on its allow-list.
+        assertTrue(LibraryCardApplet.allowedOverContactless(LibraryCardApplet.INS_GET_STATUS));
+        assertTrue(LibraryCardApplet.allowedOverContactless(LibraryCardApplet.INS_AUTHENTICATE));
+        assertTrue(LibraryCardApplet.allowedOverContactless(LibraryCardApplet.INS_GET_PUBLIC_KEY));
+        for (byte ins : new byte[] {LibraryCardApplet.INS_AUTHENTICATE_PIN, LibraryCardApplet.INS_VERIFY_PIN, LibraryCardApplet.INS_CHANGE_PIN,
+                LibraryCardApplet.INS_ISSUE, LibraryCardApplet.INS_GET_CHALLENGE, LibraryCardApplet.INS_ADMIN_AUTH, LibraryCardApplet.INS_RESET_PIN,
+                LibraryCardApplet.INS_READ_PROFILE, LibraryCardApplet.INS_UPDATE_PROFILE, LibraryCardApplet.INS_PHOTO_BEGIN,
+                LibraryCardApplet.INS_PHOTO_WRITE, LibraryCardApplet.INS_PHOTO_READ}) {
+            assertFalse(LibraryCardApplet.allowedOverContactless(ins), "INS " + ins);
+        }
+    }
+
     @Test
     void unknownInstructionAndClass() {
         assertSw(0x6D00, card.get(0x7F, 0, 0, 0));
