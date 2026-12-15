@@ -11,14 +11,20 @@ import shelftap.desktop.card.SimulatedCard;
 /**
  * "Giả lập" bar: put the simulated card in the reader, take it out, or swap in a new blank one. Shown only when the
  * card service is a simulator ({@code SHELFTAP_CARD=sim} or {@code fake}); with a real reader it is hidden.
+ * The last button hands the simulated card to the other station in the same process: "Sang kiosk" on the librarian
+ * screens, "Về máy thủ thư" on the kiosk ones (the kiosk itself has no librarian login, S13; a real reader never shows this).
  */
 public class SimBarController {
+    static final String DESK_TO_KIOSK = "Sang kiosk";
+    static final String KIOSK_TO_DESK = "Về máy thủ thư";
+
     private final AppContext ctx;
 
     @FXML private HBox bar;
     @FXML private Button insertButton;
     @FXML private Button removeButton;
     @FXML private Button blankButton;
+    @FXML private Button stationButton;
 
     private final Timeline refresher = new Timeline();
 
@@ -35,6 +41,9 @@ public class SimBarController {
             return;
         }
         blankButton.disableProperty().bind(ctx.busy());
+        stationButton.disableProperty().bind(ctx.busy());
+        stationButton.textProperty().bind(javafx.beans.binding.Bindings.when(ctx.kioskScreen())
+                .then(KIOSK_TO_DESK).otherwise(DESK_TO_KIOSK));
         refreshButtons();
         refresher.getKeyFrames().add(new KeyFrame(Duration.millis(500), e -> {
             if (Ui.isActive(bar)) {
@@ -93,6 +102,13 @@ public class SimBarController {
             sim.newBlankCard();
             sim.setPresent(true);
         }, this::cardChanged, Ui::showError);
+    }
+
+    @FXML
+    private void onSwitchStation() {
+        if (ctx.simulated()) {
+            ctx.switchStation();
+        }
     }
 
     private void cardChanged() {

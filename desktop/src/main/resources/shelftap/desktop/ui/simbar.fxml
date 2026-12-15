@@ -11,4 +11,5 @@
     <Button fx:id="insertButton" text="Đặt thẻ vào" onAction="#onInsert"/>
     <Button fx:id="removeButton" text="Lấy thẻ ra" onAction="#onRemove"/>
     <Button fx:id="blankButton" text="Thẻ trắng mới" onAction="#onNewBlank"/>
+    <Button fx:id="stationButton" onAction="#onSwitchStation"/>
 </HBox>
