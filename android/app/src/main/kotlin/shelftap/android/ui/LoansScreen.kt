@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import shelftap.android.R
 import shelftap.android.api.ApiException
+import shelftap.android.api.ErrorCode
 import shelftap.android.api.Fine
 import shelftap.android.api.Loan
 import shelftap.android.api.Wallet
@@ -131,6 +132,11 @@ class LoansViewModel(private val repo: Repository) : ViewModel() {
     private val _paidAmount = MutableStateFlow<Long?>(null)
     val paidAmount: StateFlow<Long?> = _paidAmount.asStateFlow()
 
+    /** A card session may not spend (403 STEP_UP_REQUIRED): true while the password dialog is open for the payment in [stepUpFine]. */
+    private val _needsPassword = MutableStateFlow(false)
+    val needsPassword: StateFlow<Boolean> = _needsPassword.asStateFlow()
+    private var stepUpFine: PendingFinePay? = null
+
     init {
         load()
     }
@@ -193,6 +199,23 @@ class LoansViewModel(private val repo: Repository) : ViewModel() {
 
     fun confirmPayFine() {
         val pending = _pendingFine.value ?: return
+        payFine(pending, afterStepUp = false)
+    }
+
+    /** The password login worked: the payment the card session was refused runs again, once. */
+    fun stepUpDone() {
+        _needsPassword.value = false
+        val pending = stepUpFine ?: return
+        stepUpFine = null
+        payFine(pending, afterStepUp = true)
+    }
+
+    fun stepUpDismissed() {
+        stepUpFine = null
+        _needsPassword.value = false
+    }
+
+    private fun payFine(pending: PendingFinePay, afterStepUp: Boolean) {
         if (_payingFineId.value != null) return
         _pendingFine.value = null
         _payingFineId.value = pending.fine.fineId
@@ -203,8 +226,13 @@ class LoansViewModel(private val repo: Repository) : ViewModel() {
                 _paidAmount.value = pending.fine.amountVnd
                 refreshAfterFineChange()
             } catch (e: ApiException) {
-                _state.update { it.copy(error = e.userMessage()) }
-                refreshAfterFineChange()
+                if (!afterStepUp && e is ApiException.Http && e.code == ErrorCode.STEP_UP_REQUIRED) {
+                    stepUpFine = pending
+                    _needsPassword.value = true
+                } else {
+                    _state.update { it.copy(error = e.userMessage()) }
+                    refreshAfterFineChange()
+                }
             } finally {
                 _payingFineId.value = null
             }
@@ -236,6 +264,7 @@ fun LoansScreen() {
     val pendingFine by vm.pendingFine.collectAsStateWithLifecycle()
     val payingFineId by vm.payingFineId.collectAsStateWithLifecycle()
     val paidAmount by vm.paidAmount.collectAsStateWithLifecycle()
+    val needsPassword by vm.needsPassword.collectAsStateWithLifecycle()
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     LoadView(state.list, onRetry = vm::load, loading = { SkeletonList(modifier = Modifier.fillMaxSize()) }) { loans ->
         val rise = rememberRiseIn()
@@ -329,6 +358,7 @@ fun LoansScreen() {
         }
     }
 
+    if (needsPassword) StepUpDialog(onDismiss = vm::stepUpDismissed, onDone = vm::stepUpDone)
     pendingFine?.let { pending ->
         PayFineConfirmDialog(
             pending = pending,

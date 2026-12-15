@@ -136,4 +136,41 @@ class WalletFlowTest extends IntegrationTest {
                 .param("m", member.id()).query(Long.class).single() == 1);
         assertEquals(201, post("/api/loans", Map.of("tagId", book.tagIds().get(0)), s.access()).status());
     }
+
+    private long balanceOf(Account member) {
+        return jdbc.sql("select balance_vnd from member where id = :id").param("id", member.id()).query(Long.class).single();
+    }
+
+    private long feeTxCount(Account member) {
+        return jdbc.sql("select count(*) from wallet_tx where member_id = :m and kind = 'ANNUAL_FEE'").param("m", member.id()).query(Long.class).single();
+    }
+
+    @Test
+    void aPasswordLoginCollectsTheAnnualFeeWhenItIsDueAndCovered() throws Exception {
+        Account member = newMember();
+        jdbc.sql("update member set fee_paid_until = :d, balance_vnd = 150000 where id = :id")
+                .param("d", java.time.LocalDate.now(clock).minusDays(1)).param("id", member.id()).update();
+
+        Session s = login(member);
+
+        assertEquals(50_000, balanceOf(member), "the PUBLIC fee of 100000 was taken at the password login");
+        assertEquals(1, feeTxCount(member));
+        assertEquals(201, post("/api/loans", Map.of("tagId", newTitle(1).tagIds().get(0)), s.access()).status());
+        login(member);
+        assertEquals(50_000, balanceOf(member), "paid for a year: the next login charges nothing");
+        assertEquals(1, feeTxCount(member));
+    }
+
+    @Test
+    void aPasswordLoginWithTooLittleBalanceStillSucceedsAndTheFeeStaysDue() throws Exception {
+        Account member = newMember();
+        jdbc.sql("update member set fee_paid_until = :d, balance_vnd = 20000 where id = :id")
+                .param("d", java.time.LocalDate.now(clock).minusDays(1)).param("id", member.id()).update();
+
+        Session s = login(member); // login() asserts 200
+
+        assertEquals(20_000, balanceOf(member));
+        assertEquals(0, feeTxCount(member));
+        assertEquals("MEMBERSHIP_FEE_DUE", post("/api/loans", Map.of("tagId", newTitle(1).tagIds().get(0)), s.access()).code());
+    }
 }

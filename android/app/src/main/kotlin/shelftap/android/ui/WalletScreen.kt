@@ -84,6 +84,8 @@ class WalletViewModel(
         val creatingTopup: Boolean = false,
         val topup: Topup? = null,
         val topupError: UiText? = null,
+        /** A card session may not spend (403 STEP_UP_REQUIRED): the password dialog is open and the top-up runs once more after it. */
+        val needsPassword: Boolean = false,
     )
 
     private val _state = MutableStateFlow(UiState())
@@ -113,7 +115,9 @@ class WalletViewModel(
         _state.update { it.copy(amountInput = amountVnd.toString(), amountError = null) }
     }
 
-    fun createTopup() {
+    fun createTopup() = createTopup(afterStepUp = false)
+
+    private fun createTopup(afterStepUp: Boolean) {
         if (_state.value.creatingTopup) return
         val amount = _state.value.amountInput.trim().toLongOrNull()
         if (amount == null || amount !in MIN_TOPUP_VND..MAX_TOPUP_VND) {
@@ -132,9 +136,23 @@ class WalletViewModel(
                     refreshWalletQuietly()
                 }
             } catch (e: ApiException) {
-                _state.update { it.copy(creatingTopup = false, topupError = e.userMessage()) }
+                if (!afterStepUp && e is ApiException.Http && e.code == ErrorCode.STEP_UP_REQUIRED) {
+                    _state.update { it.copy(creatingTopup = false, needsPassword = true) }
+                } else {
+                    _state.update { it.copy(creatingTopup = false, topupError = e.userMessage()) }
+                }
             }
         }
+    }
+
+    /** The password login worked: the top-up the card session was refused runs again, once. */
+    fun stepUpDone() {
+        _state.update { it.copy(needsPassword = false) }
+        createTopup(afterStepUp = true)
+    }
+
+    fun stepUpDismissed() {
+        _state.update { it.copy(needsPassword = false) }
     }
 
     fun dismissTopup() {
@@ -266,6 +284,7 @@ internal fun encodeQrBitmap(payload: String, modulePx: Int = 8, quietModules: In
 fun WalletScreen() {
     val vm = appViewModel { WalletViewModel(it.repository) }
     val state by vm.state.collectAsStateWithLifecycle()
+    if (state.needsPassword) StepUpDialog(onDismiss = vm::stepUpDismissed, onDone = vm::stepUpDone)
 
     LifecycleResumeEffect(Unit) {
         vm.setScreenVisible(true)

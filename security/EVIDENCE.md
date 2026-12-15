@@ -1421,7 +1421,7 @@ Fresh runs in this branch: `./gradlew :card:test --rerun-tasks` 23/23, `./gradle
 
 **Money routes need a password or a PIN-proved card session**: status **VERIFIED**
 
-- **Mechanism:** `POST /api/me/topups`, `POST /api/me/fines/{id}/pay-from-balance` and the annual fee at card login need `amr` to contain `pwd` or `pin`; a tap alone gets 403 `STEP_UP_REQUIRED` (the fee is simply not collected). Loans, returns, renewals and reservations stay open to a tap.
+- **Mechanism:** `POST /api/me/topups`, `POST /api/me/fines/{id}/pay-from-balance` and the annual fee need `amr` to contain `pwd` or `pin`: the fee is collected at a password login and at a `CARD_PIN` login, never at a plain tap; a tap alone gets 403 `STEP_UP_REQUIRED` on the two routes. A password login whose balance is short still succeeds and the fee stays due. Loans, returns, renewals and reservations stay open to a tap.
 - **Code:** `server/src/main/java/shelftap/server/security/JwtService.java:99`, `server/src/main/java/shelftap/server/member/MeController.java`, `server/src/main/java/shelftap/server/card/CardService.java:98`
 - **Tests (green in addendum 3):** `CardLoginTest#moneyRoutesNeedThePinOrThePassword`, `#theAnnualFeeIsCollectedAtAPinLoginAndNotAtATap`
 - **Threat stopped / standard:** Spending a member's wallet with a stolen or skimmed card (S2, S1 step 3).
