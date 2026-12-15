@@ -132,7 +132,7 @@ SHELFTAP_API=fake ./gradlew :desktop:run
 SHELFTAP_MODE=desk ./gradlew :desktop:run
 ```
 
-Thanh **Giả lập** (**Đặt thẻ vào**, **Lấy thẻ ra**, **Thẻ trắng mới**) thay cho cắm/rút thẻ vật lý, chỉ hiện khi dùng thẻ giả lập.
+Thanh **Giả lập** (**Đặt thẻ vào**, **Lấy thẻ ra**, **Thẻ trắng mới**) thay cho cắm/rút thẻ vật lý, chỉ hiện khi dùng thẻ giả lập. Nút cuối thanh chuyển thẻ giả lập giữa quầy thủ thư và kiosk trong cùng một tiến trình: **Sang kiosk** ở khung thủ thư, **Về máy thủ thư** ở các màn kiosk. Cần nút này vì jCardSim giữ thẻ trong bộ nhớ của một tiến trình (kiosk khởi động riêng luôn có thẻ trắng) và kiosk không có đăng nhập thủ thư; mỗi lần chuyển, mọi phiên kết thúc trước và kiosk vẫn hỏi PIN. Với đầu đọc thật (`SHELFTAP_CARD=pcsc`) thanh này ẩn, kiosk là máy riêng (`SHELFTAP_MODE=kiosk`).
 
 ### Dữ liệu demo
 
@@ -145,8 +145,8 @@ Ví dụ dùng thành viên `an.nguyen@shelftap.test` (PIN `482913`). Ở chế 
 
 | Bước | Thao tác | Kết quả mong đợi |
 |---|---|---|
-| 1. Thẻ trắng → phát hành | Ở màn chờ, bấm **Thẻ trắng mới** (thanh **Giả lập**) rồi **Đăng nhập thủ thư**. Vào tab **Phát hành thẻ**, chọn `Nguyễn Văn An`, chọn ảnh, nhập PIN hai lần, bấm **Phát hành thẻ**. Bấm **Đăng xuất** | Thẻ `ACTIVE`; `audit_log` có `CARD_ISSUE`, `CARD_KEY`. Đăng xuất xong máy về màn chờ "Mời đặt thẻ thư viện vào đầu đọc" |
-| 2. Đặt thẻ vào | Bấm **Lấy thẻ ra** rồi **Đặt thẻ vào**. Nhập PIN `482913` | Tự chạy C8 → C7 (không bấm gì), rồi hiện ô PIN. Đúng PIN: màn thành viên hiện hồ sơ, **Số dư**, dòng hạn phí thường niên, **Tiền phạt chưa trả: 0 đ**. `audit_log` có `CARD_AUTH` |
+| 1. Thẻ trắng → phát hành | Chạy `SHELFTAP_MODE=desk`, đăng nhập thủ thư. Bấm **Thẻ trắng mới** nếu thẻ trong đầu đọc chưa trắng. Vào tab **Phát hành thẻ**, chọn `Nguyễn Văn An`, chọn ảnh, nhập PIN hai lần, bấm **Phát hành thẻ**. Bấm **Sang kiosk** (thanh **Giả lập**). Nếu máy chạy mặc định (kiosk, thẻ trắng), bấm **Về máy thủ thư** rồi đăng nhập trước | Thẻ `ACTIVE`; `audit_log` có `CARD_ISSUE`, `CARD_KEY`. Thủ thư bị đăng xuất, máy sang màn chờ kiosk, thẻ vẫn trong đầu đọc |
+| 2. Đặt thẻ vào | Thẻ đã trong đầu đọc nên kiosk tự đọc (muốn làm lại thì bấm **Lấy thẻ ra** rồi **Đặt thẻ vào**). Nhập PIN `482913` | Tự chạy C8 → C7 (không bấm gì), rồi hiện ô PIN. Đúng PIN: màn thành viên hiện hồ sơ, **Số dư**, dòng hạn phí thường niên, **Tiền phạt chưa trả: 0 đ**. `audit_log` có `CARD_AUTH` |
 | 3. Nạp tiền bằng QR | Bấm **Nạp tiền bằng QR** → chọn `100.000 đ` (hoặc gõ số khác trong khoảng 10.000 đến 2.000.000) → **Tạo mã QR** → **Giả lập đã chuyển khoản** | Hộp thoại hiện mã QR và đồng hồ đếm ngược 10 phút, rồi báo đã nhận tiền; **Số dư** tăng 100.000 đ. **Lịch sử giao dịch** có dòng `TOPUP_QR` |
 | 4. Phí đến hạn | Trong `psql` (xem bên dưới) đặt `fee_paid_until` về hôm qua, đảm bảo số dư của thành viên còn dưới 50.000 đ (ví dụ thành viên mới, số dư 0), lấy thẻ ra rồi đặt vào, nhập PIN. Bấm **Quét sách để mượn** và chọn một tag | Dòng hạn phí tô đỏ. Mượn bị chặn: **"Phí thường niên đã đến hạn, vui lòng nạp tiền để tiếp tục mượn sách"** (`MEMBERSHIP_FEE_DUE`); **Trả sách** vẫn dùng được |
 | 5. Nạp tiền → tự trừ phí | Nạp QR 100.000 đ như bước 3 | Server tự trừ 50.000 đ phí (STUDENT), `fee_paid_until` dời thêm 1 năm, **Lịch sử giao dịch** có `ANNUAL_FEE` (-50.000). Bấm **Quét sách để mượn** lại: mượn được |

@@ -17,7 +17,7 @@
             <Label text="ShelfTap" styleClass="kiosk-brand"/>
             <Label fx:id="prompt" text="Mời đặt thẻ thư viện vào đầu đọc" styleClass="kiosk-prompt" wrapText="true"
                    textAlignment="CENTER"/>
-            <Label fx:id="message" wrapText="true" styleClass="kiosk-message" textAlignment="CENTER" maxWidth="760"/>
+            <Label fx:id="message" wrapText="true" styleClass="kiosk-message" textAlignment="CENTER" alignment="CENTER" maxWidth="760"/>
             <VBox fx:id="pinBox" alignment="CENTER" spacing="10" visible="false" managed="false">
                 <PasswordField fx:id="pinField" promptText="PIN 6 chữ số" maxWidth="250" onAction="#onOk"/>
                 <GridPane fx:id="keypad" styleClass="keypad" hgap="6" vgap="6" alignment="CENTER"/>

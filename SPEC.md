@@ -88,7 +88,7 @@ Exact APDUs, key sizes and algorithms go in `smart-card/card-spec.md`, fixed aft
 
 ## 4. Desktop app (physical library)
 
-One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on the ATM-style kiosk home screen without requiring a librarian login; a small "Đăng nhập thủ thư" button opens librarian mode.
+One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on the ATM-style kiosk home screen without requiring a librarian login and without any librarian login button (S13); a librarian machine runs `SHELFTAP_MODE=desk`. With the simulated card (no reader) the "Giả lập" bar hands the one simulated card between the two inside the same process ("Sang kiosk" on the librarian screens, "Về máy thủ thư" on the kiosk ones), because jCardSim keeps its card only in the memory of its process; with a real reader that bar is hidden and the kiosk is its own process. The kiosk still needs the card and its PIN after the switch.
 
 **Kiosk mode** (default startup screen, no librarian account):
 - Idle screen waits for a card; when inserted, runs C8 and has the server confirm the card is active (a C7 challenge; no session yet, the server refuses a plain card login from the kiosk), then asks for PIN (C2). The member session opens after the right PIN, with the PIN-bound card login.

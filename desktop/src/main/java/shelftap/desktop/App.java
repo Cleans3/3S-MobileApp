@@ -17,7 +17,8 @@ import shelftap.desktop.ui.Ui;
  * created once here and shared (jCardSim allows only one simulated card per process). Pick them with
  * {@code SHELFTAP_CARD=sim|pcsc|fake} and {@code SHELFTAP_API=http|fake} (or the {@code shelftap.*} system properties).
  * {@code SHELFTAP_MODE=kiosk|desk} (property {@code shelftap.mode}) picks the first screen: {@code kiosk} (default) is
- * the ATM-style waiting screen, {@code desk} the librarian login as before.
+ * the ATM-style waiting screen, {@code desk} the librarian login as before. With a simulated card the "Giả lập" bar also
+ * moves between the two ({@link AppContext#switchStation()}); a real reader never shows that.
  */
 public class App extends Application implements AppContext.Navigator {
     /** First screen: the kiosk waiting screen or, for a desk-only machine, the librarian login. */
@@ -69,6 +70,7 @@ public class App extends Application implements AppContext.Navigator {
         stage.setTitle("ShelfTap – Thư viện thẻ thông minh");
         stage.setMinWidth(900);
         stage.setMinHeight(640);
+        ctx.kioskScreen().set(!ctx.deskMode());
         if (ctx.deskMode()) {
             showLogin();
         } else {
@@ -79,23 +81,27 @@ public class App extends Application implements AppContext.Navigator {
 
     @Override
     public void showLogin() {
+        ctx.kioskScreen().set(false);
         setRoot(Ui.load("login.fxml", ctx), 520, 420);
     }
 
     @Override
     public void showKioskHome() {
+        ctx.kioskScreen().set(true);
         setRoot(Ui.load("kiosk-home.fxml", ctx), 1240, 820);
         stage.centerOnScreen();
     }
 
     @Override
     public void showKioskMember() {
+        ctx.kioskScreen().set(true);
         setRoot(Ui.load("kiosk-member.fxml", ctx), 1240, 820);
         stage.centerOnScreen();
     }
 
     @Override
     public void showMain() {
+        ctx.kioskScreen().set(false);
         setRoot(Ui.load("main.fxml", ctx), 1240, 820);
         stage.centerOnScreen();
     }

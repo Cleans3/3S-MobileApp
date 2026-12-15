@@ -147,7 +147,10 @@ class KioskFlowTest {
         Label message = (Label) home.lookup("#message");
         assertFalse(pinBox.isVisible());
         assertEquals("Mời đặt thẻ thư viện vào đầu đọc", ((Label) home.lookup("#prompt")).getText());
-        assertTrue(home.lookupAll(".button").stream().noneMatch(b -> ((javafx.scene.control.Button) b).getText().contains("thủ thư")),
+        // The simulator bar (hidden with a real reader) may hand the simulated card back to the desk; nothing else may.
+        assertTrue(home.lookupAll(".button").stream()
+                        .filter(b -> !inSimBar(b))
+                        .noneMatch(b -> ((javafx.scene.control.Button) b).getText().contains("thủ thư")),
                 "S13: no librarian login on the kiosk screen");
 
         card.setPresent(true); // "Đặt thẻ vào": the kiosk notices it by itself, reads C8 and has the server check the card
@@ -285,6 +288,15 @@ class KioskFlowTest {
         assertEquals("PAID", paid.get().status());
         assertEquals(120_000, api.balanceOf(memberId));
         assertFalse(onFx(dialog::isShowing));
+    }
+
+    private static boolean inSimBar(Node n) {
+        for (Node p = n; p != null; p = p.getParent()) {
+            if (p.getStyleClass().contains("sim-bar")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Button findButton(Node root, String text) {

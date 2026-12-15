@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import java.text.NumberFormat
@@ -159,6 +160,16 @@ class LoansViewModel(private val repo: Repository) : ViewModel() {
         }
     }
 
+    /**
+     * The screen was entered (or the app came back): reads loans, fines and wallet again without clearing the list, so a loan
+     * made elsewhere (a desk, the kiosk, another phone) shows up. The view model outlives the screen (the drawer saves and
+     * restores the destination), so [init] alone loads only once. Skipped while the first load runs or an action is under way.
+     */
+    fun refresh() {
+        if (_state.value.list is Load.Loading || _state.value.busyId != null || _payingFineId.value != null) return
+        viewModelScope.launch { refreshAfterFineChange() }
+    }
+
     fun renew(loan: Loan) {
         _state.update { it.copy(busyId = loan.loanId, error = null) }
         viewModelScope.launch {
@@ -239,7 +250,7 @@ class LoansViewModel(private val repo: Repository) : ViewModel() {
         }
     }
 
-    private suspend fun refreshAfterFineChange() {
+    private suspend fun refreshAfterFineChange() { // also what refresh() runs
         _fines.value = try { repo.fines() } catch (_: ApiException) { _fines.value }
         _wallet.value = try { repo.wallet() } catch (_: ApiException) { _wallet.value }
         try {
@@ -266,6 +277,10 @@ fun LoansScreen() {
     val paidAmount by vm.paidAmount.collectAsStateWithLifecycle()
     val needsPassword by vm.needsPassword.collectAsStateWithLifecycle()
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    LifecycleResumeEffect(vm) {
+        vm.refresh()
+        onPauseOrDispose { }
+    }
     LoadView(state.list, onRetry = vm::load, loading = { SkeletonList(modifier = Modifier.fillMaxSize()) }) { loans ->
         val rise = rememberRiseIn()
         val unpaidFines = fines?.filter { it.paidAt == null }.orEmpty()

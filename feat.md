@@ -239,35 +239,41 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 
 - **Summary:** Kiosk reads clear card status (`C8`) and verifies the card's RSA-2048 signature over a server nonce (`C7`) before ever prompting for a PIN.
 - **Demo steps:**
-  1. Start desktop in `kiosk` mode (`./gradlew :desktop:run`) with the issued card from `F-01` (if issuing in another process, use a single `kiosk` process or `desk`→`kiosk` in `SHELFTAP_API=fake` since jCardSim lives in process memory; in `kiosk` mode you can also use `Thẻ trắng mới`? No — in `kiosk` mode there is no librarian login, so `F-02`..`F-06` share one `desk` or `kiosk` process when using jCardSim, or use PC/SC real cards across processes).
-  2. Wait 1 s or click **Đặt thẻ vào** in the bottom `Giả lập` bar.
-- **Expected result:** Status bar shows `"Đang đọc thẻ..."` then `"Thẻ hợp lệ. Mời nhập PIN 6 chữ số."` and displays the 6-digit PIN keypad.
+  1. Start the desktop as a desk: `SHELFTAP_MODE=desk ./gradlew :desktop:run` (with `SHELFTAP_API=fake` for a UI-only run, otherwise against the local stack). Log in as `librarian`.
+  2. Issue a card as in `F-01` (member **Nguyễn Văn An**, PIN `482913`); leave it in the reader (`Giả lập` bar: **Đặt thẻ vào** is greyed, **Lấy thẻ ra** is active).
+  3. Click **Sang kiosk** in the `Giả lập` bar (top, right of **Thẻ trắng mới**). The librarian is signed out and the kiosk waiting screen appears; within 1 s it notices the card by itself. (A default `./gradlew :desktop:run` starts in kiosk mode with a *blank* card: click **Về máy thủ thư** at the bottom left, log in and do steps 2–3 there.)
+- **Expected result:** Status line shows `"Đang đọc thẻ..."` then `"Thẻ hợp lệ. Mời nhập PIN 6 chữ số."` under the heading **Nhập mã PIN**, with the PIN field and the 12-key keypad (**1**..**9**, **Xóa**, **0**, **OK**). No server session exists yet (the card is only proved to be active; `audit_log` has no `CARD_AUTH` row before the PIN).
 - **Edge cases:**
-  - Blank card inserted → shows `"Thẻ chưa phát hành. Vui lòng gặp thủ thư."` with NO PIN prompt.
-  - Card marked `REVOKED` or `LOST` on server (via Web UI `/staff/` while card is in jCardSim) → fails C7 with invalid/revoked message and NEVER shows the PIN keypad.
-  - Card marked `BLOCKED` on chip (`triesLeft = 0`) → shows `"Thẻ bị khóa, vui lòng gặp thủ thư."` immediately without prompting for PIN.
+  - Blank card inserted (click **Thẻ trắng mới** on the kiosk) → shows `"Thẻ chưa phát hành. Vui lòng gặp thủ thư."` with NO PIN prompt.
+  - Card marked `REVOKED` or `LOST` on server (via Web UI `/staff/` while the card is in jCardSim, or **Báo mất thẻ** at the desk before **Sang kiosk**) → fails C7 with invalid/revoked message and NEVER shows the PIN keypad.
+  - Card marked `BLOCKED` on chip (`triesLeft = 0`, see `F-03`) → shows `"Thẻ bị khóa, vui lòng gặp thủ thư."` immediately without prompting for PIN.
+
+> **Kiosk without a reader (jCardSim, the default `SHELFTAP_CARD=sim`).** jCardSim keeps its one simulated card in the memory of the process that runs it, and the kiosk has no librarian login (S13). So the card is issued and handed to the kiosk inside **one** desktop process: start it as a desk (`SHELFTAP_MODE=desk`), issue the card (F-01), then click **Sang kiosk** in the `Giả lập` bar at the top of the librarian window. The librarian is signed out, the card stays in the reader, and the kiosk waiting screen starts. **Về máy thủ thư** in the `Giả lập` bar at the bottom of every kiosk screen goes back to the librarian login (the card keeps its state). Both buttons exist only for a simulated card; with `SHELFTAP_CARD=pcsc` the `Giả lập` bar is hidden, the kiosk is its own process (`SHELFTAP_MODE=kiosk`) and the card lives in the reader. The kiosk still reads the card, has the server check it (C7) and asks for the PIN: nothing is skipped.
 
 ### F-03: PIN verification & 3-try lockout with automatic server report (C2)
 
 - **Summary:** Verifying the 6-digit PIN unwraps the card's AES data key; 3 consecutive wrong PINs block the card on the chip and automatically report `BLOCKED` to the server.
 - **Demo steps:**
-  1. On the kiosk PIN keypad, enter wrong PIN `111111` → click **OK**. Repeat with `222222`, then `333333`.
+  1. Reach the kiosk PIN keypad as in `F-02` (issued card, **Sang kiosk**).
+  2. Enter wrong PIN `111111` → click **OK**. Repeat with `222222`, then `333333` (the keypad or the keyboard both work).
 - **Expected result:**
   - Tries 1 & 2 show remaining tries (`còn 2 lần thử`, `còn 1 lần thử`).
-  - Try 3 blocks the card on the chip (`6983`), shows `"Thẻ bị khóa vì nhập sai PIN 3 lần, vui lòng gặp thủ thư."`, and calls `POST /api/me/card/blocked` to mark the card `BLOCKED` on the server (`audit_log`: `CARD_STATUS` with actor `MEMBER`).
+  - Try 3 blocks the card on the chip (`6983`), shows `"Thẻ bị khóa vì nhập sai PIN 3 lần, vui lòng gặp thủ thư."`, and reports it to the server with `POST /api/cards/{cardId}/blocked`: no librarian and no session are needed, the card proves itself by signing a fresh server nonce (a blocked card still signs the plain `AUTHENTICATE`). The card is `BLOCKED` on the server (`audit_log`: `CARD_STATUS` `BLOCKED_BY_CARD`, actor `ANON`).
 - **Edge cases:**
   - Entering the right PIN after 1 or 2 wrong tries → resets the card's try counter back to 3.
   - Leaving the PIN keypad idle for 60 s → times out with `"Hết thời gian nhập PIN. Vui lòng lấy thẻ ra."` and logs out.
   - Submitting non-6-digit input → rejected locally without decrementing card tries.
+  - Server unreachable at try 3 → the kiosk shows the block message plus a warning that the report failed; the chip stays blocked either way.
+  - The blocked card is what `F-05` unlocks: click **Về máy thủ thư**, log in and open the unlock tab.
 
 ### F-04: Member PIN change at kiosk (C3)
 
 - **Summary:** Member changes their 6-digit card PIN inside an active kiosk session, rewrapping the on-card AES data key atomically.
 - **Demo steps:**
-  1. Unlock the kiosk session with the current PIN.
+  1. Reach the kiosk member screen as in `F-26` (right PIN on the keypad).
   2. Expand **Đổi PIN** at the bottom of the member screen.
-  3. Enter current PIN, new PIN (e.g. `619283`) twice, and submit.
-  4. Click **Kết thúc**, remove/reinsert card, and log in with `619283`.
+  3. Enter current PIN, new PIN (e.g. `619283`) twice, and submit with the **Đổi PIN** button.
+  4. Click **Kết thúc**, click **Lấy thẻ ra** then **Đặt thẻ vào** in the `Giả lập` bar (the card must be taken out once), and log in with `619283`.
 - **Expected result:** Profile and photo remain readable under the new PIN; old PIN is rejected.
 - **Edge cases:**
   - Wrong old PIN → decrements try counter; 3 wrong old PINs block the card and end the kiosk session.
@@ -277,9 +283,9 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 
 - **Summary:** Librarian unblocks a `BLOCKED` card by relaying a 16-byte card challenge to the server (`AES-128-ECB(K_admin, challenge)`) and letting the member choose a new PIN.
 - **Demo steps:**
-  1. In `desk` mode, log in as `librarian` with the blocked card in the reader.
-  2. Open tab **Mở khóa / đặt lại PIN**, click **Đọc thẻ** (shows `BLOCKED`, `0` tries left).
-  3. Have the member enter a new 6-digit PIN twice (e.g. `739182`) and click **Mở khóa / đặt lại PIN**.
+  1. Block the card at the kiosk with three wrong PINs (`F-03`), then click **Về máy thủ thư** and log in as `librarian` (the blocked card stays in the reader).
+  2. Open tab **Mở khóa / đặt lại PIN**, click **Đọc lại thẻ** (shows `BLOCKED`, `0` tries left).
+  3. Have the member enter a new 6-digit PIN twice (e.g. `739182`) and click **Mở khóa và đặt PIN mới**.
   4. Confirm the CCCD identity-check dialog.
 - **Expected result:** Server returns the C4 admin response (`audit_log`: `CARD_ADMIN_AUTH` `OK`) and sets card status back to `ACTIVE` with `triesLeft = 3`; the PIN never leaves the desktop/card.
 - **Edge cases:**
@@ -291,9 +297,9 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Summary:** Librarian reads the encrypted profile & photo from the card after PIN entry, compares fields side-by-side against the server database, and rewrites mismatched fields or replaces the photo.
 - **Demo steps:**
   1. Edit a member's phone or name in tab **Thành viên** (or Staff Web `/staff/`).
-  2. Open tab **Sửa hồ sơ trên thẻ**, enter the card's PIN, and click **Đọc thẻ**.
-  3. Inspect the diff table (mismatched rows marked `✗`), then click **Cập nhật hồ sơ lên thẻ** (and/or choose a new image and update photo).
-- **Expected result:** Card profile/photo updates on chip; subsequent **Đọc thẻ** shows `✓` for every field.
+  2. Open tab **Sửa hồ sơ trên thẻ**, enter the card's PIN in **PIN thành viên**, and click **Đọc hồ sơ trên thẻ**.
+  3. Inspect the diff table (mismatched rows marked `✗`), then click **Ghi lại hồ sơ** (and/or **Thay ảnh...** to choose a new image and update the photo).
+- **Expected result:** Card profile/photo updates on chip; a following **Đọc hồ sơ trên thẻ** shows `✓` for every field.
 - **Edge cases:**
   - Wrong PIN → decrements try counter (`63Cx`).
   - Image `> 8191` bytes after resize or non-image file → rejected cleanly.
@@ -500,7 +506,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Demo steps:**
   1. In tab **Thành viên**, select a member with an `ACTIVE` card.
   2. Click **Tạm khóa** (confirm) → try borrowing for that member → then click **Mở khóa**.
-  3. Select a card row → click **Báo mất thẻ** (confirm) → status becomes `Mất` (`LOST`).
+  3. Select a card row → click **Báo mất thẻ** (confirm) → status becomes `Báo mất` (`LOST`).
   4. Click **Phát hành lại thẻ** → switches to **Phát hành thẻ** tab with a blank card ready.
 - **Expected result:** Suspending revokes all member sessions immediately and blocks borrowing/renewing/reserving; marking `LOST` revokes card sessions; re-issuing revokes prior `ACTIVE`/`BLOCKED` cards.
 - **Edge cases:**
@@ -574,19 +580,22 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 ### F-26: ATM idle waiting screen & PIN-bound card login (`CARD_PIN`)
 
 - **Summary:** Starts full-focus on `"Mời đặt thẻ thư viện vào đầu đọc"` with no librarian login button; on card insert + right PIN, upgrades the session via `AUTHENTICATE_PIN` (`CARD_PIN`, `amr: ["card","pin"]`).
-- **Demo steps:**
-  1. Launch `./gradlew :desktop:run` (or test in `SHELFTAP_API=fake ./gradlew :desktop:run` where you can issue a card first in `desk` mode? Note: with `SHELFTAP_API=http` + jCardSim, an active card in memory exists only in the same JVM; use a PC/SC reader `SHELFTAP_CARD=pcsc` for cross-process cards, or see note below).
-  2. Insert an issued card → wait for C7 check → enter the 6-digit PIN on the touch keypad → press **OK**.
-- **Expected result:** Opens the member screen (`ShelfTap – Thành viên`), displays photo + profile decrypted from the card, and holds an `amr: ["card","pin"]` token in RAM.
+- **Demo steps** (jCardSim, no reader; one desktop process, see the note under `F-02`):
+  1. `SHELFTAP_MODE=desk ./gradlew :desktop:run` (add `SHELFTAP_API=fake` for a UI-only run). Log in as `librarian`, issue a card to **Nguyễn Văn An** with PIN `482913` (`F-01`).
+  2. Click **Sang kiosk** in the `Giả lập` bar. The waiting screen shows `"Mời đặt thẻ thư viện vào đầu đọc"` and, with the card in the reader, goes on by itself to the PIN keypad (`F-02`). It has no librarian login: the only way back is **Về máy thủ thư** in the `Giả lập` bar, which exists for a simulated card only.
+  3. Tap **4 8 2 9 1 3** on the keypad (or type them) and press **OK**.
+- **Expected result:** Status line `"PIN đúng. Xin chào!"`; opens the member screen (`ShelfTap – Thành viên`) with the photo + profile decrypted from the card (**Hồ sơ trên thẻ**), the wallet (**Ví**), fines and loans, and holds an `amr: ["card","pin"]` token in RAM. `audit_log` has `CARD_AUTH` `OK_PIN` for the card (actor = the member) and no `CARD_AUTH` `OK` (the kiosk never makes a plain card login: the server refuses it from a device with no password login, `F-59`).
 - **Edge cases:**
   - Card with old applet missing `AUTHENTICATE_PIN` (`6D00`) → refuses session with unsupported-applet error.
-  - Waiting screen has NO librarian login button (desk machines use `SHELFTAP_MODE=desk`).
+  - Waiting screen has NO librarian login button; the only button towards the desk is **Về máy thủ thư** in the `Giả lập` bar, which a real reader never shows (`SHELFTAP_CARD=pcsc`: the bar is hidden and a desk machine is a separate process with `SHELFTAP_MODE=desk`).
+  - Pressing **Sang kiosk** or **Về máy thủ thư** ends every session first (librarian token, member session, PIN state on the card): the kiosk after the switch still needs the PIN.
+  - Real reader: the card is in the reader, so start `SHELFTAP_CARD=pcsc SHELFTAP_MODE=kiosk ./gradlew :desktop:run`; nothing above applies.
 
 ### F-27: Kiosk profile, photo, loans table & renewal
 
 - **Summary:** Shows member details & photo from the card alongside current loans from the server, highlighting overdue rows in red and offering one-click renewal.
 - **Demo steps:**
-  1. Inside an active kiosk member session, inspect **Hồ sơ trên thẻ** and **Sách đang mượn**.
+  1. Reach the kiosk member screen as in `F-26`, then inspect **Hồ sơ trên thẻ** and **Sách đang mượn**.
   2. Click **Gia hạn** on an active loan row (not yet renewed, not overdue, not reserved).
 - **Expected result:** Due date extends by 14 days and the **Gia hạn** button disables (`renewals = 1`).
 - **Edge cases:**
@@ -596,7 +605,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 
 - **Summary:** Member borrows and returns books directly at the kiosk using the book tag picker/reader.
 - **Demo steps:**
-  1. Click **Quét sách để mượn** → select `00000000000104E0` (*Truyện Kiều*).
+  1. At the kiosk member screen (`F-26`), click **Quét sách để mượn** → select `00000000000104E0` (*Truyện Kiều*).
   2. Click **Trả sách** → select `00000000000104E0`.
 - **Expected result:** Borrowed book appears immediately in **Sách đang mượn**; returning removes it (and displays any newly accrued overdue fine in **Tiền phạt**).
 - **Edge cases:**
@@ -607,7 +616,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 
 - **Summary:** Member views balance, annual fee expiration, and transaction history, and tops up via a modal QR dialog (`10,000`–`2,000,000` VND) with a 10-minute countdown and simulated transfer confirmation.
 - **Demo steps:**
-  1. Click **Nạp tiền bằng QR**.
+  1. At the kiosk member screen (`F-26`), click **Nạp tiền bằng QR**.
   2. Click preset `100.000 đ` (or enter custom amount `50000` and click **Tạo mã QR**).
   3. Observe QR image + 10:00 countdown, then click **Giả lập đã chuyển khoản**.
   4. Click **Lịch sử giao dịch** to inspect `TOPUP_QR` (and `ANNUAL_FEE` if fee was due).
@@ -619,7 +628,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 
 - **Summary:** Member pays unpaid fines directly from their wallet balance after an explicit confirmation prompt.
 - **Demo steps:**
-  1. With an unpaid fine and sufficient wallet balance (in `SHELFTAP_API=fake`, or after an overdue return + QR top-up), click **Trả bằng số dư** on the fine row.
+  1. At the kiosk member screen (`F-26`) with an unpaid fine and sufficient wallet balance (in `SHELFTAP_API=fake`, or after an overdue return + QR top-up), click **Trả bằng số dư** on the fine row.
   2. Confirm the dialog showing the fine amount and remaining balance.
 - **Expected result:** Fine status becomes `Đã trả`, balance decreases, `FINE_PAYMENT` appears in wallet history, and borrowing unlocks.
 - **Edge cases:**
@@ -629,7 +638,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 
 - **Summary:** Ends the ATM session, logs out on the server, wipes all on-screen data, shows `"Phiên đã kết thúc, vui lòng lấy thẻ"` for 3 s, and returns to the idle waiting screen.
 - **Demo steps:**
-  1. Test each trigger separately: (a) click **Kết thúc**, (b) click **Lấy thẻ ra** in the `Giả lập` bar, (c) leave the member screen untouched for 60 s (watch countdown `"Phiên tự kết thúc sau N giây"` in the last 15 s).
+  1. Reach the kiosk member screen (`F-26`) and test each trigger separately (after each one click **Lấy thẻ ra**, **Đặt thẻ vào** and enter the PIN again): (a) click **Kết thúc**, (b) click **Lấy thẻ ra** in the `Giả lập` bar, (c) leave the member screen untouched for 60 s (watch countdown `"Phiên tự kết thúc sau N giây"` in the last 15 s).
 - **Expected result:** Every trigger closes any open dialogs, wipes profile/photo/loans/fines/wallet, revokes server tokens, and returns to `"Mời đặt thẻ thư viện vào đầu đọc"`.
 - **Edge cases:**
   - After **Kết thúc** while the card is still in the reader, kiosk waits until the card is removed (`kioskNeedsRemoval`) before starting a new session.
@@ -945,9 +954,9 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 
 - **Summary:** Reading history, privacy toggle, session revocation, export, and erasure require a password login (`amr=pwd`) `<= 15 min` old; spending routes (`topups`, `pay-from-balance`, annual fee auto-debit) require `pwd` or `pin` (`CARD_PIN`), rejecting plain NFC `CARD` taps with `403 STEP_UP_REQUIRED`.
 - **Demo steps:**
-  1. Obtain a plain `CARD` token (via Android NFC tap or `POST /api/cards/{id}/auth` with `mode: "CARD"`).
-  2. Call `GET /api/me/loans` (allowed) vs `POST /api/me/topups` and `GET /api/me/history` (both return `403 STEP_UP_REQUIRED`).
-- **Expected result:** Kiosk (`CARD_PIN`) can top up and pay fines while still blocked from reading history (`GET /api/me/history` needs `pwd`).
+  1. Positive path, `CARD_PIN`: reach the kiosk member screen as in `F-26`, click **Nạp tiền bằng QR**, pick `100.000 đ` and **Giả lập đã chuyển khoản** (`F-29`); with an unpaid fine also **Trả bằng số dư** (`F-30`). Both spending routes answer for the kiosk's `CARD_PIN` token (`audit_log`: `CARD_AUTH` `OK_PIN`, `WALLET_QR_TOPUP`, `FINE_PAY`...).
+  2. Plain `CARD` token (an Android NFC tap, `F-40`): `GET /api/me/loans` is allowed; `POST /api/me/topups` and `GET /api/me/history` return `403 STEP_UP_REQUIRED`. A black-box tester cannot mint this token with curl: the signature is made by the card's private key, which never leaves the card (jCardSim included). The server-side proof is `./gradlew :server:test --tests shelftap.server.CardLoginTest`. What curl can check is the refusal: `POST /api/cards/{id}/auth` with a made-up `signature` → `401 CARD_AUTH_FAILED`.
+- **Expected result:** Kiosk (`CARD_PIN`) can top up and pay fines while still blocked from reading history (`GET /api/me/history` needs `pwd`); the kiosk screen has no history view at all.
 - **Edge cases:**
   - Submitting a `CARD` signature under `mode: "CARD_PIN"` or vice versa fails with `401 CARD_AUTH_FAILED` (domain-separated by `"PIN1"` prefix).
 
@@ -966,9 +975,11 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 
 - **Summary:** Plain NFC card login (`mode: CARD`) succeeds only from a `deviceId` where that member logged in with a password within the last 90 days (SEC-119).
 - **Demo steps:**
+  0. Positive path for `CARD_PIN`: do `F-26`. The kiosk never makes a member password login, yet it gets its `CARD_PIN` token and the member screen opens: `audit_log` `CARD_AUTH` `OK_PIN`, no `DENIED_UNTRUSTED_DEVICE`.
   1. After issuing a card for `an.nguyen@shelftap.test`, call `POST /api/cards/{cardId}/challenge` and sign with the card, then call `POST /api/cards/{cardId}/auth` (`mode: "CARD"`) using a brand-new `deviceId` UUID that has never done a password login.
   2. Repeat using a `deviceId` that previously logged in via `POST /api/auth/login`.
   3. Revoke that device via `DELETE /api/me/sessions/{id}` (or change password from another device) and try `mode: "CARD"` again on the first `deviceId`.
+  Steps 1–3 need the card's own signature over the nonce; the private key never leaves the card (jCardSim included), so curl alone cannot do them. Do them with a real phone and card (`F-40`, `F-39` for the password login) or read the automated proof: `./gradlew :server:test --tests shelftap.server.CardLoginTest` (the `DEVICE_NOT_TRUSTED` cases, and `theTrustLapsesNinetyDaysAfterTheLastPasswordLogin`).
 - **Expected result:** Step 1 returns `403 DEVICE_NOT_TRUSTED` (and logs `CARD_AUTH` `DENIED_UNTRUSTED_DEVICE`); step 2 returns `200 TokenPair`; step 3 removes device trust so `mode: "CARD"` returns `403 DEVICE_NOT_TRUSTED` again.
 - **Edge cases:**
   - `mode: "CARD_PIN"` (kiosk with verified PIN) does NOT require `trusted_device`.

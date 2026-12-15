@@ -15,6 +15,7 @@ import shelftap.desktop.api.MemberSession;
 import shelftap.desktop.api.MemberSummary;
 import shelftap.desktop.card.CardService;
 import shelftap.desktop.card.CardStatus;
+import shelftap.desktop.card.SimulatedCard;
 import shelftap.desktop.tag.TagReader;
 import shelftap.desktop.tag.TagReaders;
 import shelftap.desktop.ui.flow.CardFlows;
@@ -47,6 +48,7 @@ public final class AppContext {
     private final IntegerProperty cardGeneration = new SimpleIntegerProperty();
     private final IntegerProperty serverDataVersion = new SimpleIntegerProperty();
     private final BooleanProperty busy = new SimpleBooleanProperty();
+    private final BooleanProperty kioskScreen = new SimpleBooleanProperty();
     private final ObjectProperty<MemberSummary> selectedMember = new SimpleObjectProperty<>();
     private final StringProperty requestedTab = new SimpleStringProperty();
     private int running;
@@ -122,6 +124,52 @@ public final class AppContext {
 
     public void setKioskNeedsRemoval(boolean kioskNeedsRemoval) {
         this.kioskNeedsRemoval = kioskNeedsRemoval;
+    }
+
+    /** True while a kiosk screen is showing, false on the librarian screens; set by {@link shelftap.desktop.App}. */
+    public BooleanProperty kioskScreen() {
+        return kioskScreen;
+    }
+
+    /** True when the card is a simulator ({@code SHELFTAP_CARD=sim} or {@code fake}), false with a real reader. */
+    public boolean simulated() {
+        return card instanceof SimulatedCard;
+    }
+
+    /**
+     * Simulator only: hands the same simulated card from the librarian desk to the kiosk, or back, inside this process.
+     * jCardSim keeps a card only as long as its JVM lives, so a kiosk started as its own process would begin with a blank
+     * card and could never reach the PIN pad. Every session ends first (the librarian's token, the member session, the
+     * PIN and admin state on the card), so the kiosk starts as if nobody had been there and still needs the card and its PIN.
+     * With a real reader there is nothing to hand over (the card lives in the reader) and this throws.
+     */
+    public void switchStation() {
+        if (!simulated()) {
+            throw new IllegalStateException("only a simulated card can move between the desk and the kiosk");
+        }
+        boolean toKiosk = !kioskScreen.get();
+        selectedMember.set(null);
+        runVoid(() -> {
+            try {
+                memberSession.logout();
+            } catch (RuntimeException ignored) {
+                // switching anyway
+            }
+            try {
+                card.reinsert(); // ends the PIN/admin session on the card
+            } catch (RuntimeException ignored) {
+                // no card in the reader: nothing to end
+            }
+            api.logout();
+        }, () -> {
+            cardGeneration.set(cardGeneration.get() + 1);
+            kioskNeedsRemoval = false;
+            if (toKiosk) {
+                navigator.showKioskHome();
+            } else {
+                navigator.showLogin();
+            }
+        }, Ui::showError);
     }
 
     /** Where to go after a librarian logs out: the kiosk waiting screen, or the login again in desk mode. */
