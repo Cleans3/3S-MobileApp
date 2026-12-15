@@ -775,11 +775,11 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
   1. Browse **Danh mục**, tap a subject chip (e.g. `Văn học Việt Nam`), search `Kiều`, tap **Truyện Kiều**.
   2. Borrow or return a copy externally (via Desk/Web/API), then swipe down (**pull-to-refresh**) on **Danh mục** (and inside **Book Detail**) to fetch live copy counts immediately.
   3. Disable Wi-Fi/mobile data on the emulator (`adb shell svc wifi disable && adb shell svc data disable`), reopen/search or pull to refresh in **Danh mục**, then re-enable connectivity.
-- **Expected result:** Online detail shows `Còn X trên Y bản` and opening a book detail refreshes the matching catalog row; pulling down updates regular subject shelves and book detail immediately; offline search returns results from the local snapshot with banner `"Không có mạng: kết quả từ danh mục đã lưu trên máy. Số bản còn sẽ hiện khi có mạng lại."`.
+- **Expected result:** Online detail shows `Còn X trên Y bản` and opening a book detail refreshes the matching catalog row; pulling down updates subject shelves, the top **Gợi ý** carousel counts, and book detail immediately; offline search returns results from the local snapshot with banner `"Không có mạng: kết quả từ danh mục đã lưu trên máy. Số bản còn sẽ hiện khi có mạng lại."`.
 - **Edge cases:**
   - Diacritic-, case-, and `đ`/`Đ`-folded search across titles, authors, and subjects both online and offline (`truyen kieu`, `TRUYEN KIEU`, `nguyen du`, `van hoc viet nam`, `de men`, `tat den`).
   - Pulling to refresh while offline or while the server is unreachable preserves already-loaded catalog lists without crashing.
-  - Background stale-refresh on **Danh mục** return triggers after external library changes once past the 60 s window (or immediately after borrowing/reserving on the same phone); the top **Gợi ý** carousel may keep cached counts on a catalog pull until reopened/recomputed, and Book Detail does not auto-poll while idle on screen or on fast (< 15 s) app resume (pull to refresh for immediate check).
+  - Background stale-refresh on **Danh mục** return triggers after external library changes once past the 60 s window (or immediately after borrowing/reserving on the same phone); pulling down on **Danh mục** refreshes both regular subject shelves and the top **Gợi ý** carousel counts immediately, while Book Detail does not auto-poll while idle on screen or on fast (< 15 s) app resume (pull to refresh for immediate check).
   - Wide/tablet layout shows catalog list and title detail side by side (two-pane).
 
 ### F-42: Reservations (reserve & cancel)
@@ -846,7 +846,8 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Expected result:** Newly returned books appear both after pull-to-refresh and automatically upon returning to **Lịch sử đọc**; turning privacy off clears history and unlinks returned loans server-side.
 - **Edge cases:**
   - Opening **Lịch sử đọc** or toggling privacy on a card session or a password session older than 15 minutes → shows `"Cần mật khẩu"` step-up screen/dialog; cancelling keeps the existing session unchanged.
-  - Pulling to refresh a loaded **Lịch sử đọc** while offline or when the server is unreachable preserves already-loaded history items with an inline network error banner (`Không kết nối được máy chủ. Hãy kiểm tra kết nối mạng.`) instead of wiping to `Không có kết nối`, and recovers on the next pull-to-refresh or screen return once back online.
+  - Pull the list down, or leave **Lịch sử đọc** and come back: a book returned externally joins the list automatically, like **Đang mượn** (a card session that completed step-up password entry once is not asked again on every return).
+  - Pulling to refresh while offline or when the server is unreachable keeps already-loaded history visible with an inline banner (`Không kết nối được máy chủ. Hãy kiểm tra kết nối mạng.` / `"Can't reach the server. Check your connection."`, matching **Ví** and **Đang mượn**) instead of wiping to `Không có kết nối`; once back online, the next pull or screen return clears the banner and refreshes the list with no **Thử lại**/**Retry** needed.
 
 ### F-47: Personalized book recommendations (on-device)
 

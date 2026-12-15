@@ -168,6 +168,35 @@ class RecommendationServiceTest {
     }
 
     @Test
+    fun aQuietRefreshBringsTheCopiesLeftUpToDateAndKeepsTheStripWhenTheServerIsDown(): Unit = runBlocking {
+        val catalog = mutableMapOf("Nam Cao" to more, "Truyện ngắn" to more)
+        var down = false
+        val src = object : RecommendSource by Fake(loans = listOf(loan("a")), books = mapOf("a" to kieu), catalog = catalog) {
+            override suspend fun search(query: String): SearchHits =
+                if (down) throw ApiException.Network(java.io.IOException("offline")) else catalog[query] ?: SearchHits(emptyList(), 0)
+        }
+        val s = service(src)
+        s.ensureLoaded()
+        assertEquals(1, assertIs<RecommendationService.State.Ready>(s.state.value).items.first { it.book.titleId == "x" }.book.copiesAvailable)
+
+        // Another member borrows the last copy of x and a copy of y comes back; the catalog's pull asks again.
+        val fresh = SearchHits(listOf(book("x", listOf("Nam Cao"), listOf("Truyện ngắn"), copies = 0), book("y", listOf("Other"), listOf("Truyện ngắn"), copies = 3)), 40)
+        catalog["Nam Cao"] = fresh
+        catalog["Truyện ngắn"] = fresh
+        s.refresh(quiet = true)
+        val after = assertIs<RecommendationService.State.Ready>(s.state.value).items
+        assertEquals(0, after.first { it.book.titleId == "x" }.book.copiesAvailable)
+        assertEquals(3, after.first { it.book.titleId == "y" }.book.copiesAvailable)
+
+        // No network: the strip stays as it was. A loud refresh (the retry button) says it failed.
+        down = true
+        s.refresh(quiet = true)
+        assertIs<RecommendationService.State.Ready>(s.state.value)
+        s.refresh()
+        assertIs<RecommendationService.State.Failed>(s.state.value)
+    }
+
+    @Test
     fun aFirstLoadStaysInsideTheServersTwentyRequestsAMinute(): Unit = runBlocking {
         val many = (1..8).associate { "b$it" to book("b$it", listOf("Author $it"), listOf("Subject $it")) }
         val src = Fake(

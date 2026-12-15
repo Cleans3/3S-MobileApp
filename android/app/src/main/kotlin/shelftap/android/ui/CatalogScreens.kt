@@ -73,6 +73,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -407,7 +408,12 @@ fun CatalogScreen(onOpen: (String) -> Unit, guest: Boolean = false, onRecommend:
             search()
             if (guest) GuestNote(Modifier.padding(bottom = Spacing.xs))
         }
-        RefreshBox(refreshing, onRefresh = vm::refresh) {
+        // The strip "Suggestions for you" shows copies left too: a pull asks for those again with the list.
+        val scope = rememberCoroutineScope()
+        RefreshBox(refreshing, onRefresh = {
+            vm.refresh()
+            if (recommender != null) scope.launch { recommender.refresh(quiet = true) }
+        }) {
             CatalogHome(state, onOpen, onSubject = { input = it }, onAll = { listAll = true }, onRetry = vm::retry, header = header, recommendations = recommendations, onRecommend = onRecommend)
         }
     }
