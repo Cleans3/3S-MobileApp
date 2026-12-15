@@ -49,3 +49,29 @@
   - `assembleRelease` có khoá và pin qua; `apksigner` xác nhận chữ ký khớp `SIGNING_CERT_SHA256`.
   - Chạy cả stack trên máy dev (cổng 18443, chứng chỉ nội bộ của Caddy): `/actuator/health` 200, `/api/catalog` 200, trang tải 200, APK 200 với đúng content type, `/actuator/env` 404, có HSTS nên server nhận đúng `X-Forwarded-Proto` từ Caddy.
 - **Ghi chú cho báo cáo:** bộ nhớ server ở đây là của tiến trình Java phía máy chủ, không phải mục tiêu 150 MB của app.
+
+## 2026-12-15 22:30 · Deploy thành bước thủ công, qua environment `production`
+
+- **Vấn đề:** S10 trong đợt audit 2026-12-15. Mỗi lần push lên `main` là CI tự deploy lên VPS, không có ai duyệt. Từ hôm nay việc đã xong được push thẳng lên `main`, không qua PR, nên một commit lỗi hoặc độc hại sẽ lên server công khai ngay. User `deploy` lại ngang quyền root qua nhóm `docker`.
+- **Thay đổi:**
+  - `.github/workflows/ci.yml`:
+    - Thêm trigger `workflow_dispatch`.
+    - Job `deploy` chỉ chạy khi có người khởi chạy workflow bằng tay trên `main` (`github.event_name == 'workflow_dispatch'`).
+    - Gắn job vào environment `production`, có URL của server.
+    - Push lên `main` giờ chỉ build và test.
+  - `deploy/README.md`: viết lại cách deploy (nút Run workflow hoặc `gh workflow run CI --ref main`) và cách rollback.
+  - `security/README.md`: thêm SEC-117 (IMPLEMENTED), cập nhật tổng số và dòng S10.
+- **Đo trước → sau:**
+  - Số commit lên server mà không ai chủ động bấm: mọi push lên `main` → 0.
+  - Thời gian deploy: chưa đo vì không đổi, vẫn là các job cũ.
+- **AI:**
+  - Claude Opus 5.5 đề xuất mục A1 khi rà các yêu cầu bảo mật còn thiếu.
+  - Claude kiểm tra thấy tài khoản CuongHayHo chỉ có quyền write, không phải admin, nên không tạo được environment có người duyệt.
+  - Người dùng chọn cách deploy thủ công.
+- **Kiểm thử:** xem mục kiểm tra sau khi push.
+  - Push này phải chạy test nhưng job deploy bị bỏ qua.
+  - Chưa chạy thử một lần deploy thủ công.
+- **Ghi chú cho báo cáo:**
+  - Bất kỳ ai có quyền write đều khởi chạy deploy được, nên đây là một bước chủ động chứ chưa phải duyệt bởi người thứ hai.
+  - Muốn có người duyệt thật thì admin repo (Cleans3) phải thêm required reviewers cho environment `production`. Nên chuyển `DEPLOY_SSH_KEY` sang secret của environment đó, để chỉ job đã được duyệt mới đọc được khoá.
+  - Còn lại của S10: chưa ghim action theo SHA, user `deploy` vẫn ngang root.

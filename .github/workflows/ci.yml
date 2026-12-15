@@ -4,6 +4,9 @@ name: CI
 on:
   push:
   pull_request:
+  # Deploying is a deliberate step: a push to main only builds and tests. Run the workflow on main from the Actions tab
+  # (or `gh workflow run CI --ref main`) to deploy; with required reviewers on the "production" environment it also waits for one.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -91,7 +94,10 @@ jobs:
   deploy:
     name: Deploy to the VPS
     needs: [server, android, web]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != ''
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != ''
+    environment:
+      name: production
+      url: https://${{ vars.SHELFTAP_DOMAIN }}
     runs-on: ubuntu-latest
     concurrency:
       group: deploy
