@@ -102,8 +102,11 @@ class SecurityTest extends IntegrationTest {
         long rows = jdbc.sql("select count(*) from audit_log").query(Long.class).single();
         assertTrue(rows > 0);
         DataAccessException deleted = assertThrows(DataAccessException.class, () -> jdbc.sql("delete from audit_log").update());
-        assertTrue(deleted.getMessage().contains("append-only"));
-        assertThrows(DataAccessException.class, () -> jdbc.sql("update audit_log set outcome = 'OK'").update());
+        // The server's role has no DELETE on the log (AppDbRole), so the refusal now comes before the trigger; an owner still meets the trigger.
+        String why = deleted.getMostSpecificCause().getMessage();
+        assertTrue(why.contains("permission denied") || why.contains("append-only"), why);
+        DataAccessException updated = assertThrows(DataAccessException.class, () -> jdbc.sql("update audit_log set outcome = 'OK'").update());
+        assertTrue(updated.getMostSpecificCause().getMessage().contains("append-only"), "the role may update, so the trigger refuses");
     }
 
     @Test

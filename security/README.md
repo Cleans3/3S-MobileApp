@@ -20,12 +20,12 @@ Audit of 2026-12-08 at `main@6da6f4d`. The security-hardening branch was merged 
 
 | Status | Rows |
 |---|---|
-| VERIFIED | 77 (54 audited + 13 in the addendum + 10 from addendum 3) |
+| VERIFIED | 78 (54 audited + 13 in the addendum + 10 from addendum 3 + SEC-118) |
 | IMPLEMENTED | 30 (20 + 2 + 6 from addendum 2 + 1 from addendum 3 + SEC-117) |
 | PARTIAL | 5 (3 + 1 + SEC-79 since 2026-12-15) |
 | KNOWN LIMIT | 2 (SEC-104, SEC-116) |
 | PLANNED | 3 |
-| **Total** | **117** (83 + 16 + 5 + 12 + 1) |
+| **Total** | **118** (83 + 16 + 5 + 12 + 2) |
 
 Test runs, all fresh and green: card 17/17, server 123/123, desktop 155/162 (7 UI tests skipped: headless JRE), Android unit 127/127. Logs: `evidence/test-runs/`. Addendum run after the merge: server 198/198, Android unit 167/167. Android instrumented tests were not run. Re-run commands are at the end of this file.
 
@@ -190,6 +190,7 @@ Generated from `EVIDENCE.md`; paths are relative to the repo root and lines are 
 | SEC-115 | Backups readable by deploy only; web origin in compose; README no longer claims encryption at rest | IMPLEMENTED | `deploy/vps-setup.sh:33`, `deploy/compose.yml:57` |
 | SEC-116 | Findings of the 2026-12-15 audit that were deferred (see Known limits) | KNOWN LIMIT | `security/README.md` |
 | SEC-117 | Deploy is a manual step: a push to main only tests; the deploy job runs on a manual start on main, in the `production` environment | IMPLEMENTED | `.github/workflows/ci.yml:94` |
+| SEC-118 | The server connects as a rows-only database role; Flyway migrates as the owner | VERIFIED | `server/src/main/java/shelftap/server/config/AppDbRole.java`; test `AppDbRoleTest` (and every integration test runs as that role) |
 
 ## Known limits
 
@@ -209,7 +210,7 @@ Full list with sources in `EVIDENCE.md` (Known limits and gaps). The ones to sta
 - Due-date reminders are re-set only when the app opens; after a reboot or a desk return one can be missing or fire once for a returned book (SEC-68).
 - KEK = SHA-256(salt ‖ 6-digit PIN): someone who dumps the chip can brute-force 10^6 PINs offline; protection rests on chip tamper resistance and the 3-try limit (SEC-48).
 - Plain card signing (C7) still needs no PIN and works while the PIN is blocked; the PIN-bound signature (C7-PIN) refuses until the PIN was verified. A relay of a live nonce is not prevented by the protocol (SEC-14, SEC-49, SEC-109). Over NFC the refusal of AUTHENTICATE PIN is tested on the allow-list only, because jCardSim reports a contact link (SEC-52).
-- Audit and ledger triggers fire on row UPDATE/DELETE only: TRUNCATE, a dropped trigger or a superuser bypass them (SEC-26, SEC-38).
+- Audit and ledger triggers fire on row UPDATE/DELETE only: TRUNCATE, a dropped trigger or a superuser bypass them (SEC-26, SEC-38). Since SEC-118 the server's own role can do none of these (no TRUNCATE, owns no table, no DELETE on the log, no UPDATE or DELETE on the ledger); the owner account in `.env`, which Flyway uses, still can.
 - A member's new password and, since 2026-12-15, the one-time password staff set at registration both need 15 to 128 characters and pass a short hand-made blocklist (not a breach corpus, no breached-password check) (SEC-09, SEC-90, SEC-114).
 - One shared HS256 key for access tokens, no key rotation (SEC-06).
 - Device-integrity checks run on the client and can be bypassed on a rooted phone; no server-verified attestation (SEC-67).
@@ -224,7 +225,7 @@ Full list with sources in `EVIDENCE.md` (Known limits and gaps). The ones to sta
 - **Deferred from the 2026-12-15 audit (SEC-116), with the reason:**
   - S3 staff second factor (TOTP or WebAuthn): not built, by the owner's decision. Staff accounts are a password plus a 5-minute password re-entry for dangerous actions.
   - S7 the rest of column encryption and encrypted off-host backups: the CCCD is encrypted at rest (SEC-79, merged from the CCCD-at-rest branch, migration V10), but date of birth and phone are still in clear, and the backups are neither encrypted nor copied off the VPS; they are now only readable by `deploy` (SEC-79, SEC-103, SEC-115). Left out of this round because each needs its own key handling and search story.
-  - S8 database roles: the server still connects as the owner that Flyway uses, so a SQL flaw can drop tables or the audit trigger; a DML-only role needs a deploy change.
+  - S8 database roles: done 2026-12-15 (SEC-118). The server connects as `shelftap_app`, which may change rows only; Flyway migrates as the owner. Left: the owner's password sits in the same `.env` as the app role's, so a full server compromise still reaches it.
   - S10 CI/CD: a push to main no longer deploys (SEC-117, 2026-12-15): the deploy job runs only when someone with write access starts the workflow on main, in the `production` environment; required reviewers on that environment need a repository admin and are not set yet, no pinning of actions by SHA, no Trivy or dependency verification, and the deploy user is still root-equivalent through the `docker` group (rootless Docker or a restricted command is not done). Secret scanning, the web job and `:desktop:test` in CI belong to the web round.
   - S11 an insider librarian can issue a card for a member and register their own key: card issue and key registration now need a fresh password login (SEC-107), but no second approver or member notice exists.
   - S12 desk money limits: a per-staff daily cap, a second approval above a threshold and a cash reconciliation report are not built; cash top-up keeps its per-request cap of 2 000 000 VND (and the 5-minute step-up).

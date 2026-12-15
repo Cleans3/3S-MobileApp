@@ -19,6 +19,8 @@ class StartupTest {
         props.put("spring.datasource.url", IntegrationTest.POSTGRES.getJdbcUrl());
         props.put("spring.datasource.username", IntegrationTest.POSTGRES.getUsername());
         props.put("spring.datasource.password", IntegrationTest.POSTGRES.getPassword());
+        props.put("spring.flyway.user", IntegrationTest.POSTGRES.getUsername());
+        props.put("spring.flyway.password", IntegrationTest.POSTGRES.getPassword());
         props.put("shelftap.jwt.key", IntegrationTest.JWT_KEY);
         props.put("shelftap.master.key", IntegrationTest.MASTER_KEY);
         props.put("shelftap.gate.key", IntegrationTest.GATE_KEY);

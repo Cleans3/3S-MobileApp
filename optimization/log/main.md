@@ -75,3 +75,48 @@
   - Bất kỳ ai có quyền write đều khởi chạy deploy được, nên đây là một bước chủ động chứ chưa phải duyệt bởi người thứ hai.
   - Muốn có người duyệt thật thì admin repo (Cleans3) phải thêm required reviewers cho environment `production`. Nên chuyển `DEPLOY_SSH_KEY` sang secret của environment đó, để chỉ job đã được duyệt mới đọc được khoá.
   - Còn lại của S10: chưa ghim action theo SHA, user `deploy` vẫn ngang root.
+
+## 2026-12-15 23:10 · Server kết nối DB bằng role chỉ được sửa dữ liệu (S8)
+
+- **Vấn đề:** S8 trong đợt audit 2026-12-15. Server dùng chính tài khoản owner mà Flyway dùng (trên VPS là superuser của image postgres). Một lỗi SQL injection có thể DROP bảng, TRUNCATE `audit_log`, hoặc tắt trigger chỉ-ghi-thêm của nhật ký kiểm toán và sổ ví. Như vậy yêu cầu "audit log append-only" của SPEC §6 chỉ đứng vững khi server không có lỗi.
+- **Thay đổi:**
+  - `config/AppDbRole.java` là callback Flyway `AFTER_MIGRATE`, chạy bằng quyền owner sau mỗi lần migrate. Nó tạo hoặc cập nhật role `spring.datasource.username` với các thuộc tính:
+    - `LOGIN`, không superuser, không tạo DB hay role, không `BYPASSRLS`.
+    - `CONNECT`, `USAGE` trên schema; `SELECT/INSERT/UPDATE/DELETE` trên mọi bảng; `USAGE/SELECT` trên sequence.
+    - Bỏ `DELETE` trên `audit_log`, bỏ `UPDATE/DELETE` trên `wallet_tx`, bỏ mọi quyền trên `flyway_schema_history`.
+    - Không có `TRUNCATE`/`TRIGGER`/`CREATE`, không sở hữu bảng nào.
+    - Quyền được cấp lại mỗi lần khởi động, nên bảng thêm sau tự được phủ.
+    - Tên và mật khẩu được quote ở phía server bằng `format(%I, %L)`.
+  - `application.yml`:
+    - `spring.flyway.user/password` dùng owner (`SHELFTAP_DB_USER/PASSWORD`).
+    - Datasource dùng `SHELFTAP_DB_APP_USER/APP_PASSWORD`. Thiếu thì quay về owner và log WARN, để máy dev cũ vẫn chạy.
+  - Deploy:
+    - `make-env.sh` tự thêm `SHELFTAP_DB_APP_PASSWORD` (48 ký tự hex) nếu `.env` chưa có.
+    - `compose.yml` đặt `SHELFTAP_DB_APP_USER=shelftap_app` và bắt buộc có mật khẩu.
+  - Test:
+    - `IntegrationTest` cho Flyway chạy bằng owner của container, còn server chạy bằng `shelftap_app`, nên cả bộ test chạy dưới role mới.
+    - Mới: `AppDbRoleTest`.
+    - Sửa `SecurityTest.theAuditLogCannotBeChangedOrDeleted`: lệnh DELETE giờ bị chặn từ quyền, còn lệnh UPDATE vẫn bị trigger chặn.
+    - `StartupTest` thêm cấu hình Flyway.
+  - Tài liệu: `server/README.md`, `server/.env.example`, `security/README.md` (SEC-118 VERIFIED, S8 xong, ghi chú trigger).
+- **Đo trước → sau:** lệnh mà role của server làm được.
+
+  | Lệnh | Trước | Sau |
+  |---|---|---|
+  | `drop table`, `alter table`, `create table`, `truncate` | được | bị từ chối |
+  | `disable trigger`, thay hàm trigger | được | bị từ chối |
+  | `delete from audit_log`, `update/delete wallet_tx` | trigger chặn | bị từ chối ngay từ quyền |
+  | Đọc `flyway_schema_history` | được | bị từ chối |
+
+  Thời gian: chưa đo. Mỗi lần khởi động thêm khoảng 10 câu lệnh GRANT.
+- **AI:**
+  - Claude Opus 5.5 đề xuất A3 khi rà các yêu cầu bảo mật.
+  - Claude chọn callback chạy mỗi lần khởi động thay vì migration. Lý do: mật khẩu nằm trong biến môi trường, quyền tự phủ bảng mới, và tạo role lại được nếu bị xoá.
+  - Người dùng duyệt làm.
+- **Kiểm thử:**
+  - `./gradlew :server:test`: 276/276 đạt, 0 bỏ qua, toàn bộ chạy bằng `shelftap_app`.
+  - `make-env.sh` chạy thử trong thư mục tạm: tạo mới có mật khẩu; xoá rồi chạy lại thì thêm đúng một dòng, các dòng khác giữ nguyên.
+  - `docker compose config` báo lỗi rõ ràng khi thiếu mật khẩu.
+- **Ghi chú cho báo cáo:**
+  - Mật khẩu owner vẫn nằm cùng file `.env` trên VPS. Ai chiếm được cả server vẫn lấy được, nên S8 chỉ chặn lỗi SQL trong server chứ không chặn việc chiếm máy.
+  - Thủ thư hay thành viên vẫn sửa được dữ liệu đúng như trước. Role này không thay cho phân quyền ở tầng ứng dụng.

@@ -50,6 +50,8 @@ abstract class IntegrationTest {
     static final String MASTER_KEY = randomKey();
     static final String GATE_KEY = randomKey();
     static final String PII_KEY = randomKey();
+    static final String APP_DB_USER = "shelftap_app";
+    static final String APP_DB_PASSWORD = randomKey();
     static final String PASSWORD = "correct horse battery";
 
     static {
@@ -68,8 +70,11 @@ abstract class IntegrationTest {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
+        // Like the deployment: Flyway migrates as the owner, the server runs as a role that can change rows only (AppDbRole).
+        registry.add("spring.flyway.user", POSTGRES::getUsername);
+        registry.add("spring.flyway.password", POSTGRES::getPassword);
+        registry.add("spring.datasource.username", () -> APP_DB_USER);
+        registry.add("spring.datasource.password", () -> APP_DB_PASSWORD);
         registry.add("shelftap.jwt.key", () -> JWT_KEY);
         registry.add("shelftap.master.key", () -> MASTER_KEY);
         registry.add("shelftap.gate.key", () -> GATE_KEY);

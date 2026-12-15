@@ -39,6 +39,9 @@ services:
       SPRING_PROFILES_ACTIVE: ${SHELFTAP_PROFILE:-dev}
       LOGGING_LEVEL_SHELFTAP: INFO
       SHELFTAP_DB_URL: jdbc:postgresql://db:5432/shelftap
+      # Flyway migrates as the owner (SHELFTAP_DB_USER, default shelftap); the server runs as this rows-only role (AppDbRole).
+      SHELFTAP_DB_APP_USER: shelftap_app
+      SHELFTAP_DB_APP_PASSWORD: ${SHELFTAP_DB_APP_PASSWORD:?run make-env.sh to add SHELFTAP_DB_APP_PASSWORD to .env}
       # Checked here so a deploy without the key stops before it replaces the running server (make-env.sh adds it).
       SHELFTAP_PII_KEY: ${SHELFTAP_PII_KEY:?run make-env.sh to add SHELFTAP_PII_KEY to .env}
       # Caddy terminates TLS; the server speaks plain HTTP on the private network only.

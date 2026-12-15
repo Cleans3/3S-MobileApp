@@ -3,8 +3,9 @@ spring:
     name: shelftap-server
   datasource:
     url: ${SHELFTAP_DB_URL:jdbc:postgresql://localhost:5432/shelftap}
-    username: ${SHELFTAP_DB_USER:shelftap}
-    password: ${SHELFTAP_DB_PASSWORD}
+    # The running server's role: rows only (config/AppDbRole.java). Without SHELFTAP_DB_APP_USER it falls back to the owner.
+    username: ${SHELFTAP_DB_APP_USER:${SHELFTAP_DB_USER:shelftap}}
+    password: ${SHELFTAP_DB_APP_PASSWORD:${SHELFTAP_DB_PASSWORD}}
   jpa:
     open-in-view: false
     hibernate:
@@ -15,6 +16,9 @@ spring:
           time_zone: UTC
   flyway:
     locations: classpath:db/migration
+    # Migrations run as the database owner; the server itself connects as the app role above.
+    user: ${SHELFTAP_DB_USER:shelftap}
+    password: ${SHELFTAP_DB_PASSWORD}
 
 server:
   port: 8443
