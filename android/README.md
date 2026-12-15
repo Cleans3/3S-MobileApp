@@ -70,13 +70,13 @@ The signing certificate digest: `apksigner verify --print-certs app-release.apk`
 
 ## Tests
 
-- JVM (`testDebugUnitTest`): the API client against MockWebServer (refresh and rotation, one retry, `TOKEN_REUSED`, error-code mapping, integrity header), session and biometric-lock states against a fake vault, the card flow against a scripted card, APDU bytes, step-up login, tag ID formatting, AES-GCM format, integrity decisions, inactivity clock.
-- Device (`connectedDebugAndroidTest`): the real Keystore vault, covering round trip, no plaintext on disk, non-exportable key, tampered blob, clear. The lock-key test is skipped unless a strong biometric is enrolled.
+- JVM (`testDebugUnitTest`): the API client against MockWebServer (refresh and rotation, one retry, `TOKEN_REUSED`, error-code mapping, integrity header), session and biometric-lock states against a fake vault, the card flow against a scripted card, APDU bytes, step-up login, tag ID formatting, AES-GCM format, integrity decisions, inactivity clock, the catalog download (chunks, 304, a catalog that changes mid-download), text folding for search, and the catalog's fallback to the copy on the phone.
+- Device (`connectedDebugAndroidTest`): the real Keystore vault, covering round trip, no plaintext on disk, non-exportable key, tampered blob, clear. The lock-key test is skipped unless a strong biometric is enrolled. Also the offline catalog's search and staged swap (`OfflineCatalogTest`) and the 100k-book search benchmark (`OfflineSearchBenchmark`, logcat tag `OfflineSearchBench`).
 
 By hand, with a biometric enrolled: turn on Biometric lock in Account, send the app to the background and reopen it (the unlock prompt must appear), then enrol another fingerprint (the app must ask for a fresh login).
 
 ## Limits
 
-- No offline catalog index (`SPEC.md` §5); search calls the server. That is the optimization course's job.
+- Offline search covers the catalog list only. A book's page and availability still need the server (`optimization/offline-search.md`).
 - No push notifications for due dates or reservations yet.
 - The refresh token is replaced on the server before it is stored here; killing the process in that window leaves a stale token, and the next start ends in `TOKEN_REUSED` and a fresh login.

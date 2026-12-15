@@ -96,6 +96,7 @@ import shelftap.android.api.ApiException
 import shelftap.android.api.ErrorCode
 import shelftap.android.api.TitleDetail
 import shelftap.android.api.TitleSummary
+import shelftap.android.catalog.OfflineCatalog
 import shelftap.android.data.Repository
 import shelftap.android.recommend.Recommendation
 import shelftap.android.recommend.RecommendationService
@@ -111,7 +112,11 @@ import shelftap.android.ui.theme.rememberRiseIn
 import shelftap.android.ui.theme.riseIn
 import shelftap.android.ui.theme.itemMotion
 
-class CatalogViewModel(private val repo: Repository) : ViewModel() {
+/** [offlineSearch]: the catalog on the phone, asked when the server cannot be reached ([OfflineCatalog.find]). */
+class CatalogViewModel(
+    private val repo: Repository,
+    private val offlineSearch: suspend (String) -> List<TitleSummary> = { emptyList() },
+) : ViewModel() {
     data class UiState(
         val query: String = "",
         val items: List<TitleSummary> = emptyList(),
@@ -120,6 +125,8 @@ class CatalogViewModel(private val repo: Repository) : ViewModel() {
         val loading: Boolean = false,
         val error: UiText? = null,
         val offline: Boolean = false,
+        /** The items come from the catalog saved on the phone: no connection, availability unknown. */
+        val fromDevice: Boolean = false,
     ) {
         val canLoadMore get() = !loading && error == null && items.size < total
     }
@@ -156,7 +163,12 @@ class CatalogViewModel(private val repo: Repository) : ViewModel() {
                 val result = repo.titles(_state.value.query, page)
                 _state.update { it.copy(items = it.items + result.items, page = page, total = result.total, loading = false, error = null) }
             } catch (e: ApiException) {
-                _state.update { it.copy(loading = false, error = e.userMessage(), offline = e is ApiException.Network) }
+                // No connection: the first page comes from the catalog saved on the phone, when it has one.
+                val local = if (e is ApiException.Network && page == 0) runCatching { offlineSearch(_state.value.query) }.getOrDefault(emptyList()) else emptyList()
+                _state.update {
+                    if (local.isNotEmpty()) it.copy(items = local, page = 0, total = local.size.toLong(), loading = false, error = null, fromDevice = true)
+                    else it.copy(loading = false, error = e.userMessage(), offline = e is ApiException.Network)
+                }
             }
         }
     }
@@ -196,7 +208,7 @@ private const val CHIPS = 8
 
 @Composable
 fun CatalogScreen(onOpen: (String) -> Unit, guest: Boolean = false, onRecommend: (() -> Unit)? = null) {
-    val vm = appViewModel { CatalogViewModel(it.repository) }
+    val vm = appViewModel { CatalogViewModel(it.repository, it.offlineCatalog::find) }
     val state by vm.state.collectAsStateWithLifecycle()
     // A member also gets the strip "Suggestions for you" (worked out on the phone; absent for a guest and while there is nothing to suggest).
     val recommender = if (onRecommend != null && !guest) LocalContainer.current.recommender else null
@@ -337,6 +349,7 @@ private fun CatalogHome(
             val strips = remember(state.items) { stripsOf(state.items) }
             LazyColumn(Modifier.fillMaxSize(), state = rememberPreparedListState(), contentPadding = pagePadding(GlassSize.page, Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.l)) {
                 item { Column { header() } }
+                if (state.fromDevice) item(key = "fromDevice") { FromDeviceNote() }
                 item {
                     val first = strips.first()
                     Banner(first.subject, first.books.take(BANNER_MAX_BOOKS), onClick = { first.subject?.let(onSubject) ?: onAll() })
@@ -354,7 +367,7 @@ private fun CatalogHome(
                                 BookCard(
                                     modifier = Modifier.then(itemMotion()),
                                     title = book.title, author = book.authors.joinToString(", "),
-                                    status = if (book.copiesAvailable > 0) stringResource(R.string.catalog_available, book.copiesAvailable) else stringResource(R.string.catalog_all_on_loan),
+                                    status = copiesText(book.copiesAvailable),
                                     onClick = { onOpen(book.titleId) },
                                     cover = { Cover(book.coverUrl, book.title, Modifier.fillMaxSize(), shape = RectangleShape, large = true) },
                                 )
@@ -438,7 +451,9 @@ private fun CatalogList(
         contentPadding = PaddingValues(start = GlassSize.page, end = GlassSize.page, top = insets.top + topExtra, bottom = insets.bottom),
         verticalArrangement = Arrangement.spacedBy(gap),
     ) {
-        if (state.total > 0) {
+        if (state.fromDevice) {
+            item(key = "fromDevice") { FromDeviceNote() }
+        } else if (state.total > 0) {
             item(key = "count") {
                 Text(
                     stringResource(R.string.list_count, state.total), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.shelfTap.ink3,
@@ -482,6 +497,8 @@ private fun TitleRow(item: TitleSummary, onClick: () -> Unit, modifier: Modifier
     val c = MaterialTheme.shelfTap
     val shape = RoundedCornerShape(Radius.card)
     val available = item.copiesAvailable > 0
+    val known = item.copiesAvailable != OfflineCatalog.COPIES_UNKNOWN
+    val tone = if (!known) c.ink2 else if (available) c.ok else c.danger
     Row(
         modifier.fillMaxWidth().pressable(shape, onClick, role = null, row = true).background(c.glass.copy(alpha = ROW_FILL)).padding(Spacing.m),
         horizontalArrangement = Arrangement.spacedBy(Spacing.m + Spacing.xs / 2), verticalAlignment = Alignment.CenterVertically,
@@ -492,9 +509,9 @@ private fun TitleRow(item: TitleSummary, onClick: () -> Unit, modifier: Modifier
             Text(item.authors.joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = c.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             // The state as a pill: green for copies in, red for all on loan (the words carry the meaning, the colour only helps).
             Text(
-                if (available) stringResource(R.string.catalog_available, item.copiesAvailable) else stringResource(R.string.catalog_all_on_loan),
-                style = MaterialTheme.typography.labelMedium, color = if (available) c.ok else c.danger,
-                modifier = Modifier.padding(top = Spacing.xs).clip(CircleShape).background((if (available) c.ok else c.danger).copy(alpha = PILL_FILL))
+                copiesText(item.copiesAvailable),
+                style = MaterialTheme.typography.labelMedium, color = tone,
+                modifier = Modifier.padding(top = Spacing.xs).clip(CircleShape).background(tone.copy(alpha = PILL_FILL))
                     .padding(horizontal = Spacing.m - Spacing.xs / 2, vertical = Spacing.xs),
             )
         }
@@ -503,6 +520,23 @@ private fun TitleRow(item: TitleSummary, onClick: () -> Unit, modifier: Modifier
 }
 
 private const val ROW_FILL = 0.72f
+
+/** How many copies are in, all on loan, or unknown for a book found on the phone with no connection. */
+@Composable
+private fun copiesText(copies: Int): String = when {
+    copies == OfflineCatalog.COPIES_UNKNOWN -> stringResource(R.string.catalog_copies_unknown)
+    copies > 0 -> stringResource(R.string.catalog_available, copies)
+    else -> stringResource(R.string.catalog_all_on_loan)
+}
+
+/** Says the list is the catalog saved on the phone, because the server could not be reached. */
+@Composable
+private fun FromDeviceNote() {
+    Text(
+        stringResource(R.string.catalog_from_device), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.shelfTap.ink2,
+        modifier = Modifier.padding(horizontal = Spacing.xs).semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
 private const val PILL_FILL = 0.12f
 
 /** Cover addresses that failed to load in this run: asked for again only after the app restarts, not every time a card scrolls back into view. */

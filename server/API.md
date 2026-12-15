@@ -51,6 +51,8 @@ TokenPair       { accessToken, accessExpiresIn (seconds), refreshToken, mustChan
 Me              { memberId, fullName, email, memberType, status, historyEnabled (bool), mustChangePassword (bool), balanceVnd (long), feePaidUntil (date), annualFeeVnd (long) }
 TitleSummary    { titleId, isbn, title, authors [string], subjects [string], coverUrl (string|null), copiesAvailable (int) }
 TitleDetail     TitleSummary + { copiesTotal (int) }
+CatalogEntry    TitleSummary without copiesAvailable
+CatalogChunk    { version (string), items [CatalogEntry], next (titleId|null) }
 Page<T>         { items [T], page (int, 0-based), size (int), total (long) }
 Loan            { loanId, copyId, titleId, title, barcode, outAt, dueAt, returnedAt (null while out), renewals (int), renewable (bool) }
 ReturnResult    { loan: Loan, fine: Fine | null }
@@ -101,6 +103,9 @@ Every authenticated request is checked against the session of its access token: 
 |---|---|
 | `GET /api/titles?q=&page=0&size=20` | 200 `Page<TitleSummary>`; `q` matches title, author, ISBN, subject; `size` max 50 |
 | `GET /api/titles/{titleId}` | 200 `TitleDetail` |
+| `GET /api/catalog?after=&size=2000` | 200 `CatalogChunk`, the titles after `after` (omit it for the first chunk) in id order; `size` max 5000. `ETag` is `"<version>"`; 304 with no body when `If-None-Match` equals it. Gzip when the request accepts it |
+
+**Catalog snapshot.** The app keeps a copy of the catalog for searching offline. It sends the version it holds (`If-None-Match: "<version>"`) on the first chunk; on 200 it fetches chunks, passing `next` as `after`, until `next` is null. Every chunk carries the version: if one differs from the first, the catalog changed during the download and the app starts again. The version changes whenever a title is added, edited or removed. Availability is not in the copy (it changes too often): the app asks `GET /api/titles/{titleId}` when it is online.
 
 ### Member (role `MEMBER`)
 

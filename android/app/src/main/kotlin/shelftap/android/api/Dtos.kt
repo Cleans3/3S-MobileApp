@@ -100,6 +100,20 @@ data class TitleDetail(
     val copiesTotal: Int,
 )
 
+/** One book of the catalog copy kept for offline search (API.md `CatalogEntry`). */
+@Serializable
+data class CatalogEntry(
+    val titleId: String,
+    val isbn: String,
+    val title: String,
+    val authors: List<String> = emptyList(),
+    val subjects: List<String> = emptyList(),
+    val coverUrl: String? = null,
+)
+
+@Serializable
+data class CatalogChunk(val version: String, val items: List<CatalogEntry>, val next: String? = null)
+
 @Serializable
 data class Page<T>(val items: List<T>, val page: Int, val size: Int, val total: Long)
 

@@ -31,6 +31,16 @@ interface AuthApi {
     ): TokenPair
 }
 
+/** The catalog copy for offline search. Public, sent without a token, so the download is not tied to who is signed in. */
+interface CatalogApi {
+    @GET("api/catalog")
+    suspend fun chunk(
+        @Query("after") after: String?,
+        @Query("size") size: Int,
+        @Header("If-None-Match") version: String?,
+    ): retrofit2.Response<CatalogChunk>
+}
+
 interface ShelfTapApi {
     @GET("api/titles")
     suspend fun titles(@Query("q") q: String, @Query("page") page: Int, @Query("size") size: Int): Page<TitleSummary>

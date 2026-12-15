@@ -137,7 +137,12 @@ fun AppRoot() {
                 MainNav(guest = true, reason = s.reason, entry = entry)
             }
         }
-        SessionState.Offline -> OfflineScreen()
+        SessionState.Offline -> {
+            // "Search books offline": the guest catalog, which falls back to the copy saved on the phone; back returns here.
+            var browse by rememberSaveable { mutableStateOf(false) }
+            BackHandler(enabled = browse) { browse = false }
+            if (browse) MainNav(guest = true, reason = null) else OfflineScreen(onBrowse = { browse = true })
+        }
         SessionState.Locked -> LockScreen()
         SessionState.PasswordChangeRequired -> ChangePasswordScreen(forced = true, onDone = {})
         SessionState.Active -> MainNav(guest = false, reason = null)

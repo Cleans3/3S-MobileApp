@@ -111,6 +111,7 @@ dependencies {
     implementation(libs.retrofit.serialization)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.androidx.work.runtime)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test.junit)

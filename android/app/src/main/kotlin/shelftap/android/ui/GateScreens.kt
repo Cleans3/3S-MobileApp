@@ -324,10 +324,11 @@ private const val LOCK_VEIL = 0.72f // the board blurs the blocks and veils them
 
 /**
  * Shown when the server could not be reached at start-up: the cause, a retry that says what it is doing and how many times it has failed,
- * and a way to sign out. Not shown, because the app does not have them yet: searching the catalog offline, and the promise to retry by itself.
+ * a way to search the catalog saved on the phone ([onBrowse]), and a way to sign out. Not shown, because the app does not have it yet: the
+ * promise to retry by itself.
  */
 @Composable
-fun OfflineScreen() {
+fun OfflineScreen(onBrowse: () -> Unit) {
     val session = LocalContainer.current.session
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -341,11 +342,12 @@ fun OfflineScreen() {
             }
         },
         onLogout = { scope.launch { session.logout() } },
+        onBrowse = onBrowse,
     )
 }
 
 @Composable
-internal fun OfflineContent(busy: Boolean, tries: Int, onRetry: () -> Unit, onLogout: () -> Unit) {
+internal fun OfflineContent(busy: Boolean, tries: Int, onRetry: () -> Unit, onLogout: () -> Unit, onBrowse: () -> Unit) {
     val c = MaterialTheme.shelfTap
     val glass = rememberGateGlass()
     Box(Modifier.fillMaxSize()) {
@@ -365,6 +367,7 @@ internal fun OfflineContent(busy: Boolean, tries: Int, onRetry: () -> Unit, onLo
                     stringResource(if (busy) R.string.offline_trying else R.string.action_retry), onClick = onRetry, enabled = !busy, height = LoginSize.button,
                     container = c.primary, ink = c.onPrimary,
                 )
+                TextAction(stringResource(R.string.offline_search), onClick = onBrowse, modifier = Modifier.align(Alignment.CenterHorizontally), ink = c.primary)
                 TextAction(stringResource(R.string.action_logout), onClick = onLogout, modifier = Modifier.align(Alignment.CenterHorizontally), ink = c.ink2)
             }
         }

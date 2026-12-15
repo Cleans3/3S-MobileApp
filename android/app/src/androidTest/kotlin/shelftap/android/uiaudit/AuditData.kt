@@ -4,6 +4,7 @@ import shelftap.android.api.AuthApi
 import shelftap.android.api.CardAuthRequest
 import shelftap.android.api.ChallengeResponse
 import shelftap.android.api.ChangePasswordRequest
+import shelftap.android.api.ErasureRequest
 import shelftap.android.api.Fine
 import shelftap.android.api.HistoryItem
 import shelftap.android.api.Loan
@@ -17,6 +18,7 @@ import shelftap.android.api.RefreshRequest
 import shelftap.android.api.Reservation
 import shelftap.android.api.ReservationRequest
 import shelftap.android.api.ReservationStatus
+import shelftap.android.api.SessionItem
 import shelftap.android.api.ShelfTapApi
 import shelftap.android.api.TitleDetail
 import shelftap.android.api.TitleSummary
@@ -95,7 +97,13 @@ object AuditData {
         override suspend fun fines(): List<Fine> = fines
         override suspend fun history(): List<HistoryItem> = history
         override suspend fun reservations(): List<Reservation> = reservations
-        override suspend fun checkout(body: LoanRequest): Loan = loans.first()
+        override suspend fun checkout(body: LoanRequest, idempotencyKey: String): Loan = loans.first()
+        override suspend fun sessions(): List<SessionItem> =
+            listOf(SessionItem("s-1", "Pixel 8", "PWD", "2026-11-01T02:00:00Z", "2026-11-28T02:00:00Z", current = true))
+        override suspend fun endSession(sessionId: String) = Unit
+        override suspend fun endOtherSessions() = Unit
+        override suspend fun export(): okhttp3.ResponseBody = okhttp3.ResponseBody.Companion.run { "{}".toResponseBody() }
+        override suspend fun erase(body: ErasureRequest) = Unit
         override suspend fun renew(loanId: String): Loan = loans.first { it.loanId == loanId }
         override suspend fun reserve(body: ReservationRequest): Reservation = reservations.first()
         override suspend fun cancelReservation(reservationId: String) = Unit

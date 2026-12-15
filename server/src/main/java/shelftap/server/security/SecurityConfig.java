@@ -75,7 +75,7 @@ class SecurityConfig {
                 .authorizeHttpRequests(a -> { if (dev) { a.requestMatchers(HttpMethod.POST, "/api/dev/topups/*/confirm").permitAll(); } a
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/staff/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/cards/*/challenge", "/api/cards/*/auth").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/titles", "/api/titles/*", "/api/gate/*", "/actuator/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/titles", "/api/titles/*", "/api/catalog", "/api/gate/*", "/actuator/health").permitAll()
                         .requestMatchers("/api/me/**", "/api/loans/**", "/api/reservations/**").hasRole("MEMBER")
                         .requestMatchers(HttpMethod.PUT, "/api/members/*/status").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/members/*/sessions").hasAnyRole("LIBRARIAN", "ADMIN")

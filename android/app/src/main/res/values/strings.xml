@@ -129,6 +129,7 @@
     <string name="offline_body">Kiểm tra Wi-Fi hoặc dữ liệu di động. Mượn, gia hạn và đặt trước cần mạng.</string>
     <string name="offline_still">Vẫn chưa kết nối được (lần thử %1$d)</string>
     <string name="offline_trying">Đang thử…</string>
+    <string name="offline_search">Tìm sách khi không có mạng</string>
     <string name="pw_title">Đổi mật khẩu</string>
     <string name="pw_forced">Tài khoản của bạn cần mật khẩu mới trước khi dùng thư viện.</string>
     <string name="pw_current">Mật khẩu hiện tại</string>
@@ -216,6 +217,8 @@
     <string name="catalog_empty">Không tìm thấy đầu sách nào.</string>
     <string name="catalog_available">Còn %1$d bản</string>
     <string name="catalog_all_on_loan">Đã cho mượn hết</string>
+    <string name="catalog_copies_unknown">Chưa rõ còn bản</string>
+    <string name="catalog_from_device">Không có mạng: kết quả từ danh mục đã lưu trên máy. Số bản còn sẽ hiện khi có mạng lại.</string>
     <string name="title_isbn">ISBN %1$s</string>
     <string name="title_copies">Còn %1$d trên %2$d bản</string>
     <string name="title_reserved">Đã đặt trước. Sách sẽ hiện trong mục Đặt trước khi sẵn sàng.</string>

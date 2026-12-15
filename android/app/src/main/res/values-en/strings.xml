@@ -129,6 +129,7 @@
     <string name="offline_body">Check Wi-Fi or mobile data. Borrowing, renewing and reserving need a connection.</string>
     <string name="offline_still">Still cannot connect (attempt %1$d)</string>
     <string name="offline_trying">Trying…</string>
+    <string name="offline_search">Search books offline</string>
     <string name="pw_title">Change password</string>
     <string name="pw_forced">Your account needs a new password before you can use the library.</string>
     <string name="pw_current">Current password</string>
@@ -217,6 +218,8 @@
     <string name="catalog_empty">No titles found.</string>
     <string name="catalog_available">%1$d available</string>
     <string name="catalog_all_on_loan">All copies on loan</string>
+    <string name="catalog_copies_unknown">Availability unknown</string>
+    <string name="catalog_from_device">No connection: results from the catalog saved on this phone. Copies in show again once you are online.</string>
     <string name="title_isbn">ISBN %1$s</string>
     <string name="title_copies">%1$d of %2$d copies available</string>
     <string name="title_reserved">Reserved. You will see it under Reserved when it is ready.</string>

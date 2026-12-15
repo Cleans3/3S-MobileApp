@@ -301,7 +301,7 @@ class UiAuditTest {
                 }
             }
             overlayShot("lock", activity) { LockContent(onUnlock = {}, onLogout = {}) }
-            overlayShot("offline", activity) { OfflineContent(busy = false, tries = 2, onRetry = {}, onLogout = {}) }
+            overlayShot("offline", activity) { OfflineContent(busy = false, tries = 2, onRetry = {}, onLogout = {}, onBrowse = {}) }
             // The entrance of the start screen, frame by frame (the composition clock is advanced by hand): 120 ms, 300 ms, then done.
             overlayShot("splash-120ms", activity, pad = 0.dp, advanceMs = 120) { StartupScreen() }
             overlayShot("splash-300ms", activity, pad = 0.dp, advanceMs = 300) { StartupScreen() }

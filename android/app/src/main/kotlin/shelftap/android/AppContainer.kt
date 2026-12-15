@@ -9,6 +9,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.map
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import shelftap.android.api.AuthApi
+import shelftap.android.api.CatalogApi
+import shelftap.android.catalog.CatalogSync
+import shelftap.android.catalog.OfflineCatalog
 import shelftap.android.api.Net
 import shelftap.android.api.ShelfTapApi
 import shelftap.android.data.ActivityStore
@@ -56,6 +59,10 @@ class AppContainer(private val context: Context) {
         Net.retrofit(Net.authedClient(baseClient, session), baseUrl).create(ShelfTapApi::class.java),
         session,
     )
+
+    /** The catalog on the phone for searching offline, and the sync that fills it (public data, fetched without the token). */
+    val offlineCatalog by lazy { OfflineCatalog(context) }
+    val catalogSync by lazy { CatalogSync(Net.retrofit(baseClient, baseUrl).create(CatalogApi::class.java), offlineCatalog) }
 
     /**
      * The suggestions for the signed-in member (computed on the phone, kept in memory, dropped when the session ends). Built on first use,

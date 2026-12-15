@@ -22,6 +22,16 @@ public class Catalog {
                               String coverUrl, int copiesAvailable, int copiesTotal) {
     }
 
+    /** One book of the catalog copy the app keeps for offline search: a {@link TitleSummary} without availability, which changes too often. */
+    public record Entry(UUID titleId, String isbn, String title, List<String> authors, List<String> subjects, String coverUrl) {
+    }
+
+    public record Chunk(String version, List<Entry> items, UUID next) {
+    }
+
+    /** Below every real id, so the first chunk starts at the beginning (a null bind parameter has no type for Postgres). */
+    private static final UUID FIRST = new UUID(0, 0);
+
     /** Lendable, not out, and not held for a reservation. */
     private static final String AVAILABLE = """
             (select count(*) from copy c where c.title_id = t.id and c.status = 'LENDABLE'
@@ -62,6 +72,24 @@ public class Catalog {
                         rs.getString("title"), strings(rs, "authors"), strings(rs, "subjects"),
                         rs.getString("cover_url"), rs.getInt("available"), rs.getInt("total")))
                 .optional();
+    }
+
+    /**
+     * Changes whenever a title is added, edited or removed: the count plus the latest updated_at (V8 trigger). Edits always move
+     * updated_at forward, so the pair cannot come back to an earlier value.
+     */
+    public String version() {
+        return jdbc.sql("select count(*) || '-' || coalesce(floor(extract(epoch from max(updated_at)) * 1000000)::bigint, 0) from title")
+                .query(String.class).single();
+    }
+
+    /** Up to {@code size} titles after {@code after} (null: from the start), in id order. */
+    public List<Entry> entries(UUID after, int size) {
+        return jdbc.sql("select id, isbn, title, authors, subjects, cover_url from title where id > :after order by id limit :size")
+                .param("after", after == null ? FIRST : after).param("size", size)
+                .query((rs, n) -> new Entry(rs.getObject("id", UUID.class), rs.getString("isbn"), rs.getString("title"),
+                        strings(rs, "authors"), strings(rs, "subjects"), rs.getString("cover_url")))
+                .list();
     }
 
     public boolean exists(UUID titleId) {

@@ -6,6 +6,7 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import kotlinx.coroutines.launch
+import shelftap.android.catalog.CatalogSyncWorker
 
 class ShelfTapApp : Application(), SingletonImageLoader.Factory {
     lateinit var container: AppContainer
@@ -22,6 +23,7 @@ class ShelfTapApp : Application(), SingletonImageLoader.Factory {
             container.session.restore(idleExpired = idle != null && idle >= BuildConfig.INACTIVITY_LIMIT_MS)
         }
         container.reminders // starts following the session and the setting
+        CatalogSyncWorker.schedule(this)
     }
 
     /** Covers load through the same pinned, TLS-only client as the API, minus the bearer token. */
