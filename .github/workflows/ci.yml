@@ -22,7 +22,7 @@ jobs:
       # Testcontainers starts postgres:17-alpine; the runner has Docker.
       - run: ./gradlew :server:test :card:test :desktop:test
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: server-test-reports
           path: |
@@ -81,7 +81,7 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - run: ./gradlew assembleDebug testDebugUnitTest
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: android-test-reports
           path: android/app/build/reports/tests
@@ -156,7 +156,7 @@ jobs:
           npm --prefix web run build
           mkdir -p out/site/staff
           cp -r web/dist/. out/site/staff/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: shelftap-apk
           path: out/site/download/
