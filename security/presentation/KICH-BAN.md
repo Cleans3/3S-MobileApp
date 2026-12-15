@@ -1,6 +1,8 @@
 # KICH-BAN.md — kịch bản thuyết trình: Bảo mật ứng dụng di động ShelfTap (báo cáo tiến độ)
 
-Kịch bản lời nói cho từng slide chính của `SLIDES.md`. Mỗi mục gồm **Lời nói** (đọc thành lời), **Thao tác** (trong ngoặc vuông, không đọc) và **Lưu ý** (nguồn của từng con số, câu chuyển ý, điều không được nói). Cách viết theo `optimization/Script-ThuyetTrinh.docx` và `optimization/study/presentation-script.md`: lời nói chỉ là gợi ý, người trình bày được nói theo cách của mình miễn là giữ đúng con số và trạng thái.
+Kịch bản lời nói cho từng slide chính của `SLIDES.md`. Mỗi mục gồm **Lời nói** (đọc thành lời), **Thao tác** (trong ngoặc vuông, không đọc) và **Lưu ý** (nguồn của từng con số, câu chuyển ý, điều không được nói). Lời nói chỉ là gợi ý, người trình bày được nói theo cách của mình miễn là giữ đúng con số và trạng thái.
+
+**Cách kể.** Bài kể một câu chuyện, không đọc danh sách: server ShelfTap đang chạy thật trên Internet, và bảy kẻ tấn công lần lượt thử phá nó. Mỗi slide tính năng mở bằng điều kẻ tấn công muốn làm, rồi mới đến cái chặn nó, bằng chứng, và khe hở còn lại. Nói với khán giả, không quay lưng đọc slide: slide có bảng để thầy cô đọc, miệng chỉ nói ý chính của bảng. Câu ngắn. Mỗi phần kết bằng một câu nối sang phần sau. Tỷ số nói ở đầu bài và nhắc lại ở cuối, để người nghe biết mình đang đi tới đâu.
 
 Quy tắc:
 
@@ -16,265 +18,287 @@ Quy tắc:
 
 | Slide | Phần | Tiêu đề | Thời lượng | Mốc |
 |---|---|---|---|---|
-| 1 |  | Bảo mật ứng dụng di động ShelfTap | 20 giây | 0:00–0:20 |
-| 2 | A · Mở đầu | Nội dung và tiến độ tổng quát | 40 giây | 0:20–1:00 |
-| 3 | A · Mở đầu | Phạm vi và cách kiểm chứng | 40 giây | 1:00–1:40 |
-| 4 | B · Dữ liệu và lưu trữ | ShelfTap: ai giữ dữ liệu nào | 50 giây | 1:40–2:30 |
-| 5 | B · Dữ liệu và lưu trữ | Các loại dữ liệu trong đề tài | 50 giây | 2:30–3:20 |
-| 6 | B · Dữ liệu và lưu trữ | Phân loại theo Luật 91/2025/QH15 và NĐ 356/2025/NĐ-CP | 50 giây | 3:20–4:10 |
-| 7 | B · Dữ liệu và lưu trữ | Nơi lưu trữ: chọn gì, loại gì | 60 giây | 4:10–5:10 |
-| 8 | B · Dữ liệu và lưu trữ | Mã hoá theo từng loại dữ liệu | 60 giây | 5:10–6:10 |
-| 9 | B · Dữ liệu và lưu trữ | Mã hoá cột CCCD, ngày sinh, số điện thoại: so sánh phương án | 45 giây | 6:10–6:55 |
-| 10 | B · Dữ liệu và lưu trữ | Mối đe doạ chính và biện pháp tương ứng | 50 giây | 6:55–7:45 |
-| 11 | C · Tính năng bảo mật | Danh sách tính năng bảo mật theo nhóm MASVS | 50 giây | 7:45–8:35 |
-| 12 | C · Tính năng bảo mật · MASVS-AUTH | Xác thực và phiên đăng nhập (MASVS-AUTH) | 75 giây | 8:35–9:50 |
-| 13 | C · Tính năng bảo mật · MASVS-STORAGE, CRYPTO | Lưu trữ và mật mã trên thiết bị (MASVS-STORAGE, CRYPTO) | 60 giây | 9:50–10:50 |
-| 14 | C · Tính năng bảo mật · MASVS-NETWORK | Giao tiếp mạng (MASVS-NETWORK) | 50 giây | 10:50–11:40 |
-| 15 | C · Tính năng bảo mật · MASVS-AUTH, CRYPTO, PLATFORM | Thẻ thư viện và NFC | 55 giây | 11:40–12:35 |
-| 16 | C · Tính năng bảo mật · MASVS-AUTH, CODE | Server quyết định: phân quyền, nghiệp vụ, ví | 60 giây | 12:35–13:35 |
-| 17 | C · Tính năng bảo mật · MASVS-PLATFORM, RESILIENCE, PRIVACY | Nền tảng, chống can thiệp và quyền riêng tư | 55 giây | 13:35–14:30 |
-| 18 | D · Bằng chứng và tiến độ | Kiểm chứng: kiểm thử đã chạy | 60 giây | 14:30–15:30 |
-| 19 | D · Bằng chứng và tiến độ | Demo | 120 giây | 15:30–17:30 |
-| 20 | D · Bằng chứng và tiến độ | Đã xong, chưa xong | 60 giây | 17:30–18:30 |
-| 21 | D · Bằng chứng và tiến độ | Phát hiện từ đợt kiểm tra | 55 giây | 18:30–19:25 |
-| 22 | D · Bằng chứng và tiến độ | Kế hoạch tiếp theo | 55 giây | 19:25–20:20 |
-| 23 | E · Kết thúc | Kết luận | 30 giây | 20:20–20:50 |
-| **23** | | **Tổng phần chính** | **20:50** | |
+| 1 |  | Bảy cách tấn công một thư viện | 20 giây | 0:00–0:20 |
+| 2 | A · Mở đầu | Server này đang chạy, ngay lúc này | 45 giây | 0:20–1:05 |
+| 3 | A · Mở đầu | Tỷ số trước, giải thích sau | 45 giây | 1:05–1:50 |
+| 4 | A · Mở đầu | Một luật chơi duy nhất | 40 giây | 1:50–2:30 |
+| 5 | B · Dữ liệu và lưu trữ | Kho báu nằm ở đâu | 50 giây | 2:30–3:20 |
+| 6 | B · Dữ liệu và lưu trữ | Trong kho báu có gì | 45 giây | 3:20–4:05 |
+| 7 | B · Dữ liệu và lưu trữ | Luật nói gì về kho báu | 45 giây | 4:05–4:50 |
+| 8 | B · Dữ liệu và lưu trữ | Cất ở đâu: chọn gì, loại gì | 50 giây | 4:50–5:40 |
+| 9 | B · Dữ liệu và lưu trữ | Khoá bằng gì | 50 giây | 5:40–6:30 |
+| 10 | C · Tính năng bảo mật | Bảy kẻ tấn công | 40 giây | 6:30–7:10 |
+| 11 | C · Tính năng bảo mật · MASVS-AUTH | Kẻ số 1: đoán mật khẩu | 60 giây | 7:10–8:10 |
+| 12 | C · Tính năng bảo mật · MASVS-AUTH, STORAGE, CRYPTO | Kẻ số 2: nhặt được token | 60 giây | 8:10–9:10 |
+| 13 | C · Tính năng bảo mật · MASVS-NETWORK | Kẻ số 3: ngồi cùng Wi-Fi quán cà phê | 50 giây | 9:10–10:00 |
+| 14 | C · Tính năng bảo mật · MASVS-AUTH, CRYPTO | Kẻ số 4: nhặt được thẻ thư viện | 50 giây | 10:00–10:50 |
+| 15 | C · Tính năng bảo mật · MASVS-AUTH, CODE | Kẻ số 5: sửa app để mượn chùa | 60 giây | 10:50–11:50 |
+| 16 | C · Tính năng bảo mật · MASVS-PLATFORM, RESILIENCE, PRIVACY | Kẻ số 6: cầm điện thoại không phải của mình | 50 giây | 11:50–12:40 |
+| 17 | C · Tính năng bảo mật · MASVS-CODE, NETWORK, STORAGE | Kẻ số 7: nhắm thẳng vào máy chủ | 50 giây | 12:40–13:30 |
+| 18 | C · Tính năng bảo mật | Bảng tỷ số theo MASVS | 35 giây | 13:30–14:05 |
+| 19 | C · Tính năng bảo mật · MASVS-STORAGE, PRIVACY | Kẻ số 8, chưa có gì chặn: bản sao cơ sở dữ liệu | 50 giây | 14:05–14:55 |
+| 20 | D · Bằng chứng và tiến độ | Bằng chứng: kiểm thử đã chạy | 50 giây | 14:55–15:45 |
+| 21 | D · Bằng chứng và tiến độ | Demo: tấn công thật | 120 giây | 15:45–17:45 |
+| 22 | D · Bằng chứng và tiến độ | Đã xong, chưa xong | 60 giây | 17:45–18:45 |
+| 23 | D · Bằng chứng và tiến độ | Phát hiện từ đợt kiểm tra | 45 giây | 18:45–19:30 |
+| 24 | D · Bằng chứng và tiến độ | Kế hoạch tiếp theo | 50 giây | 19:30–20:20 |
+| 25 | E · Kết thúc | Tỷ số cuối | 30 giây | 20:20–20:50 |
+| **25** | | **Tổng phần chính** | **20:50** | |
 
 Slide dự phòng (không tính giờ): D1 Thành phần và trạng thái, D2 Căn cứ pháp lý và chuẩn, D3 Hạn chế đã biết, D4 Lệnh chạy kiểm thử, D5 Đối chiếu yêu cầu của đề cương.
 <!-- TIMING:END -->
 
 ---
 
-## Slide 1. Bảo mật ứng dụng di động ShelfTap (0:00–0:20)
+## Slide 1. Bảy cách tấn công một thư viện (0:00–0:20)
 
 *A · Mở đầu · 20 giây*
 
-**Lời nói.** Em chào thầy cô và các bạn. {{NHÓM: tên người trình bày}}. Hôm nay nhóm em báo cáo tiến độ phần bảo mật ứng dụng ShelfTap: đã làm gì, bằng chứng ở đâu và còn gì phải làm.
+**Lời nói.** Em chào thầy cô và các bạn. {{NHÓM: tên người trình bày}}. Hôm nay nhóm em không kể ShelfTap an toàn ra sao. Nhóm em sẽ thử phá nó, bảy lần, và cho thầy cô xem lần nào bị chặn, lần nào chưa.
 
-**Thao tác.** [Mở slide bìa, dừng một nhịp rồi chuyển.]
+**Thao tác.** [Mở slide bìa. Dừng một nhịp sau câu "thử phá nó".]
 
-**Lưu ý.** Chưa nêu con số nào ở slide này. Mốc mã nguồn: đợt kiểm tra ở main @ 6da6f4d, cộng nhánh làm cứng gộp sau đó (EVIDENCE.md §Addendum).
+**Lưu ý.** Chưa nêu con số nào. Mốc mã nguồn: đợt kiểm tra ở main @ 6da6f4d, nhánh làm cứng gộp sau đó, và bản triển khai ngày 15/12/2026 (EVIDENCE.md §Addendum, §Addendum 2).
 
-## Slide 2. Nội dung và tiến độ tổng quát (0:20–1:00)
+## Slide 2. Server này đang chạy, ngay lúc này (0:20–1:05)
+
+*A · Mở đầu · 45 giây*
+
+**Lời nói.** Đây không phải ảnh minh hoạ. Địa chỉ trên slide là server thật của ShelfTap, chạy trên Internet từ ngày mười lăm tháng mười hai. Thầy cô và các bạn mở bằng điện thoại ngay bây giờ cũng được. Nó dùng HTTPS với chứng chỉ Let's Encrypt, phát bản APK đã ký, và mỗi lần nhóm đẩy mã lên, máy chủ CI chạy kiểm thử rồi mới tự triển khai. Vậy câu hỏi của hôm nay rất cụ thể: nếu các bạn muốn phá nó, các bạn sẽ làm gì? Và cái gì chặn các bạn lại?
+
+**Thao tác.** [Mở địa chỉ trên trình duyệt hoặc chỉ ảnh chụp. Đọc chậm câu hỏi cuối, nhìn khán giả, dừng hai giây.]
+
+**Lưu ý.** SEC-82, SEC-101, SEC-102 (IMPLEMENTED, kiểm tra tay ngày 15/12/2026, EVIDENCE.md §Addendum 2); deploy/README.md. Chỉ có dữ liệu mẫu trên server (SEC-104). Không mời khán giả tấn công thật; câu hỏi là tu từ.
+
+## Slide 3. Tỷ số trước, giải thích sau (1:05–1:50)
+
+*A · Mở đầu · 45 giây*
+
+**Lời nói.** Nói kết quả trước để thầy cô khỏi phải chờ. Nhóm theo dõi [[N]] cơ chế bảo mật. [[N status=VERIFIED]] cơ chế đã kiểm chứng: có mã và có kiểm thử tự động chạy xanh. [[N status=IMPLEMENTED]] cơ chế đã cài đặt nhưng chưa có kiểm thử tự động. Còn lại là [[N status=PARTIAL]] làm một phần, [[N status="KNOWN LIMIT"]] hạn chế đã biết và [[N status=PLANNED]] chưa làm. Phần còn lại của bài là giải thích những con số này đến từ đâu.
+
+**Thao tác.** [Chỉ bảng trạng thái từ trên xuống. Dừng ở dòng PLANNED.]
+
+**Lưu ý.** Mọi số đếm do build.py tính từ security/EVIDENCE.md. SEC-84 đến SEC-99 thêm sau đợt kiểm tra (§Addendum), SEC-100 đến SEC-104 thêm khi triển khai (§Addendum 2). Chỉ nói "đã kiểm chứng" cho VERIFIED.
+
+## Slide 4. Một luật chơi duy nhất (1:50–2:30)
 
 *A · Mở đầu · 40 giây*
 
-**Lời nói.** Bài gồm năm phần: dữ liệu và nơi lưu trữ, tính năng theo khung OWASP MASVS, bằng chứng, việc đã xong và chưa xong, rồi kế hoạch. Nhóm theo dõi [[N]] cơ chế bảo mật. Trong đó [[N status=VERIFIED]] cơ chế đã kiểm chứng bằng kiểm thử tự động, [[N status=IMPLEMENTED]] đã cài đặt nhưng chưa có kiểm thử tự động, [[N status=PARTIAL]] làm một phần, [[N status="KNOWN LIMIT"]] là hạn chế đã biết và [[N status=PLANNED]] mới lên kế hoạch. [[N batch=merge]] cơ chế trong số đó thêm sau đợt kiểm tra.
+**Lời nói.** Cả hệ thống dựa trên một luật: ứng dụng chỉ yêu cầu, server quyết định. Điện thoại không bao giờ tự cho mượn sách hay tự cộng tiền. Nhớ câu này, vì lát nữa nó sẽ chặn kẻ tấn công số năm. Khung chấm điểm là OWASP MASVS, tám nhóm. Và mỗi cơ chế chỉ mang một trạng thái, theo đúng định nghĩa trên slide.
 
-**Thao tác.** [Chỉ vào bảng trạng thái, đọc theo thứ tự từ trên xuống.]
+**Thao tác.** [Chỉ câu in đậm đầu slide khi nói luật chơi.]
 
-**Lưu ý.** Mọi số đếm từ security/EVIDENCE.md bảng "Count by status" và §Addendum; build.py tính lại mỗi lần build. Chỉ nói "đã kiểm chứng" cho VERIFIED.
+**Lưu ý.** CLAUDE.md, mục Key security rule; EVIDENCE.md §Status vocabulary. Không thêm trạng thái mới.
 
-## Slide 3. Phạm vi và cách kiểm chứng (1:00–1:40)
-
-*A · Mở đầu · 40 giây*
-
-**Lời nói.** Trọng tâm là ứng dụng Android của thành viên. Server, thẻ Java Card và desktop là phía ứng dụng dựa vào, theo nguyên tắc ứng dụng chỉ yêu cầu, server quyết định. Khung là OWASP MASVS phiên bản 2, tám nhóm. Mỗi cơ chế mang đúng một trạng thái: VERIFIED là có mã và kiểm thử tự động chạy xanh, IMPLEMENTED là có mã nhưng chưa có kiểm thử, còn lại là PARTIAL, PLANNED và KNOWN LIMIT.
-
-**Thao tác.** [Không thao tác.]
-
-**Lưu ý.** Nguyên tắc "ứng dụng chỉ yêu cầu": CLAUDE.md, mục Key security rule. Định nghĩa trạng thái: EVIDENCE.md §Status vocabulary. Không thêm trạng thái mới.
-
-## Slide 4. ShelfTap: ai giữ dữ liệu nào (1:40–2:30)
+## Slide 5. Kho báu nằm ở đâu (2:30–3:20)
 
 *B · Dữ liệu và lưu trữ · 50 giây*
 
-**Lời nói.** Hệ thống có bốn thành phần. Thẻ giữ khoá RSA và hồ sơ mã hoá, khoá riêng không rời chip. Ứng dụng Android và desktop nói chuyện với thẻ qua NFC hoặc PC/SC, và với server qua HTTPS. Server quyết định: phân quyền, nghiệp vụ, ví, kiểm toán, rồi ghi vào PostgreSQL. Tiền và lịch sử mượn chỉ nằm ở PostgreSQL, không nằm trên thẻ. Một điểm yếu nói luôn: CCCD, ngày sinh, số điện thoại chưa mã hoá, SEC-79 mới là PLANNED.
+**Lời nói.** Trước khi tấn công, phải biết kho báu nằm đâu. Hệ thống có bốn phần. Thẻ thư viện giữ khoá RSA và hồ sơ đã mã hoá; khoá riêng không bao giờ rời chip. Điện thoại và máy quầy nói chuyện với thẻ qua NFC, và với server qua HTTPS. Server là nơi duy nhất quyết định, rồi ghi vào PostgreSQL. Tiền và lịch sử mượn chỉ nằm ở PostgreSQL. Ghi nhớ chỗ này: kho báu thật nằm ở cơ sở dữ liệu.
 
-**Thao tác.** [Chỉ lần lượt từng mũi tên trên sơ đồ: thẻ, app, server, PostgreSQL.]
+**Thao tác.** [Chỉ lần lượt: thẻ, app, server, PostgreSQL. Gõ nhẹ vào ô PostgreSQL ở câu cuối.]
 
-**Lưu ý.** SEC-22, SEC-35, SEC-52, SEC-53, SEC-79 (trạng thái ở dòng Nguồn của slide); phan-tich §1, §3. Tiền không nằm trên thẻ: SPEC.md §8.
+**Lưu ý.** SEC-22, SEC-35, SEC-52, SEC-53, SEC-79 (trạng thái ở dòng Nguồn); phan-tich §1, §3; tiền không nằm trên thẻ: SPEC.md §8. Câu cuối chuẩn bị cho slide 19.
 
-## Slide 5. Các loại dữ liệu trong đề tài (2:30–3:20)
-
-*B · Dữ liệu và lưu trữ · 50 giây*
-
-**Lời nói.** Phân tích dữ liệu liệt kê [[PT sec=all]] mục, chia bốn nhóm. Định danh và cá nhân có [[PT sec=1.1]] mục, như họ tên, CCCD, ảnh, lịch sử mượn. Tài chính nội bộ có [[PT sec=1.2]] mục: số dư ví, sổ cái, lệnh nạp, tiền phạt. Xác thực và khoá có [[PT sec=1.3]] mục: mật khẩu băm, PIN, token, khoá thẻ. Vận hành và công khai có [[PT sec=1.4]] mục. Mỗi mục có nơi tạo, mọi nơi lưu, ai đọc, thời gian lưu và dòng mã chứng minh.
-
-**Thao tác.** [Chỉ từng dòng của bảng.]
-
-**Lưu ý.** Số mục đếm từ bảng kiểm kê security/phan-tich-du-lieu-ma-hoa.md §1.1 đến §1.4 (build.py đếm hàng, macro PT).
-
-## Slide 6. Phân loại theo Luật 91/2025/QH15 và NĐ 356/2025/NĐ-CP (3:20–4:10)
-
-*B · Dữ liệu và lưu trữ · 50 giây*
-
-**Lời nói.** Về pháp lý, khung hiện hành là Luật 91 năm 2025 và Nghị định 356 năm 2025, hiệu lực từ ngày một tháng một năm 2026. Nghị định 13 năm 2023 đã hết hiệu lực cùng ngày. Họ tên, ngày sinh, ảnh, số điện thoại, CCCD, email là dữ liệu cơ bản. Lịch sử mượn nhóm đối chiếu với mục nhạy cảm của Điều 4 và bảo vệ ở mức tương đương; đó là cách đọc của nhóm, không phải tư vấn pháp lý. Mã hoá xong vẫn là dữ liệu cá nhân.
-
-**Thao tác.** [Chỉ dòng "lịch sử mượn" khi nói câu đối chiếu.]
-
-**Lưu ý.** phan-tich §2.1, §2.2; NĐ 356 Điều 42 khoản 2 (hết hiệu lực NĐ 13); Luật 91 Điều 12 khoản 1. Không nói "đã tuân thủ pháp luật". URL ở slide D2.
-
-## Slide 7. Nơi lưu trữ: chọn gì, loại gì (4:10–5:10)
-
-*B · Dữ liệu và lưu trữ · 60 giây*
-
-**Lời nói.** Mỗi loại dữ liệu có nơi lưu đã chọn và phương án đã loại. Khoá RSA nằm trên chip, không rời chip, thay vì ở server hay điện thoại. Số dư ví, sổ cái và lịch sử chỉ ở PostgreSQL, vì lưu tiền trên thẻ sẽ bị tấn công khôi phục trạng thái cũ. Refresh token trên Android nằm trong DataStore, mã hoá AES-256-GCM, khoá ở Keystore. Access token và token desktop chỉ ở RAM. Mật khẩu không lưu, chỉ băm. Bí mật server ở biến môi trường, không ghi cứng trong mã.
-
-**Thao tác.** [Đọc cột "Phương án đã loại" cho ít nhất hai dòng.]
-
-**Lưu ý.** phan-tich §3 (từng dòng có lý do chọn và lý do loại); SEC-49, 44, 47, 52, 35, 36, 53, 54, 73, 01, 33. EncryptedSharedPreferences bị loại vì Jetpack Security ngừng phát triển (phan-tich §3, dòng Refresh Token).
-
-## Slide 8. Mã hoá theo từng loại dữ liệu (5:10–6:10)
-
-*B · Dữ liệu và lưu trữ · 60 giây*
-
-**Lời nói.** Về mã hoá, mật khẩu dùng Argon2id với bộ nhớ mười chín nghìn bốn trăm năm mươi sáu KiB, hai vòng, một luồng. Refresh token ở server chỉ lưu SHA-256. Trên Android dùng AES-256-GCM, vector khởi tạo mười hai byte. Access token là JWT HS256 sống mười lăm phút. Hồ sơ trên thẻ dùng AES-128-CBC, chữ ký thẻ dùng RSA-2048 với SHA-256. Đường truyền là TLS 1.3 và 1.2. Dòng cuối là điểm còn hở: CCCD, ngày sinh, số điện thoại chưa mã hoá.
-
-**Thao tác.** [Dừng ở dòng cuối của bảng một nhịp.]
-
-**Lưu ý.** phan-tich §4.1, §4.2; SEC-01, 07, 53, 54, 06, 48, 49, 34, 72, 79. Tham số Argon2id theo cấu hình tối thiểu của OWASP Password Storage Cheat Sheet.
-
-## Slide 9. Mã hoá cột CCCD, ngày sinh, số điện thoại: so sánh phương án (6:10–6:55)
+## Slide 6. Trong kho báu có gì (3:20–4:05)
 
 *B · Dữ liệu và lưu trữ · 45 giây*
 
-**Lời nói.** Với ba cột nhạy cảm, nhóm so sánh ba phương án. pgcrypto trong PostgreSQL kém, vì khoá đi qua câu SQL. AES-256-GCM ở ứng dụng thì tốt nhưng không tìm kiếm trực tiếp được. Nhóm đề xuất phương án ba: AES-256-GCM kèm blind index HMAC, hai khoá nằm ngoài cơ sở dữ liệu, tìm khớp toàn phần bằng chỉ mục. Phương án này chưa có mã: SEC-79 là PLANNED.
+**Lời nói.** Nhóm kiểm kê được [[PT sec=all]] mục dữ liệu, chia bốn nhóm. Định danh có [[PT sec=1.1]] mục, như họ tên, CCCD, ảnh, lịch sử mượn. Tài chính nội bộ có [[PT sec=1.2]] mục. Xác thực và khoá có [[PT sec=1.3]] mục. Vận hành có [[PT sec=1.4]] mục. Với từng mục, nhóm ghi được ai tạo ra nó, nó nằm ở đâu, ai đọc được, giữ bao lâu, và dòng mã nào chứng minh.
 
-**Thao tác.** [Chỉ cột thứ ba của bảng.]
+**Thao tác.** [Chỉ từng dòng của bảng, không đọc cột ví dụ.]
 
-**Lưu ý.** phan-tich §5.2 (bảng so sánh và kết luận đề xuất); NIST SP 800-38D; FIPS 198-1. Đây là đề xuất, chưa cài đặt.
+**Lưu ý.** Số mục do build.py đếm từ bảng kiểm kê security/phan-tich-du-lieu-ma-hoa.md §1.1 đến §1.4 (macro PT).
 
-## Slide 10. Mối đe doạ chính và biện pháp tương ứng (6:55–7:45)
+## Slide 7. Luật nói gì về kho báu (4:05–4:50)
+
+*B · Dữ liệu và lưu trữ · 45 giây*
+
+**Lời nói.** Pháp luật đã đổi. Từ ngày một tháng một năm 2026, khung là Luật 91 năm 2025 và Nghị định 356; Nghị định 13 năm 2023 đã hết hiệu lực. Phần lớn là dữ liệu cơ bản. Riêng lịch sử mượn sách: bạn đọc gì nói lên khá nhiều về bạn. Nhóm đối chiếu nó với mục nhạy cảm và bảo vệ ở mức tương đương. Đó là cách đọc của nhóm, không phải tư vấn pháp lý. Và một điều hay bị hiểu sai: mã hoá xong vẫn là dữ liệu cá nhân.
+
+**Thao tác.** [Chỉ dòng "lịch sử mượn" khi nói câu "bạn đọc gì".]
+
+**Lưu ý.** phan-tich §2.1, §2.2; NĐ 356 Điều 42 khoản 2 (Nghị định 13 hết hiệu lực); Luật 91 Điều 12 khoản 1. Không nói "đã tuân thủ pháp luật". URL ở slide D2.
+
+## Slide 8. Cất ở đâu: chọn gì, loại gì (4:50–5:40)
 
 *B · Dữ liệu và lưu trữ · 50 giây*
 
-**Lời nói.** Bảng này nối kịch bản tấn công với biện pháp. Đoán mật khẩu từ xa bị chặn bằng khoá tài khoản, giới hạn tần suất và băm Argon2id. Nhặt được thẻ thì có PIN và khoá không rời chip. Nghe lén mạng thì có TLS. Token bị lấy thì chết ngay khi phiên bị thu hồi. Điện thoại đang mở bị nhặt thì xem lịch sử vẫn phải nhập lại mật khẩu. Vượt quyền thì có phân quyền và chống IDOR. Nói thẳng: bản sao cơ sở dữ liệu vẫn lộ CCCD, và máy root chỉ bị cảnh báo. Bảng đầy đủ ở tệp threat model.
+**Lời nói.** Mỗi loại dữ liệu có một chỗ cất, và một chỗ nhóm đã cân nhắc rồi bỏ. Hai ví dụ. Tiền: nhóm không lưu số dư trên thẻ, vì thẻ có thể bị chép lại trạng thái cũ để nhân bản tiền; server là nguồn chân lý duy nhất. Refresh token trên Android: nhóm bỏ EncryptedSharedPreferences vì thư viện đã ngừng phát triển, và tự mã hoá AES-256-GCM với khoá trong Keystore. Mật khẩu thì không lưu, chỉ lưu bản băm. Bí mật của server được sinh ngay trên máy chủ, không nằm trong mã.
 
-**Thao tác.** [Chỉ hai dòng cuối khi nói câu cuối.]
+**Thao tác.** [Đọc cột "Phương án đã loại" của dòng ví và dòng refresh token.]
 
-**Lưu ý.** EVIDENCE.md, dòng "Threat stopped / standard" của SEC-04, 05, 01, 07, 53, 84, 87, 85, 76, 44, 47, 52, 34, 66, 65, 11, 12, 26, 14, 49, 79, 67, 64. Danh sách đầy đủ với STRIDE và trạng thái: security/threat-model.md §4 và §5; không đọc số mối đe doạ trên slide vì build.py không đếm tệp đó.
+**Lưu ý.** phan-tich §3 (lý do chọn và loại từng dòng); SEC-49, 44, 47, 52, 35, 36, 53, 54, 73, 01, 33, 102. EncryptedSharedPreferences: phan-tich §3, dòng Refresh Token.
 
-## Slide 11. Danh sách tính năng bảo mật theo nhóm MASVS (7:45–8:35)
+## Slide 9. Khoá bằng gì (5:40–6:30)
 
-*C · Tính năng bảo mật · 50 giây*
+*B · Dữ liệu và lưu trữ · 50 giây*
 
-**Lời nói.** Bảng xếp [[N]] cơ chế vào tám nhóm MASVS và đếm theo trạng thái. Nhóm xếp theo mục đích của cơ chế; đó là cách phân loại của nhóm, không phải của OWASP. Nhóm AUTH có [[N group=AUTH]] cơ chế, trong đó [[N group=AUTH status=VERIFIED]] đã kiểm chứng. Các slide tiếp theo đi qua từng nhóm; bảng đủ từng dòng nằm ở Phụ lục A của báo cáo.
+**Lời nói.** Cất rồi thì khoá. Mật khẩu băm bằng Argon2id, mười chín MiB bộ nhớ cho mỗi lần thử, đủ để kẻ bẻ mật khẩu chạy chậm hẳn. Refresh token ở server chỉ còn SHA-256, trên điện thoại là AES-256-GCM. Hồ sơ trên thẻ dùng AES-128, chữ ký thẻ dùng RSA-2048. Đường truyền dùng TLS 1.3 và 1.2, chứng chỉ Let's Encrypt. Và dòng cuối, nhóm cố ý để nó cuối: CCCD, ngày sinh, số điện thoại chưa mã hoá. Chúng ta sẽ quay lại dòng này.
 
-**Thao tác.** [Chỉ cột AUTH, rồi cột tổng.]
+**Thao tác.** [Dừng ở dòng cuối một nhịp trước câu "Chúng ta sẽ quay lại".]
 
-**Lưu ý.** Ma trận do build.py sinh từ security/EVIDENCE.md và security/presentation/co-che.tsv. Nhóm MASVS theo mục đích là phân loại của nhóm (README.md §Từ vựng).
+**Lưu ý.** phan-tich §4.1, §4.2; SEC-01, 07, 53, 54, 06, 48, 49, 101, 72, 79. Argon2id m=19 456 KiB, t=2, p=1 theo OWASP Password Storage Cheat Sheet. Câu cuối chuẩn bị cho slide 19.
 
-## Slide 12. Xác thực và phiên đăng nhập (MASVS-AUTH) (8:35–9:50)
+## Slide 10. Bảy kẻ tấn công (6:30–7:10)
 
-*C · Tính năng bảo mật · 75 giây*
+*C · Tính năng bảo mật · 40 giây*
 
-**Lời nói.** Về xác thực. Mật khẩu băm Argon2id theo mức tối thiểu của OWASP. Sai năm lần trong mười lăm phút thì khoá tài khoản, trả mã 423; hạn chế là kẻ xấu có thể khoá nạn nhân mười lăm phút. Mật khẩu mới phải dài mười lăm đến một trăm hai mươi tám ký tự và không nằm trong danh sách chặn, theo NIST. Access token chỉ nhận HS256, có kiểu at+jwt và audience; khi phiên bị thu hồi thì token bị từ chối ngay, không còn sống thêm mười lăm phút. Refresh token chỉ lưu SHA-256 và xoay vòng; dùng lại token cũ thì thu hồi cả họ. Thành viên xem và kết thúc từng phiên, tối đa năm phiên, mỗi phiên sống tối đa chín mươi ngày; xem lịch sử hay xoá tài khoản cần đăng nhập mật khẩu trong mười lăm phút gần nhất. Khoá sinh trắc và tự đăng xuất đã có logic nhưng chưa chạy trên máy có vân tay, nên mới là PARTIAL.
+**Lời nói.** Giờ đến phần chính. Nhóm gom các mối đe doạ thành bảy nhân vật, mỗi người muốn một thứ. Kẻ đoán mật khẩu. Kẻ nhặt được token. Kẻ ngồi cùng Wi-Fi quán cà phê. Người nhặt được thẻ. Thành viên sửa app để mượn chùa. Người cầm điện thoại không phải của mình. Và kẻ nhắm thẳng vào máy chủ. Cuối phần còn một kẻ thứ tám.
 
-**Thao tác.** [Chỉ từng dòng của bảng; dòng cuối nói chậm.]
+**Thao tác.** [Chỉ từng dòng, nhịp đều, mỗi nhân vật một hơi.]
 
-**Lưu ý.** SEC-01, 04, 06, 07, 56, 55, 57, 84 đến 88, 90, 96 và tên ca kiểm thử trên slide; RFC 8725 §3.1-3.2; RFC 9700 §4.14; NIST SP 800-63B-4. Hạn chế khoá nạn nhân: SEC-04 trong D3. Chín mươi ngày là lựa chọn của dự án, NIST khuyên tối đa ba mươi (SEC-86, D3).
+**Lưu ý.** security/threat-model.md (bản nháp 3) §3 đến §5. Mỗi nhân vật gom nhiều mối đe doạ T-nn; cột MASVS là cách nhóm của nhóm (co-che.tsv).
 
-## Slide 13. Lưu trữ và mật mã trên thiết bị (MASVS-STORAGE, CRYPTO) (9:50–10:50)
+## Slide 11. Kẻ số 1: đoán mật khẩu (7:10–8:10)
 
 *C · Tính năng bảo mật · 60 giây*
 
-**Lời nói.** Vòng đời token. Một: đăng nhập cấp access token mười lăm phút và refresh token 256 bit sống ba mươi ngày. Hai: server chỉ lưu SHA-256, trên máy lưu AES-256-GCM với khoá Keystore. Ba: khi làm mới, refresh cũ bị thu hồi và cấp cái mới gắn mã thiết bị. Bốn: nếu ai dùng lại token cũ, server thu hồi cả họ, ứng dụng xoá kho, đăng xuất và báo đỏ. Kiểm thử AesGcm chứng minh bản mã bị sửa thì bị từ chối. Khoá Keystore không xuất được nhưng chưa có kiểm thử tự động.
+**Lời nói.** Kẻ số một có danh sách một triệu mật khẩu phổ biến. Thử vào một tài khoản: sai năm lần trong mười lăm phút thì tài khoản khoá, server trả 423. Đổi sang thử nhiều tài khoản từ một máy: mỗi IP chỉ được hai mươi lần đăng nhập mỗi phút. Muốn dò xem email nào có tài khoản: sai mật khẩu và email không tồn tại trả về cùng một lỗi. Lấy trộm được bảng mật khẩu thì gặp Argon2id. Còn mật khẩu yếu thì không đặt được từ đầu. Khe hở: vì khoá theo tên đăng nhập, kẻ xấu có thể cố ý khoá tài khoản của bạn mười lăm phút. Lát nữa nhóm sẽ tấn công kiểu này trên server thật.
 
-**Thao tác.** [Chỉ theo thứ tự bốn ô của sơ đồ.]
+**Thao tác.** [Đi theo từng dòng bảng. Câu "khe hở" chỉ vào dòng dưới bảng.]
 
-**Lưu ý.** SEC-06, 07, 53, 56, 54; AesGcmTest#aChangedBlobIsRejected (demo bước 2 chạy cả lớp, 6 ca); RFC 9700 §4.14; NIST SP 800-38D.
+**Lưu ý.** SEC-04, 05, 02, 01, 90 (đều VERIFIED); khoá nạn nhân: SEC-04 trong D3; demo bước 3 ở slide 21.
 
-## Slide 14. Giao tiếp mạng (MASVS-NETWORK) (10:50–11:40)
+## Slide 12. Kẻ số 2: nhặt được token (8:10–9:10)
+
+*C · Tính năng bảo mật · 60 giây*
+
+**Lời nói.** Kẻ số hai không cần mật khẩu, nó có token. Access token chỉ sống mười lăm phút và chỉ nằm trong RAM. Trước đây, đăng xuất rồi token vẫn sống nốt mười lăm phút. Bây giờ thì không: phiên bị thu hồi là token chết ngay. Refresh token sống lâu hơn nên được giữ kỹ hơn: server chỉ lưu bản băm, điện thoại lưu bản mã AES-GCM với khoá Keystore không xuất ra được. Và cái bẫy: mỗi lần làm mới, token cũ bị thay. Nếu ai đó dùng lại token cũ, server biết có hai người cùng cầm một token, nên thu hồi cả chuỗi token của phiên đó; app xoá kho và đăng xuất.
+
+**Thao tác.** [Chỉ bốn ô của sơ đồ theo thứ tự. Nhấn vào ô cuối khi nói "cái bẫy".]
+
+**Lưu ý.** SEC-06, 73, 84, 07, 53, 54, 56; RFC 9700 §4.14. SEC-54 (khoá không xuất được) là IMPLEMENTED, chưa có kiểm thử tự động. "Trước đây" là hạn chế đợt kiểm tra ghi, đóng bởi SEC-84.
+
+## Slide 13. Kẻ số 3: ngồi cùng Wi-Fi quán cà phê (9:10–10:00)
 
 *C · Tính năng bảo mật · 50 giây*
 
-**Lời nói.** Về mạng. Server chỉ phục vụ TLS ở cổng 8443, không có cổng HTTP. Ứng dụng Android chỉ dùng TLS, cấm cleartext, bản release chỉ tin CA hệ thống. Desktop kiểm tra chứng chỉ và hostname, có kiểm thử chứng chỉ đúng nhưng sai host thì bị từ chối. Ghim chứng chỉ: bản release thiếu hai pin thì build lỗi, và có kiểm thử bắt tay TLS thật; nhưng chưa có server production nên chưa có bản release nào có pin, vì vậy vẫn là hạn chế đã biết. Từ Android 16 ứng dụng bật Certificate Transparency.
+**Lời nói.** Kẻ số ba ngồi cùng quán cà phê với bạn. Nó đọc gói tin: không đọc được, vì mọi thứ là HTTPS, gõ HTTP cũng bị chuyển sang HTTPS. Nó khó hơn: lừa điện thoại cài một CA giả để chen vào giữa. Bản release ghim ba gốc chứng chỉ của Let's Encrypt, nên chứng chỉ giả bị từ chối, và thiếu pin thì bản release không build được. Cái giá: app tin mọi chứng chỉ Let's Encrypt của tên miền, nên máy chủ bị khoá chỉ dùng Let's Encrypt.
 
-**Thao tác.** [Chỉ dòng cuối của bảng.]
+**Thao tác.** [Chỉ dòng "CA giả" khi nói ghim chứng chỉ.]
 
-**Lưu ý.** SEC-34 (application.yml:22), SEC-66 (Net.kt:42), SEC-72, SEC-65, SEC-82, SEC-97, SEC-98 (IMPLEMENTED, chưa chạy trên máy Android 16); MASVS-NETWORK.
+**Lưu ý.** SEC-66, 101, 65, 97 (VERIFIED), 72, 98; deploy/README.md (Certificate pins). Ghim gốc thay vì ghim khoá server để đổi chứng chỉ không làm app đã cài mất kết nối.
 
-## Slide 15. Thẻ thư viện và NFC (11:40–12:35)
+## Slide 14. Kẻ số 4: nhặt được thẻ thư viện (10:00–10:50)
 
-*C · Tính năng bảo mật · 55 giây*
+*C · Tính năng bảo mật · 50 giây*
 
-**Lời nói.** Thẻ thư viện. PIN sáu số, sai ba lần thì thẻ khoá; có kiểm thử. Khoá dữ liệu DK được bọc hai lần: bằng khoá suy ra từ PIN, và bằng khoá quản trị suy ra từ khoá chủ ở server. Đăng nhập bằng thẻ dùng nonce chỉ dùng một lần, chip ký bằng RSA-2048, khoá riêng không rời chip. Hạn chế: khoá từ PIN là SHA-256 của salt và PIN sáu số, nên nếu dump được chip thì có thể dò một triệu PIN ngoại tuyến. Thẻ thật chưa có, mọi thứ chạy trên thẻ mô phỏng.
+**Lời nói.** Kẻ số bốn nhặt được thẻ của bạn ở căng tin. Đăng nhập bằng thẻ cần ký một nonce mới, chỉ dùng được một lần, bằng khoá RSA không rời chip. Đoán PIN thì sai ba lần là thẻ khoá. Nhưng nói thật: khoá bọc dữ liệu suy ra từ PIN sáu số, nên ai đủ thiết bị để dump nội dung chip thì dò được một triệu PIN ngoại tuyến. Và nhóm chưa có thẻ thật, mọi thứ mới chạy trên thẻ mô phỏng.
 
 **Thao tác.** [Chỉ sơ đồ từ trái sang phải, rồi ô khoá RSA.]
 
-**Lưu ý.** SEC-44, 14, 49, 48, 47, 52, 18; smart-card/card-spec.md; RFC 8017 §8.2. Hạn chế KEK: D3. Thẻ thật: SEC-52, SEC-80.
+**Lưu ý.** SEC-14, 44, 49 (VERIFIED), 47, 48 (IMPLEMENTED), 52; smart-card/card-spec.md; D3. Demo bước 1 ở slide 21.
 
-## Slide 16. Server quyết định: phân quyền, nghiệp vụ, ví (12:35–13:35)
+## Slide 15. Kẻ số 5: sửa app để mượn chùa (10:50–11:50)
 
 *C · Tính năng bảo mật · 60 giây*
 
-**Lời nói.** Server quyết định. Route nào không liệt kê thì bị từ chối. Đối tượng của người khác trả 404 chứ không phải 403. Mượn sách là một giao dịch khoá dòng thành viên rồi bản sách; có kiểm thử hai thành viên chạm cùng thẻ sách thì không thể cả hai cùng thắng; mỗi lần chạm gửi một Idempotency-Key nên gửi lại không tạo khoản mượn thứ hai. Mỗi tài khoản tối đa một trăm hai mươi yêu cầu mỗi phút, và nhân viên tạm ngưng thành viên thì mọi phiên kết thúc ngay. Phiên đăng nhập bằng thẻ chỉ chứng minh sở hữu, không xem được lịch sử. Ví ghi nợ không âm và mỗi thay đổi một dòng sổ cái; phần khoá dòng của ví mới là PARTIAL vì chưa có kiểm thử song song.
+**Lời nói.** Kẻ số năm là chính thành viên. Bạn ấy dịch ngược APK, sửa một dòng để app tự cho mình mượn. Nhớ luật chơi: app chỉ yêu cầu. Quyết định nằm ở server, trong một giao dịch khoá dòng; hai người chạm cùng một cuốn sách thì chỉ một người thắng. Bấm mượn hai lần thì mã Idempotency-Key làm lần hai vô tác dụng. Gọi API của thủ thư: bị từ chối. Đổi mã số để xem khoản mượn của người khác: server trả 404, như thể nó không tồn tại. Tiêu một số dư hai lần: không được âm. Sửa app thì bạn có một app khác, nhưng không có thêm quyền nào.
 
-**Thao tác.** [Chỉ dòng Ví khi nói câu cuối.]
+**Thao tác.** [Đi theo từng dòng bảng; câu cuối nói chậm, nhìn khán giả.]
 
-**Lưu ý.** SEC-11, 12, 22, 95, 89, 91, 13, 36, 37, 38, 26; OWASP ASVS 4.0.3 V4.1. SEC-37 PARTIAL: slide 20.
+**Lưu ý.** SEC-22, 95, 11, 12, 36, 89 (VERIFIED), 37 (PARTIAL), 38 (IMPLEMENTED); CLAUDE.md Key security rule. Khoá dòng của ví là PARTIAL vì chưa có kiểm thử song song (slide 22).
 
-## Slide 17. Nền tảng, chống can thiệp và quyền riêng tư (13:35–14:30)
+## Slide 16. Kẻ số 6: cầm điện thoại không phải của mình (11:50–12:40)
 
-*C · Tính năng bảo mật · 55 giây*
+*C · Tính năng bảo mật · 50 giây*
 
-**Lời nói.** Nền tảng: ứng dụng tắt sao lưu, chỉ MainActivity được export, cấm cleartext, FLAG_SECURE bảo vệ cả cửa sổ. Chống can thiệp: R8 thu gọn mã và xoá toàn bộ Log; cờ root, emulator, debugger, chữ ký sai chỉ cảnh báo chứ không quyết định, vì kiểm tra ở client có thể bị bỏ qua. Quyền riêng tư: người dùng tắt ghi lịch sử; hết hạn lưu 365 ngày thì gỡ liên kết thành viên khỏi khoản mượn đã trả, kể cả trong nhật ký kiểm toán. Thành viên tải được mọi dữ liệu của mình và xoá được tài khoản, trừ khi còn sách, phạt hoặc tiền. Nhắc hạn và gợi ý sách tính trên điện thoại, không dùng dịch vụ push.
+**Lời nói.** Kẻ số sáu cầm điện thoại bạn để quên, app vẫn đang đăng nhập. Nó muốn xem bạn đã đọc gì. Mở lịch sử thì phải nhập mật khẩu trong mười lăm phút gần nhất. Chụp màn hình thì ra khung đen. Sao lưu app sang máy khác thì bị tắt. Dùng thẻ cũng không xem được lịch sử. Máy đã root thì app cảnh báo, nhưng không tin vào chính nó, vì server mới quyết định. Còn bạn, chủ dữ liệu, tắt được việc ghi lịch sử, và sau ba trăm sáu mươi lăm ngày tên bạn bị gỡ khỏi các khoản mượn đã trả.
 
-**Thao tác.** [Chỉ ba nhóm PLATFORM, RESILIENCE, PRIVACY.]
+**Thao tác.** [Chỉ từng dòng; câu cuối chỉ dòng quyền riêng tư dưới bảng.]
 
-**Lưu ý.** SEC-61, 63, 64, 67, 27, 94, 92, 93, 68, 70; Luật 91 Điều 3 khoản 3, Điều 14 (URL ở D2).
+**Lưu ý.** SEC-87, 13, 67, 27, 94 (VERIFIED), 63, 61 (IMPLEMENTED); Luật 91 Điều 3 khoản 3, Điều 14 (URL ở D2).
 
-## Slide 18. Kiểm chứng: kiểm thử đã chạy (14:30–15:30)
+## Slide 17. Kẻ số 7: nhắm thẳng vào máy chủ (12:40–13:30)
 
-*D · Bằng chứng và tiến độ · 60 giây*
+*C · Tính năng bảo mật · 50 giây*
 
-**Lời nói.** Kiểm thử chạy hai lần trong ngày tám tháng mười hai năm 2026, không dùng bộ nhớ đệm. Lần đầu là đợt kiểm tra ở commit 6da6f4d: thẻ [[T module=card field=total]] ca, server [[T module=server field=total]], desktop [[T module=desktop field=total]] gồm [[T module=desktop field=pass]] đạt và [[T module=desktop field=skip]] bỏ qua, Android [[T module=android field=total]]. Lần hai sau khi gộp nhánh làm cứng: server [[T run=merge module=server field=total]] ca, Android [[T run=merge module=android field=total]], và desktop chạy trên máy có màn hình nên cả [[T run=merge module=desktop field=total]] ca đều đạt. Cột lỗi đều bằng không. Giới hạn: chưa có kết quả quét độc lập MobSF hay JADX, và kiểm thử instrumented của Android chưa chạy.
+**Lời nói.** Kẻ số bảy bỏ qua app, đánh thẳng vào máy chủ. Đoán mật khẩu SSH: máy chỉ nhận khoá, không nhận mật khẩu. Gọi thẳng cơ sở dữ liệu: cổng đó không mở ra Internet, chỉ Caddy nhận kết nối. Giả IP để lách giới hạn tần suất: server chỉ tin header từ Caddy. Phát hành APK giả: khoá ký chỉ nằm trong secret của CI. Phần này mới làm tuần này, nên là IMPLEMENTED, kiểm tra bằng tay, chưa có kiểm thử. Và hai khe hở: server demo đang chạy chế độ dev, có nút nạp tiền giả lập; bản sao lưu nằm cùng máy.
 
-**Thao tác.** [Chỉ vào bảng, dừng ở cột "Bỏ qua" của desktop.]
+**Thao tác.** [Chỉ từng dòng; dừng ở dòng khe hở.]
 
-**Lưu ý.** security/evidence/test-runs/{card,server,desktop,android}.txt và test-runs/after-merge/ (dòng "total N pass N fail N error N skip N" ở đầu danh sách từng ca); EVIDENCE.md §Test runs và §Addendum. Đợt kiểm tra bỏ qua bảy ca desktop vì JRE không có màn hình (F-7); lần chạy sau đã chạy chúng, nhưng trạng thái SEC-76 chưa được đánh giá lại nên vẫn nói IMPLEMENTED.
+**Lưu ý.** SEC-100 đến SEC-103 (IMPLEMENTED), SEC-104 (KNOWN LIMIT); threat-model T48, T49, T50; deploy/README.md. Kiểm tra tay: EVIDENCE.md §Addendum 2.
 
-## Slide 19. Demo (15:30–17:30)
+## Slide 18. Bảng tỷ số theo MASVS (13:30–14:05)
+
+*C · Tính năng bảo mật · 35 giây*
+
+**Lời nói.** Gom bảy kẻ tấn công lại theo tám nhóm MASVS thì ra bảng này. Nhóm AUTH mạnh nhất: [[N group=AUTH status=VERIFIED]] trên [[N group=AUTH]] cơ chế đã kiểm chứng. Cột cần nhìn là PLANNED. Và có một ô trong đó mà nhóm muốn kể riêng.
+
+**Thao tác.** [Chỉ hàng AUTH, rồi cột PLANNED.]
+
+**Lưu ý.** Ma trận do build.py sinh từ EVIDENCE.md và co-che.tsv. Nhóm MASVS theo mục đích là phân loại của nhóm (README.md §Từ vựng).
+
+## Slide 19. Kẻ số 8, chưa có gì chặn: bản sao cơ sở dữ liệu (14:05–14:55)
+
+*C · Tính năng bảo mật · 50 giây*
+
+**Lời nói.** Kẻ số tám không cần làm gì thông minh. Nó chỉ cần một bản sao cơ sở dữ liệu, ví dụ một bản sao lưu bị lộ. Khi đó nó đọc được CCCD, ngày sinh, số điện thoại, vì ba cột này đang lưu rõ. Đây là chỗ nhóm đang thua. Nhóm đã so ba cách sửa. pgcrypto bị loại vì khoá đi qua câu SQL. Mã hoá ở ứng dụng thì tốt nhưng mất khả năng tìm kiếm. Nhóm chọn cách ba: AES-256-GCM cộng blind index HMAC, khoá nằm ngoài cơ sở dữ liệu mà vẫn tìm được. Chưa có mã: đây là việc số một.
+
+**Thao tác.** [Chỉ dòng đầu, rồi cột cuối của bảng.]
+
+**Lưu ý.** SEC-79 (PLANNED), SEC-103 (bản sao lưu trên cùng máy); phan-tich §5.2; NIST SP 800-38D; FIPS 198-1. Nối lại câu "chúng ta sẽ quay lại" ở slide 9.
+
+## Slide 20. Bằng chứng: kiểm thử đã chạy (14:55–15:45)
+
+*D · Bằng chứng và tiến độ · 50 giây*
+
+**Lời nói.** Nói thì dễ, nên đây là bằng chứng. Ngày tám tháng mười hai, nhóm chạy toàn bộ kiểm thử hai lần, không dùng bộ nhớ đệm. Thẻ [[T module=card field=total]] ca. Server [[T run=merge module=server field=total]] ca và Android [[T run=merge module=android field=total]] ca ở lần chạy sau khi gộp. Cột lỗi đều bằng không. Từ tuần này, mỗi lần đẩy mã, CI chạy lại kiểm thử server và Android; không đạt thì không triển khai. Cái còn thiếu: chưa có quét độc lập như MobSF.
+
+**Thao tác.** [Chỉ cột "Lỗi" của bảng.]
+
+**Lưu ý.** security/evidence/test-runs/*.txt và test-runs/after-merge/*.txt; EVIDENCE.md §Test runs, §Addendum; SEC-99. Đợt kiểm tra bỏ qua [[T module=desktop field=skip]] ca desktop vì JRE không có màn hình; lần chạy sau đã chạy chúng.
+
+## Slide 21. Demo: tấn công thật (15:45–17:45)
 
 *D · Bằng chứng và tiến độ · 120 giây*
 
-**Lời nói.** Demo gồm ba bước, mỗi bước chạy một ca kiểm thử thật rồi đối chiếu dòng SEC. Bước một, thẻ: em chạy ca threeWrongPinsBlockTheCard. Ca này gửi ba PIN sai vào applet trên thẻ mô phỏng và kiểm tra thẻ bị khoá. Kết quả một ca, không lỗi; em mở dòng SEC-44, trạng thái VERIFIED. Bước hai, Android: em chạy lớp AesGcmTest, sáu ca, gồm cả ca bản mã bị sửa thì bị từ chối; đó là bằng chứng của SEC-53. Bước ba, server: em chạy ca fiveFailuresLockTheAccountForTheWindow; năm lần sai thì tài khoản bị khoá, tương ứng SEC-04. Lệnh này khởi động PostgreSQL bằng Docker nên mất khoảng mười giây. Nếu lệnh lỗi, em mở kết quả đã chạy sẵn trong thư mục demo-log, có ghi ngày giờ và mã thoát.
+**Lời nói.** Giờ nhóm tấn công thật, ba lần. Lần một, kẻ số bốn: em gửi ba PIN sai vào applet trên thẻ mô phỏng. Các bạn đoán xem lần thứ ba có gì khác? Kiểm thử xanh: thẻ đã khoá, đúng dòng SEC-44. Lần hai, kẻ số hai: em lấy một refresh token đã mã hoá và sửa đúng một byte. AES-GCM phát hiện ngay và từ chối giải mã; sáu ca của AesGcmTest đều xanh. Lần ba, kẻ số một, và lần này không phải kiểm thử: em đăng nhập sai sáu lần vào chính server đang chạy trên Internet, bằng một email bịa. Năm lần đầu: 401, sai mật khẩu. Lần thứ sáu... 423, tài khoản bị khoá. Email đó không hề tồn tại, nhưng bị khoá y như email thật, nên kẻ tấn công cũng không biết email nào có thật.
 
-**Thao tác.** [Thực hiện đúng ba lệnh trong PLAYBOOK §6, mỗi lệnh xong thì mở dòng SEC trong EVIDENCE.md. Nếu lệnh lỗi: mở tệp demo-log tương ứng.]
+**Thao tác.** [Chạy đúng ba lệnh trong PLAYBOOK §6. Trước lệnh 1 hỏi khán giả, chờ một giây. Ở lệnh 3 đọc to từng dòng kết quả, dừng trước dòng thứ sáu. Nếu một lệnh lỗi: mở tệp tương ứng trong demo-log/.]
 
-**Lưu ý.** Lệnh, kết quả mong đợi và thời gian chạy: PLAYBOOK.md §6; kết quả đã ghi: demo-log/demo1-card-pin.txt (1 ca, 1,5 giây), demo2-android-aesgcm.txt (6 ca, 1,9 giây), demo3-server-lockout.txt (1 ca, 10,2 giây); đều thoát 0 ngày 08/12/2026. Đây là kiểm thử tự động chạy trực tiếp; chưa có video quay sẵn (README.md, R5).
+**Lưu ý.** Lệnh và kết quả mong đợi: PLAYBOOK.md §6. Kết quả đã ghi: demo-log/demo1-card-pin.txt (1 ca), demo2-android-aesgcm.txt (6 ca), demo4-live-lockout.txt (server demo, 15/12/2026, lần 6 trả 423); demo3-server-lockout.txt là bản kiểm thử của cùng cơ chế. SEC-44, SEC-53, SEC-04, SEC-02 đều VERIFIED. Chỉ dùng email bịa; không đăng nhập sai vào tài khoản mẫu.
 
-## Slide 20. Đã xong, chưa xong (17:30–18:30)
+## Slide 22. Đã xong, chưa xong (17:45–18:45)
 
 *D · Bằng chứng và tiến độ · 60 giây*
 
-**Lời nói.** Phần đã xong và chưa xong, nói như nhau. Có [[N status=PARTIAL]] cơ chế PARTIAL: ví khoá dòng chưa có kiểm thử song song, khoá sinh trắc chưa chạy trên máy có vân tay, tự đăng xuất chưa kiểm thử phần nối vào MainActivity, và phần giữ giới hạn không hoạt động sau khi tắt app chưa chạy trên điện thoại. Có [[N status="KNOWN LIMIT"]] hạn chế đã biết: ghim chứng chỉ, vì chưa có server production để lấy pin. CI, Dependabot và Certificate Transparency đã cài đặt nhưng chưa chạy lần nào. Có [[N status=PLANNED]] mục PLANNED: webhook thanh toán thật, mã hoá cột CCCD, thẻ thật, chức năng quản trị và TLS production.
+**Lời nói.** Phần chưa xong nói rõ như phần đã xong. [[N status=PARTIAL]] cơ chế mới làm một phần: khoá dòng của ví chưa có kiểm thử song song, khoá sinh trắc chưa chạy trên máy có vân tay, tự đăng xuất chưa chạy hết trên điện thoại. [[N status="KNOWN LIMIT"]] hạn chế đã biết: server demo chạy chế độ dev. Sao lưu chưa có bản ngoài máy, chưa thử khôi phục. CI đã chạy, nhưng job kiểm tra thư viện còn lỗi vì repo chưa bật một cài đặt. Và [[N status=PLANNED]] việc chưa có mã: thanh toán thật, mã hoá CCCD, thẻ thật, chức năng quản trị.
 
-**Thao tác.** [Chỉ cột "Còn thiếu".]
+**Thao tác.** [Chỉ cột "Còn thiếu" từ trên xuống.]
 
-**Lưu ý.** EVIDENCE.md SEC-37, 55, 57, 96 (PARTIAL), SEC-65 (KNOWN LIMIT), SEC-97 đến SEC-99, SEC-78 đến SEC-82 (PLANNED). Không cắt slide này khi thiếu giờ (PLAYBOOK §3).
+**Lưu ý.** EVIDENCE.md SEC-37, 55, 57, 96 (PARTIAL), SEC-104 (KNOWN LIMIT), SEC-103, 98, 99 (IMPLEMENTED), SEC-78 đến 81 (PLANNED). Không cắt slide này khi thiếu giờ (PLAYBOOK §3).
 
-## Slide 21. Phát hiện từ đợt kiểm tra (18:30–19:25)
+## Slide 23. Phát hiện từ đợt kiểm tra (18:45–19:30)
 
-*D · Bằng chứng và tiến độ · 55 giây*
+*D · Bằng chứng và tiến độ · 45 giây*
 
-**Lời nói.** Đợt kiểm tra lại toàn bộ tài liệu cũ ra tám phát hiện, F-1 đến F-8. F-1 là về pháp lý: mã, giao diện và đặc tả từng trích Nghị định 13 đã hết hiệu lực; SEC-83 ghi việc đã thay. Các phát hiện khác: cờ toàn vẹn chỉ ghi ở nhật ký đăng nhập, đồng hồ sáu mươi giây chỉ tạm dừng ở hộp thoại nạp QR, ví chưa có kiểm thử cho ràng buộc, chưa cấu hình pin, [[T module=desktop field=skip]] ca desktop bị bỏ qua. Chỗ sai trong README cũ đã được sửa hoặc hạ trạng thái. Sau đó nhánh làm cứng được gộp, thêm [[N batch=merge]] cơ chế và đóng hạn chế access token sống thêm mười lăm phút.
+**Lời nói.** Nhóm cũng tự kiểm tra lại tài liệu cũ của mình, và tìm ra tám lỗi. Lỗi đáng nhớ nhất là F-1: mã và giao diện từng trích một nghị định đã hết hiệu lực; nay đã thay bằng Luật 91. Lỗi F-6, chưa có ghim chứng chỉ, đã đóng tuần này khi lên máy chủ thật. Sau đợt kiểm tra, nhánh làm cứng thêm [[N batch=merge]] cơ chế, trong đó có cơ chế giết token ngay khi phiên bị thu hồi.
 
-**Thao tác.** [Không thao tác.]
+**Thao tác.** [Chỉ dòng F-1 và F-6.]
 
-**Lưu ý.** EVIDENCE.md §Audit findings (F-1 đến F-8), §Old README check và §Addendum; security/standards-check.md; SEC-84.
+**Lưu ý.** EVIDENCE.md §Audit findings (F-1 đến F-8), §Addendum (SEC-84 đến SEC-99), §Addendum 2; SEC-83, SEC-65, SEC-84. Nghị định bị nhắc là Nghị định 13/2023, đã hết hiệu lực từ 01/01/2026.
 
-## Slide 22. Kế hoạch tiếp theo (19:25–20:20)
+## Slide 24. Kế hoạch tiếp theo (19:30–20:20)
 
-*D · Bằng chứng và tiến độ · 55 giây*
+*D · Bằng chứng và tiến độ · 50 giây*
 
-**Lời nói.** Kế hoạch có bảy việc theo thứ tự, mỗi việc gắn với một khoảng trống. Một: mã hoá cột CCCD, ngày sinh, số điện thoại bằng AES-256-GCM và blind index. Hai: thêm vào desktop nút báo mất thẻ và tạm ngưng thành viên; API server đã có, chỉ thiếu giao diện. Ba: kiểm thử song song cho ví, chạy test instrumented, test giao diện desktop và CI lần đầu. Bốn: quét độc lập bằng MobSF và JADX rồi xác minh từng phát hiện. Năm: webhook thanh toán thật. Sáu: thẻ thật. Bảy: production. {{NHÓM: ngày cho từng việc}}
+**Lời nói.** Kế hoạch có bảy việc, xếp theo kẻ tấn công nào đang gần thắng nhất. Một: chặn kẻ số tám, mã hoá cột CCCD. Hai: tắt chế độ dev trên server và đưa bản sao lưu ra khỏi máy. Ba: thêm nút báo mất thẻ trên máy quầy. Bốn: quét MobSF và JADX, lần này trên chính APK đang phát hành. Sau đó là kiểm thử song song cho ví, thanh toán thật, thẻ thật và chức năng quản trị. {{NHÓM: ngày cho từng việc}}
 
 **Thao tác.** [Chỉ cột "Gắn với" khi nói từng việc.]
 
-**Lưu ý.** EVIDENCE.md §Not done; security/threat-model.md §6 (việc 2 là T36 và T46); phan-tich §5; đề cương R4 và R8. Ngày: nhóm tự chốt, chưa có trong dữ liệu.
+**Lưu ý.** EVIDENCE.md §Not done; security/threat-model.md §6 (việc 3 là T36 và T46); phan-tich §5; đề cương R4 và R8. Ngày: nhóm tự chốt.
 
-## Slide 23. Kết luận (20:20–20:50)
+## Slide 25. Tỷ số cuối (20:20–20:50)
 
 *E · Kết thúc · 30 giây*
 
-**Lời nói.** Tóm lại, [[N status=VERIFIED]] trên [[N]] cơ chế đã có kiểm thử tự động xanh, và [[N status=PLANNED]] cơ chế chưa làm. Nhóm AUTH có [[N group=AUTH status=VERIFIED]] trên [[N group=AUTH]] cơ chế đã kiểm chứng. Nhóm không tuyên bố ứng dụng an toàn tuyệt đối. Em xin cảm ơn thầy cô và các bạn, mời thầy cô đặt câu hỏi.
+**Lời nói.** Quay lại câu hỏi đầu bài. Bảy kẻ tấn công, mỗi kẻ đều gặp ít nhất một lớp chặn có bằng chứng, và khe hở của từng kẻ đã được ghi tên. Kẻ thứ tám vẫn thắng, và đó là việc đầu tiên nhóm sửa. Nhóm không nói ShelfTap an toàn tuyệt đối. Em xin cảm ơn, mời thầy cô đặt câu hỏi.
 
 **Thao tác.** [Giữ slide kết luận, mở sẵn D1 và D3 để trả lời câu hỏi.]
 
-**Lưu ý.** Số đếm từ EVIDENCE.md (build.py). Không dùng từ "an toàn tuyệt đối" (đề cương nhóm Bảng 16, R8).
+**Lưu ý.** Số đếm từ EVIDENCE.md (build.py). Không dùng từ "an toàn tuyệt đối" theo nghĩa khẳng định (đề cương nhóm Bảng 16, R8).
 
 ## Câu hỏi dự kiến và gợi ý trả lời
 
@@ -282,117 +306,127 @@ Mỗi câu trả lời dựa trên mã SEC-nn hoặc mục nguồn; nếu cần 
 
 ### Câu 1. Vì sao chưa có kết quả quét MobSF hay JADX?
 
-**Trả lời.** Chưa làm. Đây là việc số 4 của kế hoạch (slide 22). Đề cương không cho dựa riêng vào cảnh báo của MobSF, nên nhóm sẽ quét rồi xác minh thủ công từng phát hiện, không chép cảnh báo sang báo cáo. Hiện toàn bộ bằng chứng là mã nguồn và kiểm thử tự động.
+**Trả lời.** Chưa làm. Trước đây chưa có bản release để quét; nay APK release đã ký có trên server demo, nên đây là việc số 4 của kế hoạch (slide 24), quét trên đúng bản đang phát hành. Đề cương không cho dựa riêng vào cảnh báo của MobSF, nên nhóm sẽ xác minh thủ công từng phát hiện, không chép cảnh báo sang báo cáo.
 
-**Nguồn.** slide 18, 22, D5; README.md §Yêu cầu, R4 và R8; đề cương P117, P185.
+**Nguồn.** slide 20, 24, D5; README.md §Yêu cầu, R4 và R8; đề cương P117, P185; SEC-102.
+
 
 ### Câu 2. VERIFIED có nghĩa là ứng dụng an toàn không?
 
-**Trả lời.** Không. VERIFIED chỉ nghĩa là cơ chế đó có mã và một kiểm thử tự động chạy xanh, chứng minh một hành vi cụ thể. Nhóm không tuyên bố an toàn tuyệt đối; phần chưa làm và hạn chế đã biết nằm ở slide 20 và D3.
+**Trả lời.** Không. VERIFIED chỉ nghĩa là cơ chế đó có mã và một kiểm thử tự động chạy xanh, chứng minh một hành vi cụ thể. Nhóm không tuyên bố an toàn tuyệt đối; phần chưa làm và hạn chế đã biết nằm ở slide 22 và D3, và mỗi kẻ tấn công ở slide 11 đến 19 đều có dòng khe hở.
 
-**Nguồn.** slide 3, 20, 23; EVIDENCE.md §Status vocabulary; đề cương Bảng 16, R8.
+**Nguồn.** slide 4, 22, 25; EVIDENCE.md §Status vocabulary; đề cương Bảng 16, R8.
+
 
 ### Câu 3. Vì sao tự bọc AES-256-GCM mà không dùng EncryptedSharedPreferences?
 
 **Trả lời.** Jetpack Security đã ngừng phát triển EncryptedSharedPreferences. Tự bọc AES-256-GCM với khoá Android Keystore cho phép kiểm soát AAD và gắn khoá với sinh trắc học. Kiểm thử AesGcmTest (6 ca) chứng minh bản mã bị sửa thì bị từ chối; việc khoá Keystore không xuất được thì chưa có kiểm thử tự động (SEC-54 là IMPLEMENTED).
 
-**Nguồn.** slide 7, 13; phan-tich §3 (dòng Refresh Token trên Android); SEC-53, SEC-54; demo-log/demo2-android-aesgcm.txt.
+**Nguồn.** slide 8, 12, 21; phan-tich §3 (dòng Refresh Token trên Android); SEC-53, SEC-54; demo-log/demo2-android-aesgcm.txt.
+
 
 ### Câu 4. Vì sao không lưu số dư ví trên thẻ cho nhanh?
 
 **Trả lời.** Thẻ có EEPROM có thể bị ghi lại trạng thái cũ (rollback) để nhân bản tiền. Server là nguồn chân lý duy nhất, kết hợp khoá dòng và trigger chỉ ghi thêm. Phần khoá dòng của ví là PARTIAL vì chưa có kiểm thử gọi song song vào cơ sở dữ liệu thật.
 
-**Nguồn.** slide 7, 16, 20; SPEC.md §8; phan-tich §3; SEC-35, SEC-36, SEC-37.
+**Nguồn.** slide 8, 15, 22; SPEC.md §8; phan-tich §3; SEC-35, SEC-36, SEC-37.
+
 
 ### Câu 5. CCCD, ngày sinh, số điện thoại đang lưu rõ, sao không mã hoá ngay?
 
-**Trả lời.** Đúng, hiện lưu rõ trong PostgreSQL. Đây là việc số 1 của kế hoạch (SEC-79, PLANNED). Nhóm đã so sánh ba phương án và đề xuất AES-256-GCM ở ứng dụng kèm blind index HMAC-SHA256, vì giữ được tìm kiếm khớp toàn phần và ràng buộc UNIQUE mà DBA không thấy dữ liệu rõ. Mã hoá xong vẫn là dữ liệu cá nhân nên vẫn cần phân quyền và kiểm toán.
+**Trả lời.** Đúng, hiện lưu rõ trong PostgreSQL: đó là kẻ tấn công số 8 (slide 19) và là việc số 1 của kế hoạch (SEC-79, PLANNED). Nhóm đã so sánh ba phương án và đề xuất AES-256-GCM ở ứng dụng kèm blind index HMAC-SHA256, vì giữ được tìm kiếm khớp toàn phần và ràng buộc UNIQUE mà DBA không thấy dữ liệu rõ. Mã hoá xong vẫn là dữ liệu cá nhân nên vẫn cần phân quyền và kiểm toán.
 
-**Nguồn.** slide 9, 22, D3; phan-tich §5.2; Luật 91 Điều 12 khoản 1; NIST SP 800-38D; FIPS 198-1.
+**Nguồn.** slide 9, 19, 24, D3; phan-tich §5.2; Luật 91 Điều 12 khoản 1; NIST SP 800-38D; FIPS 198-1.
+
 
 ### Câu 6. Vì sao không dùng pgcrypto cho gọn?
 
 **Trả lời.** Với pgcrypto, khoá phải đi qua câu SQL hoặc cấu hình trên máy chủ cơ sở dữ liệu, nên DBA, nhật ký truy vấn và bộ nhớ tiến trình đều có thể thấy cả khoá lẫn dữ liệu rõ. Tìm kiếm khớp toàn phần thì phải quét bảng hoặc dùng mã hoá tất định kém an toàn hơn.
 
-**Nguồn.** slide 9; phan-tich §5.2.
+**Nguồn.** slide 19; phan-tich §5.2.
+
 
 ### Câu 7. PIN chỉ có sáu số, có bị dò được không?
 
-**Trả lời.** Trên thẻ, sai ba lần thì thẻ khoá, có kiểm thử (SEC-44, VERIFIED). Nhưng khoá bọc dữ liệu suy ra từ PIN bằng SHA-256, nên nếu kẻ tấn công dump được nội dung chip thì có thể dò một triệu PIN ngoại tuyến. Đó là hạn chế đã biết (SEC-48, IMPLEMENTED); thẻ thật chưa có để thử.
+**Trả lời.** Trên thẻ, sai ba lần thì thẻ khoá, có kiểm thử (SEC-44, VERIFIED; demo bước 1). Nhưng khoá bọc dữ liệu suy ra từ PIN bằng SHA-256, nên nếu kẻ tấn công dump được nội dung chip thì có thể dò một triệu PIN ngoại tuyến. Đó là hạn chế đã biết (SEC-48, IMPLEMENTED); thẻ thật chưa có để thử.
 
-**Nguồn.** slide 15, D3; SEC-44, SEC-48, SEC-52, SEC-80; smart-card/card-spec.md.
+**Nguồn.** slide 14, 21, D3; SEC-44, SEC-48, SEC-52, SEC-80; smart-card/card-spec.md.
+
 
 ### Câu 8. Điện thoại đã root thì ứng dụng làm gì?
 
 **Trả lời.** Ứng dụng chỉ cảnh báo, không quyết định, vì kiểm tra ở client có thể bị bỏ qua. Việc cho mượn hay không luôn do server quyết định theo nguyên tắc "ứng dụng chỉ yêu cầu".
 
-**Nguồn.** slide 3, 17, D3; SEC-67 (IntegrityTest#rootSignals); CLAUDE.md Key security rule.
+**Nguồn.** slide 4, 15, 16, D3; SEC-67 (IntegrityTest#rootSignals); CLAUDE.md Key security rule.
+
 
 ### Câu 9. Sau khi khoá tài khoản, kẻ xấu còn dùng được access token không?
 
 **Trả lời.** Không. Đợt kiểm tra ghi đây là hạn chế: token còn sống tối đa 15 phút. Nhánh làm cứng gộp sau đó đã đóng nó: mỗi yêu cầu, server tra họ refresh của token bằng một truy vấn có chỉ mục; phiên đã bị thu hồi do đăng xuất, đổi mật khẩu, khoá thẻ, tạm ngưng hay xoá tài khoản thì token bị từ chối ngay (SEC-84, VERIFIED). Cái giá là thêm một truy vấn mỗi yêu cầu.
 
-**Nguồn.** slide 12, 21; SEC-06, SEC-07, SEC-84; EVIDENCE.md §Known limits and gaps.
+**Nguồn.** slide 12, 23; SEC-06, SEC-07, SEC-84; EVIDENCE.md §Known limits and gaps.
 
 ### Câu 10. Khoá tài khoản sau 5 lần sai có bị lợi dụng để khoá người khác không?
 
 **Trả lời.** Có, theo tên đăng nhập: kẻ xấu có thể khoá nạn nhân 15 phút. Nhóm ghi là hạn chế đã biết (SEC-04) và đã chọn đổi lấy việc chặn đoán mật khẩu song song; bộ giới hạn tần suất hiện nằm trong RAM của một node (SEC-05).
 
-**Nguồn.** slide 12, D3; SEC-04, SEC-05; demo bước 3.
+**Nguồn.** slide 11, 21, D3; SEC-04, SEC-05; demo bước 3 (demo-log/demo4-live-lockout.txt).
 
 ### Câu 11. Ghim chứng chỉ đã làm chưa?
 
-**Trả lời.** Cơ chế ghim SPKI đã có, và từ khi gộp nhánh làm cứng thì bản release thiếu hai pin là build lỗi; kiểm thử dựng server TLS cục bộ chứng minh pin đúng thì kết nối, pin sai thì từ chối (SEC-97, VERIFIED). Nhưng chưa có server production nên chưa có pin thật, vì vậy SEC-65 vẫn là hạn chế đã biết.
+**Trả lời.** Đã làm, từ ngày 15/12/2026. Bản release do CI build ghim ba gốc của Let's Encrypt (ISRG Root X1, X2 và Root YE), và Gradle không cho build bản release thiếu hai pin (SEC-97, VERIFIED, có kiểm thử bắt tay TLS thật). APK tải từ server demo kết nối được, không lỗi ghim (SEC-65, IMPLEMENTED, kiểm tra tay). Nhóm ghim gốc chứ không ghim khoá của server, để khi Let's Encrypt cấp chứng chỉ mới thì app đã cài không mất kết nối. Đổi lại, app tin mọi chứng chỉ Let's Encrypt của tên miền, nên máy chủ bị giới hạn chỉ dùng Let's Encrypt.
 
-**Nguồn.** slide 14, 20; SEC-65, SEC-66, SEC-82, SEC-97.
+**Nguồn.** slide 13, 23, D3; SEC-65, SEC-82, SEC-97; deploy/README.md (Certificate pins).
+
 
 ### Câu 12. Vì sao slide có nhắc Nghị định 13 mà lại nói hết hiệu lực?
 
 **Trả lời.** Vì mã, giao diện và đặc tả của dự án từng trích Nghị định 13/2023 (phát hiện F-1), trong khi khung hiện hành từ 01/01/2026 là Luật 91/2025/QH15 và Nghị định 356/2025/NĐ-CP. Các trích dẫn đã được thay (SEC-83, IMPLEMENTED); chỉ còn một comment trong migration cũ đã áp dụng. Nhóm không dùng Nghị định 13 làm căn cứ.
 
-**Nguồn.** slide 6, 21, 22, D2; phan-tich §2.1, §5.1 điểm 2; NĐ 356 Điều 42 khoản 2.
+**Nguồn.** slide 7, 23, D2; phan-tich §2.1, §5.1 điểm 2; NĐ 356 Điều 42 khoản 2.
 
 ### Câu 13. Lịch sử mượn sách có phải dữ liệu nhạy cảm theo luật không?
 
 **Trả lời.** Nhóm đối chiếu với NĐ 356 Điều 4 khoản 1 và bảo vệ ở mức tương đương dữ liệu nhạy cảm; điểm l có thể không áp dụng nguyên văn cho lịch sử mượn. Đó là cách đọc của nhóm; chưa có xác nhận pháp lý và nhóm không tư vấn pháp lý.
 
-**Nguồn.** slide 6; phan-tich §2.2; đề cương Bảng 16, R10.
+**Nguồn.** slide 7; phan-tich §2.2; đề cương Bảng 16, R10.
 
 ### Câu 14. Bảy ca kiểm thử desktop bị bỏ qua là ca nào?
 
 **Trả lời.** Là các ca giao diện JavaFX (KioskFlowTest, FxmlLoadTest). Ở đợt kiểm tra chúng bị bỏ qua vì JRE không có màn hình, và nhóm không tính là đạt: [[T module=desktop field=pass]] đạt trên [[T module=desktop field=total]] ca. Lần chạy sau khi gộp trên máy có màn hình thì cả [[T run=merge module=desktop field=total]] ca đều đạt; trạng thái SEC-76 chưa được đánh giá lại theo lần chạy đó.
 
-**Nguồn.** slide 18, 21 (F-7); security/evidence/test-runs/desktop.txt, test-runs/after-merge/desktop.txt.
+**Nguồn.** slide 20, 23 (F-7); security/evidence/test-runs/desktop.txt, test-runs/after-merge/desktop.txt.
 
 ### Câu 15. Dữ liệu trong demo có phải dữ liệu thật của thành viên không?
 
-**Trả lời.** Không. Demo chạy kiểm thử tự động trên thẻ mô phỏng, cơ sở dữ liệu thử trong Docker và ứng dụng của nhóm; không dùng dữ liệu thật của ai.
+**Trả lời.** Không. Bước 1 và 2 chạy kiểm thử tự động trên thẻ mô phỏng và ứng dụng của nhóm. Bước 3 gọi server demo, nhưng bằng một email bịa không thuộc về ai, và server demo chỉ chứa dữ liệu mẫu (SEC-104).
 
-**Nguồn.** slide 19; PLAYBOOK.md §6; đề cương P80, R6.
+**Nguồn.** slide 21; PLAYBOOK.md §6; đề cương P80, R6.
+
 
 ### Câu 16. Nhóm MASVS của từng cơ chế là của OWASP hay của nhóm?
 
 **Trả lời.** Là của nhóm: mỗi cơ chế xếp vào nhóm theo mục đích. Nhóm chưa đối chiếu từng mục kiểm soát với OWASP MASTG, nên yêu cầu R7 mới đáp ứng một phần.
 
-**Nguồn.** slide 11, D5; README.md §Từ vựng; co-che.tsv.
+**Nguồn.** slide 10, 18, D5; README.md §Từ vựng; co-che.tsv.
 
 ### Câu 17. Đã có kiểm thử xâm nhập (pentest) chưa?
 
 **Trả lời.** Chưa. Báo cáo này dựa trên mã nguồn và kiểm thử tự động của nhóm. Pentest, xác nhận pháp lý và phía backend production nằm ngoài phạm vi đợt này, đúng như đề cương xếp loại giới hạn.
 
-**Nguồn.** slide 3, D5; README.md R10; đề cương Bảng 16, P171.
+**Nguồn.** slide 4, D5; README.md R10; đề cương Bảng 16, P171.
 
 ### Câu 18. Vì sao chọn tham số Argon2id m=19 456 KiB, t=2, p=1?
 
 **Trả lời.** Đây là một trong các cấu hình tối thiểu OWASP khuyến nghị cho Argon2id (19 MiB, 2 vòng, 1 luồng). Kiểm thử SecurityTest#secretsAreStoredOnlyAsHashes xác nhận mật khẩu chỉ được lưu dưới dạng băm.
 
-**Nguồn.** slide 8, 12; SEC-01; OWASP Password Storage Cheat Sheet (URL ở D2).
+**Nguồn.** slide 9, 11; SEC-01; OWASP Password Storage Cheat Sheet (URL ở D2).
 
 ### Câu 19. Thẻ thật đã thử chưa?
 
-**Trả lời.** Chưa. Mọi kiểm thử chạy trên thẻ mô phỏng (jCardSim). Chưa có file CAP; mã trạng thái 6986, nội dung EEPROM và thời gian chạy RSA chưa thử trên phần cứng. Việc này là số 6 của kế hoạch (SEC-80, PLANNED).
+**Trả lời.** Chưa. Mọi kiểm thử chạy trên thẻ mô phỏng (jCardSim). Chưa có file CAP; mã trạng thái 6986, nội dung EEPROM và thời gian chạy RSA chưa thử trên phần cứng. Việc này là số 7 của kế hoạch (SEC-80, PLANNED).
 
-**Nguồn.** slide 15, 22, D3; SEC-52, SEC-80; CLAUDE.md §Card code rules.
+**Nguồn.** slide 14, 24, D3; SEC-52, SEC-80; CLAUDE.md §Card code rules.
 
 ### Câu 20. Làm sao biết con số trên slide đúng?
 
@@ -402,23 +436,37 @@ Mỗi câu trả lời dựa trên mã SEC-nn hoặc mục nguồn; nếu cần 
 
 ### Câu 21. Nhóm có threat model chưa?
 
-**Trả lời.** Có, ở security/threat-model.md, bản nháp 2 cập nhật sau khi gộp nhánh làm cứng. Tệp liệt kê ranh giới tin cậy, tài sản, kẻ tấn công và từng mối đe doạ theo STRIDE, mỗi dòng có biện pháp, mã SEC và trạng thái Mitigated, Partial, Open hay Accepted. Ba mối còn Open: khoá nạn nhân bằng cách sai mật khẩu, PIN gõ trên bàn phím máy quầy, và CCCD lưu rõ. Đây là threat model do nhóm tự dựng, chưa có pentest hay chuyên gia đánh giá.
+**Trả lời.** Có, ở security/threat-model.md, bản nháp 3, cập nhật khi triển khai lên máy chủ thật. Tệp liệt kê ranh giới tin cậy, tài sản, kẻ tấn công và từng mối đe doạ theo STRIDE, mỗi dòng có biện pháp, mã SEC và trạng thái Mitigated, Partial, Open hay Accepted. Bảy kẻ tấn công trên slide là cách nhóm gom các mối đe doạ đó để kể. Ba mối còn Open: khoá nạn nhân bằng cách sai mật khẩu, PIN gõ trên bàn phím máy quầy, và CCCD lưu rõ. Bản nháp 3 thêm ba mối về máy chủ (T48 đến T50), đều Partial. Đây là threat model do nhóm tự dựng, chưa có pentest hay chuyên gia đánh giá.
 
-**Nguồn.** slide 10; security/threat-model.md §4 đến §6; đề cương Bảng 16.
+**Nguồn.** slide 10, 17; security/threat-model.md §4 đến §6; đề cương Bảng 16.
+
 
 ### Câu 22. Xoá tài khoản thì tiền trong ví và sách đang mượn xử lý thế nào?
 
 **Trả lời.** Server từ chối xoá khi còn sách chưa trả, còn phạt chưa đóng, hoặc ví còn số dư hay đã có giao dịch, và trả mã ACCOUNT_HAS_OPEN_ITEMS. Sổ cái ví chỉ ghi thêm, nên một thành viên từng có giao dịch phải để quầy xử lý; luồng đó chưa có. Xoá cần mật khẩu và đăng nhập trong 15 phút gần nhất (SEC-93, SEC-87, đều VERIFIED).
 
-**Nguồn.** slide 17; SEC-93, SEC-87, SEC-38; EVIDENCE.md §Known limits and gaps.
+**Nguồn.** slide 16; SEC-93, SEC-87, SEC-38; EVIDENCE.md §Known limits and gaps.
+
+### Câu 23. Đưa server lên Internet công khai có an toàn không?
+
+**Trả lời.** Đó là bản demo cho môn học, chỉ chứa dữ liệu mẫu. Máy chủ chỉ nhận SSH bằng khoá, tường lửa chỉ mở ba cổng, cơ sở dữ liệu không mở ra ngoài (SEC-100). Nhưng nó chạy chế độ dev, có nút nạp tiền giả lập (SEC-104, KNOWN LIMIT), và bản sao lưu nằm cùng máy (SEC-103). Vì vậy nhóm không đưa dữ liệu thật lên đó; tắt chế độ dev là việc số 2 của kế hoạch.
+
+**Nguồn.** slide 2, 17, 22, 24; SEC-100, SEC-103, SEC-104; threat-model T48 đến T50.
+
+### Câu 24. Lộ khoá triển khai của CI thì sao?
+
+**Trả lời.** Khoá chỉ nằm trong secret của GitHub Actions và đăng nhập bằng người dùng deploy, không phải root (SEC-102). Nhưng deploy thuộc nhóm docker, mà nhóm docker tương đương root trên máy, nên lộ khoá này coi như lộ máy chủ. Đây là mối T49, trạng thái Partial; hướng sửa là giới hạn khoá chỉ chạy được đúng lệnh triển khai.
+
+**Nguồn.** slide 17; SEC-102; threat-model T49.
 
 ## Chuẩn bị trước buổi trình bày
 
 - [ ] `python3 security/presentation/build.py --strict --pdf` thoát 0; không còn chỗ trống ngoài `{{NHÓM…}}`.
-- [ ] Đã điền các chỗ trống NHÓM: tên người trình bày, lớp, giảng viên, ngày (slide 1) và ngày từng việc (slide 22).
-- [ ] Đếm lại số liệu: slide 2 và 23 so với bảng "Count by status" trong `security/EVIDENCE.md`.
-- [ ] Chạy thử ba lệnh demo (PLAYBOOK.md §6) trên máy trình bày; Docker đang chạy (bước 3 cần).
-- [ ] Mở sẵn `security/EVIDENCE.md` ở dòng SEC-44, SEC-53, SEC-04 và thư mục `security/presentation/demo-log/`.
+- [ ] Đã điền các chỗ trống NHÓM: tên người trình bày, lớp, giảng viên, ngày (slide 1) và ngày từng việc (slide 24).
+- [ ] Đếm lại số liệu: slide 3 và 25 so với bảng "Count by status" trong `security/EVIDENCE.md`.
+- [ ] Chạy thử ba lệnh demo (PLAYBOOK.md §6) trên máy trình bày; mở được https://103-188-242-182.sslip.io từ mạng của phòng (bước 3 cần). Nếu mạng phòng chặn, dùng điểm phát Wi-Fi của điện thoại.
+- [ ] Mở sẵn `security/EVIDENCE.md` ở dòng SEC-44, SEC-53, SEC-04, thư mục `security/presentation/demo-log/`, và trang server demo trên trình duyệt (slide 2).
 - [ ] Bấm giờ một lượt đầy đủ: phần chính 20:50, cộng hỏi đáp.
 - [ ] Mang bản PDF của slide phòng khi máy chiếu không mở được pptx.
-- [ ] Đọc lại slide 20, 21 và D3: phần chưa xong phải nói rõ như phần đã xong.
+- [ ] Đọc lại slide 19, 22, 23 và D3: phần chưa xong phải nói rõ như phần đã xong.
+- [ ] Tập riêng ba câu mở đầu (slide 1, 2) và câu kết (slide 25) đến mức nói không cần nhìn: đầu và cuối là chỗ người nghe nhớ nhất.

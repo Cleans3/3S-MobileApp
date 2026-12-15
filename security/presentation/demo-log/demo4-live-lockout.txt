@@ -1,0 +1,10 @@
+# demo4: bash security/presentation/demo-khoa-tai-khoan.sh, chạy 2026-12-15 15:23 +0700
+Máy chủ: https://103-188-242-182.sslip.io
+Email:   ke-doan-mat-khau-152303@shelftap.test
+Lần 1: HTTP 401 "code":"INVALID_CREDENTIALS"
+Lần 2: HTTP 401 "code":"INVALID_CREDENTIALS"
+Lần 3: HTTP 401 "code":"INVALID_CREDENTIALS"
+Lần 4: HTTP 401 "code":"INVALID_CREDENTIALS"
+Lần 5: HTTP 401 "code":"INVALID_CREDENTIALS"
+Lần 6: HTTP 423 "code":"ACCOUNT_LOCKED"
+exit 0

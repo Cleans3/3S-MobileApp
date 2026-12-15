@@ -6,7 +6,7 @@
 
 **Lớp / Giảng viên:** {{NHÓM: lớp, giảng viên}}
 
-**Mốc mã nguồn:** đợt kiểm tra ở nhánh `main`, commit `6da6f4d`; path:line của SEC-01 đến SEC-83 trỏ tới commit này. Nhánh làm cứng bảo mật gộp sau đó thêm SEC-84 đến SEC-99, path:line ở bản gộp (`EVIDENCE.md` §Addendum). Kiểm thử chạy lại ngày 08/12/2026 ở cả hai mốc.
+**Mốc mã nguồn:** đợt kiểm tra ở nhánh `main`, commit `6da6f4d`; path:line của SEC-01 đến SEC-83 trỏ tới commit này. Nhánh làm cứng bảo mật gộp sau đó thêm SEC-84 đến SEC-99, path:line ở bản gộp (`EVIDENCE.md` §Addendum). Kiểm thử chạy lại ngày 08/12/2026 ở cả hai mốc. Ngày 15/12/2026 hệ thống được triển khai lên một máy chủ demo; SEC-100 đến SEC-104 ghi phần triển khai, kiểm tra bằng tay (`EVIDENCE.md` §Addendum 2).
 
 **Ngày:** {{NHÓM: ngày nộp}}
 
@@ -82,7 +82,7 @@ Nguồn: SEC-22, SEC-35, SEC-52, SEC-53, SEC-79 (trạng thái ở Chương 4); 
 ### 1.3. Phạm vi đợt báo cáo
 
 - **Được kiểm tra:** mã nguồn và kiểm thử tự động của bốn thành phần ở `main` @ `6da6f4d`, chạy lại ngày 08/12/2026 trên JDK 21 và Gradle 9.4.1 (`CLAUDE.md`, mục Commands); sau đó các cơ chế của nhánh làm cứng được ghi thêm và bốn bộ kiểm thử chạy lại ở bản gộp `ed509eb8`. SEC-01 đến SEC-83 không được kiểm tra lại ở bản gộp. Chia theo MASVS: [[N]] cơ chế vào tám nhóm.
-- **Nằm ngoài phạm vi:** môi trường production (chưa có server, chứng chỉ, pin; SEC-82), thẻ thật (chưa có file CAP; SEC-80), kiểm thử xâm nhập, xác nhận pháp lý, kiểm tra backend ngoài mã của nhóm. Đề cương xếp các mục này vào giới hạn (đề cương nhóm, Bảng 16 và P171).
+- **Nằm ngoài phạm vi:** môi trường production có người dùng thật (đã có một máy chủ demo chỉ chứa dữ liệu mẫu; SEC-82, SEC-104), thẻ thật (chưa có file CAP; SEC-80), kiểm thử xâm nhập, xác nhận pháp lý, kiểm tra backend ngoài mã của nhóm. Đề cương xếp các mục này vào giới hạn (đề cương nhóm, Bảng 16 và P171).
 - **Dữ liệu:** chỉ dữ liệu giả lập và ứng dụng của nhóm (đề cương P80).
 
 ### 1.4. Phương pháp kiểm chứng
@@ -155,7 +155,7 @@ Kiến trúc tách dữ liệu theo mức tin cậy của môi trường: chip t
 | Đường truyền | TLS 1.3 và 1.2 | chứng chỉ server | SEC-34 · [[ST SEC-34]]; SEC-72 · [[ST SEC-72]] |
 | CCCD, ngày sinh, số điện thoại | chưa mã hoá | | SEC-79 · [[ST SEC-79]] |
 
-Nguồn: `phan-tich` §4.1, §4.2; OWASP Password Storage Cheat Sheet [8]; NIST SP 800-38D [5]. Lưu ý: phan-tich §4.2 xếp ghim chứng chỉ ở mức PARTIAL, còn EVIDENCE.md xếp SEC-65 là KNOWN LIMIT; báo cáo theo EVIDENCE.md.
+Nguồn: `phan-tich` §4.1, §4.2; OWASP Password Storage Cheat Sheet [8]; NIST SP 800-38D [5]. Lưu ý: phan-tich §4.2 xếp ghim chứng chỉ ở mức PARTIAL; EVIDENCE.md xếp SEC-65 là IMPLEMENTED từ khi triển khai (trước đó là KNOWN LIMIT); báo cáo theo EVIDENCE.md.
 
 ### 2.5. Đề xuất
 
@@ -170,7 +170,7 @@ Nguồn: `phan-tich` §4.1, §4.2; OWASP Password Storage Cheat Sheet [8]; NIST 
 
 Đề xuất: phương án 3 cho CCCD và số điện thoại, AES-256-GCM thuần cho ngày sinh (không cần tìm kiếm). IV 96 bit ngẫu nhiên, thẻ 128 bit, AAD gắn `member.id` để chống tráo bản mã giữa hai dòng (NIST SP 800-38D [5]); blind index theo HMAC (FIPS 198-1 [7]). Đây là đề xuất, chưa có mã. Mã hoá xong vẫn cần phân quyền và kiểm toán (Luật 91 Điều 12 khoản 1).
 
-**Các việc khác khi lên production** (`phan-tich` §5.2, đều chưa làm): thay endpoint nạp tiền dùng cho dev bằng webhook cổng thanh toán có chữ ký HMAC (SEC-78 · [[ST SEC-78]]); cấu hình pin chứng chỉ và bắt TLS cho kết nối CSDL nếu tách khỏi localhost (SEC-65, SEC-82); chuyển bộ giới hạn tần suất ra kho dùng chung nếu chạy nhiều node (SEC-05, SEC-89). Việc dọn trường người thực hiện, IP và mã thiết bị trong nhật ký kiểm toán theo thời hạn lưu đã làm sau đợt kiểm tra (SEC-94 · [[ST SEC-94]]).
+**Các việc khác khi lên production** (`phan-tich` §5.2, đều chưa làm): thay endpoint nạp tiền dùng cho dev bằng webhook cổng thanh toán có chữ ký HMAC (SEC-78 · [[ST SEC-78]]); bắt TLS cho kết nối CSDL nếu tách khỏi máy chủ ứng dụng (pin chứng chỉ đã cấu hình khi triển khai, SEC-65, SEC-82); tắt profile dev trên máy chủ demo (SEC-104 · [[ST SEC-104]]); chuyển bộ giới hạn tần suất ra kho dùng chung nếu chạy nhiều node (SEC-05, SEC-89). Việc dọn trường người thực hiện, IP và mã thiết bị trong nhật ký kiểm toán theo thời hạn lưu đã làm sau đợt kiểm tra (SEC-94 · [[ST SEC-94]]).
 
 ## Chương 3. MÔ HÌNH ĐE DOẠ
 
@@ -188,7 +188,7 @@ Tài sản cần bảo vệ: tài khoản và phiên đăng nhập của thành 
 | Lấy được bản sao CSDL | CCCD, số điện thoại | SEC-79 · [[ST SEC-79]] |
 | Điện thoại root hoặc bị can thiệp | dữ liệu trên máy | SEC-67 · [[ST SEC-67]]; SEC-64 · [[ST SEC-64]] |
 
-Bảng trên chỉ là các kịch bản chính. Mô hình đầy đủ nằm ở `security/threat-model.md` (bản nháp 2, cập nhật sau khi gộp nhánh làm cứng): chín ranh giới tin cậy, tài sản, mười loại kẻ tấn công và từng mối đe doạ theo STRIDE, mỗi dòng có biện pháp, mã SEC và trạng thái Mitigated, Partial, Open hay Accepted, cùng danh sách việc cần làm theo thứ tự. Ba mối còn Open: khoá nạn nhân bằng cách cố ý sai mật khẩu (SEC-04), PIN gõ trên bàn phím máy quầy và kiosk, và CCCD lưu rõ (SEC-79). Threat model này do nhóm tự dựng; chưa có pentest hay chuyên gia đánh giá, đề cương xếp việc đó vào phần cần chuyên gia (Bảng 16). Hai dòng cuối bảng cho thấy giới hạn hiện có: CCCD vẫn đọc được từ bản sao CSDL, và kiểm tra thiết bị ở client chỉ cảnh báo.
+Bảng trên chỉ là các kịch bản chính. Mô hình đầy đủ nằm ở `security/threat-model.md` (bản nháp 3, cập nhật khi triển khai lên máy chủ demo, thêm T48 đến T50 về máy chủ): chín ranh giới tin cậy, tài sản, mười loại kẻ tấn công và từng mối đe doạ theo STRIDE, mỗi dòng có biện pháp, mã SEC và trạng thái Mitigated, Partial, Open hay Accepted, cùng danh sách việc cần làm theo thứ tự. Ba mối còn Open: khoá nạn nhân bằng cách cố ý sai mật khẩu (SEC-04), PIN gõ trên bàn phím máy quầy và kiosk, và CCCD lưu rõ (SEC-79). Threat model này do nhóm tự dựng; chưa có pentest hay chuyên gia đánh giá, đề cương xếp việc đó vào phần cần chuyên gia (Bảng 16). Hai dòng cuối bảng cho thấy giới hạn hiện có: CCCD vẫn đọc được từ bản sao CSDL, và kiểm tra thiết bị ở client chỉ cảnh báo.
 
 ## Chương 4. DANH SÁCH TÍNH NĂNG BẢO MẬT
 
@@ -272,9 +272,9 @@ Trên server, khoá JWT, K_master, khoá cổng và mật khẩu CSDL lấy từ
 
 ### 5.3. Giao tiếp mạng (MASVS-NETWORK)
 
-Server chỉ phục vụ HTTPS cổng 8443, TLS 1.3 và 1.2, không có cổng HTTP (SEC-34 · [[ST SEC-34]]); ứng dụng Android dùng `RESTRICTED_TLS`, không chuyển hướng, cấm cleartext, bản release chỉ tin CA hệ thống (SEC-66 · [[ST SEC-66]]); desktop kiểm chứng chỉ và hostname, chỉ nhận URL https (SEC-72 · [[ST SEC-72]], có kiểm thử chứng chỉ đúng nhưng sai host bị từ chối). Server thêm HSTS và các header an toàn (SEC-31 · [[ST SEC-31]]). SEC-34 và SEC-66 là IMPLEMENTED vì kiểm thử dùng MockMvc hay máy chủ giả, không mở socket TLS thật; EVIDENCE.md ghi lệnh `openssl s_client` để chứng minh thủ công, chưa chạy trong đợt này.
+Server chỉ phục vụ HTTPS cổng 8443, TLS 1.3 và 1.2, không có cổng HTTP (SEC-34 · [[ST SEC-34]]); trên máy chủ demo, TLS kết thúc ở Caddy với chứng chỉ Let's Encrypt, HTTP được chuyển sang HTTPS, và server chỉ tin header proxy từ Caddy (SEC-101 · [[ST SEC-101]]); ứng dụng Android dùng `RESTRICTED_TLS`, không chuyển hướng, cấm cleartext, bản release chỉ tin CA hệ thống (SEC-66 · [[ST SEC-66]]); desktop kiểm chứng chỉ và hostname, chỉ nhận URL https (SEC-72 · [[ST SEC-72]], có kiểm thử chứng chỉ đúng nhưng sai host bị từ chối). Server thêm HSTS và các header an toàn (SEC-31 · [[ST SEC-31]]). SEC-34 và SEC-66 là IMPLEMENTED vì kiểm thử dùng MockMvc hay máy chủ giả, không mở socket TLS thật; EVIDENCE.md ghi lệnh `openssl s_client` để chứng minh thủ công, chưa chạy trong đợt này.
 
-Ghim chứng chỉ có cơ chế SPKI nhưng chưa cấu hình pin vì chưa có server production (SEC-65 · [[ST SEC-65]], SEC-82 · [[ST SEC-82]]). Sau khi gộp nhánh làm cứng, bản release thiếu hai pin khác nhau thì Gradle báo lỗi, và một kiểm thử dựng server TLS cục bộ chứng minh pin đúng thì kết nối, pin sai thì từ chối (SEC-97 · [[ST SEC-97]]); từ Android 16 ứng dụng bật Certificate Transparency (SEC-98 · [[ST SEC-98]], chưa chạy trên máy Android 16). Ngoài ra `phan-tich` §5.1 ghi PIN đi dạng rõ giữa desktop và thẻ qua đầu đọc tiếp xúc PC/SC vì chưa có kênh bảo mật (`card-spec.md:138`); EVIDENCE.md không có mã SEC riêng cho điểm này.
+Ghim chứng chỉ dùng cơ chế SPKI; từ ngày 15/12/2026 CI build mọi bản release với ba pin là ba gốc của Let's Encrypt (ISRG Root X1, X2 và Root YE), và APK tải từ máy chủ demo kết nối được, không lỗi ghim (SEC-65 · [[ST SEC-65]], SEC-82 · [[ST SEC-82]]). Ghim gốc thay vì ghim khoá server để đổi chứng chỉ không làm app đã cài mất kết nối; đổi lại app tin mọi chứng chỉ Let's Encrypt của tên miền, nên máy chủ chỉ được dùng Let's Encrypt. Sau khi gộp nhánh làm cứng, bản release thiếu hai pin khác nhau thì Gradle báo lỗi, và một kiểm thử dựng server TLS cục bộ chứng minh pin đúng thì kết nối, pin sai thì từ chối (SEC-97 · [[ST SEC-97]]); từ Android 16 ứng dụng bật Certificate Transparency (SEC-98 · [[ST SEC-98]], chưa chạy trên máy Android 16). Ngoài ra `phan-tich` §5.1 ghi PIN đi dạng rõ giữa desktop và thẻ qua đầu đọc tiếp xúc PC/SC vì chưa có kênh bảo mật (`card-spec.md:138`); EVIDENCE.md không có mã SEC riêng cho điểm này.
 
 ### 5.4. Thẻ thư viện và NFC
 
@@ -330,7 +330,7 @@ Chưa có. Nhóm chưa chạy MobSF, JADX hay MASTG trên bản APK, nên chưa 
 |---|---|---|---|
 | Bảo vệ token | SEC-53 · [[ST SEC-53]]; SEC-54 · [[ST SEC-54]]; SEC-06 · [[ST SEC-06]]; SEC-07 · [[ST SEC-07]]; SEC-73 · [[ST SEC-73]]; SEC-88 · [[ST SEC-88]] | token lưu mã hoá AES-256-GCM, khoá Keystore; token xoay vòng; token có kiểu và audience; token desktop chỉ ở RAM | khoá Keystore chưa có kiểm thử tự động; khoá sinh trắc (SEC-55 · [[ST SEC-55]]) chưa chạy trên máy có vân tay |
 | Quản lý bí mật | SEC-33 · [[ST SEC-33]]; SEC-18 · [[ST SEC-18]]; SEC-77 · [[ST SEC-77]]; SEC-64 · [[ST SEC-64]] | bí mật từ biến môi trường, server từ chối khoá yếu; K_admin suy ra không lưu; R8 xoá Log | chưa quét độc lập tìm bí mật ghi cứng bằng công cụ; chỉ có grep tĩnh (mục 6.2) |
-| HTTPS/TLS | SEC-34 · [[ST SEC-34]]; SEC-66 · [[ST SEC-66]]; SEC-72 · [[ST SEC-72]]; SEC-65 · [[ST SEC-65]]; SEC-97 · [[ST SEC-97]] | chỉ TLS ở server, app và desktop; desktop có kiểm thử chứng chỉ sai host; bản release bắt buộc hai pin | chưa có pin thật; chưa có server production (SEC-82 · [[ST SEC-82]]); chưa chạy kiểm tra TLS thủ công |
+| HTTPS/TLS | SEC-34 · [[ST SEC-34]]; SEC-66 · [[ST SEC-66]]; SEC-72 · [[ST SEC-72]]; SEC-65 · [[ST SEC-65]]; SEC-97 · [[ST SEC-97]] | chỉ TLS ở server, app và desktop; desktop có kiểm thử chứng chỉ sai host; bản release bắt buộc hai pin | pin là gốc Let's Encrypt, không phải khoá server; máy chủ demo kiểm tra bằng tay, chưa có kiểm thử tự động (SEC-82 · [[ST SEC-82]]; SEC-101 · [[ST SEC-101]]) |
 | Kiểm tra đầu vào | SEC-29 · [[ST SEC-29]]; SEC-28 · [[ST SEC-28]]; SEC-45 · [[ST SEC-45]]; SEC-30 · [[ST SEC-30]] | Bean Validation, tham số ràng buộc, giới hạn thân 16 KB, che CCCD, định dạng PIN | chưa có kiểm thử bơm dữ liệu độc lập (fuzz) hay quét SQL injection bằng công cụ |
 | Quản lý phiên | SEC-07 · [[ST SEC-07]]; SEC-08 · [[ST SEC-08]]; SEC-56 · [[ST SEC-56]]; SEC-15 · [[ST SEC-15]]; SEC-57 · [[ST SEC-57]]; SEC-76 · [[ST SEC-76]]; SEC-84 · [[ST SEC-84]]; SEC-85 · [[ST SEC-85]]; SEC-86 · [[ST SEC-86]]; SEC-87 · [[ST SEC-87]] | xoay vòng, thu hồi cả họ khi tái sử dụng, đăng xuất, thu hồi khi thẻ rời ACTIVE; token chết ngay khi phiên bị thu hồi; danh sách phiên, tối đa 5 phiên, 90 ngày; step-up 15 phút | tự đăng xuất khi không hoạt động chưa kiểm thử phần nối (SEC-57, SEC-96); phiên 90 ngày dài hơn mức NIST khuyên |
 
@@ -349,7 +349,7 @@ Chưa có. Nhóm chưa chạy MobSF, JADX hay MASTG trên bản APK, nên chưa 
 - **F-3:** chỉ hộp thoại nạp QR tạm dừng đồng hồ 60 giây của kiosk (SEC-76 · [[ST SEC-76]]).
 - **F-4:** FLAG_SECURE áp dụng cho cả cửa sổ chứ không chỉ màn hình dữ liệu cá nhân (SEC-63 · [[ST SEC-63]]).
 - **F-5:** ví chưa có kiểm thử cho ràng buộc CSDL, trigger và khoá dòng (SEC-38 · [[ST SEC-38]]).
-- **F-6:** chưa cấu hình pin chứng chỉ (SEC-65 · [[ST SEC-65]]).
+- **F-6:** chưa cấu hình pin chứng chỉ (SEC-65 · [[ST SEC-65]]); đã đóng khi triển khai ngày 15/12/2026.
 - **F-7:** [[T module=desktop field=skip]] ca desktop bị bỏ qua và Android instrumented chưa chạy.
 - **F-8:** dịch vụ gợi ý sách tính trên máy chưa có trong README cũ (SEC-70 · [[ST SEC-70]]).
 
@@ -361,7 +361,7 @@ Các cơ chế PARTIAL: ví khoá dòng chống tranh chấp (SEC-37 · [[ST SEC
 
 ### 7.3. Chưa thực hiện
 
-[[N status=PLANNED]] mục PLANNED, chưa có mã: webhook cổng thanh toán thật (SEC-78 · [[ST SEC-78]]); mã hoá cột CCCD, ngày sinh, số điện thoại (SEC-79 · [[ST SEC-79]]); thẻ thật với file CAP và thử trên phần cứng (SEC-80 · [[ST SEC-80]]); chức năng quản trị (SEC-81 · [[ST SEC-81]]); chứng chỉ TLS, pin và server production (SEC-82 · [[ST SEC-82]]). Ngoài ra chưa quét độc lập bằng MobSF và JADX, chưa quay video demo, chưa đối chiếu MASTG và MASWE từng cơ chế. CI và Dependabot (SEC-99 · [[ST SEC-99]]) đã có tệp cấu hình nhưng chưa chạy lần nào trên GitHub. Desktop chưa có nút báo mất thẻ và tạm ngưng thành viên dù API server đã có (`threat-model.md` T36, T46).
+[[N status=PLANNED]] mục PLANNED, chưa có mã: webhook cổng thanh toán thật (SEC-78 · [[ST SEC-78]]); mã hoá cột CCCD, ngày sinh, số điện thoại (SEC-79 · [[ST SEC-79]]); thẻ thật với file CAP và thử trên phần cứng (SEC-80 · [[ST SEC-80]]); chức năng quản trị (SEC-81 · [[ST SEC-81]]). Chứng chỉ TLS, pin và máy chủ (SEC-82 · [[ST SEC-82]]) đã làm khi triển khai ngày 15/12/2026; máy chủ demo còn một hạn chế đã biết: chạy profile dev, có nút nạp tiền giả lập (SEC-104 · [[ST SEC-104]]), và bản sao lưu nằm trên cùng máy, chưa thử khôi phục (SEC-103 · [[ST SEC-103]]). Ngoài ra chưa quét độc lập bằng MobSF và JADX, chưa quay video demo, chưa đối chiếu MASTG và MASWE từng cơ chế. CI và Dependabot (SEC-99 · [[ST SEC-99]]) đã chạy trên GitHub từ ngày 15/12/2026: job server, Android và triển khai đạt; job Dependency graph lỗi vì repo chưa bật dependency graph. Desktop chưa có nút báo mất thẻ và tạm ngưng thành viên dù API server đã có (`threat-model.md` T36, T46).
 
 ### 7.4. Hạn chế đã biết
 
@@ -386,17 +386,17 @@ Hạn chế "access token còn hiệu lực tối đa 15 phút sau khi khoá ho�
 
 ## Chương 8. KẾ HOẠCH TIẾP THEO
 
-Kế hoạch có bảy việc, xếp theo thứ tự ưu tiên; mỗi việc gắn với một khoảng trống ở Chương 7 hoặc một mối đe doạ trong `security/threat-model.md`. Thứ tự: việc 1 đóng khoảng trống dữ liệu ở mức mã hiện có; việc 2 chỉ cần giao diện desktop vì API đã có; việc 3 và 4 biến IMPLEMENTED và PARTIAL thành kiểm chứng được và cho kết quả độc lập; việc 5 đến 7 cần hạ tầng bên ngoài (cổng thanh toán, thẻ thật, server production) nên xếp sau.
+Kế hoạch có bảy việc, xếp theo thứ tự ưu tiên; mỗi việc gắn với một khoảng trống ở Chương 7 hoặc một mối đe doạ trong `security/threat-model.md`. Thứ tự: việc 1 đóng khoảng trống dữ liệu ở mức mã hiện có; việc 2 đóng hai khe hở của máy chủ demo; việc 3 chỉ cần giao diện desktop vì API đã có; việc 4 và 5 cho kết quả độc lập và biến IMPLEMENTED, PARTIAL thành kiểm chứng được; việc 6 và 7 cần hạ tầng bên ngoài (cổng thanh toán, thẻ thật) nên xếp sau.
 
 | Thứ tự | Việc | Gắn với | Kết quả cần có để coi là xong |
 |---|---|---|---|
 | 1 | Mã hoá cột CCCD, ngày sinh, số điện thoại bằng AES-256-GCM và blind index | SEC-79 · [[ST SEC-79]]; phan-tich §5.2 | kiểm thử chứng minh bản sao CSDL không chứa CCCD rõ; tìm kiếm và UNIQUE vẫn đúng |
-| 2 | Desktop: nút báo mất thẻ và tạm ngưng thành viên | SEC-15 · [[ST SEC-15]]; SEC-91 · [[ST SEC-91]]; threat-model T36, T46 | thủ thư báo mất thẻ hay tạm ngưng từ giao diện, có kiểm thử giao diện |
-| 3 | Kiểm thử song song cho ví; chạy test instrumented, test giao diện desktop và CI lần đầu | SEC-37 · [[ST SEC-37]]; SEC-55 · [[ST SEC-55]]; SEC-76 · [[ST SEC-76]]; SEC-99 · [[ST SEC-99]] | các cơ chế PARTIAL lên VERIFIED hoặc ghi lý do không lên được; CI chạy xanh trên GitHub |
-| 4 | Quét độc lập bằng MobSF và JADX, xác minh từng phát hiện | đề cương R4, R8 | bảng phát hiện đã xác minh, loại cảnh báo sai |
-| 5 | Webhook cổng thanh toán thật có chữ ký HMAC | SEC-78 · [[ST SEC-78]] | kiểm thử chữ ký sai bị từ chối, xác nhận hai lần chỉ cộng một lần |
-| 6 | Thẻ thật: file CAP, thử contactless trên phần cứng | SEC-80 · [[ST SEC-80]] | mã 6986 và thời gian RSA đo trên thẻ thật |
-| 7 | Production: chứng chỉ TLS, pin, chức năng quản trị | SEC-82 · [[ST SEC-82]]; SEC-81 · [[ST SEC-81]] | bản release có pin; màn hình và endpoint quản trị có kiểm thử |
+| 2 | Máy chủ demo: tắt profile dev; sao lưu ra ngoài máy và tập khôi phục | SEC-104 · [[ST SEC-104]]; SEC-103 · [[ST SEC-103]]; threat-model T50 | server không còn nút nạp tiền giả lập; một lần khôi phục từ bản sao ngoài máy chạy được |
+| 3 | Desktop: nút báo mất thẻ và tạm ngưng thành viên | SEC-15 · [[ST SEC-15]]; SEC-91 · [[ST SEC-91]]; threat-model T36, T46 | thủ thư báo mất thẻ hay tạm ngưng từ giao diện, có kiểm thử giao diện |
+| 4 | Quét độc lập bằng MobSF và JADX trên APK release đang phát hành, xác minh từng phát hiện | đề cương R4, R8 | bảng phát hiện đã xác minh, loại cảnh báo sai |
+| 5 | Kiểm thử song song cho ví; chạy test instrumented, test giao diện desktop; bật dependency graph | SEC-37 · [[ST SEC-37]]; SEC-55 · [[ST SEC-55]]; SEC-76 · [[ST SEC-76]]; SEC-99 · [[ST SEC-99]] | các cơ chế PARTIAL lên VERIFIED hoặc ghi lý do không lên được; mọi job CI xanh |
+| 6 | Webhook cổng thanh toán thật có chữ ký HMAC | SEC-78 · [[ST SEC-78]] | kiểm thử chữ ký sai bị từ chối, xác nhận hai lần chỉ cộng một lần |
+| 7 | Thẻ thật (file CAP, thử contactless trên phần cứng); chức năng quản trị | SEC-80 · [[ST SEC-80]]; SEC-81 · [[ST SEC-81]] | mã 6986 và thời gian RSA đo trên thẻ thật; màn hình và endpoint quản trị có kiểm thử |
 
 Mốc thời gian: {{NHÓM: nhóm chốt ngày cho từng việc}}
 

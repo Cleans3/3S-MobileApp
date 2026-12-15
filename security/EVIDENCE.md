@@ -1302,7 +1302,7 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 
 - **Mechanism:** Key-only SSH (password and keyboard-interactive login off), a separate `deploy` user for CI, firewall open on 22, 80 and 443 only, server and database unpublished on a private Docker network. Added in the deployment addendum (2026-12-15).
 - **Code:** `deploy/vps-setup.sh:14`, `deploy/vps-setup.sh:21`, `deploy/vps-setup.sh:23`, `deploy/compose.yml:1`
-- **Tests (green in this audit):** none
+- **Tests (green in addendum 2):** none
 - **Threat stopped / standard:** Password guessing and direct access to the database or the plain-HTTP server port from the internet (ASVS 4.0.3 V14.1; CIS Ubuntu SSH guidance).
 - **Reason chosen (source):** `deploy/README.md`; the root password was shared in a chat during setup, so it was replaced and password login turned off.
 - **How it works:** Checked by hand on 2026-12-15: `sshd -T` shows `passwordauthentication no`, a password login is refused with `Permission denied (publickey)`, `ufw status` lists only OpenSSH, 80/tcp, 443/tcp and 443/udp, and `docker ps` publishes only Caddy.
@@ -1314,7 +1314,7 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 
 - **Mechanism:** Caddy terminates TLS with a Let's Encrypt certificate (Let's Encrypt only, no fallback CA), redirects HTTP with 308 and forwards only `/api/*` and `/actuator/health`. The server runs plain HTTP inside the private network and trusts `X-Forwarded-For`/`-Proto` from Caddy's fixed address only.
 - **Code:** `deploy/Caddyfile:3`, `deploy/Caddyfile:9`, `deploy/compose.yml:44`, `deploy/compose.yml:46`
-- **Tests (green in this audit):** none
+- **Tests (green in addendum 2):** none
 - **Threat stopped / standard:** Traffic interception (MASVS-NETWORK-1), and a client choosing its own IP for the rate limit and the audit log by sending `X-Forwarded-For` (SEC-05, SEC-26).
 - **Reason chosen (source):** `application.yml` comment on `forward-headers-strategy`: set both settings, and only behind a proxy.
 - **How it works:** Checked by hand on 2026-12-15 against `https://103-188-242-182.sslip.io`: certificate issuer `Let's Encrypt YE1`; `http://` answers 308 to `https://`; `/actuator/env` answers 404; responses carry HSTS, which Spring sends only on a request it sees as secure, so the server accepted `X-Forwarded-Proto` from Caddy. The same checks passed on a local copy of the stack first.
@@ -1326,7 +1326,7 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 
 - **Mechanism:** The release APK is signed by a key that is never in the repo: CI decodes it from a GitHub Actions secret into the runner's temp directory, signs, and deletes it. The deploy SSH key and the known host keys are Actions secrets too; server secrets are made on the VPS by `make-env.sh` (mode 600) and never leave it in CI.
 - **Code:** `android/app/build.gradle.kts:57`, `.github/workflows/ci.yml:81`, `deploy/make-env.sh:10`
-- **Tests (green in this audit):** none
+- **Tests (green in addendum 2):** none
 - **Threat stopped / standard:** A forged update or a leaked signing or server key (MASVS-RESILIENCE-2, ASVS 4.0.3 V14.2; `.gitignore` covers `*.p12`, `.env`).
 - **Reason chosen (source):** `deploy/README.md` (Release signing).
 - **How it works:** Checked by hand: `apksigner verify --print-certs` on the APK downloaded from the live site shows the certificate SHA-256 that the app's signature check expects (`SIGNING_CERT_SHA256`, SEC-67).
@@ -1338,7 +1338,7 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 
 - **Mechanism:** Nightly `pg_dump` at 02:30, gzipped, 14 days kept.
 - **Code:** `deploy/vps-setup.sh:31`
-- **Tests (green in this audit):** none
+- **Tests (green in addendum 2):** none
 - **Threat stopped / standard:** Data loss from a bad migration, an operator mistake or a broken disk (ASVS 4.0.3 V8.1).
 - **Reason chosen (source):** `deploy/README.md` (Operations).
 - **How it works:** A cron job runs `docker compose exec -T db pg_dump` as `deploy`. Restore steps are in `deploy/README.md`.
@@ -1350,7 +1350,7 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 
 - **Mechanism:** The deployment starts the server with `SPRING_PROFILES_ACTIVE=dev`: the demo catalog, a demo librarian and member with random passwords, and the simulated QR top-up confirmation (SEC-42).
 - **Code:** `deploy/compose.yml:39`
-- **Tests (green in this audit):** none
+- **Tests (green in addendum 2):** none
 - **Threat stopped / standard:** None; this row records a gap. On the public demo anyone with a member account can confirm their own top-up (T41).
 - **Reason chosen (source):** Owner's choice for the course demo, 2026-12-15: there is no other way yet to create the first librarian or load a catalog.
 - **How it works:** Set `SHELFTAP_PROFILE` in `.env` to switch it off; the default profile creates no accounts and no catalog. Use made-up data only.

@@ -88,12 +88,13 @@ def load_data():
     rows = {}
     for sid, body in re.findall(r'\n### (SEC-\d+)\n(.*?)(?=\n### SEC-|\n## )', text, re.S):
         st = re.search(r'status \*\*([A-Z ]+)\*\*', body).group(1)
-        tests = re.search(r'\*\*Tests \(green in (?:this audit|the addendum run)\):\*\* (.*)', body).group(1)
+        tests = re.search(r'\*\*Tests \(green in (?:this audit|the addendum run|addendum 2)\):\*\* (.*)', body).group(1)
         code = re.search(r'\*\*Code:\*\* (.*)', body)
         refs = re.findall(r'`([^`]+)`', code.group(1)) if code else []
         rows[sid] = {'id': sid, 'status': st, 'tests': 0 if tests.strip().startswith('none') else tests.count('#'),
-                     # audit: SEC-01..83, checked at main @ 6da6f4d; merge: addendum rows added by the merged hardening branch
-                     'batch': 'merge' if 'green in the addendum run' in body else 'audit',
+                     # audit: SEC-01..83, checked at main @ 6da6f4d; merge: addendum rows added by the merged hardening branch;
+                     # deploy: addendum 2 rows (SEC-100..104), checked by hand on the demo deployment
+                     'batch': 'deploy' if 'green in addendum 2' in body else 'merge' if 'green in the addendum run' in body else 'audit',
                      'test_names': re.findall(r'`([A-Za-z0-9_]+#[^`]+)`', tests),
                      'code_refs': [r.rsplit('/', 1)[-1] for r in refs],
                      'fn_en': re.search(r'\n\*\*(.+?)\*\*: status', '\n' + body).group(1)}
