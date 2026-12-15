@@ -45,6 +45,8 @@ services:
       # Trust X-Forwarded-For/Proto from Caddy's fixed address only (rate limit and audit IP need the real client).
       SERVER_FORWARD_HEADERS_STRATEGY: native
       SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES: 172\.30\.0\.10
+      # The one origin of the staff web UI (cookie mode checks the Origin header against it).
+      SHELFTAP_WEB_ORIGIN: https://${SHELFTAP_DOMAIN:?set SHELFTAP_DOMAIN in .env}
     mem_limit: 768m
     networks: [shelftap]
 

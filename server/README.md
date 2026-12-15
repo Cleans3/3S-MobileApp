@@ -57,11 +57,12 @@ Everything is an env var or a `shelftap.*` property (`config/ShelfTapProperties.
 | `SHELFTAP_JWT_KEY` | HS256 key that signs access tokens |
 | `SHELFTAP_MASTER_KEY` | `K_master`: derives each card's admin key (`card-spec.md` §2) |
 | `SHELFTAP_GATE_KEY` | Shared secret of the gate, sent as `X-Gate-Key` |
+| `SHELFTAP_WEB_ORIGIN` | Optional. The one origin the staff web UI is served from, for example `https://library.example`. Cookie-mode login (`X-ShelfTap-Client: web`) answers 403 without it |
 | `SHELFTAP_TLS_KEYSTORE`, `SHELFTAP_TLS_KEYSTORE_PASSWORD` | PKCS12 keystore for the only listener, 8443, TLS 1.2+ |
 | `SHELFTAP_DB_URL`, `SHELFTAP_DB_USER`, `SHELFTAP_DB_PASSWORD` | PostgreSQL |
 | `SHELFTAP_DEV_LIBRARIAN_PASSWORD`, `SHELFTAP_DEV_MEMBER_PASSWORD` | Profile `dev` only: demo account passwords |
 
-Policy (`shelftap.loan.*`): `days` 14, `max-loans` 5, `max-renewals` 1, `fine-per-day-vnd` 1000, `reservation-hold` P3D. Auth (`shelftap.auth.*`): `max-failed-logins` 5, `lockout-window` PT15M. `shelftap.rate-limit.*`: 20 requests per minute per IP. `shelftap.privacy.history-retention`: P365D.
+Policy (`shelftap.loan.*`): `days` 14, `max-loans` 5, `max-renewals` 1, `fine-per-day-vnd` 1000, `reservation-hold` P3D. Auth (`shelftap.auth.*`): `max-failed-logins` 5 per account and address, `max-failed-logins-per-account` 50, `lockout-window` PT15M, `staff-refresh-idle` PT12H, `staff-refresh-absolute` PT24H, `staff-step-up-age` PT5M. `shelftap.rate-limit.*`: one bucket per route group and IP: 20 requests per minute for member login, staff login, refresh and card challenge/auth, `gate-max-requests` 300 and `public-max-requests` 120. `shelftap.web-origin` (env `SHELFTAP_WEB_ORIGIN`): the staff web UI's origin, empty = cookie mode off. `shelftap.wallet.dev-topup-daily-cap`: 5000000 (profile dev only). `shelftap.privacy.history-retention`: P365D.
 
 ## Dev data (profile `dev`)
 

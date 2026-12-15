@@ -1355,27 +1355,172 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 - **Reason chosen (source):** Owner's choice for the course demo, 2026-12-15: there is no other way yet to create the first librarian or load a catalog.
 - **How it works:** Set `SHELFTAP_PROFILE` in `.env` to switch it off; the default profile creates no accounts and no catalog. Use made-up data only.
 
+## Addendum 3 (2026-12-15): audit round 1
+
+Fresh runs in this branch: `./gradlew :card:test --rerun-tasks` 23/23, `./gradlew :server:test --rerun-tasks` 264/264 (Docker for Testcontainers). Desktop and Android are not changed by this addendum. The findings are S1 to S18 of the audit of 2026-12-15; this addendum covers S1 (partly), S2, S3 (without a second factor), S4, S5, S6, S14, S18 and the docs half of S7; what was deferred is SEC-116.
+
+### SEC-105
+
+**Staff web login in cookie mode**: status **VERIFIED**
+
+- **Mechanism:** With `X-ShelfTap-Client: web` the staff refresh token goes into an `HttpOnly; Secure; SameSite=Strict; Path=/api/auth` cookie `st_rt` and out of the body; the three cookie routes need that header and an `Origin` equal to `shelftap.web-origin`.
+- **Code:** `server/src/main/java/shelftap/server/auth/WebClientMode.java:19`, `server/src/main/java/shelftap/server/auth/AuthController.java:62`, `server/src/main/java/shelftap/server/auth/AuthService.java` (`refresh(..., staffOnly)`)
+- **Tests (green in addendum 3):** `WebCookieModeTest` (7 tests: cookie attributes, no token in the body, header-less behaviour unchanged, wrong or missing Origin is 403 on login, refresh and logout, rotation and reuse detection, no cookie is 401, a member token in the cookie is invalid and not consumed, logout clears the cookie)
+- **Threat stopped / standard:** XSS reading a long-lived refresh token (S4, ASVS 3.4); cross-site request riding the cookie (CSRF).
+- **Reason chosen (source):** `security/README.md` S4 fix text; the Origin check plus the custom header and SameSite=Strict are three independent layers.
+- **How it works:** The cookie is only sent to `/api/auth/*`, so `/api/staff/*` and the rest never see it. A web client holds only the 15-minute access token, in memory.
+- **Note:** The Origin must match exactly: a path, a trailing slash, `http` instead of `https` or a sub-domain is refused. If `SHELFTAP_WEB_ORIGIN` is empty the mode answers 403.
+
+### SEC-106
+
+**Staff sessions: 12 h idle, 24 h absolute**: status **VERIFIED**
+
+- **Mechanism:** A staff refresh token expires 12 hours after its last use and a staff session 24 hours after its login (`shelftap.auth.staff-refresh-idle`, `staff-refresh-absolute`); members keep 30/90 days.
+- **Code:** `server/src/main/java/shelftap/server/auth/TokenService.java:73`
+- **Tests (green in addendum 3):** `StaffSessionTest#aStaffRefreshTokenIdlesOutAfterTwelveHours`, `#aStaffSessionEndsTwentyFourHoursAfterTheLoginHoweverBusy`, `#membersKeepTheirLongSessions`
+- **Threat stopped / standard:** A stolen staff token lasting 30 to 90 days (S3, ASVS 3.3).
+- **Reason chosen (source):** `security/README.md` S3 fix text.
+- **How it works:** `TokenService.issue` picks the idle and absolute limits by subject type.
+
+### SEC-107
+
+**Staff step-up: 5-minute password login, POST /api/staff/reauth**: status **VERIFIED**
+
+- **Mechanism:** Staff create/edit, staff password reset, card issue, card key registration and cash top-up answer `STEP_UP_REQUIRED` unless the token's `auth_time` is at most 5 minutes old; `POST /api/staff/reauth` takes the password again and returns a fresh access token of the same session.
+- **Code:** `server/src/main/java/shelftap/server/security/StaffStepUpFilter.java:28`, `server/src/main/java/shelftap/server/auth/AuthService.java:96`
+- **Tests (green in addendum 3):** `StaffSessionTest#theDangerousActionsNeedALoginNoOlderThanFiveMinutes`, `#aTokenRefreshDoesNotRenewTheLoginTime`, `#aLibrarianNeedsItForCardsAndCashAndAMemberStaysForbidden`, `#aWrongPasswordAtReauthIsRefusedAndCountsTowardTheLockout`, `#reauthIsForStaffOnly`; `StaffStepUpFilterUnitTest#exactlyTheDangerousRoutesNeedAFreshLogin`
+- **Threat stopped / standard:** A stolen or left-open staff session creating an admin or moving money in one call (S3, ASVS 2.7.1, 3.7.1).
+- **Reason chosen (source):** `security/README.md` S3. A filter in front of the routes, so a new route cannot forget the check; the route list is in the filter and in API.md.
+- **How it works:** `reauth` shares the staff lockout with the login. A token refresh keeps the original `auth_time`; only a login or `reauth` renews it.
+- **Note:** There is no second factor (the owner decided against TOTP/WebAuthn): this is password re-entry only.
+
+### SEC-108
+
+**Staff forced password change and own password change**: status **VERIFIED**
+
+- **Mechanism:** A staff account created by an admin or reset by one has `must_change_password`; until the person changes it, it can only call `GET /api/staff/me`, `POST /api/staff/me/password` and `/api/auth/*` (403 `PASSWORD_CHANGE_REQUIRED`). The change needs the current password, the member password policy and 15 characters, and ends the account's other sessions.
+- **Code:** `server/src/main/java/shelftap/server/security/StaffPasswordGateFilter.java:25`, `server/src/main/java/shelftap/server/auth/AuthService.java:112`, `server/src/main/resources/db/migration/V10__staff_session_hardening.sql`
+- **Tests (green in addendum 3):** `StaffSessionTest#anAccountAnAdminCreatedMustChangeItsPasswordFirst`, `#changingYourPasswordEndsYourOtherSessionsButNotThisOne`, `#anAdminResetSetsTheFlagAgain`, `#theForcedChangeLeavesMembersAndOrdinaryStaffAlone`; `StaffStepUpFilterUnitTest#aForcedChangeAccountMayOnlyReadItselfChangeItsPasswordAndUseAuth`
+- **Threat stopped / standard:** An admin knowing every staff password; no self-service change (S3, ASVS 2.1.5).
+- **Reason chosen (source):** `security/README.md` S3; same flag-from-the-database design as the member gate.
+- **How it works:** The flag is read from the database on each call, so the gate lifts the moment the password changes.
+
+### SEC-109
+
+**PIN-bound card login**: status **VERIFIED**
+
+- **Mechanism:** Applet INS 64 AUTHENTICATE PIN signs SHA-256("PIN1" ‖ cardId ‖ nonce) and answers 6982 until VERIFY PIN ran in the session; `POST /api/cards/{id}/auth` with `mode: "CARD_PIN"` verifies that message and issues `amr: ["card","pin"]`; the plain command and mode are unchanged.
+- **Code:** `card/src/main/java/shelftap/card/LibraryCardApplet.java:446`, `server/src/main/java/shelftap/server/card/CardCrypto.java:66`, `server/src/main/java/shelftap/server/card/CardService.java:98`, `smart-card/card-spec.md` §5
+- **Tests (green in addendum 3):** `LibraryCardAppletTest` (6 tests: PIN-bound signature domain, plain command unchanged, refusal before VERIFY PIN, after a wrong or blocked PIN and a new session, state/length/P1 errors, the NFC allow-list); `CardLoginTest#aPinSignatureInModeCardPinGivesCardAndPinAndTheRefreshKeepsIt`, `#theTwoSignatureKindsDoNotCrossOver`, `#theCardRefusesToSignForThePinUntilThePinWasVerified`
+- **Threat stopped / standard:** A lost or skimmed card, or a patched kiosk, logging in without the PIN (S2, ASVS 2.8, ISO 7816-4 verification).
+- **Reason chosen (source):** `security/README.md` S2: a second command with a different signature domain.
+- **How it works:** The 4-byte prefix is a domain separator, so neither signature verifies as the other. Over contactless the applet answers 6986 (not in the allow-list), and VERIFY PIN is contact only anyway.
+- **Note:** Only the allow-list is tested for NFC: jCardSim reports a contact link (card-spec §9, quirk 7); the media detection needs the real card (SEC-52).
+
+### SEC-110
+
+**Money routes need a password or a PIN-proved card session**: status **VERIFIED**
+
+- **Mechanism:** `POST /api/me/topups`, `POST /api/me/fines/{id}/pay-from-balance` and the annual fee at card login need `amr` to contain `pwd` or `pin`; a tap alone gets 403 `STEP_UP_REQUIRED` (the fee is simply not collected). Loans, returns, renewals and reservations stay open to a tap.
+- **Code:** `server/src/main/java/shelftap/server/security/JwtService.java:99`, `server/src/main/java/shelftap/server/member/MeController.java`, `server/src/main/java/shelftap/server/card/CardService.java:98`
+- **Tests (green in addendum 3):** `CardLoginTest#moneyRoutesNeedThePinOrThePassword`, `#theAnnualFeeIsCollectedAtAPinLoginAndNotAtATap`
+- **Threat stopped / standard:** Spending a member's wallet with a stolen or skimmed card (S2, S1 step 3).
+- **Reason chosen (source):** `security/README.md` S2.
+- **How it works:** `Caller.requireMoneyAuth()` in the controllers.
+
+### SEC-111
+
+**Dev top-up confirm hardening**: status **VERIFIED**
+
+- **Mechanism:** `POST /api/dev/topups/{id}/confirm` is no longer public: it needs a MEMBER token that owns the top-up, with `pwd` or `pin`; a member may credit at most `shelftap.wallet.dev-topup-daily-cap` (5 000 000 VND) a day this way; the route and its security rule exist in profile dev only; the server logs a WARN at startup in profile dev.
+- **Code:** `server/src/main/java/shelftap/server/wallet/DevTopupController.java:22`, `server/src/main/java/shelftap/server/security/DevRoutes.java:11`, `server/src/main/java/shelftap/server/wallet/TopupService.java:91`, `server/src/main/java/shelftap/server/dev/DevProfileWarning.java`
+- **Tests (green in addendum 3):** `DevTopupTest` (3 tests), `WalletFlowTest#theDevConfirmRouteDoesNotExistOutsideProfileDev`, `DevProfileWarningTest` (2 tests), `WalletUnitTest`
+- **Threat stopped / standard:** Anyone with a member account (or no account) crediting unlimited money on the public demo (S1, ASVS 4.1, 11.1).
+- **Reason chosen (source):** `security/README.md` S1 (partial): the owner keeps the dev profile on the course VPS.
+- **How it works:** The security rule comes from a `RouteRules` bean that only profile dev registers; `SecurityConfig` applies it before its final deny-all.
+- **Note:** Still credits money nobody paid; a real gateway webhook is PLANNED (SEC-78). The desktop kiosk must send the member token to this route (desktop beta).
+
+### SEC-112
+
+**Rate limits per route group, gate and public catalog**: status **VERIFIED**
+
+- **Mechanism:** One fixed-window bucket per client address and route group: member login, staff login, refresh, card challenge/auth (20/min), gate (300/min) and public `GET /api/titles*`, `/api/catalog` (120/min). A wrong or missing gate key writes at most one `GATE_CHECK`/`BAD_KEY` audit row per address and minute.
+- **Code:** `server/src/main/java/shelftap/server/web/RateLimitFilter.java:20`, `server/src/main/java/shelftap/server/loan/GateController.java:50`
+- **Tests (green in addendum 3):** `RateLimitTest#everyRouteGroupHasItsOwnBudgetPerAddress`, `#theGateAndThePublicCatalogAreLimitedToo`, `#aFloodOfBadGateKeysWritesOneAuditRowPerAddressAndMinute`, `#theSixthCredentialRequestFromOneIpIsRefusedWithRetryAfter`, `#theBudgetComesBackWhenTheWindowPasses`
+- **Threat stopped / standard:** One busy address starving everyone behind a campus NAT; an unbounded, undeletable audit table filled by a flood (S5, S6, API4:2023).
+- **Reason chosen (source):** `security/README.md` S5, S6.
+- **How it works:** `RateLimitFilter` matches method and decoded path to a group; each group has its own key and limit (`shelftap.rate-limit.*`).
+- **Note:** In memory, one node (SEC-05). Caddy has no rate limit yet.
+
+### SEC-113
+
+**Lockout per account and address, with a per-account ceiling**: status **VERIFIED**
+
+- **Mechanism:** Failed logins are counted twice: per account and client address (5 in 15 minutes locks that account for that address) and per account alone (50 in 15 minutes, `shelftap.auth.max-failed-logins-per-account`, locks it for everybody).
+- **Code:** `server/src/main/java/shelftap/server/auth/LockoutService.java:46`
+- **Tests (green in addendum 3):** `LockoutPerAddressTest` (4 tests: one address cannot lock the owner out elsewhere, the same for staff, many addresses add up to the ceiling, an unknown email counts like a known one)
+- **Threat stopped / standard:** Anyone locking the admin out from one address for 15 minutes, repeatedly (S6).
+- **Reason chosen (source):** `security/README.md` S6.
+- **How it works:** `LockoutService` reads the address from the current request; success clears both counters.
+- **Note:** Only the ceiling can still be used for denial of service, and there is no alert on a staff lockout.
+
+### SEC-114
+
+**Initial member password and cover URLs**: status **VERIFIED**
+
+- **Mechanism:** The one-time password staff set at `POST /api/members` is 15 to 128 characters and goes through `PasswordPolicy` (SEC-90); a title's `coverUrl` must be `https://`.
+- **Code:** `server/src/main/java/shelftap/server/member/MemberService.java:154`, `server/src/main/java/shelftap/server/member/MemberController.java`, `server/src/main/java/shelftap/server/catalog/CatalogAdminController.java:32`
+- **Tests (green in addendum 3):** `PasswordPolicyApiTest#theInitialPasswordOfARegisteredMemberFollowsThePolicyToo`, `CatalogAdminTest#invalidTitleInputIsRejected`
+- **Threat stopped / standard:** A guessable first password; a plaintext cover fetched by every member's phone (S14, S18).
+- **Reason chosen (source):** `security/README.md` S14, S18.
+- **How it works:** Same refusal reasons as a password change.
+- **Note:** The cover host is not restricted (SEC-116).
+
+### SEC-115
+
+**Backups, web origin and README claim**: status **IMPLEMENTED**
+
+- **Mechanism:** Backups are written with `umask 077` into a directory only `deploy` opens; `compose.yml` sets `SHELFTAP_WEB_ORIGIN` from `SHELFTAP_DOMAIN`; `deploy/README.md` no longer says `.env` encrypts data at rest.
+- **Code:** `deploy/vps-setup.sh:33`, `deploy/compose.yml:57`, `deploy/README.md`
+- **Tests (green in addendum 3):** none (shell and config; checked by reading)
+- **Threat stopped / standard:** A backup readable by any local user; a false statement that data is encrypted at rest (S7 docs half, ASVS 6.1).
+- **Reason chosen (source):** `security/README.md` S7.
+- **How it works:** The cron line and `chmod 700` are in `vps-setup.sh`; a VPS that already ran the script needs them by hand.
+- **Note:** Backups are still unencrypted and on the same disk (SEC-103).
+
+### SEC-116
+
+**Deferred findings of the 2026-12-15 audit**: status **KNOWN LIMIT**
+
+- **Mechanism:** Not built in this round: S3 second factor (owner's decision), S7 column and backup encryption, S8 database roles, S10 environment approval, SHA-pinned actions and rootless Docker, S11 second approver, S12 desk money caps, S15 JWT key rotation, S16 device-bound refresh, S18 cover host allow-list, and the desktop items S13 and S17.
+- **Code:** `security/README.md` (Known limits)
+- **Tests (green in addendum 3):** none
+- **Threat stopped / standard:** These gaps are listed in the order of the audit; each has its reason in `security/README.md`.
+- **Reason chosen (source):** Owner's scoping of audit round 1, 2026-12-15.
+- **How it works:** See Known limits.
+
 ## Known limits and gaps
 
 | Limit | SEC | Source |
 |---|---|---|
 | ~~Access token stays valid up to 15 minutes after a block, suspension or password change~~. Closed by the merge: a revoked session's access token is refused at once | SEC-06, SEC-15, SEC-84 | README; addendum |
 | Rate limiter is in memory on one node and keys on the socket address (behind a proxy all clients share one IP unless the two settings commented in `application.yml` are set; the deployment sets them, SEC-101); the per-caller limit (SEC-89) has the same single-node limit | SEC-05, SEC-89 | README; `RateLimiter.java:10` |
-| Lockout keys on the login name, so an attacker can lock a victim out for 15 minutes | SEC-04 | README |
+| Lockout keys on account plus client address (5 in 15 minutes) with a per-account ceiling of 50 across addresses; the ceiling can still be used to lock an account for everybody, and there is no staff-lockout alert | SEC-04, SEC-113 | Addendum 3 |
+| The deferred findings of the 2026-12-15 audit: staff second factor (declined), column and backup encryption, database roles, CI environment approval and SHA pins, insider card issue, desk money caps, JWT key rotation, device-bound refresh, cover host allow-list, desktop items | SEC-116, SEC-79, SEC-103 | Addendum 3 |
 | Member CCCD, date of birth and phone are stored in clear in PostgreSQL; the DB connection has no TLS by default | SEC-79 | README (column encryption "a candidate next step"); `application.yml` datasource URL (audit) |
 | ~~There is no production server, so no release with real pins exists~~. Closed by addendum 2: CI builds pinned releases for the demo server. A release build without two pins still fails unless `-Pshelftap.allowUnpinnedRelease=true` is passed | SEC-65, SEC-82, SEC-97 | README; `android/app/build.gradle.kts:27` |
 | Release builds pin the Let's Encrypt roots, not the server key, so any Let's Encrypt certificate for the host passes; a Let's Encrypt root change needs a new APK before the switch | SEC-65 | Addendum 2 |
-| The public demo server runs the dev profile: demo accounts and the simulated top-up confirmation are live there | SEC-104, SEC-42 | Addendum 2 |
+| The public demo server runs the dev profile: demo accounts and the simulated top-up confirmation are live there. The confirmation now needs the owner's token and has a daily cap (SEC-111) but still credits unpaid money | SEC-104, SEC-42, SEC-111 | Addendum 2, 3 |
 | Backups are on the same VPS, no off-site copy, restore not rehearsed; the CI deploy user is root-equivalent through the `docker` group | SEC-103, SEC-102 | Addendum 2 |
 | Biometric lock never run on a phone with an enrolled fingerprint | SEC-55 | README |
-| For card sessions the server verifies possession only; the PIN is checked on the chip, so history and privacy need a password login | SEC-13 | README |
+| A plain card login (the Android NFC login) proves possession only: history and privacy need a password login and it cannot spend. The kiosk's CARD_PIN login proves the PIN (SEC-109) as far as the card is honest | SEC-13, SEC-109, SEC-110 | README; addendum 3 |
 | Wallet is demo-grade: dev-only QR confirmation, nightly fee job on one node, no refund flow, only a per-request cap on librarian cash top-ups | SEC-42, SEC-40, SEC-43, SEC-78 | README |
 | The 60 s idle end and the fine-payment confirmation are desktop (client) behaviour; the server still checks every payment | SEC-76, SEC-41 | README |
 | Due-date reminders are re-set only when the app opens; after a reboot or a desk return one can be missing or fire once for a returned book | SEC-68 | README |
 | KEK = SHA-256(salt ‖ 6-digit PIN): someone who dumps the chip can brute-force 10^6 PINs offline; protection rests on chip tamper resistance and the 3-try limit | SEC-48 | `SPEC.md` §7; `card-spec.md:30` |
-| Card signing needs no PIN and works while the PIN is blocked; a relay of a live nonce is not prevented by the protocol | SEC-14, SEC-49 | Audit note (not documented in the repo) |
+| Plain card signing needs no PIN and works while the PIN is blocked (the PIN-bound command refuses until the PIN was verified); a relay of a live nonce is not prevented by the protocol | SEC-14, SEC-49, SEC-109 | Audit note; addendum 3 |
 | Audit and ledger triggers fire on row UPDATE/DELETE only: TRUNCATE, a dropped trigger or a superuser bypass them | SEC-26, SEC-38 | Audit; `V1__schema.sql:148` says "SQL row operations" |
-| Since the merge a member's new password needs 15 characters and passes a short hand-made blocklist (not a breach corpus); one-time passwords issued by staff still need only 10 | SEC-09, SEC-90 | Audit; addendum |
+| A member's new password and, since addendum 3, the one-time password staff set at registration need 15 characters and pass a short hand-made blocklist (not a breach corpus) | SEC-09, SEC-90, SEC-114 | Audit; addendum |
 | One shared HS256 key for access tokens, no key rotation | SEC-06 | Audit |
 | Device-integrity checks run on the client and can be bypassed on a rooted phone; no server-verified attestation | SEC-67 | Audit |
 | The `measure` build type trusts user CAs and is signed with the debug key; it must never be shipped | SEC-66 | Audit; comment in `src/measure/.../network_security_config.xml` |

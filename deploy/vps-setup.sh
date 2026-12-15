@@ -17,6 +17,7 @@ touch /home/deploy/.ssh/authorized_keys
 grep -qxF "$pub" /home/deploy/.ssh/authorized_keys || echo "$pub" >> /home/deploy/.ssh/authorized_keys
 chown deploy:deploy /home/deploy/.ssh/authorized_keys && chmod 600 /home/deploy/.ssh/authorized_keys
 install -d -o deploy -g deploy /opt/shelftap /opt/shelftap/backups /opt/shelftap/site /opt/shelftap/site/download
+chmod 700 /opt/shelftap/backups # dumps hold member data (CCCD, phone): deploy only
 
 ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 443/udp && ufw --force enable
 
@@ -29,7 +30,7 @@ if ! swapon --show | grep -q .; then
 fi
 
 cat > /etc/cron.d/shelftap-backup <<'EOF'
-# Nightly database dump, 14 days kept.
-30 2 * * * deploy cd /opt/shelftap && docker compose exec -T db pg_dump -U shelftap shelftap | gzip > backups/shelftap-$(date +\%F).sql.gz && find backups -name '*.sql.gz' -mtime +14 -delete
+# Nightly database dump, 14 days kept, readable by deploy only (umask 077). Not encrypted and not off-site: see security/README.md.
+30 2 * * * deploy cd /opt/shelftap && umask 077 && docker compose exec -T db pg_dump -U shelftap shelftap | gzip > backups/shelftap-$(date +\%F).sql.gz && find backups -name '*.sql.gz' -mtime +14 -delete
 EOF
 echo "vps-setup done"

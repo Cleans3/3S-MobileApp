@@ -16,7 +16,9 @@ page (`site/`). A push to `main` deploys itself once the tests pass (the `deploy
 ## Demo mode
 
 The stack runs the `dev` profile (`SHELFTAP_PROFILE` in `.env` overrides it): demo catalog, demo librarian
-`librarian` and member `member@shelftap.test` with the random passwords in `.env`, and the simulated QR top-up.
+`librarian` and member `member@shelftap.test` with the random passwords in `.env`, and the simulated QR top-up. The top-up
+confirmation is no longer public: only the member who made the order can confirm it, with a password or card-PIN session, up to
+5 000 000 VND a day (`shelftap.wallet.dev-topup-daily-cap`). The server logs a WARN at every start while the dev profile is on.
 Use made-up data only: reading history is sensitive personal data (Law 91/2025). For real users, switch to the
 default profile, which creates no accounts and no catalog.
 
@@ -62,4 +64,6 @@ means installed apps can't be updated, only uninstalled and installed again.
 - Backups: `/opt/shelftap/backups/shelftap-<date>.sql.gz`, nightly at 02:30, 14 days kept. Restore:
   `gunzip -c <file> | docker compose exec -T db psql -U shelftap shelftap` into an empty database.
 - Rollback: re-run an older successful `CI` run's deploy job from the Actions page.
-- `.env` holds the keys that encrypt data at rest. Keep a copy somewhere safe; without it the database is unreadable.
+- `.env` holds the JWT, master and gate keys, the database password and the dev account passwords. It does **not** encrypt data at rest: member CCCD, date of birth and phone sit in clear in PostgreSQL and in the backups (security/README.md, KNOWN LIMIT SEC-79). Keep a copy somewhere safe; without the keys, sessions and card admin keys cannot be recreated.
+- Backups are written with `umask 077` into a directory only `deploy` can open. They are not encrypted and not copied off the VPS. A VPS that ran `vps-setup.sh` before 2026-12-15 needs `chmod 700 /opt/shelftap/backups` and the new cron line by hand.
+- `SHELFTAP_WEB_ORIGIN` is set to `https://<SHELFTAP_DOMAIN>` by `compose.yml`: the staff web UI's cookie login accepts only that origin.
