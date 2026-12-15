@@ -132,7 +132,7 @@ One-time trust setup on `test34` (required so the debug build trusts `https://10
 Build and install the debug APK (defaults to `https://10.0.2.2:8443/`):
 
 ```bash
-# If test34 already has a release-signed or higher-versionCode APK installed (e.g. 0.1.59):
+# If test34 already has a release-signed or higher-versionCode APK installed (e.g. downloaded from live VPS /download/):
 # "$ADB" uninstall shelftap.android
 export ANDROID_HOME=/home/cleanse/Android/Sdk
 (cd android && ./gradlew assembleDebug installDebug)
@@ -234,7 +234,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Edge cases:**
   - Weak PINs (`000000`, `111111`, `123456`, `987654`), `< 6` digits, or mismatched repeat → refused locally before sending to card.
   - Issuing onto an already-`ACTIVE` card → refused with `"Thẻ không phải thẻ trắng"`.
-  - Issuing a second card for a member who already has an `ACTIVE`/`BLOCKED` card → server automatically revokes their prior `ACTIVE`/`BLOCKED` cards.
+  - Issuing a second card sequentially for a member who already has an `ACTIVE`/`BLOCKED` card → server automatically transitions prior `ACTIVE`/`BLOCKED` cards to `REVOKED` (verifiable in Desk **Thành viên** or kiosk `C7` refusal on the old card).
   - Issuing to a `SUSPENDED` member → refused (`"Thành viên đang bị tạm ngưng"`).
 
 ### F-02: Card presence & C7 challenge-response authentication before PIN (C8, C7)
@@ -339,7 +339,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
      ```
 - **Expected result:** Step 1 returns matching titles with `copiesAvailable`; step 2 returns `copiesTotal` + `copiesAvailable`; step 3 returns `304` when `If-None-Match` matches the catalog version.
 - **Edge cases:**
-  - Vietnamese diacritic- and `đ`/`Đ`-folded online search: `q=truyen%20kieu` matches *Truyện Kiều*, `q=de%20men` matches *Dế Mèn phiêu lưu ký*, and `q=tat%20den` matches *Tắt đèn* (consistent with Android offline FTS).
+  - Vietnamese diacritic-, case-, and `đ`/`Đ`-folded online search across **title, author, and subject**: `q=truyen%20kieu` / `q=TRUYEN%20KIEU` match *Truyện Kiều*, `q=nguyen%20du` matches by author, `q=van%20hoc%20viet%20nam` matches all titles in that subject, and `q=de%20men` / `q=tat%20den` / `q=so%20do` / `q=den` fold `đ`/`Đ` cleanly (matching Android offline FTS).
   - `size=999` on `/api/titles` → capped at 50; `size=0` or `page=-1` → `400 VALIDATION_FAILED`.
   - Unknown `titleId` → `404 NOT_FOUND`; malformed non-UUID `GET /api/titles/not-a-uuid` → `400 VALIDATION_FAILED`.
   - Editing/adding a title via staff API changes the `ETag` version immediately.
@@ -491,6 +491,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Edge cases:**
   - `SHELFTAP_MODE=invalid` → fails cleanly at startup with an explicit error dialog.
   - Clicking **Đăng xuất** on desk clears the staff session, clears card transient auth, and returns to the desk login screen; with a real smart-card reader (`SHELFTAP_CARD=pcsc`), the entire `Giả lập` bar (including **Sang kiosk** / **Về máy thủ thư**) is hidden.
+  - Repeated station switches (`desk -> kiosk -> desk -> kiosk`) and clicking **Về máy thủ thư** mid-session cleanly revoke any active member/staff session, clear transient card PIN state, and reset timers without leaving stale UI or duplicate timers.
 
 ### F-19: Member search, full detail (audited), registration & profile edit
 
@@ -766,7 +767,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
   2. Disable Wi-Fi/mobile data on the emulator (`adb shell svc wifi disable && adb shell svc data disable`), reopen/search in **Danh mục**, then re-enable connectivity.
 - **Expected result:** Online detail shows `Còn X trên Y bản`; offline search returns results from the local snapshot with banner `"Không có mạng: kết quả từ danh mục đã lưu trên máy. Số bản còn sẽ hiện khi có mạng lại."`.
 - **Edge cases:**
-  - Accent-folded search (`truyen kieu` matches `Truyện Kiều`).
+  - Diacritic-, case-, and `đ`/`Đ`-folded search across titles, authors, and subjects both online and offline (`truyen kieu`, `TRUYEN KIEU`, `nguyen du`, `van hoc viet nam`, `de men`, `tat den`).
   - Wide/tablet layout shows catalog list and title detail side by side (two-pane).
 
 ### F-42: Reservations (reserve & cancel)
@@ -803,7 +804,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Edge cases:**
   - Logged in via NFC card (`amr=card`) → tapping **Nộp phạt bằng ví** opens the password **StepUpDialog** first (`STEP_UP_REQUIRED`).
   - Insufficient balance → `"Số dư ví không đủ. Hãy nạp thêm tiền ở mục Ví."`.
-  - Creating a new loan externally (via Desk/Web/API), switching Android tabs `Đang mượn -> Danh mục -> Đang mượn`, shows the newly created loan immediately upon returning to **Đang mượn**.
+  - Creating **or returning** a loan externally (via Desk/Web/API) and switching Android tabs `Đang mượn -> Danh mục -> Đang mượn` refreshes the **Đang mượn** list in both directions immediately upon returning to the screen.
 
 ### F-45: Android Wallet, transactions & simulated QR top-up
 
@@ -903,13 +904,15 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Expected result:** All unit and Testcontainers integration tests pass; release APK builds require two distinct SPKI pins in `deploy/api-pins.txt` unless `-Pshelftap.allowUnpinnedRelease=true` is passed.
 - **Edge cases:**
   - Attempting `(cd android && ./gradlew assembleRelease)` without two pins or `-Pshelftap.allowUnpinnedRelease=true` fails the Gradle build intentionally (SEC-97).
+  - Running `./gradlew :card:test :desktop:test` both on a clean checkout AND after running `bash server/scripts/dev-tls.sh` (`Step 1`, with `server/dev-tls/shelftap-dev.crt` present on disk) must pass without dev-CA cert regressions (`HttpLibraryApiTest`).
 
 ### F-53: Android in-app self-update (`/download/version.json`)
 
 - **Summary:** Release builds check `/download/version.json` on resume (at most every 6 h) and manually from **Tài khoản → Kiểm tra cập nhật** over the pinned OkHttp client, verifying SHA-256 before launching Android `PackageInstaller`.
 - **Demo steps:**
-  1. On a release APK built against `https://103-188-242-182.sslip.io/` with an older `versionCode` (e.g. `0.1.59` vs live `0.1.66`), open **Tài khoản** and tap **Kiểm tra cập nhật** (note: automatic 6 h check is off in `debug` builds, manual button works if server serves `/download/version.json`).
-- **Expected result:** Prompts `"Có bản cập nhật 0.1.66"`, downloads to `cacheDir/updates/`, verifies SHA-256 against `version.json`, and invokes system installer (`REQUEST_INSTALL_PACKAGES`).
+  1. Read the current live release version and download URL from `/download/version.json` (`curl -s https://103-188-242-182.sslip.io/download/version.json | jq .`).
+  2. On a release APK built against `https://103-188-242-182.sslip.io/` whose `versionCode` is lower than `versionCode` in `/download/version.json`, open **Tài khoản** and tap **Kiểm tra cập nhật** (note: automatic 6 h check is off in `debug` builds; manual button works if the target server serves `/download/version.json`).
+- **Expected result:** Prompts `"Có bản cập nhật <versionName>"` matching `/download/version.json`, downloads to `cacheDir/updates/`, verifies SHA-256 against `version.json`, and invokes system installer (`REQUEST_INSTALL_PACKAGES`).
 - **Edge cases:**
   - SHA-256 mismatch → deletes downloaded file and shows `"Tệp cập nhật không khớp chữ ký kiểm tra và đã bị xóa"`.
   - Cross-host or non-relative `url` in `version.json` → rejected.
