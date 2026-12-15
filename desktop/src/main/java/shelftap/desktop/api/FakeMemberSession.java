@@ -11,6 +11,7 @@ public final class FakeMemberSession implements MemberSession {
     private final FakeLibraryApi backend;
     private volatile String activeMemberId;
     private volatile String activeCardId;
+    private volatile boolean pinBoundLogin;
 
     public FakeMemberSession(FakeLibraryApi backend) {
         this.backend = Objects.requireNonNull(backend);
@@ -22,9 +23,15 @@ public final class FakeMemberSession implements MemberSession {
     }
 
     @Override
-    public void cardAuth(String cardId, byte[] nonce, byte[] signature) {
-        activeMemberId = backend.authenticateCard(cardId, nonce, signature);
+    public void cardAuth(String cardId, byte[] nonce, byte[] signature, boolean pinBound) {
+        activeMemberId = backend.authenticateCard(cardId, nonce, signature, pinBound);
         activeCardId = cardId.strip().toUpperCase(java.util.Locale.ROOT);
+        pinBoundLogin = pinBound;
+    }
+
+    /** True when the current login was the PIN-bound one ({@code mode = CARD_PIN}, {@code amr = ["card","pin"]}). */
+    public boolean pinBound() {
+        return activeMemberId != null && pinBoundLogin;
     }
 
     @Override

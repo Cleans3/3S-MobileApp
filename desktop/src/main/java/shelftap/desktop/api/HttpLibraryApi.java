@@ -69,6 +69,15 @@ public final class HttpLibraryApi implements LibraryApi {
     // Written under `lock`, read without it: currentStaff() must not wait behind a refresh's network call
     // (it may be called on the JavaFX thread).
     private volatile StaffSession session;
+    // Read on the calling thread, outside the lock: the prompt blocks on a dialog.
+    private volatile StepUpPrompt stepUp;
+
+    private record Reauth(String accessToken, long expiresIn) {
+        @Override
+        public String toString() {
+            return "Reauth[***]";
+        }
+    }
 
     private record TokenPair(String accessToken, long accessExpiresIn, String refreshToken, boolean mustChangePassword) {
         @Override
@@ -321,6 +330,38 @@ public final class HttpLibraryApi implements LibraryApi {
     }
 
     @Override
+    public void reauth(String password) {
+        if (password == null || password.isEmpty()) {
+            throw new ApiException(401, "INVALID_CREDENTIALS");
+        }
+        Reauth r = read(expect(authedOnce("POST", "/api/staff/reauth", Map.of("password", password)), 200), Reauth.class);
+        if (r.accessToken() == null || r.expiresIn() <= 0) {
+            throw new ApiException(200, ApiException.UNEXPECTED_RESPONSE);
+        }
+        synchronized (lock) {
+            // Same session, same refresh token: only the access token (and its auth_time) is new.
+            accessToken = r.accessToken();
+            accessExpiresAt = clock.instant().plusSeconds(r.expiresIn());
+        }
+    }
+
+    @Override
+    public void changeOwnPassword(String currentPassword, String newPassword) {
+        if (currentPassword == null || currentPassword.isEmpty() || newPassword == null || newPassword.isEmpty()) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("currentPassword", currentPassword);
+        body.put("newPassword", newPassword);
+        expect(authed("POST", "/api/staff/me/password", body), 204);
+    }
+
+    @Override
+    public void setStepUpPrompt(StepUpPrompt prompt) {
+        this.stepUp = prompt;
+    }
+
+    @Override
     public MemberDetail updateMember(String memberId, MemberEdit e) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("fullName", e.fullName());
@@ -474,15 +515,38 @@ public final class HttpLibraryApi implements LibraryApi {
 
     // ---- Tokens ----
 
-    /** Sends an authenticated call; on 401 refreshes once (unless another call already did) and retries once. */
+    /**
+     * {@link #authedOnce}, and when the server answers {@code 403 STEP_UP_REQUIRED} and a {@link StepUpPrompt} is set:
+     * asks for the password, {@link #reauth}s and repeats the call once. A cancelled prompt leaves the 403 to the caller.
+     */
     private HttpResponse<byte[]> authed(String method, String path, Object body) {
+        HttpResponse<byte[]> r = authedOnce(method, path, body);
+        StepUpPrompt prompt = stepUp;
+        if (r.statusCode() == 403 && prompt != null && "STEP_UP_REQUIRED".equals(error(r).code())
+                && StepUpPrompt.ask(prompt, this::reauth)) {
+            r = authedOnce(method, path, body);
+        }
+        return r;
+    }
+
+    /** Sends an authenticated call; on 401 refreshes once (unless another call already did) and retries once. */
+    private HttpResponse<byte[]> authedOnce(String method, String path, Object body) {
         String token = freshAccessToken();
         HttpResponse<byte[]> r = send(request(method, path, body).header("Authorization", "Bearer " + token));
-        if (r.statusCode() == 401) {
+        if (r.statusCode() == 401 && !isWrongPassword(r)) {
             String retryToken = refreshAfter401(token);
             r = send(request(method, path, body).header("Authorization", "Bearer " + retryToken));
         }
         return r;
+    }
+
+    /**
+     * A 401 for a wrong password (re-auth, own password change) is not an expired token: refreshing and sending the
+     * password again would count a second try toward the lockout.
+     */
+    private boolean isWrongPassword(HttpResponse<byte[]> r) {
+        String code = error(r).code();
+        return "INVALID_CREDENTIALS".equals(code) || "ACCOUNT_LOCKED".equals(code);
     }
 
     private String freshAccessToken() {

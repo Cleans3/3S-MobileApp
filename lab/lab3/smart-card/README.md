@@ -69,6 +69,8 @@ Nhớ bỏ biến (`Remove-Item env:SHELFTAP_API` trong PowerShell) khi quay l�
 | `SHELFTAP_API` | `http` (mặc định), `fake` | Server thật qua HTTPS hoặc bản giả lập trong bộ nhớ |
 | `SHELFTAP_API_URL` | mặc định `https://localhost:8443` | Địa chỉ HTTPS của server |
 | `SHELFTAP_API_CERT` | mặc định `server/dev-tls/shelftap-dev.crt` | Chứng chỉ dev tin cậy thêm (giữ nguyên kiểm tra TLS + hostname) |
+| `SHELFTAP_API_PINS` | danh sách `sha256/<base64>` cách nhau bằng dấu phẩy, cùng định dạng với app Android | Ghim khóa công khai (SPKI) của chứng chỉ máy chủ, áp thêm lên kiểm tra TLS thường. Không đặt thì không ghim. Một mục sai định dạng làm app không khởi động (không bao giờ lặng lẽ tắt ghim). Dùng chứng chỉ dev cùng với pin thì pin cũng phải là của chứng chỉ dev |
+| `SHELFTAP_DESK_IDLE_MINUTES` | 1 đến 240, mặc định 15 | Máy quầy tự khóa sau chừng này phút không thao tác; mở khóa bằng cách nhập lại mật khẩu |
 
 ## 3. Kịch bản demo từng bước
 
@@ -106,7 +108,7 @@ Phần này bổ sung và thay thế cách dùng tab **Kiosk** ở các mục tr
 
 | Biến | Giá trị | Ý nghĩa |
 |---|---|---|
-| `SHELFTAP_MODE` | `kiosk` (mặc định), `desk` | `kiosk`: mở thẳng màn chờ **"Mời đặt thẻ thư viện vào đầu đọc"**, không cần đăng nhập; thủ thư bấm **Đăng nhập thủ thư** ở góc, đăng xuất thì về màn chờ. `desk`: mở thẳng màn đăng nhập thủ thư như trước. Giá trị khác báo lỗi khi khởi động |
+| `SHELFTAP_MODE` | `kiosk` (mặc định), `desk` | `kiosk`: mở thẳng màn chờ **"Mời đặt thẻ thư viện vào đầu đọc"**, không cần đăng nhập và **không có nút đăng nhập thủ thư** (thủ thư dùng máy chạy `desk`). `desk`: mở thẳng màn đăng nhập thủ thư như trước. Giá trị khác báo lỗi khi khởi động |
 
 ### Lệnh chạy
 
@@ -205,3 +207,19 @@ Chế độ `fake` (`SHELFTAP_API=fake SHELFTAP_MODE=desk`): đăng nhập `libr
 | **Báo cáo** | Sách quá hạn; sách mượn nhiều và thành viên mượn nhiều trong N ngày qua (1 đến 365 ngày, 1 đến 100 dòng) | Thành viên tắt lưu lịch sử đọc không được tính vào báo cáo thành viên |
 | **Quản trị** (chỉ vai trò ADMIN, theo `GET /api/staff/me`) | Tài khoản nhân viên: thêm, đổi vai trò, khóa, đặt lại mật khẩu (15 đến 128 ký tự); xem quy định mượn trả và phí thường niên | Quy định chỉ xem, đặt trong cấu hình máy chủ. Không tự hạ quyền hoặc tự khóa chính mình |
 | **Thành viên** | **Tạm khóa / Mở khóa thành viên** (xác nhận; tạm khóa đăng xuất thành viên khỏi mọi thiết bị, không mượn, gia hạn, đặt trước được); **Sửa hồ sơ (họ tên, email, ngày sinh, CCCD, SĐT, loại); chọn thẻ rồi **Báo mất thẻ** (có xác nhận); **Phát hành lại thẻ** (xác nhận, rồi chuyển sang tab **Phát hành thẻ** với thẻ trắng; thẻ đang dùng cũ bị thu hồi khi thẻ mới được phát hành) | Sửa hồ sơ không ghi lên thẻ: dùng **Sửa hồ sơ trên thẻ** để ghi lại |
+
+## 6. Bảo mật phiên: PIN gắn vào đăng nhập thẻ, đăng nhập lại, đổi mật khẩu, khóa nhàn rỗi, ghim chứng chỉ
+
+Tham chiếu: `server/API.md`, `smart-card/card-spec.md` (lệnh AUTHENTICATE_PIN), `security/README.md`. Không có xác thực hai yếu tố cho nhân viên theo quyết định của người dùng; **nhập lại mật khẩu** ở dưới không phải 2FA.
+
+| Việc | Cách làm trên desktop |
+|---|---|
+| **Kiosk: PIN gắn vào đăng nhập thẻ (S2)** | Sau khi `VERIFY PIN` đúng, thẻ ký lại một nonce mới của server bằng `AUTHENTICATE_PIN` (`80 64 00 00` gửi nonce 32 byte, nhận chữ ký byte 0–127; `80 64 01 00` nhận byte 128–255; thông điệp được ký là ASCII `PIN1` ‖ cardId ‖ nonce) rồi gọi `POST /api/cards/{cardId}/auth` với `mode = CARD_PIN`. Token có `amr = ["card","pin"]` thay cho token chỉ chứng minh sở hữu thẻ (bước C7 trước PIN vẫn giữ để báo thẻ bị khóa khi sai PIN 3 lần). Thẻ chạy applet cũ chưa có lệnh này trả `6D00`; kiosk hiện thông báo "Thẻ này chưa hỗ trợ xác thực gắn với PIN…" và không mở phiên. PIN không rời khỏi thẻ |
+| **Nhập lại mật khẩu khi cần (S3)** | Máy chủ trả `403 STEP_UP_REQUIRED` cho thao tác nhạy cảm (tạo hoặc sửa nhân viên, đặt lại mật khẩu nhân viên, phát hành thẻ, đăng ký khóa công khai, nạp tiền mặt) khi lần nhập mật khẩu gần nhất quá 5 phút. Desktop hiện hộp thoại **Nhập lại mật khẩu**, gọi `POST /api/staff/reauth` (cùng phiên, token mới có `auth_time` mới) rồi lặp lại thao tác đúng một lần. Sai mật khẩu thì hỏi lại, tối đa 3 lần (máy chủ tính từng lần sai vào khóa tài khoản); hủy thì thao tác báo lỗi "Thao tác này cần đăng nhập bằng mật khẩu." |
+| **Đổi mật khẩu bắt buộc** | Tài khoản vừa được tạo hoặc đặt lại có `mustChangePassword` (`GET /api/staff/me`). Sau khi đăng nhập, hộp thoại **Đổi mật khẩu** hiện trước cửa sổ chính; chỉ khi đổi xong (`POST /api/staff/me/password`) mới mở các tab. Đóng hộp thoại thì đăng xuất. Máy chủ chặn mọi lệnh khác bằng `403 PASSWORD_CHANGE_REQUIRED` |
+| **Đổi mật khẩu của chính mình** | Nút **Đổi mật khẩu** ở thanh trên của cửa sổ chính (mật khẩu hiện tại, mật khẩu mới 15 đến 128 ký tự, nhập lại). Máy chủ kết thúc các phiên khác của tài khoản |
+| **Khóa nhàn rỗi máy quầy (S13)** | Sau 15 phút (`SHELFTAP_DESK_IDLE_MINUTES`) không có thao tác, cửa sổ chính được thay bằng màn khóa và mọi hộp thoại đang mở bị đóng. Mở khóa bằng cách nhập lại mật khẩu (kiểm tra qua `POST /api/staff/reauth`), hoặc **Đăng xuất**. Màn khóa chỉ che màn hình, phiên trên máy chủ vẫn hết hạn theo quy định riêng |
+| **Kiosk không có đăng nhập thủ thư (S13)** | Màn chờ kiosk không còn nút **Đăng nhập thủ thư**; máy quầy chạy `SHELFTAP_MODE=desk` |
+| **Ghim chứng chỉ (S17)** | `SHELFTAP_API_PINS=sha256/AAAA…=,sha256/BBBB…=`: chuỗi chứng chỉ của máy chủ (hoặc CA đã ký nó) phải khớp một pin, kiểm tra thêm sau khi chuỗi đã hợp lệ. Cùng tập pin với app Android |
+
+Kiểm thử tự động: `./gradlew :desktop:test` (thử lại bước nhập lại mật khẩu, cổng đổi mật khẩu bắt buộc, bộ đếm khóa nhàn rỗi, đọc pin, khung APDU của `AUTHENTICATE_PIN`). Ca kiểm thử trên applet jCardSim bị bỏ qua cho tới khi applet có lệnh `AUTHENTICATE_PIN`. Các test giao diện JavaFX (`FxmlLoadTest`, `KioskFlowTest`) tự bỏ qua khi Gradle chạy ở chế độ headless; muốn chạy chúng cần màn hình thật và `-Djava.awt.headless=false` cho JVM kiểm thử.

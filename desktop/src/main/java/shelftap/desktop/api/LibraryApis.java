@@ -16,6 +16,9 @@ import java.util.Locale;
  *       directory and up to two parents (so it works from the repo root and from {@code desktop/}), but only when the
  *       server URL is a loopback host: a found file never widens trust for a remote server. A missing file means JDK
  *       default CAs only; a file that is not exactly one certificate is an error.</li>
+ *   <li>{@code shelftap.api.pins} / {@code SHELFTAP_API_PINS}: comma separated SPKI pins ({@code sha256/<base64>}, the
+ *       same list as the Android client) the server certificate must match, on top of normal trust. Unset: no
+ *       pinning. A malformed entry stops the start-up. A dev certificate used with pins must be pinned as well.</li>
  * </ul>
  */
 public final class LibraryApis {
@@ -52,12 +55,13 @@ public final class LibraryApis {
         String url = setting("shelftap.api.url", "SHELFTAP_API_URL");
         URI base = URI.create(url == null ? DEFAULT_URL : url.trim());
         Path cert = certPath(base);
-        if (cert == null) {
+        SpkiPins pins = SpkiPins.parse(setting("shelftap.api.pins", "SHELFTAP_API_PINS"));
+        if (cert == null && pins.isEmpty()) {
             LOG.log(System.Logger.Level.INFO, "No dev certificate found; trusting the JDK default CAs only");
             return new HttpLibraryApi(base, DevTrust.defaultsOnly());
         }
         try {
-            return new HttpLibraryApi(base, DevTrust.withExtraCertificate(cert));
+            return new HttpLibraryApi(base, DevTrust.create(cert, pins));
         } catch (IOException e) {
             throw new IllegalStateException("Cannot load the API certificate " + cert + ": " + e.getMessage(), e);
         }

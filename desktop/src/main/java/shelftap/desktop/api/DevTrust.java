@@ -24,6 +24,9 @@ import java.util.Collection;
  * self-signed one ({@code server/dev-tls/shelftap-dev.crt}). Certificate-chain and host-name checks stay on: both
  * delegates are the JDK's own {@link X509ExtendedTrustManager}s, which check the host name against the certificate
  * whenever the connection asks for it (and {@link java.net.http.HttpClient} always asks).
+ *
+ * <p>With {@link SpkiPins} (S17) the chain must also match a pinned public key, whichever CA or extra certificate made
+ * it trusted; a dev certificate used together with pins has to be pinned too.
  */
 public final class DevTrust {
     private DevTrust() {
@@ -43,19 +46,30 @@ public final class DevTrust {
      * one certificate, so a swapped file cannot quietly widen trust.
      */
     public static SSLContext withExtraCertificate(Path pem) throws IOException {
-        try {
-            X509Certificate cert = readSingleCertificate(pem);
-            KeyStore extra = KeyStore.getInstance(KeyStore.getDefaultType());
-            extra.load(null, null);
-            extra.setCertificateEntry("shelftap-dev", cert);
+        return create(pem, SpkiPins.NONE);
+    }
 
-            X509ExtendedTrustManager system = trustManager(null);
-            X509ExtendedTrustManager dev = trustManager(extra);
+    /**
+     * The JDK's default CAs, plus the single certificate in {@code extraPem} when it is not null, and {@code pins}
+     * on top of both when they are not empty.
+     */
+    public static SSLContext create(Path extraPem, SpkiPins pins) throws IOException {
+        try {
+            X509ExtendedTrustManager tm = trustManager(null);
+            if (extraPem != null) {
+                KeyStore extra = KeyStore.getInstance(KeyStore.getDefaultType());
+                extra.load(null, null);
+                extra.setCertificateEntry("shelftap-dev", readSingleCertificate(extraPem));
+                tm = new EitherTrustManager(tm, trustManager(extra));
+            }
+            if (!pins.isEmpty()) {
+                tm = new PinningTrustManager(tm, pins);
+            }
             SSLContext ctx = SSLContext.getInstance("TLS");
-            ctx.init(null, new TrustManager[]{new EitherTrustManager(system, dev)}, null);
+            ctx.init(null, new TrustManager[]{tm}, null);
             return ctx;
         } catch (GeneralSecurityException e) {
-            throw new IOException("cannot build TLS trust from " + pem, e);
+            throw new IOException("cannot build TLS trust" + (extraPem == null ? "" : " from " + extraPem), e);
         }
     }
 
@@ -78,6 +92,55 @@ public final class DevTrust {
             }
         }
         throw new GeneralSecurityException("no X509ExtendedTrustManager");
+    }
+
+    /** Runs the delegate's full check, then requires a pinned public key in the chain or at its anchor. */
+    private static final class PinningTrustManager extends X509ExtendedTrustManager {
+        private final X509ExtendedTrustManager delegate;
+        private final SpkiPins pins;
+
+        PinningTrustManager(X509ExtendedTrustManager delegate, SpkiPins pins) {
+            this.delegate = delegate;
+            this.pins = pins;
+        }
+
+        @Override
+        public void checkServerTrusted(X509Certificate[] chain, String authType, SSLEngine engine) throws CertificateException {
+            delegate.checkServerTrusted(chain, authType, engine);
+            pins.check(chain, delegate.getAcceptedIssuers());
+        }
+
+        @Override
+        public void checkServerTrusted(X509Certificate[] chain, String authType, Socket socket) throws CertificateException {
+            delegate.checkServerTrusted(chain, authType, socket);
+            pins.check(chain, delegate.getAcceptedIssuers());
+        }
+
+        @Override
+        public void checkServerTrusted(X509Certificate[] chain, String authType) throws CertificateException {
+            delegate.checkServerTrusted(chain, authType);
+            pins.check(chain, delegate.getAcceptedIssuers());
+        }
+
+        @Override
+        public void checkClientTrusted(X509Certificate[] chain, String authType, SSLEngine engine) throws CertificateException {
+            throw new CertificateException("client certificates are not accepted");
+        }
+
+        @Override
+        public void checkClientTrusted(X509Certificate[] chain, String authType, Socket socket) throws CertificateException {
+            throw new CertificateException("client certificates are not accepted");
+        }
+
+        @Override
+        public void checkClientTrusted(X509Certificate[] chain, String authType) throws CertificateException {
+            throw new CertificateException("client certificates are not accepted");
+        }
+
+        @Override
+        public X509Certificate[] getAcceptedIssuers() {
+            return delegate.getAcceptedIssuers();
+        }
     }
 
     /** Trusts a server when either delegate does; each delegate does the full chain and host-name check. */

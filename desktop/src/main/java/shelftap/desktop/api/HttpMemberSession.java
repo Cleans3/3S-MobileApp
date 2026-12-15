@@ -79,7 +79,7 @@ public final class HttpMemberSession implements MemberSession {
     }
 
     @Override
-    public void cardAuth(String cardId, byte[] nonce, byte[] signature) {
+    public void cardAuth(String cardId, byte[] nonce, byte[] signature, boolean pinBound) {
         String id = HttpLibraryApi.cardId(cardId);
         if (nonce == null || nonce.length != 32 || signature == null || signature.length != 256) {
             throw new ApiException(400, "VALIDATION_FAILED");
@@ -88,6 +88,9 @@ public final class HttpMemberSession implements MemberSession {
         body.put("nonce", Base64.getEncoder().encodeToString(nonce));
         body.put("signature", Base64.getEncoder().encodeToString(signature));
         body.put("deviceId", deviceId);
+        if (pinBound) {
+            body.put("mode", "CARD_PIN"); // without it the server assumes CARD
+        }
         TokenPair tokens = read(expect(send(request("POST", "/api/cards/" + id + "/auth", body)), 200), TokenPair.class);
         synchronized (lock) {
             store(tokens);

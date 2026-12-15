@@ -18,6 +18,9 @@ import java.util.Arrays;
 public abstract class ApduCardService implements CardService {
     /** PHOTO WRITE / PHOTO READ chunk size (card-spec §5). */
     public static final int CHUNK = 240;
+    /** What the user sees when the applet on the card has no AUTHENTICATE_PIN (INS 64) yet. */
+    public static final String UNSUPPORTED_AUTHENTICATE_PIN =
+            "Thẻ này chưa hỗ trợ xác thực gắn với PIN (lệnh AUTHENTICATE_PIN, 80 64). Cần applet mới hơn trên thẻ.";
     /** Largest JPEG the card takes: 8191 bytes, so the padded length is at most 8192. */
     public static final int MAX_PHOTO = 8191;
 
@@ -174,6 +177,22 @@ public abstract class ApduCardService implements CardService {
         }
         byte[] s1 = send(Apdu.command(Apdu.INS_AUTHENTICATE, 0, 0, nonce, 128)).require();
         byte[] s2 = send(Apdu.command(Apdu.INS_AUTHENTICATE, 1, 0, 128)).require();
+        byte[] sig = Arrays.copyOf(s1, s1.length + s2.length);
+        System.arraycopy(s2, 0, sig, s1.length, s2.length);
+        return sig;
+    }
+
+    @Override
+    public synchronized byte[] authenticatePin(byte[] nonce) {
+        if (nonce.length != 32) {
+            throw new IllegalArgumentException("nonce phải dài 32 byte");
+        }
+        Apdu.Response r1 = send(Apdu.command(Apdu.INS_AUTHENTICATE_PIN, 0, 0, nonce, 128));
+        if (r1.sw() == 0x6D00 || r1.sw() == 0x6E00) {
+            throw new CardException(r1.sw(), UNSUPPORTED_AUTHENTICATE_PIN);
+        }
+        byte[] s1 = r1.require();
+        byte[] s2 = send(Apdu.command(Apdu.INS_AUTHENTICATE_PIN, 1, 0, 128)).require();
         byte[] sig = Arrays.copyOf(s1, s1.length + s2.length);
         System.arraycopy(s2, 0, sig, s1.length, s2.length);
         return sig;

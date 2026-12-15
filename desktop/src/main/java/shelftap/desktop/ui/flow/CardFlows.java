@@ -228,6 +228,28 @@ public final class CardFlows {
         }
     }
 
+    /**
+     * Kiosk step after the right PIN (S2): a fresh server nonce, AUTHENTICATE_PIN on the card (which only signs when this
+     * card session verified the PIN) and {@code POST /api/cards/{cardId}/auth} with {@code mode = CARD_PIN}. The member
+     * session then holds the token with {@code amr = ["card","pin"]} that the money routes need. The earlier
+     * {@link #authenticateCard} token is replaced; on any failure the session is logged out. The PIN itself never leaves
+     * the card.
+     *
+     * @throws shelftap.desktop.card.CardException with a clear message when the applet has no AUTHENTICATE_PIN
+     */
+    public void authenticateWithPin(MemberSession memberSession) {
+        Objects.requireNonNull(memberSession);
+        String cardId = serverCardId(card.status());
+        try {
+            byte[] nonce = memberSession.cardChallenge(cardId);
+            byte[] signature = card.authenticatePin(nonce);
+            memberSession.cardAuth(cardId, nonce, signature, true);
+        } catch (RuntimeException e) {
+            memberSession.logout();
+            throw e;
+        }
+    }
+
     private static boolean isTransientOrTransportError(String code) {
         return ApiException.NETWORK_ERROR.equals(code) || ApiException.TLS_ERROR.equals(code)
                 || ApiException.TIMEOUT.equals(code) || ApiException.SERVER_ERROR.equals(code)

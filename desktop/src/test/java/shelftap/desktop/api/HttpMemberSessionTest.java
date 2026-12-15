@@ -74,6 +74,23 @@ class HttpMemberSessionTest {
     }
 
     @Test
+    void pinBoundCardAuthSendsModeCardPinAndThePlainOneSaysNothing() throws Exception {
+        server.on("POST /api/cards/" + CARD_ID + "/auth", r -> tokenResponse("M1", "MR1"));
+        byte[] nonce = new byte[32];
+        byte[] signature = new byte[256];
+
+        member.cardAuth(CARD_ID, nonce, signature);
+        member.cardAuth(CARD_ID, nonce, signature, true);
+
+        var posts = server.requests("POST /api/cards/" + CARD_ID + "/auth");
+        JsonNode plain = JSON.readTree(posts.get(0).body());
+        JsonNode pin = JSON.readTree(posts.get(1).body());
+        assertFalse(plain.has("mode"), "the default is CARD, so the plain login stays as before");
+        assertEquals("CARD_PIN", pin.get("mode").asText());
+        assertEquals(4, pin.size()); // nonce, signature, deviceId, mode
+    }
+
+    @Test
     void cardAuthAndMemberCirculationLifecycleAndLogout() throws Exception {
         byte[] nonce = new byte[32];
         for (int i = 0; i < 32; i++) {

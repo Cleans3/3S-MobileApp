@@ -103,6 +103,11 @@ public final class Ui {
         a.showAndWait();
     }
 
+    /** The dialog the staff API asks the password again with (403 STEP_UP_REQUIRED); see {@link FxPrompts}. */
+    public static shelftap.desktop.api.StepUpPrompt stepUpPrompt() {
+        return FxPrompts.stepUp();
+    }
+
     public static boolean confirm(String text) {
         Alert a = new Alert(Alert.AlertType.CONFIRMATION, text, ButtonType.OK, ButtonType.CANCEL);
         a.setTitle("Xác nhận");

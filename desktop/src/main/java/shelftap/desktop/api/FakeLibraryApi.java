@@ -124,6 +124,7 @@ public final class FakeLibraryApi implements LibraryApi {
         String password;
         String role;
         boolean active = true;
+        boolean mustChange;
         Instant createdAt;
     }
 
@@ -174,6 +175,13 @@ public final class FakeLibraryApi implements LibraryApi {
     private long nextCard = 1;
     private long nextMember = 1;
     private StaffSession session;
+    private Instant authTime;
+    // Read outside the monitor: the prompt blocks on a dialog the UI thread shows, and the UI thread may be waiting for
+    // this object's monitor (currentStaff()).
+    private volatile StepUpPrompt stepUp;
+
+    /** How long a password entry stays fresh for the dangerous staff routes (API.md "Step-up"). */
+    public static final Duration STEP_UP_WINDOW = Duration.ofMinutes(5);
 
     public FakeLibraryApi() {
         this(Clock.systemUTC());
@@ -332,6 +340,7 @@ public final class FakeLibraryApi implements LibraryApi {
             throw new ApiException(401, "INVALID_CREDENTIALS");
         }
         session = new StaffSession(staff.username, staff.staffId, staff.role);
+        authTime = clock.instant();
     }
 
     @Override
@@ -419,7 +428,12 @@ public final class FakeLibraryApi implements LibraryApi {
     }
 
     @Override
-    public synchronized IssuedCard createCard(String memberId) {
+    public IssuedCard createCard(String memberId) {
+        ensureFresh(false);
+        return createCardLocked(memberId);
+    }
+
+    private synchronized IssuedCard createCardLocked(String memberId) {
         requireLogin();
         Member m = findMember(memberId);
         for (Card other : cards.values()) {
@@ -467,7 +481,12 @@ public final class FakeLibraryApi implements LibraryApi {
     }
 
     @Override
-    public synchronized void registerPublicKey(String cardId, RSAPublicKey key) {
+    public void registerPublicKey(String cardId, RSAPublicKey key) {
+        ensureFresh(false);
+        registerPublicKeyLocked(cardId, key);
+    }
+
+    private synchronized void registerPublicKeyLocked(String cardId, RSAPublicKey key) {
         requireLogin();
         String id = cardId(cardId);
         if (key == null || key.getModulus().bitLength() != 2048 || !key.getPublicExponent().equals(BigInteger.valueOf(65537))) {
@@ -565,7 +584,12 @@ public final class FakeLibraryApi implements LibraryApi {
     }
 
     @Override
-    public synchronized Wallet cashTopup(String memberId, long amountVnd) {
+    public Wallet cashTopup(String memberId, long amountVnd) {
+        ensureFresh(false);
+        return cashTopupLocked(memberId, amountVnd);
+    }
+
+    private synchronized Wallet cashTopupLocked(String memberId, long amountVnd) {
         requireLogin();
         Member m = findMember(memberId);
         if (amountVnd < MIN_TOPUP_VND || amountVnd > MAX_TOPUP_VND) {
@@ -604,8 +628,9 @@ public final class FakeLibraryApi implements LibraryApi {
 
     @Override
     public synchronized StaffMe staffMe() {
-        requireLogin();
-        return new StaffMe(session.staffId(), session.username(), session.role());
+        requireLoginAny();
+        return new StaffMe(session.staffId(), session.username(), session.role(),
+                staffRows.get(session.staffId()).mustChange);
     }
 
     @Override
@@ -833,7 +858,12 @@ public final class FakeLibraryApi implements LibraryApi {
     }
 
     @Override
-    public synchronized StaffItem createStaff(String username, String password, String role) {
+    public StaffItem createStaff(String username, String password, String role) {
+        ensureFresh(true);
+        return createStaffLocked(username, password, role);
+    }
+
+    private synchronized StaffItem createStaffLocked(String username, String password, String role) {
         requireAdmin();
         String name = username == null ? "" : username.strip();
         if (!USERNAME.matcher(name).matches() || !STAFF_ROLES.contains(role)) {
@@ -844,12 +874,18 @@ public final class FakeLibraryApi implements LibraryApi {
             throw new ApiException(409, "CONFLICT");
         }
         StaffRow s = staffRow(UUID.randomUUID().toString(), name, password, role);
+        s.mustChange = true; // like the server: the person chooses a password of their own at the first login
         audit.add("STAFF_CREATE " + s.staffId + " OK");
         return toItem(s);
     }
 
     @Override
-    public synchronized StaffItem updateStaff(String staffId, String role, boolean active) {
+    public StaffItem updateStaff(String staffId, String role, boolean active) {
+        ensureFresh(true);
+        return updateStaffLocked(staffId, role, active);
+    }
+
+    private synchronized StaffItem updateStaffLocked(String staffId, String role, boolean active) {
         requireAdmin();
         StaffRow s = staffRows.get(uuid(staffId));
         if (s == null) {
@@ -868,7 +904,12 @@ public final class FakeLibraryApi implements LibraryApi {
     }
 
     @Override
-    public synchronized void resetStaffPassword(String staffId, String password) {
+    public void resetStaffPassword(String staffId, String password) {
+        ensureFresh(true);
+        resetStaffPasswordLocked(staffId, password);
+    }
+
+    private synchronized void resetStaffPasswordLocked(String staffId, String password) {
         requireAdmin();
         StaffRow s = staffRows.get(uuid(staffId));
         if (s == null) {
@@ -876,6 +917,7 @@ public final class FakeLibraryApi implements LibraryApi {
         }
         checkStaffPassword(password);
         s.password = password;
+        s.mustChange = true;
         audit.add("STAFF_PASSWORD " + s.staffId + " OK");
         if (s.staffId.equals(session.staffId())) {
             session = null; // like the server: resetting its own password ends the caller's session too
@@ -985,7 +1027,7 @@ public final class FakeLibraryApi implements LibraryApi {
         return Arrays.copyOf(nonce, nonce.length);
     }
 
-    synchronized String authenticateCard(String cardId, byte[] nonce, byte[] signature) {
+    synchronized String authenticateCard(String cardId, byte[] nonce, byte[] signature, boolean pinBound) {
         String id = cardId(cardId);
         if (nonce == null || nonce.length != 32 || signature == null || signature.length != 256) {
             throw new ApiException(400, "VALIDATION_FAILED");
@@ -1012,7 +1054,7 @@ public final class FakeLibraryApi implements LibraryApi {
             audit.add("CARD_AUTH " + id + " FAILED");
             throw new ApiException(401, "CARD_AUTH_FAILED");
         }
-        if (!verifyRsaSignature(id, nonce, signature, c.modulus, c.exponent)) {
+        if (!verifyRsaSignature(id, nonce, signature, c.modulus, c.exponent, pinBound)) {
             audit.add("CARD_AUTH " + id + " FAILED");
             throw new ApiException(401, "CARD_AUTH_FAILED");
         }
@@ -1294,12 +1336,16 @@ public final class FakeLibraryApi implements LibraryApi {
         return new Fine(r.fineId, r.loanId, r.amountVnd, r.paidAt);
     }
 
+    /** The signed message is {@code cardId ‖ nonce}, or {@code "PIN1" ‖ cardId ‖ nonce} for the PIN-bound command. */
     private static boolean verifyRsaSignature(String cardId, byte[] nonce, byte[] signature,
-                                              BigInteger modulus, BigInteger exponent) {
+                                              BigInteger modulus, BigInteger exponent, boolean pinBound) {
         try {
             PublicKey pub = KeyFactory.getInstance("RSA").generatePublic(new RSAPublicKeySpec(modulus, exponent));
             Signature sig = Signature.getInstance("SHA256withRSA");
             sig.initVerify(pub);
+            if (pinBound) {
+                sig.update("PIN1".getBytes(StandardCharsets.US_ASCII));
+            }
             sig.update(HexFormat.of().parseHex(cardId));
             sig.update(nonce);
             return sig.verify(signature);
@@ -1323,10 +1369,69 @@ public final class FakeLibraryApi implements LibraryApi {
 
     // ---- helpers ----
 
+    /** A logged-in staff member; one that must still change the password gets only {@link #requireLoginAny()}'s calls. */
     private void requireLogin() {
+        requireLoginAny();
+        if (staffRows.get(session.staffId()).mustChange) {
+            throw new ApiException(403, "PASSWORD_CHANGE_REQUIRED");
+        }
+    }
+
+    /** Logged in, whatever the state of the password: what `/api/staff/me` and the own-password change allow. */
+    private void requireLoginAny() {
         if (session == null) {
             throw new ApiException(0, ApiException.NOT_LOGGED_IN);
         }
+    }
+
+    /**
+     * The dangerous staff routes need a password entry within {@link #STEP_UP_WINDOW}. Asks through the prompt, outside
+     * the monitor, and returns when fresh; otherwise fails with {@code 403 STEP_UP_REQUIRED}.
+     */
+    private void ensureFresh(boolean adminOnly) {
+        StepUpPrompt prompt;
+        synchronized (this) {
+            if (adminOnly) {
+                requireAdmin();
+            } else {
+                requireLogin();
+            }
+            if (!clock.instant().isAfter(authTime.plus(STEP_UP_WINDOW))) {
+                return;
+            }
+            prompt = stepUp;
+        }
+        if (prompt == null || !StepUpPrompt.ask(prompt, this::reauth)) {
+            throw new ApiException(403, "STEP_UP_REQUIRED");
+        }
+    }
+
+    @Override
+    public synchronized void reauth(String password) {
+        requireLogin();
+        if (password == null || !password.equals(staffRows.get(session.staffId()).password)) {
+            throw new ApiException(401, "INVALID_CREDENTIALS");
+        }
+        authTime = clock.instant();
+    }
+
+    @Override
+    public synchronized void changeOwnPassword(String currentPassword, String newPassword) {
+        requireLoginAny();
+        StaffRow s = staffRows.get(session.staffId());
+        if (currentPassword == null || !currentPassword.equals(s.password)) {
+            throw new ApiException(401, "INVALID_CREDENTIALS");
+        }
+        checkStaffPassword(newPassword);
+        s.password = newPassword;
+        s.mustChange = false;
+        authTime = clock.instant();
+        audit.add("STAFF_PASSWORD " + s.staffId + " SELF");
+    }
+
+    @Override
+    public void setStepUpPrompt(StepUpPrompt prompt) {
+        this.stepUp = prompt;
     }
 
     private Member findMember(String memberId) {

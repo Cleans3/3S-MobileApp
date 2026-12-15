@@ -147,10 +147,13 @@ class KioskFlowTest {
         Label message = (Label) home.lookup("#message");
         assertFalse(pinBox.isVisible());
         assertEquals("Mời đặt thẻ thư viện vào đầu đọc", ((Label) home.lookup("#prompt")).getText());
+        assertTrue(home.lookupAll(".button").stream().noneMatch(b -> ((javafx.scene.control.Button) b).getText().contains("thủ thư")),
+                "S13: no librarian login on the kiosk screen");
 
         card.setPresent(true); // "Đặt thẻ vào": the kiosk notices it by itself, reads C8 and authenticates (C7)
         await("PIN keypad", pinBox::isVisible);
         assertTrue(ctx.memberSession().isActive(), "C7 done before the PIN is asked");
+        assertFalse(((FakeMemberSession) ctx.memberSession()).pinBound(), "possession only until the PIN is verified");
         assertTrue(api.auditLog().stream().anyMatch(a -> a.startsWith("CARD_AUTH ") && a.endsWith(" OK")));
 
         // Wrong PIN first: stays on the keypad with the tries left.
@@ -169,6 +172,8 @@ class KioskFlowTest {
             return null;
         });
         await("member screen", () -> memberCalls.get() == 1);
+        assertTrue(((FakeMemberSession) ctx.memberSession()).pinBound(),
+                "S2: after the PIN the kiosk holds the CARD_PIN login, not the possession-only one");
 
         // The member screen shows the wallet; taking the card out ends the session and returns to the home screen.
         Parent member = show("kiosk-member.fxml");

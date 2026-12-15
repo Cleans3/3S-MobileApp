@@ -58,6 +58,14 @@ public interface CardService {
     /** C7 AUTHENTICATE ×2: SHA256withRSA signature over cardId ‖ nonce (nonce is 32 bytes from the server). */
     byte[] authenticate(byte[] nonce);
 
+    /**
+     * AUTHENTICATE_PIN ×2 ({@code 80 64 00 00} with the nonce, then {@code 80 64 01 00}): SHA256withRSA signature over the
+     * ASCII {@code "PIN1"} ‖ cardId ‖ nonce. Only works after {@link #verifyPin} in this card session (else 6982), so the
+     * server can tell that the PIN was typed. A card whose applet predates the command answers 6D00, which surfaces as a
+     * {@link CardException} saying so.
+     */
+    byte[] authenticatePin(byte[] nonce);
+
     /** Pull the card and put it back: re-select the applet, which ends the session (PIN and admin login are gone). */
     void reinsert();
 }

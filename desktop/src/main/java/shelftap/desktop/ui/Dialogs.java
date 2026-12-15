@@ -1,5 +1,6 @@
 package shelftap.desktop.ui;
 
+import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -21,6 +22,7 @@ import shelftap.desktop.ui.flow.CardFlows;
 import shelftap.desktop.ui.flow.CatalogForm;
 import shelftap.desktop.ui.flow.MemberForm;
 import shelftap.desktop.ui.flow.StaffForm;
+import shelftap.desktop.ui.flow.StaffLogin;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -138,6 +140,36 @@ final class Dialogs {
             String problem = StaffForm.passwordProblem(p);
             return problem == null ? List.of() : List.of(problem);
         });
+    }
+
+    /** The librarian's password, asked again for a dangerous action; empty when cancelled. */
+    static Optional<String> passwordAgain(String previousError) {
+        FormDialog<String> d = new FormDialog<>("Nhập lại mật khẩu");
+        d.note("Thao tác này cần xác nhận lại bằng mật khẩu của bạn.");
+        PasswordField password = d.row("Mật khẩu", new PasswordField());
+        d.problem(previousError);
+        Platform.runLater(password::requestFocus);
+        return d.show(password::getText, p -> p.isEmpty() ? List.of("Vui lòng nhập mật khẩu.") : List.of());
+    }
+
+    /**
+     * The staff member's own password change. {@code forced}: the account must change it before anything else, and
+     * cancelling logs out.
+     */
+    static Optional<StaffLogin.PasswordChange> changePassword(boolean forced, String previousError) {
+        FormDialog<StaffLogin.PasswordChange> d = new FormDialog<>("Đổi mật khẩu");
+        if (forced) {
+            d.note("Tài khoản của bạn vừa được tạo hoặc đặt lại. Hãy chọn mật khẩu của riêng bạn trước khi tiếp tục; "
+                    + "hủy hộp thoại này sẽ đăng xuất.");
+        }
+        PasswordField current = d.row("Mật khẩu hiện tại", new PasswordField());
+        PasswordField next = d.row("Mật khẩu mới (" + StaffForm.PASSWORD_MIN + " đến " + StaffForm.PASSWORD_MAX
+                + " ký tự)", new PasswordField());
+        PasswordField repeat = d.row("Nhập lại mật khẩu mới", new PasswordField());
+        d.problem(previousError);
+        Platform.runLater(current::requestFocus);
+        return d.show(() -> new StaffLogin.PasswordChange(current.getText(), next.getText()),
+                c -> StaffForm.changeProblems(c.current(), c.next(), repeat.getText()));
     }
 
     private static ComboBox<String> roleBox() {

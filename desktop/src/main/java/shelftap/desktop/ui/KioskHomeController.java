@@ -27,6 +27,9 @@ import java.util.List;
  *   <li>right PIN: the member screen; wrong PIN: the tries left; the third wrong PIN blocks the card and reports it
  *       through {@code POST /api/me/card/blocked}, so no librarian has to be logged in.</li>
  * </ul>
+ * After the right PIN the card signs a fresh server nonce again with AUTHENTICATE_PIN and the member session is replaced
+ * by the {@code CARD_PIN} login (S2); a card without that command shows a clear error. There is no librarian login on this
+ * screen (S13): librarians use a machine started with {@code SHELFTAP_MODE=desk}.
  * After an error the card must be taken out before the next one is read. The PIN is never sent to the server.
  */
 public class KioskHomeController {
@@ -49,7 +52,6 @@ public class KioskHomeController {
     private final AppContext ctx;
 
     @FXML private Node root;
-    @FXML private Button librarianButton;
     @FXML private Label prompt;
     @FXML private Label message;
     @FXML private VBox pinBox;
@@ -62,6 +64,10 @@ public class KioskHomeController {
     private int pinIdle;
 
     private record CardCheck(CardStatus status, String cardId) {
+    }
+
+    /** A PIN try; {@code authError} is set when the PIN was right but the PIN-bound server login failed. */
+    private record PinStep(CardFlows.PinCheck check, String authError) {
     }
 
     public KioskHomeController(AppContext ctx) {
@@ -80,7 +86,6 @@ public class KioskHomeController {
             keypadButtons.add(b);
             keypad.add(b, i % 3, i / 3);
         }
-        librarianButton.disableProperty().bind(ctx.busy());
         ticker.getKeyFrames().add(new KeyFrame(Duration.seconds(1), e -> tick()));
         ticker.setCycleCount(Timeline.INDEFINITE);
         // Start polling only while on a scene, so loading the FXML alone (tests) starts nothing.
@@ -228,11 +233,25 @@ public class KioskHomeController {
             if (pc.result().outcome() == PinResult.Outcome.BLOCKED) {
                 ctx.memberSession().logout();
             }
-            return pc;
-        }, pc -> {
+            String authError = null;
+            if (pc.result().outcome() == PinResult.Outcome.OK) {
+                // S2: the server only gives the money token to a login the card signed after VERIFY PIN.
+                try {
+                    ctx.flows().authenticateWithPin(ctx.memberSession());
+                } catch (RuntimeException e) {
+                    authError = Ui.message(e);
+                }
+            }
+            return new PinStep(pc, authError);
+        }, step -> {
+            CardFlows.PinCheck pc = step.check();
             PinResult res = pc.result();
             switch (res.outcome()) {
                 case OK -> {
+                    if (step.authError() != null) {
+                        fail(step.authError() + " Vui lòng lấy thẻ ra.");
+                        return;
+                    }
                     state = State.IDLE;
                     ticker.stop();
                     ctx.navigator().showKioskMember();
@@ -249,12 +268,5 @@ public class KioskHomeController {
             state = State.PIN;
             Ui.status(message, Ui.message(e), false);
         });
-    }
-
-    @FXML
-    private void onLibrarianLogin() {
-        ticker.stop();
-        pinField.clear();
-        ctx.runVoid(() -> ctx.memberSession().logout(), () -> ctx.navigator().showLogin(), e -> ctx.navigator().showLogin());
     }
 }

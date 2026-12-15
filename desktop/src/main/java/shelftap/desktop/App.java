@@ -56,6 +56,9 @@ public class App extends Application implements AppContext.Navigator {
             LibraryApi api = LibraryApis.create();
             ctx = new AppContext(card, api, LibraryApis.createMemberSession(api),
                     shelftap.desktop.tag.TagReaders.create());
+            // A staff call the server wants a fresh password for (403 STEP_UP_REQUIRED) asks through this dialog.
+            api.setStepUpPrompt(Ui.stepUpPrompt());
+            shelftap.desktop.util.IdleLock.configured(); // a bad idle setting stops the start-up, not the first lock
             ctx.setDeskMode(Mode.fromSettings() == Mode.DESK);
         } catch (RuntimeException e) {
             Ui.showError("Không khởi động được: " + Ui.message(e));

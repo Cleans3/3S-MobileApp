@@ -49,8 +49,30 @@ public interface LibraryApi {
     /** {@code POST /api/auth/logout}: revokes this session's refresh token on the server and forgets the tokens. */
     void logout();
 
-    /** {@code GET /api/staff/me}: who the server says is logged in (the role decides whether the Admin tab shows). */
+    /**
+     * {@code GET /api/staff/me}: who the server says is logged in (the role decides whether the Admin tab shows) and
+     * whether the account must change its password first ({@link StaffMe#mustChangePassword()}).
+     */
     StaffMe staffMe();
+
+    /**
+     * {@code POST /api/staff/reauth { password }}: asks for the password again and replaces the access token with one
+     * whose {@code auth_time} is fresh, in the same session. A wrong password fails with {@code INVALID_CREDENTIALS}
+     * and counts toward the account lockout. Also what the desk's idle lock uses to check the password.
+     */
+    void reauth(String password);
+
+    /**
+     * {@code POST /api/staff/me/password { currentPassword, newPassword }}: clears {@link StaffMe#mustChangePassword()}
+     * and ends the account's other sessions.
+     */
+    void changeOwnPassword(String currentPassword, String newPassword);
+
+    /**
+     * Who to ask for the password when a call fails with {@code 403 STEP_UP_REQUIRED}: the call then runs {@link #reauth}
+     * with the answer and is repeated once. Without a prompt (or when it is cancelled) the call fails with that code.
+     */
+    void setStepUpPrompt(StepUpPrompt prompt);
 
     /** {@code POST /api/members}; returns the new {@code memberId}. */
     String createMember(NewMember member);
