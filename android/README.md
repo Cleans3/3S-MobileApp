@@ -18,6 +18,12 @@ cd android
 - Release has R8 (minify + shrink) on and is unsigned. Sign it yourself; no keystore lives in the repo (`*.jks` and `*.keystore` are git-ignored).
 - On-device tests (Keystore vault), needs an emulator or phone: `./gradlew connectedDebugAndroidTest`.
 
+## In-app updates
+
+- Release builds check `https://<apiBaseUrl>/download/version.json` on app start and resume at most once every 6 hours through the pinned OkHttp client (`update/`). Account also shows the installed `versionName` and a manual "Check for updates" button.
+- `url` in `version.json` must be a root-relative path resolved against `API_BASE_URL` (absolute URLs and cross-host URLs are rejected). When `BuildConfig.VERSION_CODE < minVersionCode`, the prompt cannot be dismissed.
+- Downloads stage under `cacheDir/updates/` (cleaned on startup), verify SHA-256 before install (mismatch deletes the file), and install via Android's `PackageInstaller` session API (`REQUEST_INSTALL_PACKAGES`, prompting for unknown-app-sources permission if needed).
+
 ## Run against the dev server
 
 1. Start `server/` (see `../server/README.md`). It listens on `https://localhost:8443` only, no plain HTTP.
@@ -37,6 +43,8 @@ Set with `-P` or in `~/.gradle/gradle.properties`. They end up in `BuildConfig`.
 | `shelftap.apiPins` | empty | Comma list of `sha256/<base64>` SPKI pins for the API host. **Release only**; debug never pins. A release build (`assembleRelease`) needs **two different pins** (current and backup) and stops otherwise; `-Pshelftap.allowUnpinnedRelease=true` builds an unpinned one with a warning. |
 | `shelftap.signingCertSha256` | empty | SHA-256 (hex) of the release signing certificate. Empty skips the tamper check. |
 | `shelftap.inactivityMinutes` | 5 | Idle minutes before auto-logout. The time of the last touch is saved on the phone, so killing and restarting the app does not give a new 5 minutes. |
+| `shelftap.versionCode` | 1 | Integer `versionCode` (CI passes `GITHUB_RUN_NUMBER`). |
+| `shelftap.versionName` | `0.1.0` | Version name string (CI passes `0.1.$GITHUB_RUN_NUMBER`). |
 
 A pin, from the server certificate: `openssl s_client -connect HOST:443 -servername HOST </dev/null 2>/dev/null | openssl x509 -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64`, prefixed with `sha256/`. Pin a backup key too, so a certificate rotation does not lock every installed app out.
 The signing certificate digest: `apksigner verify --print-certs app-release.apk`.

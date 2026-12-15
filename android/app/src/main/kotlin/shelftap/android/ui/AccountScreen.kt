@@ -51,6 +51,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -91,6 +92,7 @@ import shelftap.android.security.BiometricLock
 import shelftap.android.security.RefreshTokenVault
 import shelftap.android.session.SessionManager
 import shelftap.android.ui.theme.Spacing
+import shelftap.android.update.ManualCheckStatus
 
 class AccountViewModel(
     private val repo: Repository,
@@ -190,6 +192,11 @@ fun AccountScreen(onHistory: () -> Unit, onChangePassword: () -> Unit, onSession
     val bioConfirm = stringResource(R.string.account_bio_confirm)
     val cancelLabel = stringResource(R.string.action_cancel)
     var confirmLogout by rememberSaveable { mutableStateOf(false) }
+    val updateManager = LocalContainer.current.updateManager
+    val updateState by updateManager.state.collectAsStateWithLifecycle()
+    DisposableEffect(updateManager) {
+        onDispose { updateManager.clearManualStatus() }
+    }
 
     // Notifications: the member's two choices (kept on this phone), and whether Android lets the app post at all, read again each time the
     // page comes back to the front (the member may have changed it in the phone's settings).
@@ -332,6 +339,28 @@ fun AccountScreen(onHistory: () -> Unit, onChangePassword: () -> Unit, onSession
             IntegrityBanner()
             ErrorText(state.error)
         }
+        val appInfo: @Composable () -> Unit = {
+            GlassGroup {
+                InfoItem(stringResource(R.string.account_version, BuildConfig.VERSION_NAME))
+                GroupDivider()
+                LinkItem(
+                    title = stringResource(
+                        if (updateState.manualStatus == ManualCheckStatus.CHECKING) {
+                            R.string.update_checking
+                        } else {
+                            R.string.update_check_button
+                        },
+                    ),
+                    enabled = updateState.manualStatus != ManualCheckStatus.CHECKING,
+                    onClick = updateManager::checkNow,
+                )
+                when (updateState.manualStatus) {
+                    ManualCheckStatus.UP_TO_DATE -> InfoItem(stringResource(R.string.update_up_to_date))
+                    ManualCheckStatus.FAILED -> ErrorText(uiText(R.string.update_check_failed), modifier = Modifier.padding(bottom = Spacing.s))
+                    ManualCheckStatus.IDLE, ManualCheckStatus.CHECKING -> Unit
+                }
+            }
+        }
         val logout: @Composable () -> Unit = { DangerOutlineButton(stringResource(R.string.action_logout), onClick = { confirmLogout = true }) }
         TwoPane(
             detailTitle = stringResource(section.label),
@@ -354,6 +383,7 @@ fun AccountScreen(onHistory: () -> Unit, onChangePassword: () -> Unit, onSession
                         SectionLabel(stringResource(R.string.account_theme))
                         theme()
                     }
+                    appInfo()
                     logout()
                 }
             },
@@ -526,9 +556,9 @@ private fun SwitchItem(title: String, caption: String?, checked: Boolean, enable
 
 /** A row that opens another screen, marked by a chevron. */
 @Composable
-private fun LinkItem(title: String, onClick: () -> Unit) {
+private fun LinkItem(title: String, enabled: Boolean = true, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = AccountSize.row).clickable(role = Role.Button, onClick = onClick),
+        Modifier.fillMaxWidth().heightIn(min = AccountSize.row).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))

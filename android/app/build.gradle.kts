@@ -13,6 +13,7 @@ val apiPins = prop("shelftap.apiPins", "").split(',').map { it.trim() }.filter {
 val signingCertSha256 = prop("shelftap.signingCertSha256", "").replace(":", "").lowercase()
 val inactivityMinutes = prop("shelftap.inactivityMinutes", "5").toInt()
 val appVersionCode = prop("shelftap.versionCode", "1").toInt()
+val appVersionName = prop("shelftap.versionName", "0.1.0")
 // Release signing key, from the environment only (CI secret); without it assembleRelease leaves the APK unsigned.
 val releaseKeystore: String? = providers.environmentVariable("SHELFTAP_KEYSTORE").orNull
 
@@ -48,7 +49,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = appVersionCode
-        versionName = "0.1.0"
+        versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("long", "INACTIVITY_LIMIT_MS", "${inactivityMinutes * 60_000L}L")
         buildConfigField("String", "SIGNING_CERT_SHA256", "\"$signingCertSha256\"")

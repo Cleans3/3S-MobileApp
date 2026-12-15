@@ -14,6 +14,7 @@
 	handle {
 		root * /srv
 		header /download/*.apk Content-Type application/vnd.android.package-archive
+		header /download/version.json Cache-Control no-cache
 		file_server
 	}
 }
