@@ -91,6 +91,20 @@ class HttpMemberSessionTest {
     }
 
     @Test
+    void devConfirmWithoutALoginNeverReachesTheServerAndAPossessionOnlyTokenIsRefused() {
+        server.on("POST /api/cards/" + CARD_ID + "/auth", r -> tokenResponse("M1", "MR1"));
+        server.on("POST /api/dev/topups/" + TOPUP_ID + "/confirm", r -> Response.problem(403, "STEP_UP_REQUIRED"));
+
+        assertEquals(ApiException.NOT_LOGGED_IN,
+                assertThrows(ApiException.class, () -> member.devConfirmTopup(TOPUP_ID)).code());
+        assertEquals(0, server.requests("POST /api/dev/topups/" + TOPUP_ID + "/confirm").size());
+
+        member.cardAuth(CARD_ID, new byte[32], new byte[256]);
+        assertEquals("STEP_UP_REQUIRED", assertThrows(ApiException.class, () -> member.devConfirmTopup(TOPUP_ID)).code());
+        assertNotNull(server.requests("POST /api/dev/topups/" + TOPUP_ID + "/confirm").get(0).header("Authorization"));
+    }
+
+    @Test
     void cardAuthAndMemberCirculationLifecycleAndLogout() throws Exception {
         byte[] nonce = new byte[32];
         for (int i = 0; i < 32; i++) {
@@ -235,9 +249,11 @@ class HttpMemberSessionTest {
         assertEquals(100_000, JSON.readTree(server.requests("POST /api/me/topups").get(0).body()).get("amountVnd").asLong());
         assertTrue(member.topupStatus(TOPUP_ID).isPaid());
 
-        // The dev confirm is a webhook: it goes out without any bearer token.
+        // Since server B4 the dev confirm is a member call: it carries the member's bearer token.
         assertTrue(member.devConfirmTopup(TOPUP_ID).isPaid());
-        assertNull(server.requests("POST /api/dev/topups/" + TOPUP_ID + "/confirm").get(0).header("Authorization"));
+        String confirmAuth = server.requests("POST /api/dev/topups/" + TOPUP_ID + "/confirm").get(0).header("Authorization");
+        assertNotNull(confirmAuth);
+        assertEquals(server.requests("GET /api/me/wallet").get(0).header("Authorization"), confirmAuth);
         assertNotNull(server.requests("GET /api/me/wallet").get(0).header("Authorization"));
 
         assertFalse(member.payFineFromBalance(FINE_ID).isUnpaid());

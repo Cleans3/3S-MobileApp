@@ -67,7 +67,8 @@ public interface MemberSession {
 
     /**
      * {@code POST /api/dev/topups/{topupId}/confirm}: dev profile only, simulates the bank's "transfer received"
-     * callback. Sent without any token, like a webhook.
+     * callback. Needs the bearer of the member who owns the top-up and a password or PIN-bound login ({@code amr} {@code pwd}
+     * or {@code pin}); a possession-only card login gets {@code 403 STEP_UP_REQUIRED}, another member's top-up is refused.
      */
     Topup devConfirmTopup(String topupId);
 

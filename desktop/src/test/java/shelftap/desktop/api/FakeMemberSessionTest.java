@@ -130,10 +130,28 @@ class FakeMemberSessionTest {
 
     // ---- Wallet, annual fee, top-up ----
 
+    /** The kiosk login: possession of the card plus the PIN (the applet still has it verified after ISSUE). */
     private void loginWithCard() {
         byte[] nonce = member.cardChallenge(cardId);
-        member.cardAuth(cardId, nonce, card.authenticate(nonce));
+        member.cardAuth(cardId, nonce, card.authenticatePin(nonce), true);
         assertTrue(member.isActive());
+        assertTrue(member.pinBound());
+    }
+
+    @Test
+    void devConfirmNeedsThePinBoundLoginAndTheOwner() {
+        loginWithCard();
+        Topup t = member.createTopup(100_000);
+
+        // a possession-only login (Android NFC) must not confirm money
+        member.logout();
+        byte[] nonce = member.cardChallenge(cardId);
+        member.cardAuth(cardId, nonce, card.authenticate(nonce));
+        assertEquals("STEP_UP_REQUIRED", assertThrows(ApiException.class, () -> member.devConfirmTopup(t.topupId())).code());
+
+        // another member's top-up reads as unknown
+        String otherId = staff.searchMembers("Trần Thị Bình").get(0).memberId();
+        assertEquals("NOT_FOUND", assertThrows(ApiException.class, () -> staff.confirmTopupFor(otherId, t.topupId())).code());
     }
 
     private Topup pay(long amount) {

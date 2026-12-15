@@ -154,10 +154,13 @@ public final class HttpMemberSession implements MemberSession {
         return read(expect(authed("GET", "/api/me/topups/" + HttpLibraryApi.uuid(topupId), null), 200), Topup.class);
     }
 
-    /** Dev profile only; sent without a bearer token because the real thing is a bank webhook, not a member call. */
+    /**
+     * Dev profile only. Since server B4 it is a member call: the bearer of the member who owns the top-up, logged in with
+     * a password or the PIN-bound card login (amr {@code pwd} or {@code pin}); anyone else gets 401 or 403.
+     */
     @Override
     public Topup devConfirmTopup(String topupId) {
-        return read(expect(send(request("POST", "/api/dev/topups/" + HttpLibraryApi.uuid(topupId) + "/confirm", null)), 200),
+        return read(expect(authed("POST", "/api/dev/topups/" + HttpLibraryApi.uuid(topupId) + "/confirm", null), 200),
                 Topup.class);
     }
 

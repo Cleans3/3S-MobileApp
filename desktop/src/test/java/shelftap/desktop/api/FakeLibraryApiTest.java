@@ -69,7 +69,7 @@ class FakeLibraryApiTest {
     void registerThenIssueThenUnlock() {
         login();
         String id = api.createMember(new NewMember("Hoàng Mai", "mai@x.test", LocalDate.of(2001, 2, 3),
-                "079201009999", "0912009999", "PUBLIC", "initial-pass-1"));
+                "079201009999", "0912009999", "PUBLIC", "initial-password-15"));
         MemberDetail d = api.member(id);
         assertTrue(d.mustChangePassword());
         assertEquals("079201009999", d.cccd());
@@ -103,10 +103,10 @@ class FakeLibraryApiTest {
     @Test
     void validationAndNotFoundUseTheContractCodes() {
         login();
-        NewMember badCccd = new NewMember("X", "x@x.test", LocalDate.of(2000, 1, 1), "123", "0912000000", "STUDENT", "initial-pass-1");
+        NewMember badCccd = new NewMember("X", "x@x.test", LocalDate.of(2000, 1, 1), "123", "0912000000", "STUDENT", "initial-password-15");
         assertEquals("VALIDATION_FAILED", code(() -> api.createMember(badCccd)));
         NewMember dupEmail = new NewMember("X", "an.nguyen@shelftap.test", LocalDate.of(2000, 1, 1), "079200001234",
-                "0912000000", "STUDENT", "initial-pass-1");
+                "0912000000", "STUDENT", "initial-password-15");
         assertEquals("VALIDATION_FAILED", code(() -> api.createMember(dupEmail)));
         assertEquals("NOT_FOUND", code(() -> api.member("00000000-0000-4000-8000-00000000ffff")));
         assertEquals("VALIDATION_FAILED", code(() -> api.member("not-a-uuid")));
@@ -118,8 +118,8 @@ class FakeLibraryApiTest {
 
     @Test
     void secretsStayOutOfToString() {
-        NewMember m = new NewMember("X", "x@x.test", LocalDate.of(2000, 1, 1), "079200001234", "0912000000", "STUDENT", "initial-pass-1");
-        assertFalse(m.toString().contains("initial-pass-1"));
+        NewMember m = new NewMember("X", "x@x.test", LocalDate.of(2000, 1, 1), "079200001234", "0912000000", "STUDENT", "initial-password-15");
+        assertFalse(m.toString().contains("initial-password-15"));
         login();
         IssuedCard c = api.createCard(api.searchMembers("").get(0).memberId());
         assertFalse(c.toString().contains(java.util.HexFormat.of().formatHex(c.adminKey())));

@@ -253,9 +253,10 @@ class KioskFlowTest {
     void qrTopupDialogCreatesTheQrAndClosesOnPaidAfterTheSimulatedTransfer() throws Exception {
         card.setPresent(true);
         String cardId = CardFlows.serverCardId(card.status());
-        byte[] nonce = ctx.memberSession().cardChallenge(cardId);
-        ctx.memberSession().cardAuth(cardId, nonce, card.authenticate(nonce));
+        // The kiosk login: PIN on the card first, then the PIN-bound server login that the dev confirm requires.
         card.verifyPin(PIN);
+        byte[] nonce = ctx.memberSession().cardChallenge(cardId);
+        ctx.memberSession().cardAuth(cardId, nonce, card.authenticatePin(nonce), true);
         Parent member = show("kiosk-member.fxml");
         Label balance = (Label) member.lookup("#balanceLabel");
         await("wallet block", () -> balance.getText().equals("Số dư: 20.000 đ"));

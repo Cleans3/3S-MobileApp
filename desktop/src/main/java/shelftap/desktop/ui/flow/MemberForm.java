@@ -23,8 +23,10 @@ public final class MemberForm {
         List<String> out = new ArrayList<>(problems(new MemberEdit(m.fullName(), m.email(), m.dateOfBirth(), m.cccd(),
                 m.phone(), m.memberType()), today));
         String pw = m.initialPassword();
-        if (pw == null || pw.length() < 10 || pw.length() > 128) {
-            out.add("Mật khẩu ban đầu phải dài từ 10 đến 128 ký tự.");
+        if (pw == null || pw.length() < StaffForm.PASSWORD_MIN || pw.length() > StaffForm.PASSWORD_MAX) {
+            // The server also runs the password policy (400 PASSWORD_TOO_WEAK for a common one): its message is shown as is.
+            out.add("Mật khẩu ban đầu phải dài từ " + StaffForm.PASSWORD_MIN + " đến " + StaffForm.PASSWORD_MAX
+                    + " ký tự và không quá phổ biến.");
         }
         return out;
     }

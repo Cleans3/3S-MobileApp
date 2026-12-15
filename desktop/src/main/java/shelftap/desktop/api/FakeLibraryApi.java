@@ -373,7 +373,7 @@ public final class FakeLibraryApi implements LibraryApi {
                 || n.cccd() == null || !CCCD.matcher(n.cccd()).matches()
                 || n.phone() == null || !PHONE.matcher(n.phone()).matches()
                 || !MEMBER_TYPES.contains(n.memberType())
-                || n.initialPassword() == null || n.initialPassword().length() < 10 || n.initialPassword().length() > 128) {
+                || n.initialPassword() == null || n.initialPassword().length() < 15 || n.initialPassword().length() > 128) {
             throw new ApiException(400, "VALIDATION_FAILED");
         }
         String email = n.email().strip().toLowerCase(Locale.ROOT);
@@ -947,7 +947,7 @@ public final class FakeLibraryApi implements LibraryApi {
                 || in.title().strip().length() > 300 || in.authors().isEmpty() || in.authors().size() > 20
                 || in.authors().stream().anyMatch(a -> blank(a) || a.length() > 200)
                 || in.subjects().size() > 20 || in.subjects().stream().anyMatch(s -> s.length() > 100)
-                || (!blank(in.coverUrl()) && !in.coverUrl().strip().matches("(?i)https?://\\S+"))) {
+                || (!blank(in.coverUrl()) && !in.coverUrl().strip().matches("(?i)https://\\S+"))) {
             throw new ApiException(400, "VALIDATION_FAILED");
         }
     }
@@ -1108,10 +1108,13 @@ public final class FakeLibraryApi implements LibraryApi {
         return toTopup(t);
     }
 
-    /** Dev callback: the bank says the transfer arrived. Idempotent; an expired top-up cannot be confirmed. */
-    synchronized Topup confirmTopup(String topupId) {
+    /**
+     * Dev callback: the bank says the transfer arrived. Idempotent; an expired top-up cannot be confirmed. Only its owner
+     * may (another member's top-up reads as unknown).
+     */
+    synchronized Topup confirmTopupFor(String memberId, String topupId) {
         TopupRow t = topups.get(uuid(topupId));
-        if (t == null) {
+        if (t == null || !t.memberId.equals(memberId)) {
             throw new ApiException(404, "NOT_FOUND");
         }
         if (t.paidAt != null) {

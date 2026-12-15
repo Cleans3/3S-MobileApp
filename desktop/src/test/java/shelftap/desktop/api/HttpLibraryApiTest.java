@@ -282,7 +282,7 @@ class HttpLibraryApiTest {
         server.on("POST /api/cards", r -> new Response(500, "text/html", "<html>oops</html>"));
         server.on("GET /api/members/" + MEMBER_ID, r -> Response.problem(500, "INTERNAL_ERROR"));
 
-        NewMember m = new NewMember("A", "a@x.test", LocalDate.of(2000, 1, 1), "079204000101", "0912000101", "STUDENT", "initial-pass-1");
+        NewMember m = new NewMember("A", "a@x.test", LocalDate.of(2000, 1, 1), "079204000101", "0912000101", "STUDENT", "initial-password-15");
         assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> api.createMember(m)).code());
         ApiException blocked = assertThrows(ApiException.class, () -> api.adminResponse(CARD_ID, new byte[16]));
         assertEquals("CARD_NOT_ACTIVE", blocked.code());
@@ -316,12 +316,12 @@ class HttpLibraryApiTest {
         server.on("POST /api/members", r -> Response.json(201, "{\"memberId\":\"" + MEMBER_ID + "\"}"));
 
         String id = api.createMember(new NewMember("Nguyễn Văn An", "an@x.test", LocalDate.of(2004, 5, 17),
-                "079204000101", "0912000101", "STUDENT", "initial-pass-1"));
+                "079204000101", "0912000101", "STUDENT", "initial-password-15"));
 
         assertEquals(MEMBER_ID, id);
         JsonNode body = JSON.readTree(server.requests("POST /api/members").get(0).body());
         assertEquals("2004-05-17", body.get("dateOfBirth").asText());
-        assertEquals("initial-pass-1", body.get("initialPassword").asText());
+        assertEquals("initial-password-15", body.get("initialPassword").asText());
         assertEquals("Nguyễn Văn An", body.get("fullName").asText());
         assertEquals(7, body.size());
     }
