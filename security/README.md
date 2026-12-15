@@ -16,16 +16,16 @@ The threat model (assets, attackers, 47 threats with their status, draft 2 of 20
 
 ## Status of the evidence
 
-Audit of 2026-12-08 at `main@6da6f4d`. The security-hardening branch was merged after this audit; `EVIDENCE.md` lists what it added as SEC-84 to SEC-99 in an addendum, with its own test run. Status words: VERIFIED (code plus a named test that ran green), IMPLEMENTED (code, no test), PARTIAL, PLANNED, KNOWN LIMIT.
+Audit of 2026-12-08 at `main@6da6f4d`. The security-hardening branch was merged after this audit; `EVIDENCE.md` lists what it added as SEC-84 to SEC-99 in an addendum, with its own test run. Addendum 2 (2026-12-15) adds the demo deployment as SEC-100 to SEC-104 and moves SEC-65 and SEC-82 to IMPLEMENTED; those rows were checked by hand, not by tests. Status words: VERIFIED (code plus a named test that ran green), IMPLEMENTED (code, no test), PARTIAL, PLANNED, KNOWN LIMIT.
 
 | Status | Rows |
 |---|---|
 | VERIFIED | 67 (54 audited + 13 in the addendum) |
-| IMPLEMENTED | 22 (20 + 2) |
+| IMPLEMENTED | 28 (20 + 2 + 6 from addendum 2) |
 | PARTIAL | 4 (3 + 1) |
-| KNOWN LIMIT | 1 |
-| PLANNED | 5 |
-| **Total** | **99** (83 + 16) |
+| KNOWN LIMIT | 1 (SEC-104) |
+| PLANNED | 4 |
+| **Total** | **104** (83 + 16 + 5) |
 
 Test runs, all fresh and green: card 17/17, server 123/123, desktop 155/162 (7 UI tests skipped: headless JRE), Android unit 127/127. Logs: `evidence/test-runs/`. Addendum run after the merge: server 198/198, Android unit 167/167. Android instrumented tests were not run. Re-run commands are at the end of this file.
 
@@ -57,11 +57,12 @@ One row per function, ready to copy into the group sheet. The two columns match 
 | **Kiosk reports a blocked card.** After three wrong PINs the kiosk tells the server, with no librarian logged in. | The server resolves the card from the session's refresh family and never takes a card ID from the client; only `amr=card` tokens; only an ACTIVE card changes to BLOCKED; its tokens are revoked; audited as `CARD_STATUS` with actor MEMBER. It cannot unblock. Evidence: SEC-21 (VERIFIED), SEC-75 (VERIFIED). |
 | **ATM-style kiosk session (desktop).** The session starts when the card is inserted and ends when it is removed. | Ends on card removal, **Kết thúc**, 60 s idle, card blocked or replaced; then logs out on the server and wipes profile, photo, wallet and loan tables from the screen. Fine payment asks for confirmation first. Only the QR top-up dialog pauses the idle timer. This is IMPLEMENTED, not VERIFIED: its UI tests were skipped on this headless JRE. The idle end and the confirmation are client behaviour. Evidence: SEC-76 (IMPLEMENTED), SEC-41 (VERIFIED). |
 | **Smart card (applet).** The library card. | PIN with 3 tries (`63Cx`, then `6983`), 6 digits only, weak PINs rejected by the desktop. Profile and photo are stored AES-128-CBC encrypted and readable only after the PIN; the random data key exists only as two wrapped copies (under a PIN-derived key and under the admin key). The RSA-2048 key pair is generated on the card and no command exports the private key. Session state is cleared on select and deselect. Encryption at rest is IMPLEMENTED (jCardSim cannot dump EEPROM). Evidence: SEC-44 (VERIFIED), SEC-45 (VERIFIED), SEC-46 (VERIFIED), SEC-47 (VERIFIED), SEC-48 (IMPLEMENTED), SEC-49 (VERIFIED), SEC-50 (VERIFIED), SEC-51 (VERIFIED). |
-| **App protection (whole Android app).** Hardening that covers every screen. | Backups and device transfer disabled, cleartext off, only the launcher activity exported, NFC read only in the foreground, `FLAG_SECURE`, tapjacking filter, R8 shrink and log stripping. Certificate pinning is built but no pins are configured, so no release build is pinned (KNOWN LIMIT). Root, emulator, debugger and signature checks produce flags that are shown and sent in `X-Device-Integrity` on login, refresh and card-auth; the app warns and never decides on them. Evidence: SEC-61 (IMPLEMENTED), SEC-62 (IMPLEMENTED), SEC-63 (IMPLEMENTED), SEC-64 (IMPLEMENTED), SEC-65 (KNOWN LIMIT), SEC-66 (IMPLEMENTED), SEC-67 (VERIFIED), SEC-71 (IMPLEMENTED). |
+| **App protection (whole Android app).** Hardening that covers every screen. | Backups and device transfer disabled, cleartext off, only the launcher activity exported, NFC read only in the foreground, `FLAG_SECURE`, tapjacking filter, R8 shrink and log stripping. Release builds from CI are pinned to the Let's Encrypt roots (ISRG Root X1, X2 and Root YE) of the demo server. Root, emulator, debugger and signature checks produce flags that are shown and sent in `X-Device-Integrity` on login, refresh and card-auth; the app warns and never decides on them. Evidence: SEC-61 (IMPLEMENTED), SEC-62 (IMPLEMENTED), SEC-63 (IMPLEMENTED), SEC-64 (IMPLEMENTED), SEC-65 (IMPLEMENTED), SEC-66 (IMPLEMENTED), SEC-67 (VERIFIED), SEC-71 (IMPLEMENTED). |
 | **Signed-in devices (Android).** The member sees every session and ends one or all others. | The list shows device name, login method and times; ending a session refuses its access token at once, not after 15 minutes. At most 5 sessions per member, and a session ends 90 days after login. Ending sessions needs a password login from the last 15 minutes; a card session may only look. Staff can list and end a member's sessions. Evidence: SEC-84 (VERIFIED), SEC-85 (VERIFIED), SEC-86 (VERIFIED), SEC-87 (VERIFIED). |
 | **My data (Android).** The member downloads everything the server keeps and can erase the account. | The export holds profile, loans, history (when on), reservations, fines, the whole wallet ledger, top-ups, sessions and cards, and is audited. Erasure needs the password and a fresh login, and is refused while a book is out, a fine is unpaid, or the wallet has a balance or any transaction. Evidence: SEC-92 (VERIFIED), SEC-93 (VERIFIED). |
 | **Staff: suspend or reactivate a member.** | Staff only; suspending ends every session at once and blocks borrowing, renewing and reserving; audited (`MEMBER_STATUS`). Evidence: SEC-91 (VERIFIED). |
 | **Server platform (backs every function).** | HTTPS only on 8443, TLS 1.3/1.2. HSTS, `nosniff`, frame deny, `default-src 'none'` CSP, no-referrer, no-store; CORS and CSRF off because the API is stateless bearer-token; actuator exposes health only. Secrets come from environment variables and the server refuses to start without them. Every auth, card, circulation, wallet and staff-read action is written to an append-only audit log. Evidence: SEC-26 (VERIFIED), SEC-29 (VERIFIED), SEC-30 (VERIFIED), SEC-31 (VERIFIED), SEC-32 (VERIFIED), SEC-33 (VERIFIED), SEC-34 (IMPLEMENTED). |
+| **Deployment: demo server, HTTPS and APK download.** One VPS runs the server, PostgreSQL and Caddy at `https://103-188-242-182.sslip.io`; members download the APK from the same site, and CI deploys `main` after the tests pass (`deploy/README.md`). | SSH by key only, a separate CI user, firewall open on 22/80/443 only, server and database on a private network. Caddy holds a Let's Encrypt certificate, redirects HTTP to HTTPS and forwards only the API and health; the server trusts forwarded client addresses from Caddy alone. The release APK is signed with a key kept out of the repo and pinned to the Let's Encrypt roots. Server secrets are generated on the VPS and never committed; nightly database dumps are kept 14 days. The demo runs the dev profile (demo accounts, simulated top-up): made-up data only (KNOWN LIMIT). Evidence: SEC-82 (IMPLEMENTED), SEC-100 (IMPLEMENTED), SEC-101 (IMPLEMENTED), SEC-102 (IMPLEMENTED), SEC-103 (IMPLEMENTED), SEC-104 (KNOWN LIMIT). |
 
 ## Where each mechanism lives
 
@@ -133,7 +134,7 @@ Generated from `EVIDENCE.md`; paths are relative to the repo root and lines are 
 | SEC-62 | NFC read only in the foreground | IMPLEMENTED | `android/app/src/main/kotlin/shelftap/android/nfc/TagReader.kt:29` |
 | SEC-63 | Screenshot and overlay protection | IMPLEMENTED | `android/app/src/main/kotlin/shelftap/android/MainActivity.kt:42` |
 | SEC-64 | R8 shrink and log stripping | IMPLEMENTED | `android/app/build.gradle.kts:53` |
-| SEC-65 | Certificate pinning (release) | KNOWN LIMIT | `android/app/src/main/kotlin/shelftap/android/api/Net.kt:52` |
+| SEC-65 | Certificate pinning (release) | IMPLEMENTED | `android/app/src/main/kotlin/shelftap/android/api/Net.kt:52` |
 | SEC-66 | TLS only in the app | IMPLEMENTED | `android/app/src/main/kotlin/shelftap/android/api/Net.kt:42` |
 | SEC-67 | Device integrity signals (warn, never decide) | VERIFIED | `android/app/src/main/kotlin/shelftap/android/security/Integrity.kt:27` |
 | SEC-68 | Due-date reminders: scheduling logic | VERIFIED | `android/app/src/main/kotlin/shelftap/android/reminder/DueReminderPlanner.kt:14` |
@@ -150,7 +151,7 @@ Generated from `EVIDENCE.md`; paths are relative to the repo root and lines are 
 | SEC-79 | Column encryption for CCCD, date of birth and phone | PLANNED | `server/src/main/resources/db/migration/V1__schema.sql:8` |
 | SEC-80 | Real card: CAP file, JCOP install, contactless rule on hardware | PLANNED | `card/src/main/java/shelftap/card/LibraryCardApplet.java:22` |
 | SEC-81 | Admin functions: manage librarian accounts, loan policy, card keys | PLANNED | `server/src/main/java/shelftap/server/member/Staff.java:17` |
-| SEC-82 | Production TLS certificate, pins and server | PLANNED | `server/scripts/dev-tls.sh:18` |
+| SEC-82 | Production TLS certificate, pins and server | IMPLEMENTED | `deploy/compose.yml:1` |
 | SEC-83 | Legal citations point to the current law, not the expired Decree 13/2023 | IMPLEMENTED | `server/src/main/java/shelftap/server/loan/Retention.java:18` |
 | SEC-84 | A revoked session's access token is refused at once | VERIFIED | `server/src/main/java/shelftap/server/security/SessionRevokedFilter.java:24` |
 | SEC-85 | Session list and revocation for the member | VERIFIED | `server/src/main/java/shelftap/server/auth/SessionService.java:42` |
@@ -168,16 +169,23 @@ Generated from `EVIDENCE.md`; paths are relative to the repo root and lines are 
 | SEC-97 | A release build needs two certificate pins | VERIFIED | `android/app/build.gradle.kts:27` |
 | SEC-98 | Certificate Transparency from Android 16 | IMPLEMENTED | `android/app/src/main/res/xml-v36/network_security_config.xml:10` |
 | SEC-99 | CI and Dependabot | IMPLEMENTED | `.github/workflows/ci.yml:1` |
+| SEC-100 | Deployment host hardening | IMPLEMENTED | `deploy/vps-setup.sh:23` |
+| SEC-101 | HTTPS at the edge and trusted proxy headers | IMPLEMENTED | `deploy/Caddyfile:3` |
+| SEC-102 | Release signing key and CI secrets | IMPLEMENTED | `android/app/build.gradle.kts:57` |
+| SEC-103 | Database backups | IMPLEMENTED | `deploy/vps-setup.sh:31` |
+| SEC-104 | The public demo server runs the dev profile | KNOWN LIMIT | `deploy/compose.yml:39` |
 
 ## Known limits
 
 Full list with sources in `EVIDENCE.md` (Known limits and gaps). The ones to state out loud:
 
 - ~~Access token stays valid up to 15 minutes after a block, suspension or password change~~: since the merge an access token is refused at once when its session is revoked (SEC-06, SEC-15, SEC-84).
-- Rate limiter is in memory on one node and keys on the socket address (behind a proxy all clients share one IP unless the two settings commented in `application.yml` are set, untried); the per-caller limit for signed-in callers has the same single-node limit (SEC-05, SEC-89).
+- Rate limiter is in memory on one node and keys on the socket address (behind a proxy all clients share one IP unless the two settings commented in `application.yml` are set; the deployment sets them, SEC-101); the per-caller limit for signed-in callers has the same single-node limit (SEC-05, SEC-89).
 - Lockout keys on the login name, so an attacker can lock a victim out for 15 minutes (SEC-04).
 - Member CCCD, date of birth and phone are stored in clear in PostgreSQL; the DB connection has no TLS by default (SEC-79).
-- There is no production server, so no release with real pins exists; a release build without two pins fails unless explicitly opted out (SEC-65, SEC-82, SEC-97).
+- ~~There is no production server, so no release with real pins exists~~: since 2026-12-15 CI builds pinned releases for the demo server. The pins are the Let's Encrypt roots, not the server key, so any Let's Encrypt certificate for the host passes (SEC-65, SEC-82, SEC-97).
+- The public demo server runs the dev profile: demo accounts and the simulated top-up confirmation are live there, so use made-up data only (SEC-104, SEC-42).
+- Backups stay on the same VPS with no off-site copy and no rehearsed restore; the CI deploy user is root-equivalent through the `docker` group (SEC-103, SEC-102).
 - Biometric lock never run on a phone with an enrolled fingerprint (SEC-55).
 - For card sessions the server verifies possession only; the PIN is checked on the chip, so history and privacy need a password login (SEC-13).
 - Wallet is demo-grade: dev-only QR confirmation, nightly fee job on one node, no refund flow, only a per-request cap on librarian cash top-ups (SEC-42, SEC-40, SEC-43, SEC-78).
@@ -195,7 +203,7 @@ Full list with sources in `EVIDENCE.md` (Known limits and gaps). The ones to sta
 - Desktop UI tests are skipped on a headless JRE; Android instrumented tests were not run (SEC-76, SEC-54, SEC-55, SEC-62).
 - A session lives up to 90 days from login, a choice; NIST SP 800-63B-4 advises at most 30 days at AAL1 (SEC-86).
 - A member who ever had a wallet transaction cannot erase the account online; the desk settles it by hand, with no flow for that yet (SEC-93).
-- The cold-start inactivity wiring, Certificate Transparency and CI have not run on a phone or on GitHub (SEC-96, SEC-98, SEC-99).
+- The cold-start inactivity wiring and Certificate Transparency have not run on a phone (SEC-96, SEC-98). CI runs on GitHub since 2026-12-15, but its dependency graph job fails until the repository setting is on (SEC-99).
 
 ## Not done
 
@@ -203,7 +211,6 @@ Full list with sources in `EVIDENCE.md` (Known limits and gaps). The ones to sta
 - **SEC-79** Column encryption for CCCD, date of birth and phone: These member fields are stored in clear in PostgreSQL (`member.cccd`, `date_of_birth`, `phone`).
 - **SEC-80** Real card: CAP file, JCOP install, contactless rule on hardware: No CAP file is built.
 - **SEC-81** Admin functions: manage librarian accounts, loan policy, card keys: `SPEC.md` §1 gives the Admin actor these duties.
-- **SEC-82** Production TLS certificate, pins and server: No production server, certificate or `shelftap.apiPins` value exists.
 
 Also open: run the Android instrumented tests on a phone (SEC-54, SEC-55, SEC-62) and the desktop UI tests on a machine with a display (SEC-76); add a parallel-payment race test for the wallet (SEC-37).
 

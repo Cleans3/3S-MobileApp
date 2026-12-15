@@ -43,16 +43,20 @@ Server tests use Testcontainers PostgreSQL (Docker 29), so SQL constraints and t
 
 Re-run of all four suites at `ed509eb8` (the merge plus documentation commits), fresh with `--rerun --no-build-cache`, logs in `security/evidence/test-runs/after-merge/`: card 17/17, server 198/198, desktop 162/162, Android unit 167/167. That machine has a display, so the 7 desktop UI tests skipped in the audit (`KioskFlowTest`, `FxmlLoadTest`) ran green. Statuses were not re-assessed from this run: SEC-76 stays IMPLEMENTED until someone checks which of its parts those tests cover.
 
+### Addendum 2: deployment (2026-12-15)
+
+The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs the server, PostgreSQL and Caddy on one VPS at `https://103-188-242-182.sslip.io`; CI deploys `main` after the tests pass. It closes SEC-82 and the pinning gap of SEC-65, and adds SEC-100 to SEC-104. None of these rows has an automated test, so none is VERIFIED; each says what was checked by hand. Checks on 2026-12-15: CI run 49467422310 green for server, Android and deploy (its health check passed); the live site answered health, catalog, download page and APK with 200; the APK from the live site, installed on the `test34` emulator (Android 14), loaded the catalog from the server as a guest with no pinning error in logcat.
+
 ## Count by status
 
 | Status | Rows |
 |---|---|
 | VERIFIED | 67 (54 audited + 13 in the addendum) |
-| IMPLEMENTED | 22 (20 + 2) |
+| IMPLEMENTED | 28 (20 + 2 + 6 from addendum 2: SEC-100 to SEC-103 new, SEC-65 and SEC-82 moved here) |
 | PARTIAL | 4 (3 + 1) |
-| KNOWN LIMIT | 1 |
-| PLANNED | 5 |
-| **Total** | **99** (83 + 16) |
+| KNOWN LIMIT | 1 (SEC-104; SEC-65 left this status) |
+| PLANNED | 4 (SEC-82 left this status) |
+| **Total** | **104** (83 + 16 + 5) |
 
 ## Index
 
@@ -122,7 +126,7 @@ Re-run of all four suites at `ed509eb8` (the merge plus documentation commits), 
 | [SEC-62](#sec-62) | Android hardening | NFC read only in the foreground | IMPLEMENTED | 0 |
 | [SEC-63](#sec-63) | Android hardening | Screenshot and overlay protection | IMPLEMENTED | 0 |
 | [SEC-64](#sec-64) | Android hardening | R8 shrink and log stripping | IMPLEMENTED | 0 |
-| [SEC-65](#sec-65) | Android network | Certificate pinning (release) | KNOWN LIMIT | 0 |
+| [SEC-65](#sec-65) | Android network | Certificate pinning (release) | IMPLEMENTED | 0 |
 | [SEC-66](#sec-66) | Android network | TLS only in the app | IMPLEMENTED | 0 |
 | [SEC-67](#sec-67) | Android hardening | Device integrity signals (warn, never decide) | VERIFIED | 7 |
 | [SEC-68](#sec-68) | Android privacy | Due-date reminders: scheduling logic | VERIFIED | 8 |
@@ -139,7 +143,7 @@ Re-run of all four suites at `ed509eb8` (the merge plus documentation commits), 
 | [SEC-79](#sec-79) | Not done | Column encryption for CCCD, date of birth and phone | PLANNED | 0 |
 | [SEC-80](#sec-80) | Not done | Real card: CAP file, JCOP install, contactless rule on hardware | PLANNED | 0 |
 | [SEC-81](#sec-81) | Not done | Admin functions: manage librarian accounts, loan policy, card keys | PLANNED | 0 |
-| [SEC-82](#sec-82) | Not done | Production TLS certificate, pins and server | PLANNED | 0 |
+| [SEC-82](#sec-82) | Deployment | Production TLS certificate, pins and server | IMPLEMENTED | 0 |
 | [SEC-83](#sec-83) | Legal basis | Legal citations point to the current law, not the expired Decree 13/2023 | IMPLEMENTED | 0 |
 | [SEC-84](#sec-84) | Server session | A revoked session's access token is refused at once | VERIFIED | 4 |
 | [SEC-85](#sec-85) | Server session | Session list and revocation for the member | VERIFIED | 9 |
@@ -157,6 +161,11 @@ Re-run of all four suites at `ed509eb8` (the merge plus documentation commits), 
 | [SEC-97](#sec-97) | Android network | A release build needs two certificate pins; pinning tested with a real TLS handshake | VERIFIED | 3 |
 | [SEC-98](#sec-98) | Android network | Certificate Transparency from Android 16 | IMPLEMENTED | 0 |
 | [SEC-99](#sec-99) | Supply chain | CI and Dependabot | IMPLEMENTED | 0 |
+| [SEC-100](#sec-100) | Deployment | Deployment host hardening | IMPLEMENTED | 0 |
+| [SEC-101](#sec-101) | Deployment | HTTPS at the edge and trusted proxy headers | IMPLEMENTED | 0 |
+| [SEC-102](#sec-102) | Deployment | Release signing key and CI secrets | IMPLEMENTED | 0 |
+| [SEC-103](#sec-103) | Deployment | Database backups | IMPLEMENTED | 0 |
+| [SEC-104](#sec-104) | Deployment | The public demo server runs the dev profile | KNOWN LIMIT | 0 |
 
 ## Mechanisms
 
@@ -884,7 +893,7 @@ Re-run of all four suites at `ed509eb8` (the merge plus documentation commits), 
 
 ### SEC-65
 
-**Certificate pinning (release)**: status **KNOWN LIMIT**
+**Certificate pinning (release)**: status **IMPLEMENTED** (was KNOWN LIMIT until addendum 2)
 
 - **Mechanism:** OkHttp `CertificatePinner` with SPKI pins from `shelftap.apiPins` (format checked at build time); release builds without pins print a Gradle warning and are not pinned; debug builds are never pinned
 - **Code:** `android/app/src/main/kotlin/shelftap/android/api/Net.kt:52`, `android/app/build.gradle.kts:24`, `android/app/build.gradle.kts:12`
@@ -892,6 +901,7 @@ Re-run of all four suites at `ed509eb8` (the merge plus documentation commits), 
 - **Threat stopped / standard:** Man-in-the-middle with a rogue CA certificate (MASVS-NETWORK-2).
 - **Reason chosen (source):** Comment `android/app/src/main/kotlin/shelftap/android/api/Net.kt:36` and Gradle warning text: "release built WITHOUT certificate pinning (shelftap.apiPins is empty)".
 - **How it works:** Built: the mechanism. Gap: no pins are configured and there is no production server yet (README), so no shipped build is pinned. No test creates a pinned client against a wrong certificate.
+- **Addendum 2 (2026-12-15):** CI builds every release with three pins, the Let's Encrypt roots ISRG Root X1, ISRG Root X2 and Root YE (repository variable `SHELFTAP_API_PINS`, `deploy/README.md`). The live chain is leaf, YE1, Root YE (cross-signed by X2), X2 (cross-signed by X1), so a phone that trusts any of the three passes. Checked by hand: the live APK loaded the catalog on the emulator with no pinning error. Pinning roots trusts any Let's Encrypt certificate for the host, weaker than a leaf pin, and is why Caddy is limited to Let's Encrypt; SEC-97 covers the pinned TLS handshake test.
 
 ### SEC-66
 
@@ -1077,14 +1087,14 @@ Re-run of all four suites at `ed509eb8` (the merge plus documentation commits), 
 
 ### SEC-82
 
-**Production TLS certificate, pins and server**: status **PLANNED**
+**Production TLS certificate, pins and server**: status **IMPLEMENTED** (was PLANNED until addendum 2)
 
-- **Mechanism:** No production server, certificate or `shelftap.apiPins` value exists; dev uses a self-signed certificate from `server/scripts/dev-tls.sh`
-- **Code:** `server/scripts/dev-tls.sh:18`, `android/app/build.gradle.kts:11`
+- **Mechanism:** Done on 2026-12-15 as a demo deployment: one VPS, Let's Encrypt certificate through Caddy, release builds pinned to the Let's Encrypt roots (SEC-65, SEC-100 to SEC-104). Before that: no production server, certificate or `shelftap.apiPins` value existed; dev uses a self-signed certificate from `server/scripts/dev-tls.sh`
+- **Code:** `deploy/compose.yml:1`, `deploy/Caddyfile:1`, `.github/workflows/ci.yml:58`; dev: `server/scripts/dev-tls.sh:18`
 - **Tests (green in this audit):** none
 - **Threat stopped / standard:** Closes SEC-65 and gives SEC-72 a real certificate.
 - **Reason chosen (source):** README known limit: "There is no production server yet."; default release URL is `https://api.shelftap.example/` (`android/app/build.gradle.kts:11`).
-- **How it works:** No code change needed beyond configuration: generate the SPKI pins and pass `-Pshelftap.apiPins`.
+- **How it works:** CI passes `-Pshelftap.apiBaseUrl` and `-Pshelftap.apiPins` from repository variables and deploys after the tests pass. Checks are listed in addendum 2.
 
 ### SEC-83
 
@@ -1260,7 +1270,7 @@ Re-run of all four suites at `ed509eb8` (the merge plus documentation commits), 
 - **Threat stopped / standard:** A release is shipped without pins by accident; a pin set with one key locks every installed app out at the next certificate change (MASVS-NETWORK-2).
 - **Reason chosen (source):** `security/standards-check.md` (pinning built but unconfigured); comment at `android/app/build.gradle.kts:25`.
 - **How it works:** The Gradle build fails a release unless `shelftap.apiPins` has two distinct `sha256/...` pins, or `-Pshelftap.allowUnpinnedRelease=true` is passed. The test runs a local TLS server: the current key as one of two pins connects; only other keys refuse even a trusted certificate.
-- **Note:** The build gate itself has no test. No production server, so no release with real pins exists (SEC-65, SEC-82).
+- **Note:** The build gate itself has no test. Since 2026-12-15 CI builds pinned releases for the demo server (SEC-65, SEC-82).
 
 ### SEC-98
 
@@ -1284,17 +1294,79 @@ Re-run of all four suites at `ed509eb8` (the merge plus documentation commits), 
 - **Threat stopped / standard:** A change that breaks a security test, or a vulnerable dependency, goes unnoticed (ASVS 4.0.3 V14.2.1).
 - **Reason chosen (source):** `security/standards-check.md`.
 - **How it works:** The workflow runs the card, server, desktop and Android unit tests; Dependabot proposes Gradle and Actions updates. By hand: push a branch to GitHub and check the Actions tab.
-- **Note:** Neither has run anywhere yet.
+- **Note:** Neither had run when the addendum was written. Since 2026-12-15 both run on GitHub: the server, Android and deploy jobs pass on `main`; the `Dependency graph` job fails because the repository's dependency graph setting is off, so dependency review does not work yet; Dependabot opened its first pull requests (actions updates).
+
+### SEC-100
+
+**Deployment host hardening**: status **IMPLEMENTED**
+
+- **Mechanism:** Key-only SSH (password and keyboard-interactive login off), a separate `deploy` user for CI, firewall open on 22, 80 and 443 only, server and database unpublished on a private Docker network. Added in the deployment addendum (2026-12-15).
+- **Code:** `deploy/vps-setup.sh:14`, `deploy/vps-setup.sh:21`, `deploy/vps-setup.sh:23`, `deploy/compose.yml:1`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Password guessing and direct access to the database or the plain-HTTP server port from the internet (ASVS 4.0.3 V14.1; CIS Ubuntu SSH guidance).
+- **Reason chosen (source):** `deploy/README.md`; the root password was shared in a chat during setup, so it was replaced and password login turned off.
+- **How it works:** Checked by hand on 2026-12-15: `sshd -T` shows `passwordauthentication no`, a password login is refused with `Permission denied (publickey)`, `ufw status` lists only OpenSSH, 80/tcp, 443/tcp and 443/udp, and `docker ps` publishes only Caddy.
+- **Note:** Root can still log in with a key. Automatic security updates were not checked.
+
+### SEC-101
+
+**HTTPS at the edge and trusted proxy headers**: status **IMPLEMENTED**
+
+- **Mechanism:** Caddy terminates TLS with a Let's Encrypt certificate (Let's Encrypt only, no fallback CA), redirects HTTP with 308 and forwards only `/api/*` and `/actuator/health`. The server runs plain HTTP inside the private network and trusts `X-Forwarded-For`/`-Proto` from Caddy's fixed address only.
+- **Code:** `deploy/Caddyfile:3`, `deploy/Caddyfile:9`, `deploy/compose.yml:44`, `deploy/compose.yml:46`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Traffic interception (MASVS-NETWORK-1), and a client choosing its own IP for the rate limit and the audit log by sending `X-Forwarded-For` (SEC-05, SEC-26).
+- **Reason chosen (source):** `application.yml` comment on `forward-headers-strategy`: set both settings, and only behind a proxy.
+- **How it works:** Checked by hand on 2026-12-15 against `https://103-188-242-182.sslip.io`: certificate issuer `Let's Encrypt YE1`; `http://` answers 308 to `https://`; `/actuator/env` answers 404; responses carry HSTS, which Spring sends only on a request it sees as secure, so the server accepted `X-Forwarded-Proto` from Caddy. The same checks passed on a local copy of the stack first.
+- **Note:** The server-side TLS of SEC-34 (8443) is off in this deployment; TLS ends at Caddy, on the same host.
+
+### SEC-102
+
+**Release signing key and CI secrets**: status **IMPLEMENTED**
+
+- **Mechanism:** The release APK is signed by a key that is never in the repo: CI decodes it from a GitHub Actions secret into the runner's temp directory, signs, and deletes it. The deploy SSH key and the known host keys are Actions secrets too; server secrets are made on the VPS by `make-env.sh` (mode 600) and never leave it in CI.
+- **Code:** `android/app/build.gradle.kts:57`, `.github/workflows/ci.yml:81`, `deploy/make-env.sh:10`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** A forged update or a leaked signing or server key (MASVS-RESILIENCE-2, ASVS 4.0.3 V14.2; `.gitignore` covers `*.p12`, `.env`).
+- **Reason chosen (source):** `deploy/README.md` (Release signing).
+- **How it works:** Checked by hand: `apksigner verify --print-certs` on the APK downloaded from the live site shows the certificate SHA-256 that the app's signature check expects (`SIGNING_CERT_SHA256`, SEC-67).
+- **Note:** The `deploy` user is in the `docker` group, which is root-equivalent on the host; a leaked deploy key is a leaked server (T49).
+
+### SEC-103
+
+**Database backups**: status **IMPLEMENTED**
+
+- **Mechanism:** Nightly `pg_dump` at 02:30, gzipped, 14 days kept.
+- **Code:** `deploy/vps-setup.sh:31`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** Data loss from a bad migration, an operator mistake or a broken disk (ASVS 4.0.3 V8.1).
+- **Reason chosen (source):** `deploy/README.md` (Operations).
+- **How it works:** A cron job runs `docker compose exec -T db pg_dump` as `deploy`. Restore steps are in `deploy/README.md`.
+- **Note:** The first run is the night after setup and was not checked. Backups sit on the same VPS, with no off-site copy, and a restore has not been rehearsed (T50).
+
+### SEC-104
+
+**The public demo server runs the dev profile**: status **KNOWN LIMIT**
+
+- **Mechanism:** The deployment starts the server with `SPRING_PROFILES_ACTIVE=dev`: the demo catalog, a demo librarian and member with random passwords, and the simulated QR top-up confirmation (SEC-42).
+- **Code:** `deploy/compose.yml:39`
+- **Tests (green in this audit):** none
+- **Threat stopped / standard:** None; this row records a gap. On the public demo anyone with a member account can confirm their own top-up (T41).
+- **Reason chosen (source):** Owner's choice for the course demo, 2026-12-15: there is no other way yet to create the first librarian or load a catalog.
+- **How it works:** Set `SHELFTAP_PROFILE` in `.env` to switch it off; the default profile creates no accounts and no catalog. Use made-up data only.
 
 ## Known limits and gaps
 
 | Limit | SEC | Source |
 |---|---|---|
 | ~~Access token stays valid up to 15 minutes after a block, suspension or password change~~. Closed by the merge: a revoked session's access token is refused at once | SEC-06, SEC-15, SEC-84 | README; addendum |
-| Rate limiter is in memory on one node and keys on the socket address (behind a proxy all clients share one IP unless the two settings commented in `application.yml` are set, untried); the per-caller limit (SEC-89) has the same single-node limit | SEC-05, SEC-89 | README; `RateLimiter.java:10` |
+| Rate limiter is in memory on one node and keys on the socket address (behind a proxy all clients share one IP unless the two settings commented in `application.yml` are set; the deployment sets them, SEC-101); the per-caller limit (SEC-89) has the same single-node limit | SEC-05, SEC-89 | README; `RateLimiter.java:10` |
 | Lockout keys on the login name, so an attacker can lock a victim out for 15 minutes | SEC-04 | README |
 | Member CCCD, date of birth and phone are stored in clear in PostgreSQL; the DB connection has no TLS by default | SEC-79 | README (column encryption "a candidate next step"); `application.yml` datasource URL (audit) |
-| There is no production server, so no release with real pins exists. Since the merge a release build without two pins fails unless `-Pshelftap.allowUnpinnedRelease=true` is passed | SEC-65, SEC-82, SEC-97 | README; `android/app/build.gradle.kts:27` |
+| ~~There is no production server, so no release with real pins exists~~. Closed by addendum 2: CI builds pinned releases for the demo server. A release build without two pins still fails unless `-Pshelftap.allowUnpinnedRelease=true` is passed | SEC-65, SEC-82, SEC-97 | README; `android/app/build.gradle.kts:27` |
+| Release builds pin the Let's Encrypt roots, not the server key, so any Let's Encrypt certificate for the host passes; a Let's Encrypt root change needs a new APK before the switch | SEC-65 | Addendum 2 |
+| The public demo server runs the dev profile: demo accounts and the simulated top-up confirmation are live there | SEC-104, SEC-42 | Addendum 2 |
+| Backups are on the same VPS, no off-site copy, restore not rehearsed; the CI deploy user is root-equivalent through the `docker` group | SEC-103, SEC-102 | Addendum 2 |
 | Biometric lock never run on a phone with an enrolled fingerprint | SEC-55 | README |
 | For card sessions the server verifies possession only; the PIN is checked on the chip, so history and privacy need a password login | SEC-13 | README |
 | Wallet is demo-grade: dev-only QR confirmation, nightly fee job on one node, no refund flow, only a per-request cap on librarian cash top-ups | SEC-42, SEC-40, SEC-43, SEC-78 | README |
@@ -1312,7 +1384,7 @@ Re-run of all four suites at `ed509eb8` (the merge plus documentation commits), 
 | Desktop UI tests are skipped on a headless JRE; Android instrumented tests were not run | SEC-76, SEC-54, SEC-55, SEC-62 | Audit environment |
 | A session lives up to 90 days from login (owner's choice; NIST SP 800-63B-4 advises at most 30 days at AAL1) | SEC-86 | Addendum |
 | A member who ever had a wallet transaction cannot erase the account online; the desk settles it by hand, with no flow for that yet | SEC-93 | Addendum |
-| The cold-start inactivity wiring, Certificate Transparency and CI have not run on a phone or on GitHub | SEC-96, SEC-98, SEC-99 | Addendum |
+| The cold-start inactivity wiring and Certificate Transparency have not run on a phone (CI has run on GitHub since 2026-12-15) | SEC-96, SEC-98, SEC-99 | Addendum |
 
 ## Not done (PLANNED)
 
@@ -1322,7 +1394,6 @@ Re-run of all four suites at `ed509eb8` (the merge plus documentation commits), 
 | SEC-79 | Column encryption for CCCD, date of birth and phone | README known limit: "Column encryption is a candidate next step" |
 | SEC-80 | Real card: CAP file, JCOP install, contactless rule on hardware | `CLAUDE.md` (Card code rules): "A CAP file for the real card is not built yet"; `SPEC.md` §2.1 hardware; card-spec.md:157 "Check on the real card when it arrives". |
 | SEC-81 | Admin functions: manage librarian accounts, loan policy, card keys | `SPEC.md` §1 actors table ("Admin | Desktop app | Manages librarian accounts, loan policy and card keys"). |
-| SEC-82 | Production TLS certificate, pins and server | README known limit: "There is no production server yet."; default release URL is `https://api.shelftap.example/` (`android/app/build.gradle.kts:11`). |
 
 Other items in `SPEC.md` and `smart-card/requirements.md` (catalog management screens, librarian reports, notifications for ready reservations) are product features, not security mechanisms, and are not tracked here. Checkpoint 3 of `smart-card/requirements.md` (desktop software with a database) is met by the `desktop/` and `server/` modules.
 
@@ -1362,7 +1433,7 @@ Each row of the pre-audit `security/README.md` was checked against the code and 
 - **F-3 (kiosk idle).** Only the QR top-up dialog pauses the 60 s timer (SEC-76).
 - **F-4 (FLAG_SECURE).** Whole window, not only personal-data screens (SEC-63).
 - **F-5 (wallet).** Ledger-sum claim, DB constraints, trigger and row lock have no test (SEC-36..38).
-- **F-6 (pinning).** No pins configured, so no release build is pinned (SEC-65).
+- **F-6 (pinning).** No pins configured, so no release build is pinned (SEC-65). Closed 2026-12-15 by addendum 2: CI release builds are pinned (SEC-65, SEC-82).
 - **F-7 (tests).** 7 desktop UI tests skipped (headless JRE); Android instrumented tests not run (see Test runs).
 - **F-8 (undocumented feature).** The recommendation service (on-device, reads history only when allowed) was not in the old README (SEC-70).
 

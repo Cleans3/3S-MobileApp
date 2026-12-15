@@ -1,6 +1,6 @@
 # ShelfTap threat model
 
-Draft 2, 2026-12-08. Covers the server, the Android member app, the desktop app (librarian desk and ATM-style kiosk with the wallet), the library card applet and the book tags, as they are after the security-hardening branch was merged with `main`. Draft 1 (2026-11-28) was written before the desktop app and the wallet existed.
+Draft 3, 2026-12-15 (draft 2: 2026-12-08). Covers the server, the Android member app, the desktop app (librarian desk and ATM-style kiosk with the wallet), the library card applet and the book tags, as they are after the security-hardening branch was merged with `main`, and the demo deployment on one VPS (draft 3). Draft 1 (2026-11-28) was written before the desktop app and the wallet existed.
 
 Sources: `SPEC.md` (§1 actors, §2 parts, §7 privacy and security constraints), `smart-card/card-spec.md`, `server/API.md`, the function table in [`README.md`](README.md) and the evidence in [`EVIDENCE.md`](EVIDENCE.md). Each mitigation names its `SEC-nn` id; open `EVIDENCE.md` for the code, the test and the status of that id. This file does not repeat them.
 
@@ -75,7 +75,7 @@ IDs T1–T36 keep their numbers from draft 1. T37–T47 are new in draft 2 and s
 | T1 | Guess passwords, credential stuffing | A1 | S | Argon2id (SEC-01); lockout for 15 min after 5 failures (SEC-04); per-IP rate limit on every credential endpoint, `429` + `Retry-After` (SEC-05); a member's new password has 15 to 128 characters and is checked against a blocklist (SEC-90). Staff-issued one-time passwords need only 10 characters and must be changed at first login (T8) | Mitigated |
 | T2 | Find which emails have accounts | A1 | I | Same error for an unknown email and a wrong password, and the same work (SEC-02, SEC-03) | Mitigated |
 | T3 | Lock a victim out on purpose | A1 | D | Per-IP limit slows it; lockout keys on the login name, so a victim can still be locked out for 15 min (SEC-04) | Open (README known limit) |
-| T4 | The rate limiter is bypassed across nodes or behind a shared NAT | A1 | D, S | In-memory limiters on one node: per IP on the credential endpoints (SEC-05) and 120 requests a minute per signed-in caller (SEC-89). Behind a proxy every client shares one IP unless the forwarded-header settings in `application.yml` are turned on, which is untried | Partial (README known limit) |
+| T4 | The rate limiter is bypassed across nodes or behind a shared NAT | A1 | D, S | In-memory limiters on one node: per IP on the credential endpoints (SEC-05) and 120 requests a minute per signed-in caller (SEC-89). Behind a proxy every client shares one IP unless the forwarded-header settings in `application.yml` are turned on; the deployment turns them on and trusts Caddy's address only (SEC-101) | Partial (README known limit) |
 | T5 | Use a stolen access token | A3, A5 | S | 15-minute JWT kept in memory only, typed `at+jwt` and bound to the `shelftap-api` audience (SEC-06, SEC-88). Since the merge it is refused at once when its session is revoked by logout, password change, card block, suspension or erasure (SEC-84); draft 1 had it valid up to 15 min longer | Mitigated |
 | T6 | Steal the refresh token from the phone | A3, A2 | S, I | Stored as SHA-256 on the server; on the phone encrypted with a non-exportable Keystore key (StrongBox when present); backups and device transfer off; bound to the device ID; rotated on every use; reuse revokes the whole family (SEC-07, SEC-53, SEC-54, SEC-56, SEC-58). The member sees every session and can end one (SEC-85) | Mitigated |
 | T7 | Use an unlocked stolen phone | A3 | S, I | Inactivity logout, which since the merge also holds after the process is killed (SEC-57, SEC-96); optional biometric lock on the Keystore key (SEC-55); `FLAG_SECURE` on the app window (SEC-63). Neither the biometric lock with an enrolled fingerprint nor the cold-start wiring has run on a phone | Partial |
@@ -86,7 +86,7 @@ IDs T1–T36 keep their numbers from draft 1. T37–T47 are new in draft 2 and s
 
 | ID | Threat | By | STRIDE | Mitigation | Status |
 |---|---|---|---|---|---|
-| T9 | Intercept or change traffic | A5 | T, I | HTTPS only (TLS 1.2/1.3) on the server and in the app, cleartext off (SEC-34, SEC-66); the desktop verifies the host name (SEC-72). A release build now fails without two pins unless explicitly opted out, and a test runs a real TLS handshake against a pinned key (SEC-97); Certificate Transparency from Android 16 (SEC-98). No production server exists, so no pinned release has been built (SEC-65, SEC-82) | Partial |
+| T9 | Intercept or change traffic | A5 | T, I | HTTPS only (TLS 1.2/1.3) on the server and in the app, cleartext off (SEC-34, SEC-66); the desktop verifies the host name (SEC-72). A release build now fails without two pins unless explicitly opted out, and a test runs a real TLS handshake against a pinned key (SEC-97); Certificate Transparency from Android 16 (SEC-98). Since draft 3, CI builds pinned releases for the demo server, with TLS from Let's Encrypt at Caddy (SEC-65, SEC-82, SEC-101). The pins are the Let's Encrypt roots, so any Let's Encrypt certificate for the host passes | Mitigated |
 | T10 | Patch the APK or run it rooted to skip client checks | A2 | T, E | Every decision is on the server. Root, emulator, debugger and signature checks are only reported (`X-Device-Integrity`) and logged (SEC-67); R8 and log stripping raise the cost of reading the app (SEC-64) | Mitigated (client checks are advisory by design) |
 | T11 | Capture screens or trick taps with an overlay | A2, A3 | I, T | `FLAG_SECURE`, touches filtered when obscured (SEC-63) | Mitigated |
 | T12 | Read data from another app on the phone | A2 | I | Only the launcher activity is exported; NFC is read only in the foreground; nothing personal is logged (SEC-61, SEC-62, SEC-71) | Mitigated |
@@ -118,7 +118,7 @@ IDs T1–T36 keep their numbers from draft 1. T37–T47 are new in draft 2 and s
 | ID | Threat | By | STRIDE | Mitigation | Status |
 |---|---|---|---|---|---|
 | T40 | Create money with a cloned or rolled-back card | A2, A8 | T | The card holds no money. The balance and the ledger live on the server only (SEC-35) | Mitigated by design |
-| T41 | Get a top-up credited that was never paid | A1, A2 | S, T | The simulated bank confirmation exists only under the Spring profile `dev` (SEC-42). Orders are 10.000 to 2.000.000 VND, expire after 10 minutes, credit once however often they are confirmed, and someone else's order answers 404 (SEC-39). No test shows the route is absent outside `dev` | Partial: a real deployment needs a gateway callback signed with HMAC, with amount, order and idempotency checks (SEC-78) |
+| T41 | Get a top-up credited that was never paid | A1, A2 | S, T | The simulated bank confirmation exists only under the Spring profile `dev` (SEC-42). Orders are 10.000 to 2.000.000 VND, expire after 10 minutes, credit once however often they are confirmed, and someone else's order answers 404 (SEC-39). No test shows the route is absent outside `dev`. The public demo server runs the `dev` profile, so the route is live there (SEC-104) | Partial: a real deployment needs a gateway callback signed with HMAC, with amount, order and idempotency checks (SEC-78) |
 | T42 | Spend the same balance twice with parallel requests | A2 | T | The member row is locked for every debit; the balance cannot go negative (application check and database `CHECK`); every change writes one ledger row (SEC-36, SEC-37, SEC-38) | Partial: no parallel-payment race test (SEC-37) |
 | T43 | Change the ledger or the balance in the database | A6 | T, R | `CHECK` constraints and an append-only trigger on `wallet_tx` (SEC-38); every wallet action audited (SEC-26). TRUNCATE, a dropped trigger or a superuser bypass the trigger, and "the ledger sums to the balance" holds by construction only, not by a constraint | Partial |
 | T44 | A librarian records a cash top-up that was never paid | A6 | T, E, R | Staff only, a cap per request, audited with the staff ID (SEC-43) | Partial: add a daily cap, a till reconciliation, or review by a second person |
@@ -146,27 +146,32 @@ IDs T1–T36 keep their numbers from draft 1. T37–T47 are new in draft 2 and s
 | T33 | The JWT signing key leaks and any session can be minted | A6, A7 | S, E | Environment only, never in the repo (SEC-33). One shared HS256 key, no rotation (SEC-06) | Partial: same key management note, with rotation |
 | T34 | Secrets or personal details committed to the public repo | all | I | `.env`, `*.p12`, `*.jks`, `*.keystore`, `server/dev-tls/` and `local.properties` are ignored. A dev LAN IP and a test phone serial were committed to `main` history and replaced with placeholders in `7af5bfa`; they stay in history | Mitigated for secrets; minor disclosure Accepted |
 | T46 | A librarian suspends a member or ends their sessions without reason | A6 | D | Staff only, audited as `MEMBER_STATUS` (SEC-91) | Partial: no admin review; admin functions are planned (SEC-81) |
-| T47 | A compromised library, Gradle plugin or workflow action | A10 | T, E | Versions pinned in the Gradle version catalogs and wrappers; Dependabot opens weekly update pull requests, and CI runs the tests with dependency review (SEC-99). Workflow actions are pinned by tag, not by commit SHA; there is no Gradle dependency verification file; CI and Dependabot have not run yet | Partial |
+| T47 | A compromised library, Gradle plugin or workflow action | A10 | T, E | Versions pinned in the Gradle version catalogs and wrappers; Dependabot opens weekly update pull requests, and CI runs the tests with dependency review (SEC-99). Workflow actions are pinned by tag, not by commit SHA; there is no Gradle dependency verification file. CI and Dependabot run since 2026-12-15, but dependency review needs the repository's dependency graph setting, which is off | Partial |
+| T48 | Take over the demo VPS through SSH or an exposed service | A1 | S, E | Key-only SSH, root password replaced after it was shared during setup, firewall open on 22/80/443 only, server and database not published (SEC-100) | Partial: root may still log in with a key; automatic security updates not checked |
+| T49 | The CI deploy key leaks and is used to replace the running server | A10 | T, E | The key lives only in GitHub Actions secrets and logs in as `deploy`, not root (SEC-102) | Partial: `deploy` is in the `docker` group, which is root-equivalent; restrict it with a forced command |
 
 ### Availability
 
 | ID | Threat | By | STRIDE | Mitigation | Status |
 |---|---|---|---|---|---|
 | T35 | Flood the public catalog | A1 | D | Page-size cap only. Signed-in callers are limited (SEC-89); the public endpoints are not | Partial: rate-limit them per IP, or put the server behind a proxy that does |
+| T50 | Losing the VPS loses the data or the keys that decrypt it | all | D | Nightly database dumps, 14 days kept (SEC-103); the owner keeps an encrypted copy of the server secrets off the VPS | Partial: the dumps sit on the same VPS, with no off-site copy and no rehearsed restore |
 | T36 | Lost card keeps working | A3 | S | Marking a card lost or revoked ends every session started from it (SEC-15), and the member can end sessions themself (SEC-85). The desktop app shows each card's status but has no action to mark a card lost or revoked, nor one to suspend a member (SEC-91 is API only) | Partial (API ready, desktop action missing) |
 
 ## 5. Summary
 
 | Status | Count | Threats |
 |---|---|---|
-| Mitigated | 20 | T1, T2, T5, T6, T8, T10, T11, T12, T16, T19, T22, T23, T24, T25, T26, T30, T34, T37, T38, T40 |
-| Partial | 20 | T4, T7, T9, T13, T15, T20, T28, T29, T31, T32, T33, T35, T36, T41, T42, T43, T44, T45, T46, T47 |
+| Mitigated | 21 | T1, T2, T5, T6, T8, T9, T10, T11, T12, T16, T19, T22, T23, T24, T25, T26, T30, T34, T37, T38, T40 |
+| Partial | 22 | T4, T7, T13, T15, T20, T28, T29, T31, T32, T33, T35, T36, T41, T42, T43, T44, T45, T46, T47, T48, T49, T50 |
 | Open | 3 | T3, T18, T27 |
 | Accepted | 4 | T14, T17, T21, T39 |
 
-47 threats. The counts describe where things stand; they are not a score, and one Open row can matter more than several Partial ones.
+50 threats. The counts describe where things stand; they are not a score, and one Open row can matter more than several Partial ones.
 
 Changes since draft 1: T5 Partial → Mitigated (SEC-84, SEC-88), T19 and T26 stay Mitigated with stronger evidence (SEC-95, SEC-87, SEC-94), T1, T4, T7 and T9 gained mechanisms but kept their status, T29 now names the scrub exception, and T37–T47 are new (sessions, data rights, wallet, kiosk, staff suspend, supply chain).
+
+Changes in draft 3 (demo deployment): T9 Partial → Mitigated (pinned releases, SEC-65, SEC-82); T4, T41 and T47 updated; T48–T50 are new (host takeover, deploy key, losing the VPS).
 
 ## 6. What to do next, in order
 
@@ -177,9 +182,10 @@ Changes since draft 1: T5 Partial → Mitigated (SEC-84, SEC-88), T19 and T26 st
 5. **Key management note (T32, T33):** where `K_master`, the JWT key and the gate key live, who can read them, and how each is rotated (a JWT key rotation with a short overlap; `K_master` rotation needs every card's admin key reissued at the desk).
 6. **Kiosk lockdown (T18, T45):** run the kiosk under the operating system's kiosk mode, consider a PIN-pad reader, and run the desktop UI tests on a machine with a display.
 7. **Real card (T13, T15):** build the CAP file and rerun the card tests on the J3R180/J3H145 once it arrives (SEC-80).
-8. **Supply chain (T47):** let CI and Dependabot run once, pin workflow actions by commit SHA, and add Gradle dependency verification.
+8. **Supply chain (T47):** turn on the repository's dependency graph so dependency review works, pin workflow actions by commit SHA, and add Gradle dependency verification. CI and Dependabot have run since 2026-12-15.
 9. **Known limits (T3, T4):** a lockout that does not let a stranger lock out a victim (for example a per-IP counter plus a CAPTCHA-free delay), and a shared rate limiter if the server ever runs on more than one node.
-10. **Release (T9):** configure `shelftap.apiPins` with a primary and a backup pin when a production server exists (SEC-82).
+10. ~~**Release (T9):** configure `shelftap.apiPins` with a primary and a backup pin when a production server exists (SEC-82).~~ Done 2026-12-15.
+11. **Deployment (T48–T50, T41):** an off-site copy of the nightly dump and one rehearsed restore; a forced command for the CI deploy key instead of the `docker` group; switch the public server off the `dev` profile before any real member uses it (SEC-104).
 
 ## 7. Keeping this file current
 
