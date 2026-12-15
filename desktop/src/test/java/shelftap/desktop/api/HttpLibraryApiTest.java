@@ -445,11 +445,33 @@ class HttpLibraryApiTest {
         assertThrows(java.io.IOException.class, () -> DevTrust.withExtraCertificate(both));
     }
 
+    /**
+     * What dev-tls.sh makes: the file clients trust is the dev CA, the server presents a localhost leaf signed by it. The
+     * desktop trusts the CA, so the leaf chains to it (chain and host-name checks stay on); the CA is never a server name.
+     */
+    @Test
+    void aCertificateAuthorityGivenAsTheExtraCertificateTrustsItsLeaf() throws Exception {
+        TestTls dev = TestTls.generateCaSigned(tlsDir, "devca", "dns:localhost,ip:127.0.0.1");
+        try (StubServer s = new StubServer(dev.serverContext())) {
+            s.on("POST /api/staff/login", r -> tokens("A1", "R1", 900));
+            HttpLibraryApi client = new HttpLibraryApi(s.uri(), DevTrust.withExtraCertificate(dev.certPem));
+            client.login("librarian", "pass-word-1");
+            assertTrue(client.currentStaff().isPresent());
+        }
+        try (StubServer s = new StubServer(dev.serverContext())) {
+            // a CA the client was not given trusts nothing: the other self-signed identity's certificate is not this CA
+            HttpLibraryApi stranger = new HttpLibraryApi(s.uri(), DevTrust.withExtraCertificate(untrusted.certPem));
+            assertEquals(ApiException.TLS_ERROR, assertThrows(ApiException.class, () -> stranger.login("librarian", "pass-word-1")).code());
+        }
+    }
+
+    /** The generated dev certificate, when this machine ran dev-tls.sh: exactly one certificate, the dev CA (or an older self-signed leaf). */
     @Test
     void theRepoDevCertificateLoadsAsExactlyOneCertificate() throws Exception {
         Path dev = Path.of("..", LibraryApis.DEFAULT_CERT);
         org.junit.jupiter.api.Assumptions.assumeTrue(Files.isRegularFile(dev), "dev cert not generated on this machine");
-        assertTrue(DevTrust.readSingleCertificate(dev).getSubjectX500Principal().getName().contains("CN=localhost"));
+        String subject = DevTrust.readSingleCertificate(dev).getSubjectX500Principal().getName();
+        assertTrue(subject.contains("CN=ShelfTap Dev CA") || subject.contains("CN=localhost"), subject);
         DevTrust.withExtraCertificate(dev);
     }
 
