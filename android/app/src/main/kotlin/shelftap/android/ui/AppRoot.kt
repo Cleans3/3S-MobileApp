@@ -1,8 +1,14 @@
 package shelftap.android.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import shelftap.android.update.UpdateDialog
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
 import androidx.compose.animation.core.Animatable
@@ -108,8 +114,27 @@ import androidx.compose.ui.graphics.Brush
  */
 @Composable
 fun AppRoot() {
-    val session = LocalContainer.current.session
+    val container = LocalContainer.current
+    val session = container.session
     val state by session.state.collectAsStateWithLifecycle()
+    val updateManager = container.updateManager
+    val updateState by updateManager.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    LifecycleResumeEffect(updateManager) {
+        updateManager.onAppResumed()
+        onPauseOrDispose { }
+    }
+    LaunchedEffect(updateState.pendingConfirmIntent) {
+        val confirm = updateState.pendingConfirmIntent ?: return@LaunchedEffect
+        updateManager.consumeConfirmIntent()
+        try {
+            if (activity != null) activity.startActivity(confirm)
+            else context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: ActivityNotFoundException) {
+            updateManager.onInstallFailed()
+        }
+    }
     // The start screen shows while the stored session is checked and for at least SPLASH_MIN_MS, so its entrance is seen (a check that is
     // already done at start would otherwise replace it after a few frames). Kept across a rotation; the light tier (animations off) skips the wait.
     var startDone by rememberSaveable { mutableStateOf(false) }
@@ -147,6 +172,16 @@ fun AppRoot() {
         SessionState.PasswordChangeRequired -> ChangePasswordScreen(forced = true, onDone = {})
         SessionState.Active -> MainNav(guest = false, reason = null)
     }
+    UpdateDialog(
+        state = updateState,
+        onUpdate = updateManager::startUpdate,
+        onLater = updateManager::dismissPrompt,
+        onOpenSettings = {
+            val intent = updateManager.unknownSourcesIntent()
+            if (activity != null) activity.startActivity(intent)
+            else context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        },
+    )
 }
 
 @Composable

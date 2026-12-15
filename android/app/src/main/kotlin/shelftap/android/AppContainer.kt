@@ -35,6 +35,11 @@ import shelftap.android.reminder.notificationsAllowed
 import shelftap.android.security.RefreshTokenVault
 import shelftap.android.session.InactivityTracker
 import shelftap.android.session.SessionManager
+import shelftap.android.update.AndroidApkInstaller
+import shelftap.android.update.ApkDownloader
+import shelftap.android.update.DataStoreUpdatePrefs
+import shelftap.android.update.UpdateChecker
+import shelftap.android.update.UpdateManager
 
 /** Hand-wired dependencies; one instance per process. */
 class AppContainer(private val context: Context) {
@@ -127,4 +132,19 @@ class AppContainer(private val context: Context) {
 
     /** A subject picked on a book's page: the catalog takes it as its search the next time it is on screen, then clears it. */
     val subjectSearch = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    val updateManager: UpdateManager by lazy {
+        val downloadClient = baseClient.newBuilder()
+            .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(5, java.util.concurrent.TimeUnit.MINUTES)
+            .build()
+        UpdateManager(
+            checker = UpdateChecker(baseClient, baseUrl, BuildConfig.VERSION_CODE),
+            downloader = ApkDownloader(downloadClient, context.cacheDir),
+            installer = AndroidApkInstaller(context.applicationContext),
+            prefs = DataStoreUpdatePrefs(dataStore),
+            autoCheckEnabled = !BuildConfig.DEBUG && BuildConfig.BUILD_TYPE == "release",
+            scope = appScope,
+        )
+    }
 }

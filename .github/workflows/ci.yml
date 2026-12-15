@@ -89,9 +89,12 @@ jobs:
           export SHELFTAP_KEYSTORE="$RUNNER_TEMP/release.p12"
           echo "$KEYSTORE_B64" | base64 -d > "$SHELFTAP_KEYSTORE"
           ./gradlew assembleRelease "-Pshelftap.apiBaseUrl=https://$DOMAIN/" "-Pshelftap.apiPins=$PINS" \
-            "-Pshelftap.signingCertSha256=$CERT" "-Pshelftap.versionCode=$GITHUB_RUN_NUMBER"
+            "-Pshelftap.signingCertSha256=$CERT" "-Pshelftap.versionCode=$GITHUB_RUN_NUMBER" \
+            "-Pshelftap.versionName=0.1.$GITHUB_RUN_NUMBER"
           rm "$SHELFTAP_KEYSTORE"
       - name: Bundle
+        env:
+          MIN_VERSION_CODE: ${{ vars.SHELFTAP_MIN_VERSION_CODE }}
         run: |
           mkdir -p out/site/download
           cp deploy/Dockerfile deploy/compose.yml deploy/Caddyfile deploy/make-env.sh out/
@@ -99,6 +102,14 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk out/site/download/shelftap.apk
           sum=$(sha256sum out/site/download/shelftap.apk | cut -d' ' -f1)
           echo "$sum  shelftap.apk" > out/site/download/shelftap.apk.sha256
+          jq -n \
+            --argjson vc "$GITHUB_RUN_NUMBER" \
+            --arg vn "0.1.$GITHUB_RUN_NUMBER" \
+            --arg sha "$sum" \
+            --argjson min "${MIN_VERSION_CODE:-0}" \
+            --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{versionCode:$vc,versionName:$vn,sha256:$sha,url:"/download/shelftap.apk",minVersionCode:$min,publishedAt:$at}' \
+            > out/site/download/version.json
           sed -e "s/__VERSION__/0.1.$GITHUB_RUN_NUMBER/" -e "s/__SHA256__/$sum/" -e "s/__DATE__/$(date -u +%F)/" \
               -e "s/__COMMIT__/${GITHUB_SHA::7}/" deploy/site/index.html > out/site/index.html
       - uses: actions/upload-artifact@v4

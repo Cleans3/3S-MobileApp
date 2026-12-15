@@ -387,4 +387,25 @@
     <string name="loans_pay_done">Đã nộp khoản phạt %1$s.</string>
     <string name="loans_unpaid_fine_card">Khoản phạt chưa nộp</string>
     <string name="loans_fine_amount">Tiền phạt: %1$s</string>
+
+    <!-- Cập nhật ứng dụng -->
+    <string name="account_version">Phiên bản %1$s</string>
+    <string name="update_check_button">Kiểm tra cập nhật</string>
+    <string name="update_checking">Đang kiểm tra cập nhật…</string>
+    <string name="update_up_to_date">Bạn đang dùng phiên bản mới nhất.</string>
+    <string name="update_check_failed">Không kiểm tra được bản cập nhật.</string>
+    <string name="update_available_title">Có bản cập nhật %1$s</string>
+    <string name="update_available_body">Phiên bản %1$s đã sẵn sàng để tải về và cài đặt.</string>
+    <string name="update_forced_body">Phiên bản bạn đang dùng đã quá cũ. Cần cập nhật để tiếp tục sử dụng ứng dụng.</string>
+    <string name="update_action">Cập nhật</string>
+    <string name="update_later">Để sau</string>
+    <string name="update_downloading">Đang tải bản cập nhật…</string>
+    <string name="update_downloading_pct">Đang tải bản cập nhật… %1$d%%</string>
+    <string name="update_installing">Đang chuẩn bị cài đặt…</string>
+    <string name="update_permission_body">Hãy cho phép ShelfTap cài đặt ứng dụng từ nguồn này trong Cài đặt để tiếp tục cập nhật.</string>
+    <string name="update_open_settings">Mở Cài đặt</string>
+    <string name="update_err_sha">Tệp cập nhật không khớp chữ ký kiểm tra và đã bị xóa. Hãy thử lại.</string>
+    <string name="update_err_download">Không tải được bản cập nhật. Hãy thử lại.</string>
+    <string name="update_err_cancelled">Đã hủy cài đặt.</string>
+    <string name="update_err_install">Không cài đặt được bản cập nhật.</string>
 </resources>

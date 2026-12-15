@@ -25,6 +25,7 @@ class ShelfTapApp : Application(), SingletonImageLoader.Factory {
         container.reminders // starts following the session and the setting
         container.reservationMonitor // schedules reservation-ready checks on login when enabled
         CatalogSyncWorker.schedule(this)
+        container.updateManager.onAppStart()
     }
 
     /** Covers load through the same pinned, TLS-only client as the API, minus the bearer token. */
