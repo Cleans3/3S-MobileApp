@@ -3,6 +3,18 @@
 	cert_issuer acme
 }
 
+(static_security_headers) {
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	header X-Content-Type-Options "nosniff"
+	header Referrer-Policy "no-referrer"
+	header Permissions-Policy "camera=(), microphone=(), geolocation=()"
+}
+
+(staff_headers) {
+	import static_security_headers
+	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+}
+
 {$SHELFTAP_DOMAIN} {
 	header -Server
 
@@ -11,8 +23,27 @@
 		reverse_proxy server:8080
 	}
 
+	redir /staff /staff/ 308
+
+	handle /staff/assets/* {
+		root * /srv
+		import staff_headers
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle /staff/* {
+		root * /srv
+		import staff_headers
+		header Cache-Control "no-cache"
+		try_files {path} /staff/index.html
+		file_server
+	}
+
 	handle {
 		root * /srv
+		import static_security_headers
+		header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"
 		header /download/*.apk Content-Type application/vnd.android.package-archive
 		file_server
 	}

@@ -34,6 +34,7 @@ Build: Gradle 9.4.1 through the wrapper, one multi-project build rooted at `sett
 | `server/` | Spring Boot REST API + PostgreSQL. The wire contract is `server/API.md`, and run steps are in `server/README.md` | Staff cards, member & desk circulation, fines |
 | `android/` | Kotlin + Jetpack Compose member app, run steps in `android/README.md` | Member app: account + NFC card login, offline catalog search, reserve, loans/renew, self-checkout, reading history, wallet + fine payment, due + reservation-ready notifications |
 | `desktop/` | JavaFX 21 librarian + kiosk app over `CardService` (jCardSim, PC/SC), `TagReader` (`SHELFTAP_TAG=sim\|pcsc`), `LibraryApi` and `MemberSession` (REST). Run steps in `lab/lab3/smart-card/README.md` (checkpoint 1 notes: `smart-card/checkpoint-1.md`) | Covers SPEC §4: librarian mode (members incl. edit, cards incl. mark lost + re-issue, circulation, catalog, fines, reports, Admin tab for ADMIN only) + ATM-style kiosk and wallet (`SHELFTAP_MODE=kiosk\|desk`) |
+| `web/` | Vite + React + TypeScript staff web portal served at `/staff/` by Caddy (same origin `/api`, cookie refresh mode, memory-only access token) | Built: librarian parity minus card/NFC hardware (members, catalog, circulation, fines, reports, Admin, password change) |
 
 Deployment (one VPS, Docker Compose, CI deploys `main`): `deploy/README.md`.
 
@@ -46,6 +47,7 @@ Commands:
 - Server tests: `./gradlew :server:test`
 - Desktop tests: `./gradlew :desktop:test`; run the app: `./gradlew :desktop:run` (`SHELFTAP_API=fake` for UI without a server; `SHELFTAP_MODE=desk` opens the librarian login instead of the kiosk waiting screen)
 - Android: `cd android && ./gradlew assembleDebug testDebugUnitTest`
+- Staff web: `cd web && npm ci && npm run typecheck && npm test && npm run build` (dev server: `cd web && npm run dev`)
 
 Card code rules:
 - Applet code is compiled with `--release 8` against the Java Card API that jCardSim ships. Use only the Java Card subset: `byte`, `short` and `boolean`, no `int`/`long`/`String`, no allocation outside the constructor.
