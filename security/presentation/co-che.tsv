@@ -103,6 +103,18 @@ SEC-101	HTTPS ở Caddy và chỉ tin header proxy từ Caddy	S	NETWORK
 SEC-102	Khoá ký bản release và bí mật CI	A	RESILIENCE
 SEC-103	Sao lưu cơ sở dữ liệu hằng đêm	S	STORAGE
 SEC-104	Server demo công khai chạy profile dev	S	CODE
+SEC-105	Đăng nhập thủ thư trên web bằng cookie	S	AUTH
+SEC-106	Phiên thủ thư: nhàn rỗi 12 giờ, tuyệt đối 24 giờ	S	AUTH
+SEC-107	Nhập lại mật khẩu thủ thư trong 5 phút (reauth)	S	AUTH
+SEC-108	Thủ thư bắt buộc đổi mật khẩu và tự đổi mật khẩu	S	AUTH
+SEC-109	Đăng nhập thẻ gắn với PIN	C	AUTH
+SEC-110	Đường tiền cần mật khẩu hoặc phiên thẻ đã chứng minh PIN	S	AUTH
+SEC-111	Siết nút xác nhận nạp tiền của profile dev	S	AUTH
+SEC-112	Giới hạn tốc độ theo nhóm route, cổng và danh mục công khai	S	AUTH
+SEC-113	Khoá đăng nhập theo tài khoản và địa chỉ, có trần theo tài khoản	S	AUTH
+SEC-114	Mật khẩu đầu tiên của thành viên và URL ảnh bìa	S	AUTH
+SEC-115	Sao lưu, origin của web và lời khẳng định trong README	S	STORAGE
+SEC-116	Các phát hiện bị hoãn của đợt rà soát 15/12/2026	S	CODE
 SEC-117	Triển khai là bước thủ công, qua môi trường production	S	RESILIENCE
 SEC-118	Server kết nối cơ sở dữ liệu bằng vai chỉ sửa dòng	S	STORAGE
 SEC-119	Chạm thẻ thường chỉ đăng nhập trên điện thoại đã nhập mật khẩu	S	AUTH
