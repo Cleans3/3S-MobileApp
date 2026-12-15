@@ -103,10 +103,10 @@ Generated from `EVIDENCE.md`; paths are relative to the repo root and lines are 
 | SEC-32 | Actuator health only | VERIFIED | `server/src/main/resources/application.yml:39` |
 | SEC-33 | Secrets from the environment, startup refusal | VERIFIED | `server/src/main/java/shelftap/server/config/Secrets.java:7` |
 | SEC-34 | TLS only on the server | IMPLEMENTED | `server/src/main/resources/application.yml:27` |
-| SEC-35 | Money lives on the server, not on the card | IMPLEMENTED | `server/src/main/resources/db/migration/V7__wallet.sql:5` |
+| SEC-35 | Money lives on the server, not on the card | IMPLEMENTED | `server/src/main/resources/db/migration/V2__wallet.sql:5` |
 | SEC-36 | Wallet debit and credit rules (application level) | VERIFIED | `server/src/main/java/shelftap/server/wallet/WalletService.java:72` |
 | SEC-37 | Wallet concurrency: row lock | PARTIAL | `server/src/main/java/shelftap/server/member/MemberRepository.java:18` |
-| SEC-38 | Wallet database constraints and append-only ledger | IMPLEMENTED | `server/src/main/resources/db/migration/V7__wallet.sql:5` |
+| SEC-38 | Wallet database constraints and append-only ledger | IMPLEMENTED | `server/src/main/resources/db/migration/V2__wallet.sql:5` |
 | SEC-39 | QR top-up rules | VERIFIED | `server/src/main/java/shelftap/server/wallet/TopupService.java:21` |
 | SEC-40 | Annual membership fee | VERIFIED | `server/src/main/java/shelftap/server/wallet/AnnualFeeJob.java:25` |
 | SEC-41 | Pay a fine from the balance | VERIFIED | `server/src/main/java/shelftap/server/loan/FineService.java:47` |
@@ -219,7 +219,7 @@ Also open: run the Android instrumented tests on a phone (SEC-54, SEC-55, SEC-62
 
 ## Merge notes
 
-The security-hardening branch was merged with main at `d68dd2a` on 2026-12-08 (SEC-84 to SEC-99 come from it). The wallet migration from `main` is `V7__wallet.sql` here (it was `V2__wallet.sql`, which clashed with `V2__audit_scrub.sql`); the SEC-35 and SEC-38 references were renamed with it, their line numbers are unchanged. A dev database that already ran the old V2 wallet migration has to be recreated. Background for the branch: `security/standards-check.md` (Vietnamese).
+The security-hardening branch was merged with main at `d68dd2a` on 2026-12-08 (SEC-84 to SEC-99 come from it). The wallet migration keeps its number from `main` (`V2__wallet.sql`), and the branch's own migrations come after it as `V3` to `V7`, so a database that already ran `main` upgrades in place. A dev database that ran the branch's earlier numbering (`V2__audit_scrub.sql` to `V6__idempotency_key.sql`) has to be recreated. Background for the branch: `security/standards-check.md` (Vietnamese).
 
 ## Re-run the tests
 

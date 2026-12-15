@@ -552,11 +552,11 @@ Re-run of all four suites at `ed509eb8` (the merge plus documentation commits), 
 **Money lives on the server, not on the card**: status **IMPLEMENTED**
 
 - **Mechanism:** Balance is `member.balance_vnd` on the server; the applet has no balance command, so cloning or rolling back a chip cannot create or restore money
-- **Code:** `server/src/main/resources/db/migration/V7__wallet.sql:5`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:26`
+- **Code:** `server/src/main/resources/db/migration/V2__wallet.sql:5`, `card/src/main/java/shelftap/card/LibraryCardApplet.java:26`
 - **Tests (green in this audit):** none
 - **Threat stopped / standard:** Clone/rollback of stored value on a smart card (MASVS n/a; design decision).
 - **Reason chosen (source):** `SPEC.md` §8: "a stored-value balance on the card would be a second money ledger that has to resist cloning and rollback"; decision logged `SPEC.md` §9 (2026-11-12).
-- **How it works:** The applet's command set (`LibraryCardApplet.java` lines for `INS_*`) has issue, PIN, challenge, profile, photo, status, authenticate and public-key commands only. Show: list the INS constants; show `member.balance_vnd` in `V7__wallet.sql`.
+- **How it works:** The applet's command set (`LibraryCardApplet.java` lines for `INS_*`) has issue, PIN, challenge, profile, photo, status, authenticate and public-key commands only. Show: list the INS constants; show `member.balance_vnd` in `V2__wallet.sql`.
 
 ### SEC-36
 
@@ -586,10 +586,10 @@ Re-run of all four suites at `ed509eb8` (the merge plus documentation commits), 
 **Wallet database constraints and append-only ledger**: status **IMPLEMENTED**
 
 - **Mechanism:** `CHECK (balance_vnd >= 0)`, `CHECK (balance_after >= 0)`, `CHECK (amount_vnd > 0)` on top-ups; trigger `wallet_tx_append_only` rejects UPDATE and DELETE on `wallet_tx`
-- **Code:** `server/src/main/resources/db/migration/V7__wallet.sql:5`, `server/src/main/resources/db/migration/V7__wallet.sql:23`, `server/src/main/resources/db/migration/V7__wallet.sql:35`
+- **Code:** `server/src/main/resources/db/migration/V2__wallet.sql:5`, `server/src/main/resources/db/migration/V2__wallet.sql:23`, `server/src/main/resources/db/migration/V2__wallet.sql:35`
 - **Tests (green in this audit):** none
 - **Threat stopped / standard:** A bug or a rogue SQL session rewriting history or driving a balance negative (database backstop to SEC-36).
-- **Reason chosen (source):** Comment `V7__wallet.sql:1-2` and README; why a trigger: same pattern as `audit_log` (`V1__schema.sql:148`).
+- **Reason chosen (source):** Comment `V2__wallet.sql:1-2` and README; why a trigger: same pattern as `audit_log` (`V1__schema.sql:148`).
 - **How it works:** No test attempts the SQL. Manual: with the dev database, `update wallet_tx set amount_vnd = 0;` fails with `wallet_tx is append-only`; `update member set balance_vnd = -1;` fails the check constraint. Same limit as SEC-26: TRUNCATE and owner/superuser bypass.
 
 ### SEC-39
@@ -1219,7 +1219,7 @@ Re-run of all four suites at `ed509eb8` (the merge plus documentation commits), 
 **Audit retention: who-and-where cleared on history-off, erasure and after 365 days**: status **VERIFIED**
 
 - **Mechanism:** Audit retention: who-and-where cleared on history-off, erasure and after 365 days. Merged after the audit; `path:line` at the merge with main (see the addendum).
-- **Code:** `server/src/main/java/shelftap/server/loan/Retention.java:63`, `server/src/main/java/shelftap/server/loan/Retention.java:73`, `server/src/main/resources/db/migration/V5__audit_retention.sql:7`, `server/src/main/java/shelftap/server/config/ShelfTapProperties.java:87`
+- **Code:** `server/src/main/java/shelftap/server/loan/Retention.java:63`, `server/src/main/java/shelftap/server/loan/Retention.java:73`, `server/src/main/resources/db/migration/V6__audit_retention.sql:7`, `server/src/main/java/shelftap/server/config/ShelfTapProperties.java:87`
 - **Tests (green in the addendum run):** `AuditRetentionTest#historyOffAlsoClearsTheRefusedAttemptsAndTheReservationRowsOfTheMember` (server); `AuditRetentionTest#afterTheRetentionPeriodEveryRowLosesWhoAndWhereAndAMemberIdTarget` (server); `AuditRetentionTest#theDatabaseRefusesToClearARecentSecurityRowOrToChangeAnythingElse` (server); `AuditRetentionTest#theRetentionPeriodHasAFloorOfThirtyDays` (server); `SessionGapsTest#turningHistoryOffLeavesNoAuditRowThatTiesTheMemberToTheBook` (server); `SessionGapsTest#theAuditLogStaysAppendOnlyForEverythingElse` (server)
 - **Threat stopped / standard:** The append-only audit log keeps the member-to-book link that history-off and retention remove elsewhere (Law 91/2025/QH15 storage limitation, Điều 3 khoản 3).
 - **Reason chosen (source):** `security/standards-check.md` (audit rows defeated history-off).
@@ -1231,7 +1231,7 @@ Re-run of all four suites at `ed509eb8` (the merge plus documentation commits), 
 **Self-checkout `Idempotency-Key`, `ALREADY_BORROWED_BY_YOU` and concurrency tests**: status **VERIFIED**
 
 - **Mechanism:** Self-checkout `Idempotency-Key`, `ALREADY_BORROWED_BY_YOU` and concurrency tests. Merged after the audit; `path:line` at the merge with main (see the addendum).
-- **Code:** `server/src/main/java/shelftap/server/loan/LoanController.java:41`, `server/src/main/java/shelftap/server/loan/LoanService.java:81`, `server/src/main/java/shelftap/server/loan/LoanService.java:141`, `server/src/main/resources/db/migration/V6__idempotency_key.sql:1`, `android/app/src/main/kotlin/shelftap/android/api/Apis.kt:79`
+- **Code:** `server/src/main/java/shelftap/server/loan/LoanController.java:41`, `server/src/main/java/shelftap/server/loan/LoanService.java:81`, `server/src/main/java/shelftap/server/loan/LoanService.java:141`, `server/src/main/resources/db/migration/V7__idempotency_key.sql:1`, `android/app/src/main/kotlin/shelftap/android/api/Apis.kt:79`
 - **Tests (green in the addendum run):** `IdempotencyTest#aRetryWithTheSameKeyReturnsTheSameLoanAndDoesNothingElse` (server); `IdempotencyTest#twoRequestsWithOneKeyAtOnceMakeOneLoan` (server); `IdempotencyTest#aKeyUsedForAnotherTagIsRefused` (server); `IdempotencyTest#aRefusedAttemptStoresNoKeySoALaterRetryCanSucceed` (server); `IdempotencyTest#oldKeysAreDeletedByTheMaintenanceJob` (server); `LoanConcurrencyTest#twoMembersTappingOneTagExactlyOneWins` (server); `LoanConcurrencyTest#oneSlotLeftAndTwoBooksAtOnceNeverExceedsTheLimit` (server); `LoanConcurrencyTest#twoDesksReturningTheSameOverdueLoanChargeOneFine` (server); `CheckoutKeyTest#everyTapCarriesItsOwnKey` (android)
 - **Threat stopped / standard:** A retried request after a lost answer, or two taps at once, creates a second loan, a wrong denial or a double fine (ASVS 4.0.3 V11.1.2 business logic).
 - **Reason chosen (source):** `security/standards-check.md` (concurrency) and `server/API.md`.
