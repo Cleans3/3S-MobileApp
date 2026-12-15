@@ -34,16 +34,20 @@ default profile, which creates no accounts and no catalog.
 
 ## Certificate pins
 
-The release app pins the ISRG Root X1 and X2 public keys, the two Let's Encrypt roots, so certificate renewals
-(new key every 60-90 days) don't lock the app out:
+The release app pins Let's Encrypt root keys, not the server's own key, so certificate renewals (new key every 60-90
+days) don't lock the app out. The live chain (checked 2026-12-15) is leaf, YE1, Root YE (cross-signed by X2), ISRG
+Root X2 (cross-signed by X1). OkHttp checks the chain up to the first root the phone trusts, so all three are pinned:
+phones that trust X1 or X2 today, and phones that will trust Root YE once Android adds it:
 
 ```
 sha256/C5+lpZ7tcVwmwQIMcRtPbsQtWLABXhQzejna0wHFr8M=   ISRG Root X1
 sha256/diGVwiVYbubAI3RW4hB9xU8e/CH2GnkuvVFZE8zmgzI=   ISRG Root X2
+sha256/sCkq5UWXjg+7mKu9lMhhYF5bGLsy7VI/UNW3tccdR7w=   ISRG Root YE
 ```
 
 This trusts any Let's Encrypt certificate for the host, which is weaker than a leaf-key pin. That is why the
-Caddyfile allows Let's Encrypt only. If Let's Encrypt moves to a new root, update `SHELFTAP_API_PINS` and ship a new
+Caddyfile allows Let's Encrypt only. Caddy uses an ECDSA key, so the chain goes through Root YE; an RSA key would go through Root YR, which is not pinned.
+If Let's Encrypt moves to a new root, update `SHELFTAP_API_PINS` and ship a new
 APK before the switch.
 
 ## Release signing
