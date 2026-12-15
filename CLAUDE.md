@@ -36,7 +36,7 @@ Build: Gradle 9.4.1 through the wrapper, one multi-project build rooted at `sett
 | `desktop/` | JavaFX 21 librarian + kiosk app over `CardService` (jCardSim, PC/SC), `TagReader` (`SHELFTAP_TAG=sim\|pcsc`), `LibraryApi` and `MemberSession` (REST). Run steps in `lab/lab3/smart-card/README.md` (checkpoint 1 notes: `smart-card/checkpoint-1.md`) | Covers SPEC §4: librarian mode (members incl. edit, cards incl. mark lost + re-issue, circulation, catalog, fines, reports, Admin tab for ADMIN only) + ATM-style kiosk and wallet (`SHELFTAP_MODE=kiosk\|desk`) |
 | `web/` | Vite + React + TypeScript staff web portal served at `/staff/` by Caddy (same origin `/api`, cookie refresh mode, memory-only access token) | Built: librarian parity minus card/NFC hardware (members, catalog, circulation, fines, reports, Admin, password change) |
 
-Deployment (one VPS, Docker Compose, CI deploys `main`): `deploy/README.md`.
+Deployment (one VPS, Docker Compose; a push to `main` only tests, and CI deploys `main` when someone starts the `CI` workflow by hand): `deploy/README.md`.
 
 The API contract is `server/API.md`. Change it there first, then change the server and the clients. The security mechanisms built into each function are listed in `security/README.md`.
 

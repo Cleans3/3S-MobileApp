@@ -70,10 +70,11 @@ public final class FakeMemberSession implements MemberSession {
     }
 
     @Override
-    public void reportBlocked() {
-        requireMember();
-        backend.blockCardOfSession(activeCardId);
-        logout(); // the server revokes every token of that card
+    public void reportBlocked(String cardId, byte[] nonce, byte[] signature) {
+        backend.blockCardByCard(cardId, nonce, signature);
+        if (activeCardId != null && activeCardId.equals(cardId.strip().toUpperCase(java.util.Locale.ROOT))) {
+            logout(); // the server revokes every token of that card
+        }
     }
 
     @Override

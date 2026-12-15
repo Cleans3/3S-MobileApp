@@ -102,7 +102,7 @@ order by id desc limit 20;
 
 ## 5. Kiosk kiểu ATM và ví
 
-Phần này bổ sung và thay thế cách dùng tab **Kiosk** ở các mục trên: ứng dụng không còn tab **Kiosk**; máy mở thẳng màn chờ kiosk và phiên thành viên bắt đầu khi đặt thẻ vào, kết thúc khi lấy thẻ ra. Thiết kế ở `smart-card/mo-ta-bai-toan.md` §7, §8.5, §9.3; hợp đồng API ở `server/API.md` (ví, nạp QR, `POST /api/me/card/blocked`); cơ chế bảo mật ở `security/README.md`.
+Phần này bổ sung và thay thế cách dùng tab **Kiosk** ở các mục trên: ứng dụng không còn tab **Kiosk**; máy mở thẳng màn chờ kiosk và phiên thành viên bắt đầu khi đặt thẻ vào, kết thúc khi lấy thẻ ra. Thiết kế ở `smart-card/mo-ta-bai-toan.md` §7, §8.5, §9.3; hợp đồng API ở `server/API.md` (ví, nạp QR, `POST /api/cards/{cardId}/blocked`); cơ chế bảo mật ở `security/README.md`.
 
 ### Biến môi trường thêm
 

@@ -32,7 +32,7 @@ default profile, which creates no accounts and no catalog.
    - secrets: `DEPLOY_SSH_KEY` (deploy private key), `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan <ip>`),
      `ANDROID_KEYSTORE_B64` (base64 of the release PKCS12), `ANDROID_KEYSTORE_PASSWORD`
    - variables: `DEPLOY_HOST` (IP), `SHELFTAP_DOMAIN`, `SHELFTAP_SIGNING_CERT_SHA256` (the API pins are in `deploy/api-pins.txt`)
-4. Push to `main`. The `deploy` job is skipped while `DEPLOY_HOST` is empty.
+4. Start the `CI` workflow on `main` (Actions page, or `gh workflow run CI --ref main`); a push alone only tests. The `deploy` job is skipped while `DEPLOY_HOST` is empty.
 
 ## Certificate pins
 
@@ -51,11 +51,25 @@ a certificate for that key. The cost is that the key must not be lost: it sits i
 Check the live pin: `openssl s_client -connect <domain>:443 -servername <domain> </dev/null | openssl x509 -pubkey -noout |
 openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64`, or `curl --pinnedpubkey 'sha256//<pin>' https://<domain>/actuator/health`.
 
+The volume is the compose volume `shelftap_caddy_data`. `docker compose down -v`, `docker volume rm shelftap_caddy_data` or a rebuilt VPS
+destroys it, and the nightly backup (`backups/`) covers the database only, so the key has no copy on the VPS by design. Do not run `down -v`.
+
 **Moving to the backup key** (the server key leaked, or the `caddy_data` volume is lost):
 
-1. As `deploy`: `docker compose stop caddy`, copy the backup key over the `<domain>.key` above (inside the volume), delete
-   `<domain>.crt` and `<domain>.json` next to it, `docker compose start caddy`. Caddy gets a new certificate for the backup key.
-   Installed apps keep working, because they pin it.
+1. As `deploy` in `/opt/shelftap`, with the backup key (PEM, `openssl ecparam -name prime256v1 -genkey -noout`) copied to `backup.key` next to
+   `compose.yml` for the next minutes only (delete it afterwards, `shred -u backup.key`):
+   ```
+   D=$(grep '^SHELFTAP_DOMAIN=' .env | cut -d= -f2)
+   P=/data/caddy/certificates/acme-v02.api.letsencrypt.org-directory/$D
+   docker compose stop caddy
+   docker compose run --rm --no-deps --entrypoint sh caddy -c "mkdir -p $P && rm -f $P/$D.crt $P/$D.json"
+   docker compose cp backup.key caddy:$P/$D.key
+   docker compose up -d caddy
+   ```
+   Caddy, with `reuse_private_keys`, takes the key it finds there and asks Let's Encrypt for a new certificate for it (a few
+   minutes; Let's Encrypt allows 5 certificates a week for the same name, so do not repeat it in a loop). Installed apps keep
+   working, because they pin it. Check with the pin command above. These steps were written from Caddy's behaviour and not rehearsed on the
+   live server: rehearse them on a copy before relying on them.
 2. Make a new offline backup key (`openssl ecparam -name prime256v1 -genkey -noout -out <file>`), put the old backup pin first and
    the new backup's pin second in `deploy/api-pins.txt`, push and deploy, so the next APK has a fresh spare.
 

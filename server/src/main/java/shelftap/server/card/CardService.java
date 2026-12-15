@@ -121,6 +121,34 @@ public class CardService {
                 cardId, null, null, deviceName);
     }
 
+    /**
+     * The kiosk reports a card its applet just blocked (3 wrong PINs). The kiosk has no session to do it with: a plain card login
+     * is refused on a device without a password login (SEC-119) and the PIN failed, so there is no PIN login either. The card's
+     * plain signature over a fresh nonce proves possession, which is enough for a request that only lowers the card's rights: the
+     * card is BLOCKED and its sessions end, until a librarian unblocks it. No token is issued.
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public void reportBlocked(String cardId, String nonceB64, String signatureB64) {
+        checkFormat(cardId);
+        byte[] nonce = decode(nonceB64);
+        byte[] signature = decode(signatureB64);
+        if (challenges.consume(cardId, Base64.getEncoder().encodeToString(nonce), clock.instant()) == 0) {
+            audit.log(Actor.ANON, null, "CARD_STATUS", cardId, "BLOCK_REPORT_CHALLENGE_EXPIRED");
+            throw new ApiException(ErrorCode.CHALLENGE_EXPIRED, "challenge unknown, used or expired");
+        }
+        Card card = find(cardId);
+        if (card.status != Card.Status.ACTIVE) {
+            audit.log(Actor.ANON, null, "CARD_STATUS", cardId, "BLOCK_REPORT_CARD_" + card.status);
+            throw new ApiException(ErrorCode.CARD_NOT_ACTIVE, "card is " + card.status.name().toLowerCase());
+        }
+        if (nonce.length != 32 || !crypto.verify(card, nonce, signature, false)) {
+            audit.log(Actor.ANON, null, "CARD_STATUS", cardId, "BLOCK_REPORT_BAD_SIGNATURE");
+            throw new ApiException(ErrorCode.CARD_AUTH_FAILED, "signature does not verify");
+        }
+        applyStatus(cardId, card, Card.Status.BLOCKED);
+        audit.log(Actor.ANON, null, "CARD_STATUS", cardId, "BLOCKED_BY_CARD");
+    }
+
     /** New card for a member. The member's earlier live cards are revoked (one live card per member, card-spec §5.1). */
     @Transactional
     public CardIssue issue(UUID staffId, UUID memberId) {

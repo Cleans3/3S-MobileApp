@@ -1029,6 +1029,19 @@ public final class FakeLibraryApi implements LibraryApi {
 
     synchronized String authenticateCard(String cardId, byte[] nonce, byte[] signature, boolean pinBound) {
         String id = cardId(cardId);
+        Card c = verifiedCard(id, nonce, signature, pinBound);
+        if (!pinBound) {
+            // Like the server (SEC-119): a plain tap logs in only on a phone with a password login, and the desktop has none.
+            audit.add("CARD_AUTH " + id + " DENIED_UNTRUSTED_DEVICE");
+            throw new ApiException(403, "DEVICE_NOT_TRUSTED");
+        }
+        audit.add("CARD_AUTH " + id + " OK");
+        chargeIfDue(findMember(c.memberId));
+        return c.memberId;
+    }
+
+    /** The card's checks shared by a login and a blocked report: card ACTIVE, challenge unspent, signature of the right kind. */
+    private Card verifiedCard(String id, byte[] nonce, byte[] signature, boolean pinBound) {
         if (nonce == null || nonce.length != 32 || signature == null || signature.length != 256) {
             throw new ApiException(400, "VALIDATION_FAILED");
         }
@@ -1058,9 +1071,7 @@ public final class FakeLibraryApi implements LibraryApi {
             audit.add("CARD_AUTH " + id + " FAILED");
             throw new ApiException(401, "CARD_AUTH_FAILED");
         }
-        audit.add("CARD_AUTH " + id + " OK");
-        chargeIfDue(findMember(c.memberId));
-        return c.memberId;
+        return c;
     }
 
     synchronized Me memberMe(String memberId) {
@@ -1069,16 +1080,11 @@ public final class FakeLibraryApi implements LibraryApi {
                 m.balanceVnd, m.feePaidUntil, annualFee(m));
     }
 
-    /** {@code POST /api/me/card/blocked}: the card comes from the session (the card that logged in), never from the client. */
-    synchronized void blockCardOfSession(String sessionCardId) {
-        Card c = sessionCardId == null ? null : cards.get(sessionCardId);
-        if (c == null) {
-            throw new ApiException(403, "FORBIDDEN");
-        }
-        if (CARD_ACTIVE.equals(c.status)) {
-            c.status = CARD_BLOCKED;
-        }
-        audit.add("CARD_STATUS " + c.cardId + " OK_MEMBER");
+    /** {@code POST /api/cards/{cardId}/blocked}: the card's plain signature over a fresh nonce, no session. */
+    synchronized void blockCardByCard(String cardId, byte[] nonce, byte[] signature) {
+        Card c = verifiedCard(cardId(cardId), nonce, signature, false);
+        c.status = CARD_BLOCKED;
+        audit.add("CARD_STATUS " + c.cardId + " OK_BY_CARD");
     }
 
     synchronized Wallet walletFor(String memberId) {
