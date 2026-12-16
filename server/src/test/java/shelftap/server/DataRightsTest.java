@@ -201,4 +201,23 @@ class DataRightsTest extends IntegrationTest {
         assertEquals(0, count("select count(*) from card where member_id = :p0", me.id()));
         jdbc.sql("delete from card where card_id = '0123456789ABCDEF'").update();
     }
+
+    @Test
+    void anAdminDeletesAMemberALibrarianCannotAndOpenItemsBlockIt() throws Exception {
+        Account me = newMember();
+        Session s = login(me);
+        String admin = staffLogin(newStaff(shelftap.server.member.Staff.Role.ADMIN)).access();
+        String librarian = staffLogin(newStaff(shelftap.server.member.Staff.Role.LIBRARIAN)).access();
+        UUID loanId = borrow(s, newTitle(1));
+
+        assertEquals(403, delete("/api/members/" + me.id(), librarian).status());
+        assertEquals("ACCOUNT_HAS_OPEN_ITEMS", delete("/api/members/" + me.id(), admin).code(), "a book is out");
+        loanService.checkIn(loanId);
+        assertEquals(204, delete("/api/members/" + me.id(), admin).status());
+
+        assertEquals(0, count("select count(*) from member where id = :p0", me.id()));
+        assertEquals(401, get("/api/me", s.access()).status(), "the member's sessions are over");
+        assertEquals(404, delete("/api/members/" + me.id(), admin).status());
+        assertEquals(1, count("select count(*) from audit_log where action = 'MEMBER_DELETE' and outcome = 'OK' and target = :p0", me.id().toString()));
+    }
 }

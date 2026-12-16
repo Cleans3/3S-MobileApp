@@ -133,11 +133,26 @@ public class DataRightsService {
             throw new ApiException(ErrorCode.INVALID_CREDENTIALS, "password is wrong");
         }
         lockout.clear(key);
+        remove(m, "ACCOUNT_ERASE", "return your books, pay your fines and settle your wallet at the library desk first");
+    }
+
+    /**
+     * An admin removes a member account (`DELETE /api/members/{memberId}`): the same open-items checks and the same removal
+     * as {@link #erase}, without the member's password. The audit row names the admin.
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public void deleteByStaff(UUID memberId) {
+        Member m = members.lockById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
+        remove(m, "MEMBER_DELETE", "the member still has a book out, an unpaid fine or wallet money; settle those at the desk first");
+    }
+
+    private void remove(Member m, String action, String openItemsMessage) {
+        UUID memberId = m.id;
         boolean hasLedger = jdbc.sql("select exists (select 1 from wallet_tx where member_id = :m)").param("m", memberId).query(Boolean.class).single();
         if (loans.countByMemberIdAndReturnedAtIsNull(memberId) > 0 || fines.existsByMemberIdAndPaidAtIsNull(memberId)
                 || m.balanceVnd > 0 || hasLedger) {
-            audit.log("ACCOUNT_ERASE", memberId.toString(), "DENIED_" + ErrorCode.ACCOUNT_HAS_OPEN_ITEMS);
-            throw new ApiException(ErrorCode.ACCOUNT_HAS_OPEN_ITEMS, "return your books, pay your fines and settle your wallet at the library desk first");
+            audit.log(action, memberId.toString(), "DENIED_" + ErrorCode.ACCOUNT_HAS_OPEN_ITEMS);
+            throw new ApiException(ErrorCode.ACCOUNT_HAS_OPEN_ITEMS, openItemsMessage);
         }
         Instant now = clock.instant();
         retention.anonymise(memberId, now);
@@ -152,7 +167,7 @@ public class DataRightsService {
         jdbc.sql("delete from card_challenge where card_id in (select card_id from card where member_id = :m)").param("m", memberId).update();
         jdbc.sql("delete from card where member_id = :m").param("m", memberId).update();
         refreshTokens.revokeAllExcept(memberId, new UUID(0, 0), now);
-        audit.log("ACCOUNT_ERASE", memberId.toString(), "OK");
+        audit.log(action, memberId.toString(), "OK");
         members.delete(m);
     }
 }

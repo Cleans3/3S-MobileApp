@@ -14,13 +14,14 @@ class StaffStepUpFilterUnitTest {
     void exactlyTheDangerousRoutesNeedAFreshLogin() {
         String staff = UUID.randomUUID().toString();
         for (String[] route : new String[][] {{"POST", "/api/staff"}, {"PUT", "/api/staff/" + staff}, {"POST", "/api/staff/" + staff + "/password"},
-                {"POST", "/api/cards"}, {"PUT", "/api/cards/0123456789ABCDEF/public-key"}, {"POST", "/api/members/" + staff + "/wallet/cash-topup"}}) {
+                {"POST", "/api/cards"}, {"PUT", "/api/cards/0123456789ABCDEF/public-key"}, {"POST", "/api/members/" + staff + "/wallet/cash-topup"},
+                {"DELETE", "/api/members/" + staff}}) {
             assertTrue(StaffStepUpFilter.needsFreshLogin(route[0], route[1]), route[0] + " " + route[1]);
         }
         for (String[] route : new String[][] {{"GET", "/api/staff"}, {"POST", "/api/staff/login"}, {"POST", "/api/staff/reauth"},
                 {"POST", "/api/staff/me/password"}, {"GET", "/api/staff/me"}, {"PUT", "/api/cards/0123456789ABCDEF/status"},
                 {"POST", "/api/cards/0123456789ABCDEF/admin-response"}, {"POST", "/api/cards/0123456789ABCDEF/auth"},
-                {"POST", "/api/members"}, {"PUT", "/api/members/" + staff}, {"POST", "/api/fines/" + staff + "/pay"}, {"DELETE", "/api/staff/" + staff}}) {
+                {"POST", "/api/members"}, {"PUT", "/api/members/" + staff}, {"POST", "/api/fines/" + staff + "/pay"}, {"DELETE", "/api/staff/" + staff}, {"DELETE", "/api/members/" + staff + "/sessions"}}) {
             assertFalse(StaffStepUpFilter.needsFreshLogin(route[0], route[1]), route[0] + " " + route[1]);
         }
     }

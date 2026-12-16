@@ -137,7 +137,7 @@ export function App() {
       <Shell me={me} route={route} onLogout={() => void handleLogout()}>
         <Suspense fallback={<p className="muted">Đang tải…</p>}>
           {route === 'members' ? (
-            <MembersPage selectedMember={selectedMember} onSelectMember={setSelectedMember} />
+            <MembersPage selectedMember={selectedMember} onSelectMember={setSelectedMember} canDelete={me.role === 'ADMIN'} />
           ) : null}
           {route === 'circulation' ? (
             <CirculationPage selectedMember={selectedMember} onSelectMember={setSelectedMember} />

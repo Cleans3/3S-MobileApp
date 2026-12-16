@@ -66,9 +66,12 @@ class MemberController {
     private final LoanViews views;
     private final FineRepository fines;
     private final AccountMails mails;
+    private final DataRightsService dataRights;
 
-    MemberController(MemberService members, SessionService sessions, LoanViews views, FineRepository fines, AccountMails mails) {
+    MemberController(MemberService members, SessionService sessions, LoanViews views, FineRepository fines, AccountMails mails,
+                     DataRightsService dataRights) {
         this.mails = mails;
+        this.dataRights = dataRights;
         this.members = members;
         this.sessions = sessions;
         this.views = views;
@@ -78,6 +81,13 @@ class MemberController {
     @PutMapping("/{memberId}")
     MemberService.MemberDetail update(@PathVariable UUID memberId, @Valid @RequestBody UpdateRequest r) {
         return members.update(memberId, r.fullName(), r.email(), r.dateOfBirth(), r.cccd(), r.phone(), r.memberType());
+    }
+
+    /** ADMIN only (SecurityConfig), fresh login (StaffStepUpFilter). */
+    @DeleteMapping("/{memberId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@PathVariable UUID memberId) {
+        dataRights.deleteByStaff(memberId);
     }
 
     @PutMapping("/{memberId}/status")

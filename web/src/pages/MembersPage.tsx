@@ -44,6 +44,8 @@ interface CreatedNotice {
 interface MembersPageProps {
   selectedMember: MemberSummary | null;
   onSelectMember: (member: MemberSummary | null) => void;
+  /** ADMIN only: shows the delete-account button. */
+  canDelete?: boolean;
 }
 
 interface FullDetail {
@@ -56,7 +58,7 @@ interface FullDetail {
 
 const PAGE_SIZE = 20;
 
-export default function MembersPage({ selectedMember, onSelectMember }: MembersPageProps) {
+export default function MembersPage({ selectedMember, onSelectMember, canDelete = false }: MembersPageProps) {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const [results, setResults] = useState<Page<MemberSummary> | null>(null);
@@ -251,6 +253,30 @@ export default function MembersPage({ selectedMember, onSelectMember }: MembersP
           await loadMemberDetail(d.memberId);
         } catch (err) {
           setDetailStatus({ kind: 'error', text: toUserErrorMessage(err) });
+          setDetailBusy(false);
+        }
+      }
+    });
+  }
+
+  function handleDelete(d: MemberDetail) {
+    setConfirmState({
+      title: 'Xóa tài khoản',
+      body: `Xóa vĩnh viễn tài khoản của ${d.fullName} (${d.email})? Thẻ, phiên đăng nhập và đặt trước bị xóa; lịch sử mượn đã trả được ẩn danh. Không hoàn tác được.`,
+      confirmLabel: 'Xóa tài khoản',
+      danger: true,
+      onConfirm: async () => {
+        setDetailBusy(true);
+        try {
+          await api.deleteMember(d.memberId);
+          if (results) {
+            setResults({ ...results, items: results.items.filter((item) => item.memberId !== d.memberId) });
+          }
+          onSelectMember(null);
+          setDetailStatus({ kind: 'ok', text: `Đã xóa tài khoản ${d.fullName}.` });
+        } catch (err) {
+          setDetailStatus({ kind: 'error', text: toUserErrorMessage(err) });
+        } finally {
           setDetailBusy(false);
         }
       }
@@ -631,6 +657,11 @@ export default function MembersPage({ selectedMember, onSelectMember }: MembersP
               >
                 {full.detail.status === 'SUSPENDED' ? 'Mở khóa thành viên' : 'Tạm khóa thành viên'}
               </button>
+              {canDelete ? (
+                <button type="button" className="btn btn-danger" disabled={detailBusy} onClick={() => handleDelete(full.detail)}>
+                  Xóa tài khoản
+                </button>
+              ) : null}
             </div>
 
             <section className="stack-sm">

@@ -29,6 +29,7 @@ public class StaffStepUpFilter extends OncePerRequestFilter {
     private static final Pattern POST_ROUTES = Pattern.compile(
             "/api/staff|/api/staff/(?!me/)[^/]+/password|/api/cards|/api/members/[^/]+/wallet/cash-topup");
     private static final Pattern PUT_ROUTES = Pattern.compile("/api/staff/[^/]+|/api/cards/[^/]+/public-key");
+    private static final Pattern DELETE_ROUTES = Pattern.compile("/api/members/[^/]+");
 
     private final Clock clock;
     private final Duration maxAge;
@@ -47,7 +48,8 @@ public class StaffStepUpFilter extends OncePerRequestFilter {
 
     static boolean needsFreshLogin(String method, String path) {
         return ("POST".equals(method) && POST_ROUTES.matcher(path).matches())
-                || ("PUT".equals(method) && PUT_ROUTES.matcher(path).matches());
+                || ("PUT".equals(method) && PUT_ROUTES.matcher(path).matches())
+                || ("DELETE".equals(method) && DELETE_ROUTES.matcher(path).matches());
     }
 
     @Override

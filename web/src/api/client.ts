@@ -237,6 +237,11 @@ export class StaffApiClient {
     return this.requestVoid('PUT', `/api/members/${assertUuid(memberId)}/status`, { status });
   }
 
+  /** ADMIN only; the server asks for a fresh login (step-up) first. */
+  deleteMember(memberId: string): Promise<void> {
+    return this.requestVoid('DELETE', `/api/members/${assertUuid(memberId)}`);
+  }
+
   memberSessions(memberId: string): Promise<SessionItem[]> {
     return this.requestJson('GET', `/api/members/${assertUuid(memberId)}/sessions`);
   }
