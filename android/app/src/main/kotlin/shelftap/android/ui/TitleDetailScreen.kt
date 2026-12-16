@@ -115,8 +115,8 @@ fun TitleDetailScreen(
                 }
                 val owner = remember { Any() }
                 val reserve = reserveActionOf(
-                    owner, state.busy, state.reserved, state.message != null, guest = onLogin != null, onShelf = t.copiesAvailable > 0,
-                    onReserve = onLogin ?: vm::reserve,
+                    owner, state.busy, state.reserved, state.message != null, guest = onLogin != null, shelfCopies = t.copiesAvailable,
+                    heldHere = state.heldHere, holdUntil = state.holdUntil, onReserve = onLogin ?: vm::reserve,
                 )
                 val dock = LocalReserveBar.current.takeIf { barInDock }
                 if (dock != null) {
@@ -236,33 +236,56 @@ private fun InfoTile(label: String, value: String, valueColor: Color, modifier: 
 }
 
 /**
- * What the reserve button says and does for the page's current state: sending, then done only after the server confirmed; its colour
- * changes with the state. With a copy on the shelf ([onShelf]) there is nothing to reserve (the server refuses, COPY_AVAILABLE): the
- * button is off and says to borrow the copy, which the tap button beside it does.
+ * What the reserve button says and does for the page's current state (SPEC.md §6.3), by the copies on the shelf ([shelfCopies]): with
+ * none it reserves (queues); with one it is off and says to borrow that copy, which the tap button beside it does (the last copy stays
+ * for whoever comes in, the server refuses with COPY_AVAILABLE); with two or more it holds one to collect at the desk, and a second
+ * copy of the same title once more ([heldHere] < 2). Sending, then done only after the server confirmed; its colour changes with the state.
  */
 @Composable
-private fun reserveActionOf(owner: Any, busy: Boolean, reserved: Boolean, confirmed: Boolean, guest: Boolean, onShelf: Boolean, onReserve: () -> Unit): ReserveAction {
+internal fun reserveActionOf(
+    owner: Any, busy: Boolean, reserved: Boolean, confirmed: Boolean, guest: Boolean, shelfCopies: Int, heldHere: Int, holdUntil: String?,
+    onReserve: () -> Unit,
+): ReserveAction {
     val c = MaterialTheme.shelfTap
-    val shelfOnly = onShelf && !reserved && !busy && !guest
-    val (fill, ink) = when {
-        guest -> c.primary to c.onPrimary
-        busy -> busyFill to Color.White
-        reserved -> okFill to Color.White
-        shelfOnly -> c.surface to c.ink2
-        else -> c.primary to c.onPrimary
+    val mode = reserveModeOf(busy, reserved, guest, shelfCopies, heldHere)
+    val (fill, ink) = when (mode) {
+        ReserveMode.LOGIN, ReserveMode.RESERVE, ReserveMode.HOLD, ReserveMode.HOLD_MORE -> c.primary to c.onPrimary
+        ReserveMode.SENDING -> busyFill to Color.White
+        ReserveMode.RESERVED, ReserveMode.HELD -> okFill to Color.White
+        ReserveMode.LAST_COPY -> c.surface to c.ink2
     }
-    val label = stringResource(
-        when {
-            guest -> R.string.title_reserve_login
-            busy -> R.string.title_reserving
-            reserved && confirmed -> R.string.title_reserve_confirmed
-            reserved -> R.string.title_reserve_done
-            shelfOnly -> R.string.title_reserve_on_shelf
-            else -> R.string.title_reserve
-        },
-    )
-    return ReserveAction(owner, label, fill, ink, enabled = guest || (!busy && !reserved && !shelfOnly), reserved = !guest && reserved, onClick = onReserve)
+    val label = when (mode) {
+        ReserveMode.LOGIN -> stringResource(R.string.title_reserve_login)
+        ReserveMode.SENDING -> stringResource(R.string.title_reserving)
+        ReserveMode.RESERVED -> stringResource(if (confirmed) R.string.title_reserve_confirmed else R.string.title_reserve_done)
+        ReserveMode.HELD -> stringResource(R.string.title_held, holdUntil.orEmpty())
+        ReserveMode.HOLD_MORE -> stringResource(R.string.title_hold_more)
+        ReserveMode.LAST_COPY -> stringResource(R.string.title_reserve_on_shelf)
+        ReserveMode.HOLD -> stringResource(R.string.title_hold)
+        ReserveMode.RESERVE -> stringResource(R.string.title_reserve)
+    }
+    return ReserveAction(owner, label, fill, ink, enabled = mode.enabled, reserved = !guest && (reserved || heldHere > 0), onClick = onReserve)
 }
+
+/** The reserve button's states; [enabled] says whether a tap sends anything. */
+internal enum class ReserveMode(val enabled: Boolean) {
+    LOGIN(true), SENDING(false), RESERVED(false), HELD(false), HOLD_MORE(true), LAST_COPY(false), HOLD(true), RESERVE(true),
+}
+
+/** The rule behind [reserveActionOf], kept apart so a unit test can check it. An unknown count (offline) leaves it to the server. */
+internal fun reserveModeOf(busy: Boolean, reserved: Boolean, guest: Boolean, shelfCopies: Int, heldHere: Int): ReserveMode = when {
+    guest -> ReserveMode.LOGIN
+    busy -> ReserveMode.SENDING
+    reserved -> ReserveMode.RESERVED
+    heldHere > 0 && heldHere < MAX_HOLDS_PER_TITLE && shelfCopies >= 2 -> ReserveMode.HOLD_MORE
+    heldHere > 0 -> ReserveMode.HELD
+    shelfCopies == 1 -> ReserveMode.LAST_COPY
+    shelfCopies >= 2 -> ReserveMode.HOLD
+    else -> ReserveMode.RESERVE
+}
+
+/** `shelftap.loan.max-shelf-holds-per-title` on the server; the server is what enforces it (HOLD_LIMIT_REACHED). */
+private const val MAX_HOLDS_PER_TITLE = 2
 
 /**
  * The glass bar at the foot of the page, for a guest and for a window with no dock: a round button to borrow by tapping the book

@@ -233,4 +233,8 @@ data class Reservation(
     val placedAt: String,
     val readyAt: String? = null,
     val status: ReservationStatus = ReservationStatus.WAITING,
+    /** A shelf hold (SPEC.md §6.3): placed with copies on the shelf, held at once for a short pickup window. */
+    val fromShelf: Boolean = false,
+    /** While READY: collect the copy before this instant. */
+    val holdUntil: String? = null,
 )

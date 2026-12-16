@@ -107,7 +107,7 @@ One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on t
 
 - Log in with an account, or by tapping the library card to the phone (card authentication C7 through the phone).
 - Catalog search that works offline (local index), title details with cover.
-- Reserve a title, cancel a reservation, get notified when it is ready.
+- Reserve a title, cancel a reservation, get notified when it is ready. With at least two copies on the shelf the reservation holds one at once for pickup (§6.3); with one copy left the member borrows it in person; with none it queues.
 - See current loans, due dates, renew.
 - Self-checkout: tap the book's tag, the app requests the loan, the server records it.
 - Reading history, with an option to turn it off.
@@ -127,7 +127,7 @@ One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on t
 - `card` (card ID, member, public key, admin key reference, status: active / blocked / lost / revoked, issued at)
 - `title` (ISBN, title, authors, subjects, cover) and `copy` (title, barcode, tag ID, shelf, status)
 - `loan` (copy, member, out at, due at, returned at, renewals)
-- `reservation` (title, member, placed at, ready at, status)
+- `reservation` (title, member, placed at, ready at, held copy, from shelf, status)
 - `fine` (loan, amount, paid at)
 - `wallet_tx` (member, amount_vnd, kind, ref_id, balance_after, at)
 - `topup` (member, amount_vnd, status, created_at, expires_at, paid_at)
@@ -137,6 +137,13 @@ One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on t
 ### 6.2 Loan policy (defaults, set in config)
 
 14-day loans, at most 5 at once, 1 renewal if nobody has reserved the title, overdue fine per day per book, no new loans while a fine is unpaid or the annual membership fee is past due.
+
+### 6.3 Reservations and shelf holds (defaults, set in config)
+
+- **No copy on the shelf:** the reservation queues (`WAITING`). The next copy that comes free is held for the oldest one (`READY`), to be picked up within 3 days.
+- **One copy on the shelf:** no reservation. The last copy stays for whoever comes in person; the member borrows it by tapping its tag.
+- **Two or more copies on the shelf:** a *shelf hold*. One copy is held for the member at once (`READY`); staff move it from the open shelf to the holds shelf, and the member picks it up within 48 hours or it goes back. At least one copy always stays on the open shelf.
+- Shelf-hold limits: at most 5 open shelf holds per member, at most 2 copies of the same title, and only for a member whose identity the desk has verified. A shelf hold does not stop another member renewing a loan of the title (nobody waits for that copy).
 
 ## 7. Privacy and security constraints
 
@@ -159,3 +166,4 @@ Members have a **server-side wallet** backed by an append-only transaction ledge
 - 2026-11-16: server is Spring Boot, Android is Kotlin + Compose (§2). The REST contract is `server/API.md`.
 - 2026-11-16: members do not self-register. Staff create the account after the ID check, and the member must change the first password at first login.
 - 2026-12-02: ví trên server, phí thường niên, nạp QR giả lập; kiosk là màn khởi động, không cần thủ thư.
+- 2026-12-16: giữ sách từ kệ khi còn ít nhất 2 bản (luôn chừa 1 bản trên kệ), tối đa 5 lượt giữ mỗi người và 2 bản mỗi đầu sách, hạn lấy 48 giờ, chỉ cho tài khoản đã xác minh (§6.3). Thay luật "còn bản trên kệ thì không đặt trước".

@@ -664,8 +664,11 @@ class TitleViewModel(
         val title: Load<TitleDetail> = Load.Loading, val busy: Boolean = false, val message: UiText? = null, val error: UiText? = null,
         /** The page is drawn from what the list knew, and the server's answer (the total number of copies) has not arrived yet. */
         val partial: Boolean = false,
-        /** Reserved now, or the server said ALREADY_RESERVED: the button stays off and says why. */
+        /** Reserved now (queued), or the server said ALREADY_RESERVED: the button stays off and says why. */
         val reserved: Boolean = false,
+        /** Copies of this title held from the shelf for the member on this page (SPEC.md §6.3: at most 2), and when the last one ends. */
+        val heldHere: Int = 0,
+        val holdUntil: String? = null,
     )
 
     // A book the list showed opens at once from what the list knew (everything but the total number of copies); the server's answer replaces it.
@@ -727,12 +730,25 @@ class TitleViewModel(
         _state.update { it.copy(busy = true, message = null, error = null) }
         viewModelScope.launch {
             try {
-                repo.reserve(titleId)
-                _state.update { it.copy(busy = false, reserved = true, message = uiText(R.string.title_reserved)) }
+                val r = repo.reserve(titleId)
+                if (r.fromShelf) {
+                    // A shelf hold: one copy fewer on the shelf, so ask for the count again (it decides whether a second copy may be held).
+                    val until = r.holdUntil?.let(::formatDayTime).orEmpty()
+                    _state.update { it.copy(busy = false, heldHere = it.heldHere + 1, holdUntil = until, message = uiText(R.string.title_held_msg, until)) }
+                    try {
+                        val detail = repo.title(titleId)
+                        answeredAt = nowMs()
+                        _state.update { it.copy(title = Load.Ready(detail), partial = false) }
+                    } catch (_: ApiException) {
+                        // the count is asked again on the next refresh
+                    }
+                } else {
+                    _state.update { it.copy(busy = false, reserved = true, message = uiText(R.string.title_reserved)) }
+                }
             } catch (e: ApiException) {
-                // A copy is on the shelf after all (the page counted none): ask for the count first, which turns the button off, and
-                // say why after it, so the answer does not wipe the reason.
-                if (e is ApiException.Http && e.code == ErrorCode.COPY_AVAILABLE) {
+                // The page's count was out of date (the server found one copy left, or a hold went over the limit): ask for the count
+                // first, which sets the button right, and say why after it, so the answer does not wipe the reason.
+                if (e is ApiException.Http && (e.code == ErrorCode.COPY_AVAILABLE || e.code == ErrorCode.HOLD_LIMIT_REACHED)) {
                     try {
                         val detail = repo.title(titleId)
                         answeredAt = nowMs()

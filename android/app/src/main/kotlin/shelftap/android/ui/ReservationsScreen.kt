@@ -261,7 +261,11 @@ private fun ReservationCard(
                 Text(r.title, style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 3)
                 val line = when (r.status) {
                     ReservationStatus.WAITING -> stringResource(R.string.res_waiting, formatDay(r.placedAt))
-                    ReservationStatus.READY -> r.readyAt?.let { stringResource(R.string.res_ready_since, formatDay(it)) } ?: stringResource(R.string.res_ready)
+                    ReservationStatus.READY -> when {
+                        r.holdUntil != null && r.fromShelf -> stringResource(R.string.res_shelf_hold_until, formatDayTime(r.holdUntil))
+                        r.holdUntil != null -> stringResource(R.string.res_ready_until, formatDayTime(r.holdUntil))
+                        else -> r.readyAt?.let { stringResource(R.string.res_ready_since, formatDay(it)) } ?: stringResource(R.string.res_ready)
+                    }
                     else -> null
                 }
                 if (line != null) Text(line, style = MaterialTheme.typography.bodyMedium, color = sub)

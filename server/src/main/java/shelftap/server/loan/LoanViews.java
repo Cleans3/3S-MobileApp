@@ -25,7 +25,9 @@ public class LoanViews {
     public record HistoryItem(UUID titleId, String title, Instant outAt, Instant returnedAt) {
     }
 
-    public record ReservationDto(UUID reservationId, UUID titleId, String title, Instant placedAt, Instant readyAt, String status) {
+    /** `holdUntil` is set only while READY: pick the copy up before it (a shelf hold has the shorter window). */
+    public record ReservationDto(UUID reservationId, UUID titleId, String title, Instant placedAt, Instant readyAt, String status,
+                                 boolean fromShelf, Instant holdUntil) {
     }
 
     public record FineDto(UUID fineId, UUID loanId, int amountVnd, Instant paidAt) {
@@ -41,50 +43,54 @@ public class LoanViews {
     public record HeldFor(UUID reservationId, UUID memberId, String fullName, Instant holdUntil) {
     }
 
+    /** `fromShelf`: a shelf hold, the copy is still on the open shelf at `shelf` until staff move it to the holds shelf. */
     public record HoldRow(UUID reservationId, UUID titleId, String title, UUID copyId, String barcode, String shelf,
-                          UUID memberId, String fullName, Instant readyAt, Instant holdUntil) {
+                          UUID memberId, String fullName, Instant readyAt, Instant holdUntil, boolean fromShelf) {
     }
 
-    /** `renewable` mirrors LoanService.renew: still out, renewal left, not overdue, nobody else waiting for the title. */
+    /** `renewable` mirrors LoanService.renew: still out, renewal left, not overdue, nobody else waiting for the title (a shelf hold is not waiting). */
     private static final String LOAN_SELECT = """
             select l.id, l.copy_id, t.id as title_id, t.title, c.barcode, l.out_at, l.due_at, l.returned_at, l.renewals,
                    (l.returned_at is null and l.renewals < :maxRenewals and l.due_at >= :now and not exists (
                        select 1 from reservation r where r.title_id = t.id and r.member_id is distinct from l.member_id
-                          and r.status in ('WAITING', 'READY'))) as renewable
+                          and not r.from_shelf and r.status in ('WAITING', 'READY'))) as renewable
             from loan l join copy c on c.id = l.copy_id join title t on t.id = c.title_id\s""";
 
     private static final String RESERVATION_SELECT = """
-            select r.id, r.title_id, t.title, r.placed_at, r.ready_at, r.status
+            select r.id, r.title_id, t.title, r.placed_at, r.ready_at, r.status, r.from_shelf
             from reservation r join title t on t.id = r.title_id\s""";
 
     private final JdbcClient jdbc;
     private final Clock clock;
     private final int maxRenewals;
     private final Duration hold;
+    private final Duration shelfHold;
 
     LoanViews(JdbcClient jdbc, Clock clock, ShelfTapProperties props) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.maxRenewals = props.loan().maxRenewals();
         this.hold = props.loan().reservationHold();
+        this.shelfHold = props.loan().shelfHold();
     }
 
     /** The reservation a copy is held for now, if any. */
     public Optional<HeldFor> heldFor(UUID copyId) {
         return jdbc.sql("""
-                        select r.id, r.member_id, m.full_name, r.ready_at
+                        select r.id, r.member_id, m.full_name, r.ready_at, r.from_shelf
                         from reservation r join member m on m.id = r.member_id
                         where r.held_copy_id = :copy and r.status = 'READY'""")
                 .param("copy", copyId)
                 .query((rs, n) -> new HeldFor(rs.getObject("id", UUID.class), rs.getObject("member_id", UUID.class),
-                        rs.getString("full_name"), instant(rs, "ready_at").plus(hold)))
+                        rs.getString("full_name"), holdUntil(rs)))
                 .optional();
     }
 
     /** The desk's holds shelf: copies held for a READY reservation, the hold ending first at the top. */
     public List<HoldRow> holds() {
         return jdbc.sql("""
-                        select r.id, r.title_id, t.title, c.id as copy_id, c.barcode, c.shelf, r.member_id, m.full_name, r.ready_at
+                        select r.id, r.title_id, t.title, c.id as copy_id, c.barcode, c.shelf, r.member_id, m.full_name, r.ready_at,
+                               r.from_shelf
                         from reservation r join title t on t.id = r.title_id join copy c on c.id = r.held_copy_id
                              join member m on m.id = r.member_id
                         where r.status = 'READY'
@@ -92,8 +98,10 @@ public class LoanViews {
                 .query((rs, n) -> new HoldRow(rs.getObject("id", UUID.class), rs.getObject("title_id", UUID.class), rs.getString("title"),
                         rs.getObject("copy_id", UUID.class), rs.getString("barcode"), rs.getString("shelf"),
                         rs.getObject("member_id", UUID.class), rs.getString("full_name"),
-                        instant(rs, "ready_at"), instant(rs, "ready_at").plus(hold)))
-                .list();
+                        instant(rs, "ready_at"), holdUntil(rs), rs.getBoolean("from_shelf")))
+                .list().stream()
+                .sorted(java.util.Comparator.comparing(HoldRow::holdUntil).thenComparing(HoldRow::readyAt)) // the hold ending first on top
+                .toList();
     }
 
     public List<LoanDto> current(UUID memberId) {
@@ -122,12 +130,12 @@ public class LoanViews {
 
     public List<ReservationDto> reservations(UUID memberId) {
         return jdbc.sql(RESERVATION_SELECT + "where r.member_id = :member order by r.seq desc limit 200")
-                .param("member", memberId).query(LoanViews::reservation).list();
+                .param("member", memberId).query(this::reservationRow).list();
     }
 
     public Optional<ReservationDto> reservation(UUID reservationId) {
         return jdbc.sql(RESERVATION_SELECT + "where r.id = :id").param("id", reservationId)
-                .query(LoanViews::reservation).optional();
+                .query(this::reservationRow).optional();
     }
 
     public static OffsetDateTime odt(Instant instant) {
@@ -141,9 +149,17 @@ public class LoanViews {
                 rs.getInt("renewals"), rs.getBoolean("renewable"));
     }
 
-    private static ReservationDto reservation(ResultSet rs, int n) throws SQLException {
+    private ReservationDto reservationRow(ResultSet rs, int n) throws SQLException {
+        String status = rs.getString("status");
         return new ReservationDto(rs.getObject("id", UUID.class), rs.getObject("title_id", UUID.class),
-                rs.getString("title"), instant(rs, "placed_at"), instant(rs, "ready_at"), rs.getString("status"));
+                rs.getString("title"), instant(rs, "placed_at"), instant(rs, "ready_at"), status,
+                rs.getBoolean("from_shelf"), "READY".equals(status) ? holdUntil(rs) : null);
+    }
+
+    /** When a READY hold ends: `ready_at` plus the window of its kind. Needs the columns `ready_at` and `from_shelf`. */
+    private Instant holdUntil(ResultSet rs) throws SQLException {
+        Instant readyAt = instant(rs, "ready_at");
+        return readyAt == null ? null : readyAt.plus(rs.getBoolean("from_shelf") ? shelfHold : hold);
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

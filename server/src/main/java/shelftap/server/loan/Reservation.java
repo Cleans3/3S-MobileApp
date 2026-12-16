@@ -29,6 +29,8 @@ public class Reservation {
     public Instant readyAt;
     /** The returned copy held for this member while the reservation is READY. */
     public UUID heldCopyId;
+    /** A shelf hold (SPEC.md §6.3): placed with copies on the shelf, READY at once, a shorter pickup window, no queue place taken. */
+    public boolean fromShelf;
     @Enumerated(EnumType.STRING)
     public Status status;
 

@@ -96,7 +96,10 @@ public record ShelfTapProperties(
                        @DefaultValue("5") int maxLoans,
                        @DefaultValue("1") int maxRenewals,
                        @DefaultValue("1000") int finePerDayVnd,
-                       @DefaultValue("P3D") Duration reservationHold) {
+                       @DefaultValue("P3D") Duration reservationHold,
+                       @DefaultValue("P2D") Duration shelfHold,
+                       @DefaultValue("5") int maxShelfHolds,
+                       @DefaultValue("2") int maxShelfHoldsPerTitle) {
     }
 
     public record Auth(@DefaultValue("5") int maxFailedLogins,

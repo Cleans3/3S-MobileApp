@@ -35,7 +35,7 @@ class LibraryZoneCheckoutUnitTest {
         MemberRepository members = mock(MemberRepository.class);
         CopyRepository copies = mock(CopyRepository.class);
         ShelfTapProperties props = mock(ShelfTapProperties.class);
-        when(props.loan()).thenReturn(new ShelfTapProperties.Loan(14, 5, 1, 1000, Duration.ofDays(3)));
+        when(props.loan()).thenReturn(new ShelfTapProperties.Loan(14, 5, 1, 1000, Duration.ofDays(3), Duration.ofDays(2), 5, 2));
         when(props.fees()).thenReturn(new ShelfTapProperties.Fees(Map.of()));
         LoanService loans = new LoanService(members, copies, mock(LoanRepository.class), mock(FineRepository.class),
                 mock(ReservationRepository.class), mock(ReservationService.class), mock(Retention.class),

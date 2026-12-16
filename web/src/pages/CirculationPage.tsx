@@ -471,9 +471,12 @@ export default function CirculationPage({ selectedMember, onSelectMember }: Circ
                   <tr key={h.reservationId}>
                     <td>{h.title}</td>
                     <td className="mono">{h.barcode}</td>
-                    <td>{h.shelf ?? '–'}</td>
+                    <td>
+                      {h.shelf ?? '–'}
+                      {h.fromShelf ? ' · lấy từ kệ' : ''}
+                    </td>
                     <td>{h.fullName}</td>
-                    <td className="tabular">{formatDate(h.holdUntil)}</td>
+                    <td className="tabular">{formatDateTime(h.holdUntil)}</td>
                   </tr>
                 ))
               )}

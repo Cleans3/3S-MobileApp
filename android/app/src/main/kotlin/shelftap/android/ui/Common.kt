@@ -103,6 +103,7 @@ fun Throwable.userMessage(): UiText = when (this) {
         ErrorCode.RESERVED_BY_OTHER -> uiText(R.string.err_reserved_by_other)
         ErrorCode.ALREADY_RESERVED -> uiText(R.string.err_already_reserved)
         ErrorCode.COPY_AVAILABLE -> uiText(R.string.err_copy_available)
+        ErrorCode.HOLD_LIMIT_REACHED -> uiText(R.string.err_hold_limit)
         ErrorCode.ACCOUNT_HAS_OPEN_ITEMS -> uiText(R.string.err_open_items)
         ErrorCode.MEMBERSHIP_FEE_DUE -> uiText(R.string.err_membership_fee_due)
         ErrorCode.INSUFFICIENT_BALANCE -> uiText(R.string.err_insufficient_balance)

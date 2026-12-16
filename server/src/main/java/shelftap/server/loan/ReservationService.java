@@ -16,6 +16,7 @@ import shelftap.server.web.ErrorCode;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -44,6 +45,13 @@ public class ReservationService {
                and not exists (select 1 from reservation r where r.held_copy_id = c.id and r.status = 'READY')
             order by c.barcode, c.id for update of c""";
 
+    /** The same copies, read again after the lock: a fresh statement sees a hold that another request committed while we waited. */
+    private static final String FREE_COPIES_NOW = """
+            select c.id from copy c where c.title_id = :title and c.status = 'LENDABLE'
+               and not exists (select 1 from loan l where l.copy_id = c.id and l.returned_at is null)
+               and not exists (select 1 from reservation r where r.held_copy_id = c.id and r.status = 'READY')
+            order by c.barcode, c.id""";
+
     ReservationService(ReservationRepository reservations, MemberRepository members, LoanRepository loans, CopyRepository copies,
                        Catalog catalog, AuditService audit, Clock clock, ShelfTapProperties props, JdbcClient jdbc) {
         this.reservations = reservations;
@@ -57,7 +65,12 @@ public class ReservationService {
         this.jdbc = jdbc;
     }
 
-    /** The member row lock serialises one member's concurrent requests, so the open-reservation check cannot race itself. */
+    /**
+     * Reserve a title (SPEC.md §6.3), by the copies free on the shelf: none queues (WAITING); one is refused, that copy stays for
+     * whoever comes in; two or more make a shelf hold, READY at once with one copy held. The member row lock serialises one member's
+     * requests (the open-reservation checks and the limits cannot race themselves); the copy locks stop two members taking the
+     * same copy, or both taking the second-to-last one.
+     */
     @Transactional(noRollbackFor = ApiException.class)
     public UUID reserve(UUID memberId, UUID titleId) {
         Member member = members.lockById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
@@ -68,21 +81,41 @@ public class ReservationService {
         if (member.status != Member.Status.ACTIVE) {
             throw deny("RESERVE", titleId.toString(), ErrorCode.FORBIDDEN, "membership suspended");
         }
-        if (reservations.hasOpen(titleId, memberId) || loans.hasOpenLoanOnTitle(memberId, titleId)) {
+        if (reservations.hasOpenQueued(titleId, memberId) || loans.hasOpenLoanOnTitle(memberId, titleId)) {
             throw deny("RESERVE", titleId.toString(), ErrorCode.ALREADY_RESERVED, "you already have this title reserved or on loan");
         }
-        // A reservation queues for a copy that is out. With one free on the shelf it would only wait for the next return, while the
-        // member could take that copy today (and a free copy is never left beside a waiting reservation: see holdFreeCopies).
-        if (title.copiesAvailable() > 0) {
-            throw deny("RESERVE", titleId.toString(), ErrorCode.COPY_AVAILABLE, "a copy is free on the shelf: borrow it");
-        }
+        jdbc.sql(FREE_COPIES).param("title", titleId).query(UUID.class).list(); // lock them; read again below
+        List<UUID> free = jdbc.sql(FREE_COPIES_NOW).param("title", titleId).query(UUID.class).list();
         Reservation reservation = new Reservation();
         reservation.titleId = titleId;
         reservation.memberId = memberId;
         reservation.placedAt = clock.instant();
-        reservation.status = WAITING;
+        if (free.isEmpty()) {
+            if (reservations.countOpenShelfHoldsOfTitle(memberId, titleId) > 0) {
+                throw deny("RESERVE", titleId.toString(), ErrorCode.ALREADY_RESERVED, "a copy of this title is already held for you");
+            }
+            reservation.status = WAITING;
+            reservations.save(reservation);
+            audit.log("RESERVE", titleId.toString(), "OK");
+            return reservation.id;
+        }
+        if (free.size() == 1) {
+            throw deny("RESERVE", titleId.toString(), ErrorCode.COPY_AVAILABLE, "the last copy on the shelf stays for whoever comes in");
+        }
+        if (!member.identityVerified) {
+            throw deny("RESERVE", titleId.toString(), ErrorCode.IDENTITY_NOT_VERIFIED, "the library desk must verify your identity first");
+        }
+        ShelfTapProperties.Loan policy = props.loan();
+        if (reservations.countOpenShelfHolds(memberId) >= policy.maxShelfHolds()
+                || reservations.countOpenShelfHoldsOfTitle(memberId, titleId) >= policy.maxShelfHoldsPerTitle()) {
+            throw deny("RESERVE", titleId.toString(), ErrorCode.HOLD_LIMIT_REACHED, "shelf hold limit reached");
+        }
+        reservation.status = READY;
+        reservation.fromShelf = true;
+        reservation.readyAt = reservation.placedAt;
+        reservation.heldCopyId = free.get(0);
         reservations.save(reservation);
-        audit.log("RESERVE", titleId.toString(), "OK");
+        audit.log("RESERVE", titleId.toString(), "OK_SHELF");
         return reservation.id;
     }
 
@@ -150,9 +183,14 @@ public class ReservationService {
         Copy copy = copies.findById(copyId).orElseThrow();
         if (copy.status != Copy.Status.LENDABLE) {
             reservations.findByHeldCopyIdAndStatus(copyId, READY).ifPresent(held -> {
-                held.status = WAITING;
                 held.readyAt = null;
                 held.heldCopyId = null;
+                if (held.fromShelf && reservations.hasOpenQueued(held.titleId, held.memberId)) {
+                    held.status = CANCELLED; // the member already queues for the title (their other shelf hold of it went first)
+                } else {
+                    held.status = WAITING; // a shelf hold becomes an ordinary queued reservation
+                    held.fromShelf = false;
+                }
                 reservations.save(held);
                 audit.log("RESERVE_RELEASE", held.id.toString(), "COPY_" + copy.status.name());
             });
@@ -171,12 +209,15 @@ public class ReservationService {
         return held;
     }
 
-    /** Holds that sat unclaimed past the pickup window expire and pass the copy on. */
+    /** Holds that sat unclaimed past the pickup window (shorter for a shelf hold) expire and pass the copy on. */
     @Transactional
     public int expireHolds() {
-        Instant cutoff = clock.instant().minus(props.loan().reservationHold());
+        Instant now = clock.instant();
+        List<Reservation> due = new ArrayList<>(
+                reservations.findByStatusAndFromShelfAndReadyAtBefore(READY, false, now.minus(props.loan().reservationHold())));
+        due.addAll(reservations.findByStatusAndFromShelfAndReadyAtBefore(READY, true, now.minus(props.loan().shelfHold())));
         int expired = 0;
-        for (Reservation reservation : reservations.findByStatusAndReadyAtBefore(READY, cutoff)) {
+        for (Reservation reservation : due) {
             UUID held = reservation.heldCopyId;
             reservation.status = EXPIRED;
             reservation.heldCopyId = null;

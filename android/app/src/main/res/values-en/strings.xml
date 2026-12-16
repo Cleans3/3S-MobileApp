@@ -51,7 +51,8 @@
     <string name="err_renewal_not_allowed">This loan cannot be renewed (already renewed, overdue or reserved).</string>
     <string name="err_reserved_by_other">This copy is held for another member.</string>
     <string name="err_already_reserved">You already have a reservation or loan for this title.</string>
-    <string name="err_copy_available">A copy is on the shelf, no need to reserve: take it from the shelf and tap to borrow.</string>
+    <string name="err_copy_available">Only one copy is left on the shelf, kept for whoever comes in: take it from the shelf and tap to borrow.</string>
+    <string name="err_hold_limit">You already hold as many books as allowed (5 at most, 2 copies of one title). Collect or cancel a hold first.</string>
     <string name="err_rate_limited">Too many requests.</string>
     <string name="err_rate_limited_retry">Too many requests. Try again in %1$d s.</string>
     <string name="err_step_up">This needs your password. Log in with it first.</string>
@@ -176,6 +177,8 @@
     <string name="res_waiting">Waiting since %1$s</string>
     <string name="res_ready">Ready to collect</string>
     <string name="res_ready_since">Ready to collect since %1$s</string>
+    <string name="res_ready_until">Ready to collect · by %1$s</string>
+    <string name="res_shelf_hold_until">Held from the shelf · collect at the desk by %1$s</string>
     <string name="res_fulfilled">Collected</string>
     <string name="res_cancelled">Cancelled</string>
     <string name="res_expired">Expired</string>
@@ -230,7 +233,11 @@
     <string name="title_copies">%1$d of %2$d copies available</string>
     <string name="title_reserved">Reserved. You will see it under Reserved when it is ready.</string>
     <string name="title_reserving">Sending the request…</string>
-    <string name="title_reserve_on_shelf">On the shelf · borrow it now</string>
+    <string name="title_reserve_on_shelf">One copy left · borrow it now</string>
+    <string name="title_hold">Hold to collect</string>
+    <string name="title_hold_more">Hold one more copy</string>
+    <string name="title_held">Held · collect by %1$s</string>
+    <string name="title_held_msg">A copy is held for you. Collect it at the desk by %1$s.</string>
     <string name="title_reserve">Reserve</string>
     <!-- Trạng thái màn hình -->
     <string name="state_loading">Loading…</string>

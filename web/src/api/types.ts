@@ -161,6 +161,8 @@ export interface HoldRow {
   fullName: string;
   readyAt: string;
   holdUntil: string;
+  /** A shelf hold: the copy is still on the open shelf at `shelf` until the desk fetches it. */
+  fromShelf: boolean;
 }
 
 export interface WalletTx {

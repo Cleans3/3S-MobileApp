@@ -15,12 +15,26 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
     @Query("select r from Reservation r where r.id = :id")
     Optional<Reservation> lockById(UUID id);
 
-    @Query("select count(r) > 0 from Reservation r where r.titleId = :titleId and r.memberId = :memberId "
+    /** A queued reservation of the member for the title, waiting or held (a shelf hold is not one: see countOpenShelfHolds). */
+    @Query("select count(r) > 0 from Reservation r where r.titleId = :titleId and r.memberId = :memberId and r.fromShelf = false "
             + "and r.status in (shelftap.server.loan.Reservation.Status.WAITING, shelftap.server.loan.Reservation.Status.READY)")
-    boolean hasOpen(UUID titleId, UUID memberId);
+    boolean hasOpenQueued(UUID titleId, UUID memberId);
 
-    /** Anyone other than `memberId` waiting for, or holding a copy of, the title. */
-    @Query("select count(r) > 0 from Reservation r where r.titleId = :titleId and r.memberId <> :memberId "
+    /** The member's shelf holds not yet picked up. */
+    @Query("select count(r) from Reservation r where r.memberId = :memberId and r.fromShelf = true "
+            + "and r.status = shelftap.server.loan.Reservation.Status.READY")
+    long countOpenShelfHolds(UUID memberId);
+
+    /** The member's shelf holds of one title not yet picked up. */
+    @Query("select count(r) from Reservation r where r.memberId = :memberId and r.titleId = :titleId and r.fromShelf = true "
+            + "and r.status = shelftap.server.loan.Reservation.Status.READY")
+    long countOpenShelfHoldsOfTitle(UUID memberId, UUID titleId);
+
+    /**
+     * Anyone other than `memberId` waiting for, or holding a returned copy of, the title: then a loan of it is not renewed. A shelf
+     * hold does not count: its copy was on the shelf, nobody waits for the copy on loan.
+     */
+    @Query("select count(r) > 0 from Reservation r where r.titleId = :titleId and r.memberId <> :memberId and r.fromShelf = false "
             + "and r.status in (shelftap.server.loan.Reservation.Status.WAITING, shelftap.server.loan.Reservation.Status.READY)")
     boolean othersOpen(UUID titleId, UUID memberId);
 
@@ -40,5 +54,5 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Reservation> findFirstByTitleIdAndMemberIdAndStatus(UUID titleId, UUID memberId, Reservation.Status status);
 
-    List<Reservation> findByStatusAndReadyAtBefore(Reservation.Status status, Instant cutoff);
+    List<Reservation> findByStatusAndFromShelfAndReadyAtBefore(Reservation.Status status, boolean fromShelf, Instant cutoff);
 }

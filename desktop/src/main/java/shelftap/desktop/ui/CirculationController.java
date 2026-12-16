@@ -88,9 +88,10 @@ public class CirculationController {
     private void initialize() {
         col(holdTitleCol, HoldRow::title);
         col(holdBarcodeCol, HoldRow::barcode);
-        col(holdShelfCol, h -> h.shelf() == null ? "–" : h.shelf());
+        // A shelf hold's copy is still on the open shelf: say so, so the desk fetches it to the holds shelf.
+        col(holdShelfCol, h -> (h.shelf() == null ? "–" : h.shelf()) + (h.fromShelf() ? " · lấy từ kệ" : ""));
         col(holdMemberCol, HoldRow::fullName);
-        col(holdUntilCol, h -> Ui.date(h.holdUntil()));
+        col(holdUntilCol, h -> Ui.dateTime(h.holdUntil()));
         loadHolds();
         col(nameCol, MemberSummary::fullName);
         col(emailCol, MemberSummary::email);

@@ -873,8 +873,10 @@ class HttpLibraryApiTest {
                  "held":true,"heldFor":{"reservationId":"R9","memberId":"%s","fullName":"Trần Thị B","holdUntil":"2026-12-19T00:00:00Z"}}"""
                 .formatted(MEMBER_ID)));
         server.on("GET /api/desk/holds", r -> Response.json(200, """
-                [{"reservationId":"R9","titleId":"T1","title":"Dế Mèn","copyId":"C1","barcode":"B1","shelf":null,"memberId":"%s",
-                  "fullName":"Trần Thị B","readyAt":"2026-12-16T00:00:00Z","holdUntil":"2026-12-19T00:00:00Z"}]"""
+                [{"reservationId":"R9","titleId":"T1","title":"Dế Mèn","copyId":"C1","barcode":"B1","shelf":null,"memberId":"%1$s",
+                  "fullName":"Trần Thị B","readyAt":"2026-12-16T00:00:00Z","holdUntil":"2026-12-19T00:00:00Z","fromShelf":false},
+                 {"reservationId":"R8","titleId":"T2","title":"Lão Hạc","copyId":"C2","barcode":"B2","shelf":"F02","memberId":"%1$s",
+                  "fullName":"Trần Thị B","readyAt":"2026-12-16T00:00:00Z","holdUntil":"2026-12-18T00:00:00Z","fromShelf":true}]"""
                 .formatted(MEMBER_ID)));
 
         ReturnResult returned = api.deskReturn("0000000000AA04E0");
@@ -882,9 +884,12 @@ class HttpLibraryApiTest {
         assertEquals(new HeldFor("R9", MEMBER_ID, "Trần Thị B", Instant.parse("2026-12-19T00:00:00Z")), returned.heldFor());
 
         List<HoldRow> holds = api.deskHolds();
-        assertEquals(1, holds.size());
+        assertEquals(2, holds.size());
         assertEquals("Trần Thị B", holds.get(0).fullName());
         assertEquals(null, holds.get(0).shelf());
+        assertFalse(holds.get(0).fromShelf());
+        assertTrue(holds.get(1).fromShelf(), "a shelf hold: the copy is still on the open shelf");
+        assertEquals("F02", holds.get(1).shelf());
         assertEquals("A1", marker(server.requests("GET /api/desk/holds").get(0)));
     }
 

@@ -39,10 +39,11 @@ This is the wire contract between `server/` and its clients (`android/` now, `de
 | `ALREADY_BORROWED_BY_YOU` | 409 | the copy is already on loan to this member (a second tap, a second device, a retried request); the app shows it among the member's loans |
 | `LOAN_LIMIT_REACHED` | 409 | member has the maximum number of loans |
 | `UNPAID_FINE` | 409 | member owes a fine |
-| `RENEWAL_NOT_ALLOWED` | 409 | renewal used, overdue, or title reserved by someone else |
+| `RENEWAL_NOT_ALLOWED` | 409 | renewal used, overdue, or someone else is waiting for the title (a queued reservation, or a copy held for one; a shelf hold does not count) |
 | `RESERVED_BY_OTHER` | 409 | copy is held for another member's reservation |
-| `ALREADY_RESERVED` | 409 | member already has an open reservation or loan for this title |
-| `COPY_AVAILABLE` | 409 | a reservation for a title with a copy free on the shelf: borrow that copy instead (a reservation only queues for a copy that is out) |
+| `ALREADY_RESERVED` | 409 | member already has a loan or a queued reservation for this title (or a shelf hold on it while no copy is left on the shelf) |
+| `COPY_AVAILABLE` | 409 | a reservation for a title with exactly one copy free on the shelf: that copy stays for whoever comes in, borrow it in person (`SPEC.md` §6.3) |
+| `HOLD_LIMIT_REACHED` | 409 | a shelf hold over the limit: the member already has `shelftap.loan.max-shelf-holds` open shelf holds (default 5), or `max-shelf-holds-per-title` of this title (default 2) |
 | `ACCOUNT_HAS_OPEN_ITEMS` | 409 | the account cannot be erased while a book is out, a fine is unpaid, or the wallet has a balance or any transaction |
 | `MEMBERSHIP_FEE_DUE` | 409 | annual membership fee is past due and balance is insufficient (blocks new loans; returns still allowed) |
 | `INSUFFICIENT_BALANCE` | 409 | wallet balance is not enough for this payment |
@@ -52,7 +53,7 @@ This is the wire contract between `server/` and its clients (`android/` now, `de
 | `REGISTRATION_EXPIRED` | 400 | the `registrationToken` is unknown, already used or older than 15 minutes |
 | `RECOVERY_INVALID` | 400 | the recovery link token is unknown, already used, replaced or older than 7 days |
 | `PASSWORD_CHANGE_TOO_SOON` | 409 | a member changed the password less than 10 days ago (`shelftap.auth.password-change-interval`); the body carries `nextAllowedAt` (instant, top-level field). The recovery link ignores the rule |
-| `IDENTITY_NOT_VERIFIED` | 403 | the member registered in the app and the desk has not verified the identity yet (`identityVerified` false): no loans |
+| `IDENTITY_NOT_VERIFIED` | 403 | the member registered in the app and the desk has not verified the identity yet (`identityVerified` false): no loans and no shelf holds |
 | `MAIL_UNAVAILABLE` | 503 | the mail provider refused or timed out; nothing was stored, try again |
 | `RATE_LIMITED` | 429 | too many requests; `Retry-After` header set |
 
@@ -70,10 +71,10 @@ CatalogChunk    { version (string), items [CatalogEntry], next (titleId|null) }
 Page<T>         { items [T], page (int, 0-based), size (int), total (long) }
 Loan            { loanId, copyId, titleId, title, barcode, outAt, dueAt, returnedAt (null while out), renewals (int), renewable (bool) }
 ReturnResult    { loan: Loan, fine: Fine | null, held (bool: the returned copy is now held for a reservation, set it aside), heldFor: HeldFor | null (desk route only; always null on `POST /api/me/returns`) }
-HeldFor         { reservationId, memberId, fullName, holdUntil }
-HoldRow         { reservationId, titleId, title, copyId, barcode, shelf (string|null), memberId, fullName, readyAt, holdUntil }
+HeldFor         { reservationId, memberId, fullName, holdUntil }   (holdUntil = readyAt + the hold window: `reservation-hold` for a queued reservation, `shelf-hold` for a shelf hold)
+HoldRow         { reservationId, titleId, title, copyId, barcode, shelf (string|null), memberId, fullName, readyAt, holdUntil, fromShelf (bool: a shelf hold, the copy is still on the open shelf at `shelf` until staff move it) }
 HistoryItem     { titleId, title, outAt, returnedAt }
-Reservation     { reservationId, titleId, title, placedAt, readyAt (null), status: WAITING | READY | FULFILLED | CANCELLED | EXPIRED }
+Reservation     { reservationId, titleId, title, placedAt, readyAt (null), status: WAITING | READY | FULFILLED | CANCELLED | EXPIRED, fromShelf (bool: a shelf hold), holdUntil (null unless READY: pick up before this) }
 Fine            { fineId, loanId, amountVnd, paidAt (null while unpaid) }
 SessionItem     { sessionId, deviceName (string|null), method: PWD | CARD (a card session with or without PIN), createdAt (the login), lastUsedAt (the last token refresh), current (bool: the session of this access token) }
 WalletTx        { txId, amountVnd (positive = credit, negative = debit), kind: TOPUP_QR | TOPUP_CASH | ANNUAL_FEE | FINE_PAYMENT, refId (UUID|null), balanceAfter, at }
@@ -151,7 +152,7 @@ A reader creates an account in the app in three steps. **The account exists only
 | `POST /api/register/verify` | `{ email, code }` | 200 `{ registrationToken, expiresIn: 900 }`; the token is 32 random bytes (base64url), stored hashed, single use, bound to the email, 15 minutes, and replaces an earlier one for that email. 400 `CODE_INVALID` (with `attemptsLeft`), 400 `CODE_EXPIRED` |
 | `POST /api/register/complete` | `{ registrationToken, fullName (1..100), password (8..128), deviceId, deviceName? }` | 201 `TokenPair` (logged in, `amr` `["pwd"]`, the device is trusted like after a password login). The password follows the same policy as `POST /api/me/password`, with the email and name as context words. The token is consumed only on success: 400 `VALIDATION_FAILED` and 400 `PASSWORD_TOO_WEAK` leave it usable. 400 `REGISTRATION_EXPIRED` for an unknown, used or expired token, 409 `CONFLICT` when the email became a member meanwhile. Creates a `PUBLIC` member, status `ACTIVE`, `identityVerified` false, no date of birth, cccd or phone, `mustChangePassword` false, history on, balance 0, `feePaidUntil` today (the annual fee is due). Audit `MEMBER_SELF_REGISTER` |
 
-A member who registered this way can search, reserve, use the wallet and read the catalog, but `POST /api/loans` and `POST /api/desk/loans` answer 403 `IDENTITY_NOT_VERIFIED` until staff save the member's identity with `PUT /api/members/{memberId}` (which sets `identityVerified` true). Members created by staff at the desk, and every member that existed before this feature, are verified.
+A member who registered this way can search, reserve (queue only: a shelf hold answers 403 `IDENTITY_NOT_VERIFIED`), use the wallet and read the catalog, but `POST /api/loans` and `POST /api/desk/loans` answer 403 `IDENTITY_NOT_VERIFIED` until staff save the member's identity with `PUT /api/members/{memberId}` (which sets `identityVerified` true). Members created by staff at the desk, and every member that existed before this feature, are verified.
 
 ### Password recovery (public; per-address bucket `recovery`, 20 a minute)
 
@@ -210,7 +211,7 @@ The server sends mail through Resend (`POST https://api.resend.com/emails`, 5 s 
 | `POST /api/me/topups` | `{ amountVnd }` | 403 `STEP_UP_REQUIRED` for a tap without PIN (`amr=["card"]`); else 201 `Topup`; `amountVnd` in `10000..2000000`, else 400 `VALIDATION_FAILED`; valid for 10 min; `qrPayload = "SHELFTAP-TOPUP\|<topupId>\|<amountVnd>"` (simulated string, NOT real VietQR) |
 | `GET /api/me/topups/{topupId}` | – | 200 `Topup`; caller's own topup only, else 404 `NOT_FOUND`; reports `EXPIRED` when past `expiresAt` |
 | `POST /api/me/fines/{fineId}/pay-from-balance` | – | 403 `STEP_UP_REQUIRED` for a tap without PIN; else 200 `Fine`; caller's own fine only, else 404 `NOT_FOUND`; already paid -> 409 `CONFLICT`; insufficient balance -> 409 `INSUFFICIENT_BALANCE`; audit `FINE_PAY` (`OK_BALANCE`) |
-| `POST /api/reservations` | `{ titleId }` | 201 `Reservation` (`WAITING`); 409 `COPY_AVAILABLE` while a copy of the title is free on the shelf (`copiesAvailable` > 0), 409 `ALREADY_RESERVED`, 403 `FORBIDDEN` for a suspended member, 404 `NOT_FOUND` for an unknown title |
+| `POST /api/reservations` | `{ titleId }` | 201 `Reservation`. By the copies free on the shelf (`copiesAvailable`, `SPEC.md` §6.3): **0** queues (`WAITING`); **1** is 409 `COPY_AVAILABLE` (the last copy stays for whoever comes in); **2 or more** is a shelf hold: `READY` at once with `fromShelf` true, one copy held, `holdUntil` = now + `shelftap.loan.shelf-hold` (default 48 hours). A shelf hold needs `identityVerified` (403 `IDENTITY_NOT_VERIFIED`) and stays within the limits (409 `HOLD_LIMIT_REACHED`). Also 409 `ALREADY_RESERVED`, 403 `FORBIDDEN` for a suspended member, 404 `NOT_FOUND` for an unknown title. Audit `RESERVE` (`OK` queued, `OK_SHELF` shelf hold) |
 | `DELETE /api/reservations/{reservationId}` | – | 204 |
 
 While `mustChangePassword` is true, every member endpoint except `GET /api/me`, `POST /api/me/password/code`, `POST /api/me/password` and logout answers 403 `PASSWORD_CHANGE_REQUIRED` for password-login tokens (`amr=pwd`). For a card-login token (`amr=card`), `PASSWORD_CHANGE_REQUIRED` does **not** apply to `GET /api/me`, `GET /api/me/loans`, `GET /api/me/fines`, `POST /api/loans`, `POST /api/loans/{loanId}/renew`, `POST /api/me/returns`, `GET /api/me/wallet`, `/api/me/topups/**`, `POST /api/me/fines/{fineId}/pay-from-balance`, and `POST /api/me/card/blocked`: the app password is separate from the card PIN. Note that at the server, a card-login token proves possession of the card only (C7); verifying the card PIN is enforced locally by the kiosk and cannot be verified by the server. `GET /api/me/history` and `PUT /api/me/privacy` still answer 403 `STEP_UP_REQUIRED` for `amr=card`, with or without PIN (a PIN is not a password). The kiosk's PIN is now proved to the server by the `CARD_PIN` signature, not only checked by the desktop UI.
@@ -251,7 +252,7 @@ The gate has its own rate-limit bucket (see Conventions). A wrong or missing key
 | `POST /api/members/{memberId}/wallet/cash-topup` | `{ amountVnd }` | needs a fresh login; 200 `Wallet`; `amountVnd` in `10000..2000000`, else 400 `VALIDATION_FAILED`; credits wallet, triggers annual fee check if due. Audit `WALLET_CASH_TOPUP` |
 | `POST /api/desk/loans` | `{ memberId, tagId }` | 201 `Loan`; applies the exact same server checkout policy as `POST /api/loans` (so also 403 `IDENTITY_NOT_VERIFIED`). Audit `LOAN_OUT` |
 | `POST /api/desk/returns` | `{ tagId }` | 200 `ReturnResult` (`{ loan, fine \| null, held, heldFor }`); accrues overdue fine and promotes the next reservation to `READY`: then `held` is true and `heldFor` names the member the copy is now held for, so the desk puts it on the holds shelf, not back on the open shelf; no open loan for that tag is 404 `NOT_FOUND`; malformed `tagId` is 400 `VALIDATION_FAILED`. Audit `LOAN_RETURN` |
-| `GET /api/desk/holds` | – | 200 `[HoldRow]`: copies held for a `READY` reservation and not yet picked up, `holdUntil` ascending (`holdUntil` = `readyAt` + `shelftap.loan.reservation-hold`, default 3 days). Only `READY` holds: who is still waiting is not shown. Audit `HOLDS_VIEW` |
+| `GET /api/desk/holds` | – | 200 `[HoldRow]`: copies held for a `READY` reservation and not yet picked up, `holdUntil` ascending (`holdUntil` = `readyAt` + `shelftap.loan.reservation-hold`, default 3 days, or + `shelftap.loan.shelf-hold`, default 48 hours, for a shelf hold: `fromShelf` true, fetch the copy from `shelf`). Only `READY` holds: who is still waiting is not shown. Audit `HOLDS_VIEW` |
 | `POST /api/fines/{fineId}/pay` | – | 200 `Fine` with `paidAt` set; unknown `fineId` is 404 `NOT_FOUND`; already paid is 409 `CONFLICT`. Audit `FINE_PAY` |
 | `POST /api/cards/{cardId}/admin-response` | `{ challenge }` (the 16 bytes C4 GET CHALLENGE returned) | 200 `{ response }` = `AES-128-ECB(K_admin, challenge)`, the data for C4 ADMIN AUTH; for unlocking a blocked card or other admin work on the card. Card must be `ACTIVE` or `BLOCKED`, otherwise 403 `CARD_NOT_ACTIVE`; unknown card 404 `NOT_FOUND`; malformed `cardId` or a challenge that is not 16 bytes 400 `VALIDATION_FAILED` |
 | `GET /api/staff/me` | – | 200 `StaffMe` (the caller, role read from the database, with `mustChangePassword`) |
@@ -281,7 +282,7 @@ Issuing a new card (`POST /api/cards`) revokes the member's other `ACTIVE` and `
 
 Copies are never deleted (loans point at them); withdraw one with `status = WITHDRAWN`.
 
-Reservations follow the copies: a copy that becomes free (a return, a new copy, a copy set back to `LENDABLE`, a hold that is cancelled or expires) is held for the oldest `WAITING` reservation of its title. A held copy set to `WITHDRAWN` or `LOST` releases its reservation, which goes back to `WAITING` at its old place in the queue and takes another free copy if there is one. The hourly maintenance run does the same for any free copy a waiting reservation missed. Audit `RESERVE_READY` / `RESERVE_RELEASE`.
+Reservations follow the copies: a copy that becomes free (a return, a new copy, a copy set back to `LENDABLE`, a hold that is cancelled or expires) is held for the oldest `WAITING` reservation of its title. A held copy set to `WITHDRAWN` or `LOST` releases its reservation, which goes back to `WAITING` at its old place in the queue and takes another free copy if there is one. The hourly maintenance run does the same for any free copy a waiting reservation missed. Audit `RESERVE_READY` / `RESERVE_RELEASE`. A shelf hold whose copy is set to `WITHDRAWN` or `LOST` becomes a queued reservation (`fromShelf` false; it is cancelled instead if the member already queues for the title). A shelf hold that expires (`RESERVE_EXPIRE`) or is cancelled frees its copy the same way: it goes back on the open shelf, or to a waiting reservation if one has appeared.
 
 ### Staff accounts (role `ADMIN` only; a `LIBRARIAN` token gets 403 `FORBIDDEN`)
 
@@ -307,5 +308,6 @@ Reservations follow the copies: a copy that becomes free (a return, a new copy, 
 
 ## Loan & annual fee policy
 
-- **Loans** (`shelftap.loan.*`, defaults from `SPEC.md` §6.2): 14-day loans, at most 5 at once, 1 renewal when nobody has reserved the title, a fine per overdue day per book, no new loan while a fine is unpaid or while the annual membership fee is past due (`MEMBERSHIP_FEE_DUE`; returns remain allowed).
+- **Reservations** (`shelftap.loan.*`, `SPEC.md` §6.3): `reservation-hold` = `P3D` (pickup window of a queued reservation), `shelf-hold` = `P2D` (pickup window of a shelf hold), `max-shelf-holds` = 5 per member, `max-shelf-holds-per-title` = 2.
+- **Loans** (`shelftap.loan.*`, defaults from `SPEC.md` §6.2): 14-day loans, at most 5 at once, 1 renewal when nobody is waiting for the title, a fine per overdue day per book, no new loan while a fine is unpaid or while the annual membership fee is past due (`MEMBERSHIP_FEE_DUE`; returns remain allowed).
 - **Annual fees** (`shelftap.fees.annual.*`): `STUDENT = 50000`, `STAFF = 0`, `PUBLIC = 100000` VND/year. When `fee_paid_until < today` and `balance_vnd >= annualFeeVnd`, the server deducts `annualFeeVnd`, advances `fee_paid_until` by 1 year (if still before today, sets to `today + 1 year`), writes a `wallet_tx` (`ANNUAL_FEE`), and logs audit `ANNUAL_FEE`. Dates are evaluated in the library time zone (`shelftap.library-zone`, default `Asia/Ho_Chi_Minh`). Checked at these moments: after a password login (`POST /api/auth/login`, which includes the app's password step-up), after `POST /api/cards/{cardId}/auth` in mode `CARD_PIN` only (a plain `CARD` tap proves possession, not that the member agrees to spend, so it never charges), after a successful top-up (QR confirm or desk cash), and in a nightly scheduled job. A login whose balance is short still succeeds and charges nothing.
