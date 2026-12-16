@@ -3,6 +3,8 @@ package shelftap.android.uiaudit
 import shelftap.android.api.AuthApi
 import shelftap.android.api.CardAuthRequest
 import shelftap.android.api.CodeSent
+import shelftap.android.api.ForgotPasswordCompleteRequest
+import shelftap.android.api.ForgotPasswordRequest
 import shelftap.android.api.RegisterCompleteRequest
 import shelftap.android.api.RegisterEmailRequest
 import shelftap.android.api.RegisterVerifyRequest
@@ -138,6 +140,8 @@ object AuditData {
         override suspend fun login(body: LoginRequest, integrity: String) = TokenPair("at-audit", 900, "rt-audit", false)
         override suspend fun refresh(body: RefreshRequest, integrity: String) = TokenPair("at-audit", 900, "rt-audit", false)
         override suspend fun logout(body: LogoutRequest) = Unit
+        override suspend fun forgotPassword(body: ForgotPasswordRequest) = CodeSent()
+        override suspend fun forgotPasswordComplete(body: ForgotPasswordCompleteRequest) = Unit
         override suspend fun registerEmail(body: RegisterEmailRequest) = CodeSent()
         override suspend fun registerVerify(body: RegisterVerifyRequest) = RegistrationToken("reg-audit")
         override suspend fun registerComplete(body: RegisterCompleteRequest, integrity: String) = TokenPair("at-audit", 900, "rt-audit", false)

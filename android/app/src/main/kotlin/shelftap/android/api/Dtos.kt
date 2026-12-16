@@ -75,6 +75,15 @@ data class RegisterCompleteRequest(val registrationToken: String, val fullName: 
 }
 
 @Serializable
+data class ForgotPasswordRequest(val email: String)
+
+/** Forgot password: the code mailed to the email proves it, the new password replaces the old one. */
+@Serializable
+data class ForgotPasswordCompleteRequest(val email: String, val code: String, val newPassword: String) {
+    override fun toString() = "ForgotPasswordCompleteRequest(***)"
+}
+
+@Serializable
 data class PrivacyRequest(val historyEnabled: Boolean)
 
 /** Erasing the account asks for the password again. */

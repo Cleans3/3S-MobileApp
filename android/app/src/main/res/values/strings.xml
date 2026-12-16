@@ -457,4 +457,13 @@
     <string name="err_mail_unavailable">Chưa gửi được email lúc này. Hãy thử lại sau ít phút.</string>
     <string name="identity_banner_title">Chưa xác minh danh tính</string>
     <string name="identity_banner_body">Bạn vẫn tìm sách, đặt trước và nạp ví được. Để mượn sách, hãy đến quầy thủ thư mang theo CCCD.</string>
+    <string name="login_forgot">Quên mật khẩu?</string>
+    <string name="forgot_title">Quên mật khẩu</string>
+    <string name="forgot_step">Bước %1$d / 2</string>
+    <string name="forgot_email_body">Nhập email tài khoản của bạn. Nếu email đã đăng ký, chúng tôi sẽ gửi một mã gồm 6 chữ số.</string>
+    <string name="forgot_send">Gửi mã</string>
+    <string name="forgot_code_body">Nếu %1$s có tài khoản, mã đã được gửi tới đó. Nhập mã và mật khẩu mới. Đổi xong, mọi thiết bị đang đăng nhập sẽ bị đăng xuất.</string>
+    <string name="forgot_reset">Đổi mật khẩu</string>
+    <string name="forgot_resetting">Đang đổi…</string>
+    <string name="forgot_done">Đã đổi mật khẩu, hãy đăng nhập.</string>
 </resources>

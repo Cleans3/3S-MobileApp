@@ -177,10 +177,12 @@ internal fun SignInSplitFrame(content: @Composable () -> Unit) {
  * The password lives in memory only: it is not saved with the screen's state. (The board's blur behind the form is not drawn.)
  */
 @Composable
-fun LoginScreen(reason: LogoutReason?, onCard: () -> Unit, split: Boolean = false, onGuest: (() -> Unit)? = null, onRegister: (() -> Unit)? = null) {
+fun LoginScreen(reason: LogoutReason?, onCard: () -> Unit, split: Boolean = false, onGuest: (() -> Unit)? = null, onRegister: (() -> Unit)? = null,
+    initialEmail: String = "", @StringRes notice: Int? = null, onForgot: ((String) -> Unit)? = null,
+) {
     val vm = appViewModel { AuthViewModel(it.session) }
     val state by vm.state.collectAsStateWithLifecycle()
-    var email by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf(initialEmail) }
     var password by remember { mutableStateOf("") } // never saved to instance state
     val c = MaterialTheme.shelfTap
     val formShape = RoundedCornerShape(Radius.result)
@@ -218,7 +220,11 @@ fun LoginScreen(reason: LogoutReason?, onCard: () -> Unit, split: Boolean = fals
                 IntegrityBanner()
                 LabeledField(stringResource(R.string.login_email), email, { email = it }, keyboardType = KeyboardType.Email, enabled = !state.busy)
                 LabeledField(stringResource(R.string.login_password), password, { password = it }, keyboardType = KeyboardType.Password, password = true, enabled = !state.busy)
+                if (notice != null) {
+                    Text(stringResource(notice), style = MaterialTheme.typography.bodyMedium, color = c.ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
                 ErrorText(state.error)
+                if (onForgot != null) TextAction(stringResource(R.string.login_forgot), onClick = { onForgot(email) }, modifier = Modifier.align(Alignment.End))
                 PillAction(
                     stringResource(if (state.busy) R.string.login_busy else R.string.login_action), onClick = { vm.login(email, password) },
                     container = c.primary, ink = c.onPrimary, enabled = !state.busy && email.isNotBlank() && password.isNotEmpty(), height = LoginSize.button,
