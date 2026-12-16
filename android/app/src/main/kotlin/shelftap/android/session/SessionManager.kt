@@ -16,6 +16,8 @@ import shelftap.android.api.CardAuthRequest
 import shelftap.android.api.ErrorCode
 import shelftap.android.api.LoginRequest
 import shelftap.android.api.LogoutRequest
+import shelftap.android.api.ForgotPasswordCompleteRequest
+import shelftap.android.api.ForgotPasswordRequest
 import shelftap.android.api.CodeSent
 import shelftap.android.api.RegisterCompleteRequest
 import shelftap.android.api.RegisterEmailRequest
@@ -101,6 +103,13 @@ class SessionManager(
         adopt(pair)
         onSignedIn()
     }
+
+    /** Forgot password step 1: mails a code to [email] when it belongs to a member (the answer is the same either way). */
+    suspend fun requestRecoveryCode(email: String): CodeSent = apiCall { authApi.forgotPassword(ForgotPasswordRequest(email)) }
+
+    /** Step 2: sets the new password. Signs nobody in: the member logs in with it afterwards. */
+    suspend fun completeRecovery(email: String, code: String, newPassword: String) =
+        apiCall { authApi.forgotPasswordComplete(ForgotPasswordCompleteRequest(email, code, newPassword)) }
 
     /** Self-registration step 1: mails a code to [email]. Always accepted for a well-formed email (the server does not say whether it is a member). */
     suspend fun requestRegistrationCode(email: String): CodeSent = apiCall { authApi.registerEmail(RegisterEmailRequest(email)) }

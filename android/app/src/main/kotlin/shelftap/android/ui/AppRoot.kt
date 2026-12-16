@@ -187,6 +187,9 @@ fun AppRoot() {
 
 @Composable
 private fun LoggedOutHost(reason: LogoutReason?, startWithCard: Boolean = false, startWithRegister: Boolean = false, onGuest: (() -> Unit)? = null) {
+    var forgot by rememberSaveable { mutableStateOf(false) }
+    var forgotEmail by rememberSaveable { mutableStateOf("") } // an email is not a secret; it carries over so the login is prefilled after a reset
+    var recovered by rememberSaveable { mutableStateOf(false) }
     var card by rememberSaveable { mutableStateOf(startWithCard) }
     var register by rememberSaveable { mutableStateOf(startWithRegister) } // the register screen takes the back button itself and discards what was typed
     BackHandler(enabled = card) { card = false } // back from the card login is the password login, not out of the app
@@ -195,9 +198,16 @@ private fun LoggedOutHost(reason: LogoutReason?, startWithCard: Boolean = false,
         val split = maxWidth >= AdaptiveSize.signInSplitMin
         val screen: @Composable () -> Unit = {
             when {
+                forgot -> ForgotPasswordScreen(
+                    initialEmail = forgotEmail, onBack = { forgot = false },
+                    onDone = { email -> forgotEmail = email; recovered = true; forgot = false },
+                )
                 register -> RegisterScreen(onBack = { register = false }, onLogin = { register = false; card = false })
                 card -> CardLoginScreen(onBack = { card = false })
-                else -> LoginScreen(reason, onCard = { card = true }, split = split, onGuest = onGuest, onRegister = { register = true })
+                else -> LoginScreen(reason, onCard = { card = true }, split = split, onGuest = onGuest, onRegister = { register = true },
+                    initialEmail = forgotEmail, notice = if (recovered) R.string.forgot_done else null,
+                    onForgot = { typed -> if (typed.isNotBlank()) forgotEmail = typed.trim(); recovered = false; forgot = true },
+                )
             }
         }
         if (split) SignInSplitFrame(screen) else screen()

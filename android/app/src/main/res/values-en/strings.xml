@@ -461,4 +461,13 @@
     <string name="err_mail_unavailable">The email could not be sent right now. Try again in a few minutes.</string>
     <string name="identity_banner_title">Identity not verified</string>
     <string name="identity_banner_body">You can still search books, reserve and top up your wallet. To borrow, visit the librarian desk with your ID card.</string>
+    <string name="login_forgot">Forgot password?</string>
+    <string name="forgot_title">Forgot password</string>
+    <string name="forgot_step">Step %1$d of 2</string>
+    <string name="forgot_email_body">Enter your account email. If it is registered, we will send a 6-digit code.</string>
+    <string name="forgot_send">Send code</string>
+    <string name="forgot_code_body">If %1$s has an account, a code was sent there. Enter it with a new password. Once changed, every signed-in device is signed out.</string>
+    <string name="forgot_reset">Change password</string>
+    <string name="forgot_resetting">Changing…</string>
+    <string name="forgot_done">Password changed. Please log in.</string>
 </resources>

@@ -29,6 +29,14 @@ interface AuthApi {
     @POST("api/register/complete")
     suspend fun registerComplete(@Body body: RegisterCompleteRequest, @Header(Net.INTEGRITY_HEADER) integrity: String): TokenPair
 
+    /** Always 202 for a well-formed email: the server does not say whether it is a member. */
+    @POST("api/recovery/forgot")
+    suspend fun forgotPassword(@Body body: ForgotPasswordRequest): CodeSent
+
+    /** 204. Ends every session of the member, on every device. */
+    @POST("api/recovery/forgot/complete")
+    suspend fun forgotPasswordComplete(@Body body: ForgotPasswordCompleteRequest)
+
     @POST("api/cards/{cardId}/challenge")
     suspend fun challenge(@Path("cardId") cardId: String): ChallengeResponse
 
