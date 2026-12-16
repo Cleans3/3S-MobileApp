@@ -83,6 +83,13 @@ class DevSeedDemoDataTest {
     }
 
     @Test
+    void oneMemberLooksSelfRegistered() {
+        assertEquals(1, count("select count(*) from member where email = 'moi.dangky@shelftap.test' and identity_verified = false and member_type = 'PUBLIC'"
+                + " and date_of_birth is null and cccd_enc is null and phone is null and fee_paid_until <= current_date"));
+        assertEquals(1, count("select count(*) from member where identity_verified = false"), "the others were verified at the desk");
+    }
+
+    @Test
     void theDataIsConsistent() {
         assertEquals(0, count("select count(*) from member m where m.balance_vnd <> coalesce((select sum(amount_vnd) from wallet_tx t where t.member_id = m.id), 0)"),
                 "every balance is the sum of its ledger");

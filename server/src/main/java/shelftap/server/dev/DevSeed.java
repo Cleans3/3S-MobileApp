@@ -29,6 +29,8 @@ import java.util.List;
 class DevSeed implements ApplicationRunner {
     static final String LIBRARIAN = "librarian";
     static final String MEMBER_EMAIL = "member@shelftap.test";
+    /** Looks like a phone self-registration: identity not yet checked at the desk, no dob/CCCD/phone, annual fee due. */
+    static final String SELF_REGISTERED_EMAIL = "moi.dangky@shelftap.test";
     /** Sample members for the desktop search and card-issue screens: Vietnamese names, no cards yet. */
     record Sample(String fullName, String email, LocalDate dateOfBirth, String cccd, String phone, Member.Type type) {
     }
@@ -125,6 +127,21 @@ class DevSeed implements ApplicationRunner {
             member.feePaidUntil = calendar.today().plusYears(1);
             members.save(member);
             log.info("dev sample member '{}' created", s.email());
+        }
+        if (members.findByEmail(SELF_REGISTERED_EMAIL).isEmpty()) {
+            Member member = new Member();
+            member.fullName = "Hoàng Thị Mới";
+            member.email = SELF_REGISTERED_EMAIL;
+            member.memberType = Member.Type.PUBLIC;
+            member.status = Member.Status.ACTIVE;
+            member.passwordHash = passwords.hash(memberPassword);
+            member.mustChangePassword = false;
+            member.historyEnabled = true;
+            member.identityVerified = false;
+            member.createdAt = clock.instant();
+            member.feePaidUntil = calendar.today();
+            members.save(member);
+            log.info("dev self-registered member '{}' created", SELF_REGISTERED_EMAIL);
         }
         demoData.seed();
     }
