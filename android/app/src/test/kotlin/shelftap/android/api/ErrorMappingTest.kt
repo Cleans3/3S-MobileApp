@@ -54,12 +54,6 @@ class ErrorMappingTest {
     }
 
     @Test
-    fun attemptsLeftInTheDetailTextIsReadToo() {
-        assertEquals(2, parseProblem("""{"code":"CODE_INVALID","detail":"Wrong code, attemptsLeft: 2"}""").attemptsLeft)
-        assertEquals(null, parseProblem("""{"code":"CODE_INVALID","detail":"Wrong code"}""").attemptsLeft)
-    }
-
-    @Test
     fun aBodyThatIsNotProblemJsonIsUnknown() = harness {
         enqueue(502, "<html>bad gateway</html>")
         assertEquals(ErrorCode.UNKNOWN, assertFailsWith<ApiException.Http> { repo.loans() }.code)

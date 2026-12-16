@@ -210,7 +210,7 @@ class PasswordViewModel(private val repo: Repository, private val forced: Boolea
             _state.update { it.copy(done = true) }
         } catch (e: ApiException.Http) {
             when {
-                e.code == ErrorCode.CODE_EXPIRED -> {
+                e.code == ErrorCode.CODE_EXPIRED || (e.code == ErrorCode.CODE_INVALID && e.attemptsLeft == 0) -> {
                     timer.stop() // the code is spent: "send again" is open at once
                     throw e
                 }

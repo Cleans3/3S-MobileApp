@@ -111,6 +111,8 @@ fun registerFailure(e: Throwable): RegisterFailure {
     val code = (e as? ApiException.Http)?.code
     return when (code) {
         ErrorCode.CODE_EXPIRED -> RegisterFailure.ResendCode(e.userMessage())
+        // The last wrong try burns the code: the next one would only say it expired, so say so now.
+        ErrorCode.CODE_INVALID -> if ((e as ApiException.Http).attemptsLeft == 0) RegisterFailure.ResendCode(uiText(R.string.err_code_expired)) else RegisterFailure.Show(e.userMessage())
         ErrorCode.REGISTRATION_EXPIRED -> RegisterFailure.Restart(e.userMessage())
         ErrorCode.CONFLICT -> RegisterFailure.EmailTaken(uiText(R.string.err_register_email_taken))
         else -> RegisterFailure.Show(e.userMessage())

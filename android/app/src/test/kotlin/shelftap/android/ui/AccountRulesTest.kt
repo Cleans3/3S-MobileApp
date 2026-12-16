@@ -79,6 +79,7 @@ class AccountRulesTest {
         assertEquals(RegisterFailure.Show(uiText(R.string.err_code_invalid_left, 2)), registerFailure(http(ErrorCode.CODE_INVALID, 2)))
         assertEquals(RegisterFailure.Show(uiText(R.string.err_code_invalid)), registerFailure(http(ErrorCode.CODE_INVALID)))
         assertEquals(RegisterFailure.ResendCode(uiText(R.string.err_code_expired)), registerFailure(http(ErrorCode.CODE_EXPIRED)))
+        assertEquals(RegisterFailure.ResendCode(uiText(R.string.err_code_expired)), registerFailure(http(ErrorCode.CODE_INVALID, 0))) // burned by the last wrong try
         assertEquals(RegisterFailure.Restart(uiText(R.string.err_registration_expired)), registerFailure(http(ErrorCode.REGISTRATION_EXPIRED)))
         assertEquals(RegisterFailure.EmailTaken(uiText(R.string.err_register_email_taken)), registerFailure(http(ErrorCode.CONFLICT)))
         assertEquals(RegisterFailure.Show(uiText(R.string.err_rate_limited_retry, 30L)), registerFailure(ApiException.Http(429, ErrorCode.RATE_LIMITED, 30)))

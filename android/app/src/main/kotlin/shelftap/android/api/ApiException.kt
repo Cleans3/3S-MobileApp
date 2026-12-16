@@ -20,23 +20,16 @@ enum class ErrorCode {
 }
 
 @Serializable
-private data class Problem(val code: String? = null, val attemptsLeft: Int? = null, val nextAllowedAt: String? = null, val detail: String? = null)
+private data class Problem(val code: String? = null, val attemptsLeft: Int? = null, val nextAllowedAt: String? = null)
 
 /** What a problem+json body carries for the client: the `code`, and the two numbers some codes add (CODE_INVALID, PASSWORD_CHANGE_TOO_SOON). */
 data class ProblemInfo(val code: ErrorCode, val attemptsLeft: Int? = null, val nextAllowedAt: String? = null)
-
-private val ATTEMPTS_IN_DETAIL = Regex("attemptsLeft\\D{0,3}(\\d{1,2})")
 
 /** Reads an application/problem+json body; anything else is UNKNOWN. Only the code and the two documented fields are read, never the text. */
 fun parseProblem(body: String?): ProblemInfo =
     try {
         val p = body?.let { Net.json.decodeFromString<Problem>(it) }
-        ProblemInfo(
-            ErrorCode.parse(p?.code),
-            // The server puts attemptsLeft in the body; a detail that spells it out is read the same way.
-            p?.attemptsLeft ?: p?.detail?.let { ATTEMPTS_IN_DETAIL.find(it)?.groupValues?.get(1)?.toIntOrNull() },
-            p?.nextAllowedAt,
-        )
+        ProblemInfo(ErrorCode.parse(p?.code), p?.attemptsLeft, p?.nextAllowedAt)
     } catch (_: SerializationException) {
         ProblemInfo(ErrorCode.UNKNOWN)
     }

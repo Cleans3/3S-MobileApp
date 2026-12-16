@@ -108,7 +108,11 @@ fun Throwable.userMessage(): UiText = when (this) {
         ErrorCode.CONFLICT -> uiText(R.string.err_conflict)
         ErrorCode.RATE_LIMITED -> retryAfterSeconds?.let { uiText(R.string.err_rate_limited_retry, it) } ?: uiText(R.string.err_rate_limited)
         ErrorCode.STEP_UP_REQUIRED -> uiText(R.string.err_step_up)
-        ErrorCode.CODE_INVALID -> attemptsLeft?.let { uiText(R.string.err_code_invalid_left, it) } ?: uiText(R.string.err_code_invalid)
+        ErrorCode.CODE_INVALID -> when (attemptsLeft) {
+            null -> uiText(R.string.err_code_invalid)
+            0 -> uiText(R.string.err_code_expired) // the last wrong try burned the code
+            else -> uiText(R.string.err_code_invalid_left, attemptsLeft)
+        }
         ErrorCode.CODE_EXPIRED -> uiText(R.string.err_code_expired)
         ErrorCode.REGISTRATION_EXPIRED -> uiText(R.string.err_registration_expired)
         ErrorCode.RECOVERY_INVALID -> uiText(R.string.err_recovery_invalid)
