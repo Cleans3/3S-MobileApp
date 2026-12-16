@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Changing the password through the API (API.md: 8 to 128 characters, blocklist, reasons). */
 class PasswordPolicyApiTest extends IntegrationTest {
     Res change(Session who, Account account, String next) throws Exception {
-        return post("/api/me/password", Map.of("currentPassword", account.password(), "newPassword", next), who.access());
+        return changePassword(who, account, account.password(), next);
     }
 
     @Test
@@ -81,7 +81,7 @@ class PasswordPolicyApiTest extends IntegrationTest {
     void thePasswordIsStillCheckedForTheCurrentOneFirst() throws Exception {
         Account account = newMember();
         Session session = login(account);
-        Res wrong = post("/api/me/password", Map.of("currentPassword", "not my password at all", "newPassword", "Password-Password-1"), session.access());
+        Res wrong = changePassword(session, account, "not my password at all", "Password-Password-1");
         assertEquals("INVALID_CREDENTIALS", wrong.code(), "a wrong current password is answered before the strength of the new one");
     }
 }

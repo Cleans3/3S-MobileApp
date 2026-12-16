@@ -12,7 +12,7 @@ This is the wire contract between `server/` and its clients (`android/` now, `de
 - Auth: `Authorization: Bearer <accessToken>`. Access tokens are JWTs (header `typ: at+jwt`, claim `aud: "shelftap-api"`, RFC 9068) that live 15 minutes. A token with another `typ` or `aud` is refused as `TOKEN_INVALID`. An authenticated caller may send 120 requests a minute (`shelftap.rate-limit.user-max-requests`); beyond that the answer is 429 `RATE_LIMITED` with `Retry-After`. Refresh tokens are opaque, single use and rotated on every refresh. A refresh token lives 30 days from its issue, and a session (the chain of rotated tokens from one login) ends at most 90 days after that login (`shelftap.jwt.refresh-absolute-ttl`): after that `POST /api/auth/refresh` answers 401 `TOKEN_INVALID` and the user signs in again.
 - Staff sessions are shorter: a staff refresh token is good for 12 hours of idleness (`shelftap.auth.staff-refresh-idle`) and a staff session ends at most 24 hours after its login (`shelftap.auth.staff-refresh-absolute`). Staff have no sliding 30/90 days.
 - Browser clients (the staff web UI) send `X-ShelfTap-Client: web`: see "Web client (cookie mode)" below. Without that header nothing changes (desktop and Android keep the refresh token in the body).
-- Rate limits are per client address and per route group, each with its own bucket, so one busy group cannot starve another: member login, staff login, refresh, card challenge/auth (20 a minute each, `shelftap.rate-limit.max-requests`), the gate (300 a minute, `gate-max-requests`) and the public catalog and title search (120 a minute, `public-max-requests`). Over the limit: 429 `RATE_LIMITED` with `Retry-After`. Failed logins are also counted per account and address: 5 in 15 minutes lock that account for that address (423 `ACCOUNT_LOCKED`), and `shelftap.auth.max-failed-logins-per-account` (default 50) failures from all addresses together lock the account for everyone until the window passes.
+- Rate limits are per client address and per route group, each with its own bucket, so one busy group cannot starve another: member login, staff login, refresh, card challenge/auth, self-registration (`/api/register/*`) and password recovery (`/api/recovery/*`) (20 a minute each, `shelftap.rate-limit.max-requests`), the gate (300 a minute, `gate-max-requests`) and the public catalog and title search (120 a minute, `public-max-requests`). Over the limit: 429 `RATE_LIMITED` with `Retry-After`. Failed logins are also counted per account and address: 5 in 15 minutes lock that account for that address (423 `ACCOUNT_LOCKED`), and `shelftap.auth.max-failed-logins-per-account` (default 50) failures from all addresses together lock the account for everyone until the window passes.
 - Optional header `X-Device-Integrity: root,emulator,debugger,tampered` (comma list, any subset, or `ok`). The client sends it on login and refresh. The server records it in the audit log and never blocks on it.
 - Errors are `application/problem+json`: `{ "type", "title", "status", "detail", "code" }`. Clients branch on `code`, never on `detail`. The server never returns stack traces or SQL.
 
@@ -46,6 +46,13 @@ This is the wire contract between `server/` and its clients (`android/` now, `de
 | `MEMBERSHIP_FEE_DUE` | 409 | annual membership fee is past due and balance is insufficient (blocks new loans; returns still allowed) |
 | `INSUFFICIENT_BALANCE` | 409 | wallet balance is not enough for this payment |
 | `CONFLICT` | 409 | action conflicts with current state (e.g. fine already paid) |
+| `CODE_INVALID` | 400 | the 6-digit email code is wrong; the body also carries `attemptsLeft` (int, top-level field next to `detail`); the fifth wrong try burns the code |
+| `CODE_EXPIRED` | 400 | the email code is older than 10 minutes, was burned by 5 wrong tries, was replaced by a newer one, or none was issued |
+| `REGISTRATION_EXPIRED` | 400 | the `registrationToken` is unknown, already used or older than 15 minutes |
+| `RECOVERY_INVALID` | 400 | the recovery link token is unknown, already used, replaced or older than 7 days |
+| `PASSWORD_CHANGE_TOO_SOON` | 409 | a member changed the password less than 10 days ago (`shelftap.auth.password-change-interval`); the body carries `nextAllowedAt` (instant, top-level field). The recovery link ignores the rule |
+| `IDENTITY_NOT_VERIFIED` | 403 | the member registered in the app and the desk has not verified the identity yet (`identityVerified` false): no loans |
+| `MAIL_UNAVAILABLE` | 503 | the mail provider refused or timed out; nothing was stored, try again |
 | `RATE_LIMITED` | 429 | too many requests; `Retry-After` header set |
 
 ## Shapes
@@ -53,7 +60,8 @@ This is the wire contract between `server/` and its clients (`android/` now, `de
 ```
 TokenPair       { accessToken, accessExpiresIn (seconds), refreshToken (string, null in cookie mode), mustChangePassword (bool) }
 AccessToken     { accessToken, expiresIn (seconds) }
-Me              { memberId, fullName, email, memberType, status, historyEnabled (bool), mustChangePassword (bool), balanceVnd (long), feePaidUntil (date), annualFeeVnd (long) }
+Me              { memberId, fullName, email, memberType, status, historyEnabled (bool), mustChangePassword (bool), balanceVnd (long), feePaidUntil (date), annualFeeVnd (long), identityVerified (bool), passwordChangedAt (instant|null), nextPasswordChangeAt (instant|null: null = may change now) }
+CodeSent        { resendAfter (seconds, 60), expiresIn (seconds, 600) }
 TitleSummary    { titleId, isbn, title, authors [string], subjects [string], coverUrl (string|null), copiesAvailable (int) }
 TitleDetail     TitleSummary + { copiesTotal (int) }
 CatalogEntry    TitleSummary without copiesAvailable
@@ -68,16 +76,16 @@ SessionItem     { sessionId, deviceName (string|null), method: PWD | CARD (a car
 WalletTx        { txId, amountVnd (positive = credit, negative = debit), kind: TOPUP_QR | TOPUP_CASH | ANNUAL_FEE | FINE_PAYMENT, refId (UUID|null), balanceAfter, at }
 Wallet          { balanceVnd, feePaidUntil (date), annualFeeVnd, transactions [WalletTx] }   (transactions: 20 most recent)
 Topup           { topupId, amountVnd, qrPayload, status: PENDING | PAID | EXPIRED, expiresAt, paidAt (null) }
-MemberSummary   { memberId, fullName, email, memberType, status, cccdMasked }
-MemberDetail    { memberId, fullName, email, dateOfBirth (date), cccd, phone, memberType, status, mustChangePassword (bool), createdAt, cards [MemberCard] }
+MemberSummary   { memberId, fullName, email, memberType, status, cccdMasked (string|null: null when the member has no cccd yet), identityVerified (bool) }
+MemberDetail    { memberId, fullName, email, dateOfBirth (date|null), cccd (string|null), phone (string|null), memberType, status, mustChangePassword (bool), createdAt, cards [MemberCard], identityVerified (bool) }   (dateOfBirth, cccd and phone are null for a member who registered in the app and has not been verified at the desk)
 CopyItem        { copyId, titleId, barcode, tagId (string|null), shelf (string|null), status: LENDABLE | WITHDRAWN | LOST, onLoan (bool) }
 TitleInput      { isbn, title, authors [string] (>=1), subjects [string], coverUrl (string|null) }
 FineRow         { fineId, loanId (null once the loan is anonymised), memberId (null for an erased member), fullName (string|null), title (string|null, null once the loan is anonymised), amountVnd, paidAt (null while unpaid) }
 OverdueRow      { loanId, memberId, fullName, title, barcode, dueAt, daysOverdue (int, rounded up: the days the fine at return would charge) }
 PopularRow      { titleId, title, loans (long) }
 ActiveRow       { memberId, fullName, loans (long) }
-StaffItem       { staffId, username, role: LIBRARIAN | ADMIN, active (bool), createdAt }
-StaffMe         { staffId, username, role, mustChangePassword (bool) }
+StaffItem       { staffId, username, email (string|null: null for accounts made before email was required), role: LIBRARIAN | ADMIN, active (bool), createdAt }
+StaffMe         { staffId, username, email (string|null), role, mustChangePassword (bool) }
 Policy          { loanDays, maxLoans, maxRenewals, finePerDayVnd, annualFeeVnd { STUDENT, STAFF, PUBLIC } }
 MemberCard      { cardId, status, issuedAt, keyRegistered (bool) }
 ```
@@ -130,6 +138,31 @@ A member has at most 5 signed-in sessions (`shelftap.auth.max-sessions`). A logi
 
 Every authenticated request is checked against the session of its access token: once a session is revoked (logout, session list, password change, card block, reuse of a rotated token) its access token answers 401 `TOKEN_INVALID` immediately, not after the 15 minutes the token would otherwise live.
 
+### Self-registration (public; per-address bucket `register`, 20 a minute)
+
+A reader creates an account in the app in three steps. **The account exists only after `complete` succeeds**: a failure at any earlier step creates no member row. Every email code is 6 digits (`SecureRandom`), stored only as an HMAC-SHA-256 of `purpose|email|code` under a server-derived key, valid 10 minutes, burned by 5 wrong tries, replaced by the next one sent to the same email and purpose, compared in constant time. Per email and purpose: one send per 60 s and 5 per hour, beyond that 429 `RATE_LIMITED` with `Retry-After` (the same answer whether the email has an account or not). Mail is sent through Resend (see "Mail" below); a provider failure is 503 `MAIL_UNAVAILABLE` and nothing is stored.
+
+| Method, path | Body | 2xx |
+|---|---|---|
+| `POST /api/register/email` | `{ email }` | 202 `CodeSent`, always for a well-formed email (no enumeration): a new email gets a code mail; an email that is already a member gets a mail saying so (log in or use password recovery) and no code. 400 `VALIDATION_FAILED` (bad email, max 254), 429 `RATE_LIMITED`, 503 `MAIL_UNAVAILABLE` |
+| `POST /api/register/verify` | `{ email, code }` | 200 `{ registrationToken, expiresIn: 900 }`; the token is 32 random bytes (base64url), stored hashed, single use, bound to the email, 15 minutes, and replaces an earlier one for that email. 400 `CODE_INVALID` (with `attemptsLeft`), 400 `CODE_EXPIRED` |
+| `POST /api/register/complete` | `{ registrationToken, fullName (1..100), password (8..128), deviceId, deviceName? }` | 201 `TokenPair` (logged in, `amr` `["pwd"]`, the device is trusted like after a password login). The password follows the same policy as `POST /api/me/password`, with the email and name as context words. The token is consumed only on success: 400 `VALIDATION_FAILED` and 400 `PASSWORD_TOO_WEAK` leave it usable. 400 `REGISTRATION_EXPIRED` for an unknown, used or expired token, 409 `CONFLICT` when the email became a member meanwhile. Creates a `PUBLIC` member, status `ACTIVE`, `identityVerified` false, no date of birth, cccd or phone, `mustChangePassword` false, history on, balance 0, `feePaidUntil` today (the annual fee is due). Audit `MEMBER_SELF_REGISTER` |
+
+A member who registered this way can search, reserve, use the wallet and read the catalog, but `POST /api/loans` and `POST /api/desk/loans` answer 403 `IDENTITY_NOT_VERIFIED` until staff save the member's identity with `PUT /api/members/{memberId}` (which sets `identityVerified` true). Members created by staff at the desk, and every member that existed before this feature, are verified.
+
+### Password recovery (public; per-address bucket `recovery`, 20 a minute)
+
+The link in the "password changed" mail is `SHELFTAP_PUBLIC_URL/account/recover?token=<t>`. The server serves a small page there (`GET /account/recover`, plus `/account/recover.js` and `/account/recover.css`; Vietnamese; CSP `script-src 'self'`) that drives the two calls below. The token is 32 random bytes (base64url), stored hashed, valid 7 days, single use, one live token per member (a newer one replaces it).
+
+| Method, path | Body | 2xx |
+|---|---|---|
+| `POST /api/recovery/code` | `{ token }` | 202 `CodeSent` + `{ emailMasked }` (for example `a***@gmail.com`); mails a 6-digit code to the member's email. 400 `RECOVERY_INVALID`, 429, 503 |
+| `POST /api/recovery/complete` | `{ token, code, newPassword }` | 204: sets the password (8..128, same policy), **ignores the 10-day rule**, consumes the token and the code, ends **every** session and trusted device of the member, clears the login lockout, sets `passwordChangedAt` to now and `mustChangePassword` false, and mails a confirmation (no link). 400 `RECOVERY_INVALID`, 400 `CODE_INVALID` / `CODE_EXPIRED`; `VALIDATION_FAILED`, `PASSWORD_TOO_WEAK` and `CODE_INVALID` leave the token usable. Audit `PASSWORD_RECOVERY` |
+
+### Mail
+
+The server sends mail through Resend (`POST https://api.resend.com/emails`, 5 s timeout, no retry) with `RESEND_API_KEY`, from `SHELFTAP_MAIL_FROM` (default `ShelfTap <onboarding@resend.dev>`); links use `SHELFTAP_PUBLIC_URL` (default `SHELFTAP_WEB_ORIGIN`). Mails are Vietnamese with a short English line, plain text and HTML. Without `RESEND_API_KEY` a log mailer only logs recipient and subject, plus the body when profile `dev` is active (a demo-only convenience: codes are readable in the server log). A password or code is never logged otherwise.
+
 ### Catalog (public)
 
 | Method, path | 2xx |
@@ -145,7 +178,8 @@ Every authenticated request is checked against the session of its access token: 
 | Method, path | Body | 2xx |
 |---|---|---|
 | `GET /api/me` | – | 200 `Me` |
-| `POST /api/me/password` | `{ currentPassword, newPassword }` | 204; revokes every other refresh token of the member. `newPassword` has 8 to 128 characters (a project decision for the demo: NIST SP 800-63B-4 asks 15 for a password that is the only factor and accepts 8 only with multi-factor authentication, see `security/README.md`), no composition rules and no periodic change; 400 `VALIDATION_FAILED` when too short, 400 `PASSWORD_TOO_WEAK` when rejected by the blocklist or the pattern rules, including when it has fewer than 8 letters and digits once case, spaces and punctuation are ignored (the reason is in `detail`) |
+| `POST /api/me/password/code` | – | needs a password login (403 `STEP_UP_REQUIRED` on a card session); 202 `CodeSent`: mails a 6-digit `PASSWORD_CHANGE` code to the member's email. 409 `PASSWORD_CHANGE_TOO_SOON` up front when the 10-day rule blocks the change (never while `mustChangePassword`), 429, 503. Also allowed while `mustChangePassword` |
+| `POST /api/me/password` | `{ currentPassword, newPassword, code }` | 204; checks in this order: the email `code` (400 `CODE_INVALID` / `CODE_EXPIRED`), the current password (401 `INVALID_CREDENTIALS`, counted by the lockout), the 10-day rule (409 `PASSWORD_CHANGE_TOO_SOON`, `nextAllowedAt`; skipped while `mustChangePassword`, so the forced first change needs a code too), then the policy. The code is consumed only on success, so a wrong current password or a weak new password does not cost a new code. On success `passwordChangedAt` is now, and the member gets a notification mail (time, device name, and a recovery link "Không phải bạn? Đổi mật khẩu ngay / Not you? Change password now", see Password recovery). Revokes every other refresh token of the member. `newPassword` has 8 to 128 characters (a project decision for the demo: NIST SP 800-63B-4 asks 15 for a password that is the only factor and accepts 8 only with multi-factor authentication, see `security/README.md`), no composition rules and no periodic change; 400 `VALIDATION_FAILED` when too short, 400 `PASSWORD_TOO_WEAK` when rejected by the blocklist or the pattern rules, including when it has fewer than 8 letters and digits once case, spaces and punctuation are ignored (the reason is in `detail`) |
 | `GET /api/me/sessions` | – | 200 `[SessionItem]`: the member's signed-in sessions (one per login), newest use first; any member session may list |
 | `DELETE /api/me/sessions/{sessionId}` | – | 204; ends that session (its refresh token family is revoked and its access token is refused at once). 404 `NOT_FOUND` for an unknown id and for another member's id. Needs a password login: 403 `STEP_UP_REQUIRED` on a card session |
 | `DELETE /api/me/sessions` | – | 204; ends every session of the member except the current one. Needs a password login |
@@ -156,7 +190,7 @@ Every authenticated request is checked against the session of its access token: 
 | `GET /api/me/history` | – | 200 `[HistoryItem]` (empty when history is off) |
 | `GET /api/me/reservations` | – | 200 `[Reservation]` |
 | `GET /api/me/fines` | – | 200 `[Fine]` |
-| `POST /api/loans` | `{ tagId }`, optional header `Idempotency-Key` (1 to 64 of `A-Z a-z 0-9 _ -`, one per tap) | 201 `Loan` (self-checkout; the server decides; 409 `MEMBERSHIP_FEE_DUE` if the annual fee is overdue). A retry with the same key and tag by the same member within 48 hours returns the original loan again and does nothing else, so a request whose answer was lost can be repeated safely; the same key with another tag is 400 `VALIDATION_FAILED` |
+| `POST /api/loans` | `{ tagId }`, optional header `Idempotency-Key` (1 to 64 of `A-Z a-z 0-9 _ -`, one per tap) | 201 `Loan` (self-checkout; the server decides; 403 `IDENTITY_NOT_VERIFIED` while `identityVerified` is false, checked before the fee; 409 `MEMBERSHIP_FEE_DUE` if the annual fee is overdue). A retry with the same key and tag by the same member within 48 hours returns the original loan again and does nothing else, so a request whose answer was lost can be repeated safely; the same key with another tag is 400 `VALIDATION_FAILED` |
 | `POST /api/loans/{loanId}/renew` | – | 200 `Loan` |
 | `POST /api/me/returns` | `{ tagId }` | 200 `ReturnResult` (`{ loan, fine \| null }`); returns only an open loan owned by the caller, otherwise 404 `NOT_FOUND`; malformed `tagId` is 400 `VALIDATION_FAILED` (still allowed when annual fee is overdue) |
 | `POST /api/me/card/blocked` | – | 204; resolves `cardId` from the session's refresh-token family (`refresh_token.card_id`), never accepts `cardId` in body; sets card `BLOCKED` if currently `ACTIVE`, revokes tokens of that card, audits `CARD_STATUS` with actor `MEMBER`. Password token (`amr=pwd`) -> 403 `FORBIDDEN` |
@@ -167,7 +201,7 @@ Every authenticated request is checked against the session of its access token: 
 | `POST /api/reservations` | `{ titleId }` | 201 `Reservation` |
 | `DELETE /api/reservations/{reservationId}` | – | 204 |
 
-While `mustChangePassword` is true, every member endpoint except `GET /api/me`, `POST /api/me/password` and logout answers 403 `PASSWORD_CHANGE_REQUIRED` for password-login tokens (`amr=pwd`). For a card-login token (`amr=card`), `PASSWORD_CHANGE_REQUIRED` does **not** apply to `GET /api/me`, `GET /api/me/loans`, `GET /api/me/fines`, `POST /api/loans`, `POST /api/loans/{loanId}/renew`, `POST /api/me/returns`, `GET /api/me/wallet`, `/api/me/topups/**`, `POST /api/me/fines/{fineId}/pay-from-balance`, and `POST /api/me/card/blocked`: the app password is separate from the card PIN. Note that at the server, a card-login token proves possession of the card only (C7); verifying the card PIN is enforced locally by the kiosk and cannot be verified by the server. `GET /api/me/history` and `PUT /api/me/privacy` still answer 403 `STEP_UP_REQUIRED` for `amr=card`, with or without PIN (a PIN is not a password). The kiosk's PIN is now proved to the server by the `CARD_PIN` signature, not only checked by the desktop UI.
+While `mustChangePassword` is true, every member endpoint except `GET /api/me`, `POST /api/me/password/code`, `POST /api/me/password` and logout answers 403 `PASSWORD_CHANGE_REQUIRED` for password-login tokens (`amr=pwd`). For a card-login token (`amr=card`), `PASSWORD_CHANGE_REQUIRED` does **not** apply to `GET /api/me`, `GET /api/me/loans`, `GET /api/me/fines`, `POST /api/loans`, `POST /api/loans/{loanId}/renew`, `POST /api/me/returns`, `GET /api/me/wallet`, `/api/me/topups/**`, `POST /api/me/fines/{fineId}/pay-from-balance`, and `POST /api/me/card/blocked`: the app password is separate from the card PIN. Note that at the server, a card-login token proves possession of the card only (C7); verifying the card PIN is enforced locally by the kiosk and cannot be verified by the server. `GET /api/me/history` and `PUT /api/me/privacy` still answer 403 `STEP_UP_REQUIRED` for `amr=card`, with or without PIN (a PIN is not a password). The kiosk's PIN is now proved to the server by the `CARD_PIN` signature, not only checked by the desktop UI.
 
 A card-login session proves possession of the card only (at the server), so `GET /api/me/history` and `PUT /api/me/privacy` answer 403 `STEP_UP_REQUIRED` when the token has `amr=card`. They also answer it when the password login behind the token is older than 15 minutes (`shelftap.auth.step-up-age`; the token's `auth_time` claim, RFC 9068, is the time of the login and a token refresh keeps it), and so do `DELETE /api/me/sessions/{id}`, `DELETE /api/me/sessions` and the account endpoints that erase or export personal data. Reading history is personal data that this project protects at the sensitive level by choice (assessed against NĐ 356/2025/NĐ-CP Điều 4 khoản 1, access limits per khoản 2). The app then asks for a password login.
 
@@ -193,7 +227,7 @@ The gate has its own rate-limit bucket (see Conventions). A wrong or missing key
 | `PUT /api/members/{memberId}/status` | `{ status: ACTIVE | SUSPENDED }` | 204; suspending ends every session of the member at once (refresh tokens revoked, access tokens refused). A suspended member can still log in (to see fines, and the library desk can talk to them) but cannot borrow, renew or reserve (`FORBIDDEN`). 404 `NOT_FOUND` for an unknown member |
 | `GET /api/members/{memberId}/sessions` | – | 200 `[SessionItem]` (`current` is always false); 404 `NOT_FOUND` for an unknown member |
 | `DELETE /api/members/{memberId}/sessions` | – | 204; ends every session of the member (a lost phone, a shared device left signed in); the audit log records the staff account. 404 `NOT_FOUND` for an unknown member |
-| `POST /api/members` | `{ fullName, email, dateOfBirth, cccd, phone, memberType, initialPassword }` | 201 `{ memberId }`; `initialPassword` is 8 to 128 characters and passes the same policy as `POST /api/me/password` (400 `VALIDATION_FAILED` too short, 400 `PASSWORD_TOO_WEAK`); starts with `mustChangePassword = true`, `balanceVnd = 0`, `feePaidUntil = createdAt + 1 year` (first year paid at desk registration) |
+| `POST /api/members` | `{ fullName, email, dateOfBirth, cccd, phone, memberType, initialPassword }` (`email` required and valid) | 201 `{ memberId, emailSent (bool) }`: the server mails the email address the initial password and that it must be changed at first login; `emailSent` false means the mail failed (not an error: give the password to the member yourself); the member is created with `identityVerified` true; `initialPassword` is 8 to 128 characters and passes the same policy as `POST /api/me/password` (400 `VALIDATION_FAILED` too short, 400 `PASSWORD_TOO_WEAK`); starts with `mustChangePassword = true`, `balanceVnd = 0`, `feePaidUntil = createdAt + 1 year` (first year paid at desk registration) |
 | `POST /api/cards` | `{ memberId }` | needs a fresh login; 201 `{ cardId, adminKey }` (`adminKey` = first 16 bytes of `HMAC-SHA256(K_master, "ShelfTap-admin" ‖ cardId)`) |
 | `PUT /api/cards/{cardId}/public-key` | `{ modulus, exponent }` | needs a fresh login; 204; write-once: the same key again is 204, a different key is 409 `KEY_ALREADY_REGISTERED` |
 | `PUT /api/cards/{cardId}/status` | `{ status }` | 204; leaving `ACTIVE` revokes every refresh token issued from that card's logins |
@@ -203,12 +237,12 @@ The gate has its own rate-limit bucket (see Conventions). A wrong or missing key
 | `GET /api/members/{memberId}/fines` | – | 200 `[Fine]`, newest first; 404 `NOT_FOUND` for an unknown member. Audit `MEMBER_FINES_VIEW` |
 | `GET /api/members/{memberId}/wallet` | – | 200 `Wallet`, 20 newest transactions; 404 `NOT_FOUND` for an unknown member. Audit `MEMBER_WALLET_VIEW` |
 | `POST /api/members/{memberId}/wallet/cash-topup` | `{ amountVnd }` | needs a fresh login; 200 `Wallet`; `amountVnd` in `10000..2000000`, else 400 `VALIDATION_FAILED`; credits wallet, triggers annual fee check if due. Audit `WALLET_CASH_TOPUP` |
-| `POST /api/desk/loans` | `{ memberId, tagId }` | 201 `Loan`; applies the exact same server checkout policy as `POST /api/loans`. Audit `LOAN_OUT` |
+| `POST /api/desk/loans` | `{ memberId, tagId }` | 201 `Loan`; applies the exact same server checkout policy as `POST /api/loans` (so also 403 `IDENTITY_NOT_VERIFIED`). Audit `LOAN_OUT` |
 | `POST /api/desk/returns` | `{ tagId }` | 200 `ReturnResult` (`{ loan, fine \| null }`); accrues overdue fine and promotes the next reservation to `READY`; no open loan for that tag is 404 `NOT_FOUND`; malformed `tagId` is 400 `VALIDATION_FAILED`. Audit `LOAN_RETURN` |
 | `POST /api/fines/{fineId}/pay` | – | 200 `Fine` with `paidAt` set; unknown `fineId` is 404 `NOT_FOUND`; already paid is 409 `CONFLICT`. Audit `FINE_PAY` |
 | `POST /api/cards/{cardId}/admin-response` | `{ challenge }` (the 16 bytes C4 GET CHALLENGE returned) | 200 `{ response }` = `AES-128-ECB(K_admin, challenge)`, the data for C4 ADMIN AUTH; for unlocking a blocked card or other admin work on the card. Card must be `ACTIVE` or `BLOCKED`, otherwise 403 `CARD_NOT_ACTIVE`; unknown card 404 `NOT_FOUND`; malformed `cardId` or a challenge that is not 16 bytes 400 `VALIDATION_FAILED` |
 | `GET /api/staff/me` | – | 200 `StaffMe` (the caller, role read from the database, with `mustChangePassword`) |
-| `PUT /api/members/{memberId}` | `{ fullName, email, dateOfBirth, cccd, phone, memberType }` | 200 `MemberDetail`; same validation as `POST /api/members` (400 `VALIDATION_FAILED`); another member's email or CCCD is 409 `CONFLICT`; 404 `NOT_FOUND`. Status, wallet and fee date are not editable here. Audit `MEMBER_EDIT` (no values in the row) |
+| `PUT /api/members/{memberId}` | `{ fullName, email, dateOfBirth, cccd, phone, memberType }` | 200 `MemberDetail`; same validation as `POST /api/members` (400 `VALIDATION_FAILED`); another member's email or CCCD is 409 `CONFLICT`; 404 `NOT_FOUND`. Status, wallet and fee date are not editable here. Saving sets `identityVerified` true (this is how a member who registered in the app is verified at the desk: the desk checks the ID and fills date of birth, cccd and phone). Audit `MEMBER_EDIT` (no values in the row) |
 | `GET /api/fines?status=UNPAID\|PAID\|ALL&page=0&size=20` | – | 200 `Page<FineRow>`, default `UNPAID`; unpaid first, then newest assessed; `size` max 50 (larger is capped); an unknown `status`, a negative `page` or `size` below 1 is 400 `VALIDATION_FAILED`. Audit `FINES_VIEW` |
 | `GET /api/reports/overdue` | – | 200 `[OverdueRow]`: open loans past `dueAt`, `dueAt` ascending. Audit `REPORT_VIEW` |
 | `GET /api/reports/popular?days=30&limit=10` | – | 200 `[PopularRow]`: loans whose `outAt` is in the last `days`, per title, most loans first (ties by title). `days` 1..365 and `limit` 1..100, else 400 `VALIDATION_FAILED`. Audit `REPORT_VIEW` |
@@ -239,7 +273,7 @@ Copies are never deleted (loans point at them); withdraw one with `status = WITH
 | Method, path | Body | 2xx |
 |---|---|---|
 | `GET /api/staff` | – | 200 `[StaffItem]` ordered by username |
-| `POST /api/staff` | `{ username, password, role }` | needs a fresh login; 201 `StaffItem` (active, `mustChangePassword` set, so the new person changes the password at first login); `username` 3..50 of letters, digits, `.`, `_`, `-`; `password` 8..128 and the same policy as `POST /api/me/password` (400 `PASSWORD_TOO_WEAK`; the username counts as a context word); 409 `CONFLICT` for a username in use (case-insensitive). Audit `STAFF_CREATE` |
+| `POST /api/staff` | `{ username, email, password, role }` | needs a fresh login; 201 `StaffItem` + `{ emailSent (bool) }`; `email` is required, valid, and unique among staff (case-insensitive, 409 `CONFLICT`); the server mails the email address the username and the password (`emailSent` false = mail failed, give the password over yourself). (active, `mustChangePassword` set, so the new person changes the password at first login); `username` 3..50 of letters, digits, `.`, `_`, `-`; `password` 8..128 and the same policy as `POST /api/me/password` (400 `PASSWORD_TOO_WEAK`; the username counts as a context word); 409 `CONFLICT` for a username in use (case-insensitive). Audit `STAFF_CREATE` |
 | `PUT /api/staff/{staffId}` | `{ role, active }` | needs a fresh login; 200 `StaffItem`; 404 `NOT_FOUND`; 409 `CONFLICT` when the caller demotes or deactivates its own account. A deactivation or a role change ends every session of that account (an access token carries the role, so it is refused at once). Audit `STAFF_EDIT` |
 | `POST /api/staff/{staffId}/password` | `{ password }` | needs a fresh login; 204; same password rules; sets `mustChangePassword` on that account; ends every session of that account (the caller's own too, when it resets itself); 404 `NOT_FOUND`. Audit `STAFF_PASSWORD` |
 

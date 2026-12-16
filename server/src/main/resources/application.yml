@@ -70,6 +70,12 @@ shelftap:
   web-origin: ${SHELFTAP_WEB_ORIGIN:}
   pii:
     key: ${SHELFTAP_PII_KEY:}
+  # Mail through Resend. RESEND_API_KEY is a secret: .env only. Without it mails are only logged (mail/LogMailer).
+  mail:
+    resend-api-key: ${RESEND_API_KEY:}
+    from: ${SHELFTAP_MAIL_FROM:ShelfTap <onboarding@resend.dev>}
+  # Base of the links in mails, for example https://library.example (no path). Empty = web-origin.
+  public-url: ${SHELFTAP_PUBLIC_URL:}
   fees:
     annual:
       STUDENT: 50000

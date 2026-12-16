@@ -37,14 +37,16 @@ import java.util.UUID;
 @RequestMapping("/api/me")
 class MeController {
     record Me(UUID memberId, String fullName, String email, String memberType, String status, boolean historyEnabled,
-              boolean mustChangePassword, long balanceVnd, java.time.LocalDate feePaidUntil, long annualFeeVnd) {
-        static Me of(Member m, long annualFeeVnd) {
+              boolean mustChangePassword, long balanceVnd, java.time.LocalDate feePaidUntil, long annualFeeVnd,
+              boolean identityVerified, java.time.Instant passwordChangedAt, java.time.Instant nextPasswordChangeAt) {
+        static Me of(Member m, long annualFeeVnd, java.time.Instant nextPasswordChangeAt) {
             return new Me(m.id, m.fullName, m.email, m.memberType.name(), m.status.name(), m.historyEnabled, m.mustChangePassword,
-                    m.balanceVnd, m.feePaidUntil, annualFeeVnd);
+                    m.balanceVnd, m.feePaidUntil, annualFeeVnd, m.identityVerified, m.passwordChangedAt, nextPasswordChangeAt);
         }
     }
 
-    record PasswordRequest(@NotBlank @Size(max = 128) String currentPassword, @NotBlank @Size(min = 8, max = 128) String newPassword) {
+    record PasswordRequest(@NotBlank @Size(max = 128) String currentPassword, @NotBlank @Size(min = 8, max = 128) String newPassword,
+                           @NotBlank @jakarta.validation.constraints.Pattern(regexp = "\\d{6}") String code) {
     }
 
     record PrivacyRequest(@NotNull Boolean historyEnabled) {
@@ -99,14 +101,22 @@ class MeController {
     @GetMapping
     Me me(@AuthenticationPrincipal Jwt jwt) {
         Member m = members.get(Caller.from(jwt).id());
-        return Me.of(m, wallet.annualFeeFor(m.memberType));
+        return Me.of(m, wallet.annualFeeFor(m.memberType), auth.nextPasswordChangeAt(m));
+    }
+
+    /** Mails the member the code that the password change needs (the second factor). A card session has no password to change. */
+    @PostMapping("/password/code")
+    @org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.ACCEPTED)
+    shelftap.server.account.EmailCodes.CodeSent passwordCode(@AuthenticationPrincipal Jwt jwt) {
+        return auth.requestPasswordChangeCode(Caller.from(jwt).requirePasswordLogin().id());
     }
 
     @PostMapping("/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void changePassword(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PasswordRequest request) {
         Caller caller = Caller.from(jwt);
-        auth.changePassword(caller.id(), caller.familyId(), request.currentPassword(), request.newPassword());
+        auth.changePassword(caller.id(), caller.familyId(), request.currentPassword(), request.newPassword(), request.code(),
+                sessions.deviceNameOf(caller.familyId()));
     }
 
     @GetMapping("/sessions")
@@ -143,7 +153,7 @@ class MeController {
     @PutMapping("/privacy")
     Me privacy(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PrivacyRequest request) {
         Member m = members.setHistoryEnabled(fresh(jwt).id(), request.historyEnabled());
-        return Me.of(m, wallet.annualFeeFor(m.memberType));
+        return Me.of(m, wallet.annualFeeFor(m.memberType), auth.nextPasswordChangeAt(m));
     }
 
     @GetMapping("/loans")

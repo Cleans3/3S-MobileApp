@@ -54,6 +54,12 @@ public class SessionService {
                 .list();
     }
 
+    /** The label the phone of this session gave itself (null when it gave none). */
+    public String deviceNameOf(UUID familyId) {
+        return jdbc.sql("select device_name from refresh_token where family_id = :f order by issued_at desc limit 1")
+                .param("f", familyId).query(String.class).optional().orElse(null);
+    }
+
     /** Staff view of a member's sessions. */
     public List<SessionItem> listFor(UUID memberId) {
         requireMember(memberId);

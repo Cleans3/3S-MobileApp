@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import shelftap.server.account.AccountMails;
 import shelftap.server.loan.FineRepository;
 import shelftap.server.loan.LoanViews;
 import shelftap.server.web.ApiException;
@@ -54,7 +55,7 @@ class MemberController {
                          @NotNull Member.Type memberType) {
     }
 
-    record Registered(UUID memberId) {
+    record Registered(UUID memberId, boolean emailSent) {
     }
 
     record StatusRequest(@NotNull Member.Status status) {
@@ -64,8 +65,10 @@ class MemberController {
     private final SessionService sessions;
     private final LoanViews views;
     private final FineRepository fines;
+    private final AccountMails mails;
 
-    MemberController(MemberService members, SessionService sessions, LoanViews views, FineRepository fines) {
+    MemberController(MemberService members, SessionService sessions, LoanViews views, FineRepository fines, AccountMails mails) {
+        this.mails = mails;
         this.members = members;
         this.sessions = sessions;
         this.views = views;
@@ -97,8 +100,9 @@ class MemberController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     Registered register(@Valid @RequestBody RegisterRequest r) {
-        return new Registered(members.register(r.fullName(), r.email(), r.dateOfBirth(), r.cccd(), r.phone(),
-                r.memberType(), r.initialPassword()));
+        UUID id = members.register(r.fullName(), r.email(), r.dateOfBirth(), r.cccd(), r.phone(), r.memberType(), r.initialPassword());
+        // After the commit: a mail that fails is reported (emailSent false), it never undoes the account.
+        return new Registered(id, mails.memberCreated(r.email().strip(), r.fullName().strip(), r.initialPassword()));
     }
 
     @GetMapping

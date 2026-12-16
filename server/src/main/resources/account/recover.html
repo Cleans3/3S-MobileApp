@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>ShelfTap · Đặt lại mật khẩu</title>
+<link rel="stylesheet" href="/account/recover.css">
+</head>
+<body>
+<main class="card">
+  <h1>ShelfTap</h1>
+  <h2>Đặt lại mật khẩu <small>Reset your password</small></h2>
+  <p id="msg" role="alert" hidden></p>
+
+  <section id="step-send">
+    <p>Chúng tôi sẽ gửi mã 6 số tới email của tài khoản để xác nhận đây là bạn.</p>
+    <p class="en">We will email a 6-digit code to the account's address to confirm it is you.</p>
+    <button id="send" type="button">Gửi mã / Send code</button>
+  </section>
+
+  <form id="step-reset" hidden autocomplete="off">
+    <p id="sent-to"></p>
+    <label for="code">Mã 6 số / 6-digit code</label>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+    <label for="pw1">Mật khẩu mới / New password</label>
+    <input id="pw1" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+    <label for="pw2">Nhập lại mật khẩu / Repeat password</label>
+    <input id="pw2" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+    <button id="reset" type="submit">Đổi mật khẩu / Change password</button>
+    <button id="resend" type="button" class="link">Gửi lại mã / Send the code again</button>
+  </form>
+
+  <section id="step-done" hidden>
+    <p><strong>Đã đổi mật khẩu.</strong> Mọi phiên đăng nhập đã bị đăng xuất. Hãy mở ứng dụng ShelfTap và đăng nhập bằng mật khẩu mới.</p>
+    <p class="en">Your password was changed and every session was signed out. Open the ShelfTap app and log in with the new password.</p>
+  </section>
+</main>
+<script src="/account/recover.js" defer></script>
+</body>
+</html>

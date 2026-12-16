@@ -26,11 +26,18 @@ public final class Problems {
     }
 
     public static ResponseEntity<Object> response(ErrorCode code, int status, String detail, Integer retryAfterSeconds) {
+        return response(code, status, detail, retryAfterSeconds, Map.of());
+    }
+
+    public static ResponseEntity<Object> response(ErrorCode code, int status, String detail, Integer retryAfterSeconds,
+                                                  Map<String, Object> extra) {
         ResponseEntity.BodyBuilder builder = ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON);
         if (retryAfterSeconds != null) {
             builder.header(HttpHeaders.RETRY_AFTER, retryAfterSeconds.toString());
         }
-        return builder.body(body(code, status, detail));
+        Map<String, Object> body = body(code, status, detail);
+        body.putAll(extra);
+        return builder.body(body);
     }
 
     /** For servlet filters and security handlers, which run before Spring MVC's exception handling. */

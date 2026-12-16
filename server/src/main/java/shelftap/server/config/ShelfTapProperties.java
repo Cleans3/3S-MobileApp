@@ -23,10 +23,27 @@ public record ShelfTapProperties(
         @DefaultValue Privacy privacy,
         @DefaultValue Fees fees,
         @DefaultValue Wallet wallet,
+        @DefaultValue Mail mail,
+        /** Base URL of links in mails (https://host, no path); empty = {@link #webOrigin}. */
+        @DefaultValue("") String publicUrl,
         /** The one origin the staff web UI is served from (https://host, no path). Cookie-mode requests must carry exactly this Origin; empty = cookie mode off. */
         @DefaultValue("") String webOrigin,
         @DefaultValue("Asia/Ho_Chi_Minh") ZoneId libraryZone,
         @DefaultValue("16KB") DataSize maxRequestBody) {
+
+    /** The mail provider (Resend). An empty key selects the log mailer (see mail/LogMailer). */
+    public record Mail(@DefaultValue("") String resendApiKey,
+                       @DefaultValue("ShelfTap <onboarding@resend.dev>") String from) {
+        public Mail {
+            from = from == null || from.isBlank() ? "ShelfTap <onboarding@resend.dev>" : from;
+        }
+    }
+
+    /** Where links in mails point: SHELFTAP_PUBLIC_URL, else the web origin, without a trailing slash. */
+    public String publicBaseUrl() {
+        String url = publicUrl.isBlank() ? webOrigin : publicUrl;
+        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+    }
 
     /** HS256 signing key for access tokens. */
     public record Jwt(String key,
@@ -96,7 +113,9 @@ public record ShelfTapProperties(
                        /** Failed logins for one account from all addresses together before it is locked for everybody (the per-address limit is maxFailedLogins). */
                        @DefaultValue("50") int maxFailedLoginsPerAccount,
                        /** A plain card tap logs in only on a phone with a password login of the member this recent (TrustedDevices). */
-                       @DefaultValue("P90D") Duration trustedDeviceAge) {
+                       @DefaultValue("P90D") Duration trustedDeviceAge,
+                       /** A member changes the password at most this often (the recovery link and a forced first change are exempt). */
+                       @DefaultValue("P10D") Duration passwordChangeInterval) {
     }
 
     public record RateLimit(@DefaultValue("20") int maxRequests,

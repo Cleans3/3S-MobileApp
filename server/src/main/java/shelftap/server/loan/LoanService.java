@@ -98,6 +98,9 @@ public class LoanService {
         if (member.status != Member.Status.ACTIVE) {
             throw deny("LOAN_OUT", tagId, ErrorCode.FORBIDDEN, "membership suspended");
         }
+        if (!member.identityVerified) {
+            throw deny("LOAN_OUT", tagId, ErrorCode.IDENTITY_NOT_VERIFIED, "the library desk must verify your identity first");
+        }
         if (member.feePaidUntil != null && member.feePaidUntil.isBefore(calendar.today())
                 && fees.annualFor(member.memberType) > 0) {
             throw deny("LOAN_OUT", tagId, ErrorCode.MEMBERSHIP_FEE_DUE, "annual fee is due; top up your wallet");

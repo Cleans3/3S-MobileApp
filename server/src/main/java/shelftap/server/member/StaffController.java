@@ -1,6 +1,7 @@
 package shelftap.server.member;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -17,6 +18,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import shelftap.server.account.AccountMails;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -25,6 +28,7 @@ import java.util.UUID;
 @RequestMapping("/api/staff")
 class StaffController {
     record CreateRequest(@NotBlank @Pattern(regexp = "[A-Za-z0-9._-]{3,50}") String username,
+                         @NotBlank @Email @Size(max = 254) String email,
                          @NotBlank @Size(min = 8, max = 128) String password,
                          @NotNull Staff.Role role) {
     }
@@ -36,9 +40,11 @@ class StaffController {
     }
 
     private final StaffService staff;
+    private final AccountMails mails;
 
-    StaffController(StaffService staff) {
+    StaffController(StaffService staff, AccountMails mails) {
         this.staff = staff;
+        this.mails = mails;
     }
 
     @GetMapping("/me")
@@ -53,8 +59,10 @@ class StaffController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    StaffService.StaffItem create(@Valid @RequestBody CreateRequest r) {
-        return staff.create(r.username(), r.password(), r.role());
+    StaffService.StaffCreated create(@Valid @RequestBody CreateRequest r) {
+        StaffService.StaffItem item = staff.create(r.username(), r.email(), r.password(), r.role());
+        // After the commit: a mail that fails is reported (emailSent false), it never undoes the account.
+        return StaffService.StaffCreated.of(item, mails.staffCreated(item.email(), item.username(), r.password()));
     }
 
     @PutMapping("/{staffId}")

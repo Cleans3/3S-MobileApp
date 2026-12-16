@@ -35,7 +35,7 @@ class StaffAdminTest extends IntegrationTest {
     }
 
     String create(String username, Staff.Role role) throws Exception {
-        Res res = post("/api/staff", Map.of("username", username, "password", STRONG, "role", role.name()), admin.access());
+        Res res = post("/api/staff", Map.of("username", username, "email", staffMail(), "password", STRONG, "role", role.name()), admin.access());
         assertEquals(201, res.status(), res.body().toString());
         return res.body().get("staffId").asString();
     }
@@ -59,7 +59,7 @@ class StaffAdminTest extends IntegrationTest {
         String id = librarianAccount.id().toString();
         assertEquals(403, get("/api/staff", librarian.access()).status());
         assertEquals("FORBIDDEN", get("/api/staff", librarian.access()).code());
-        assertEquals(403, post("/api/staff", Map.of("username", "nobody-x", "password", STRONG, "role", "LIBRARIAN"), librarian.access()).status());
+        assertEquals(403, post("/api/staff", Map.of("username", "nobody-x", "email", staffMail(), "password", STRONG, "role", "LIBRARIAN"), librarian.access()).status());
         assertEquals(403, put("/api/staff/" + id, Map.of("role", "ADMIN", "active", true), librarian.access()).status());
         assertEquals(403, post("/api/staff/" + id + "/password", Map.of("password", STRONG), librarian.access()).status());
         assertEquals(401, get("/api/staff", null).status());
@@ -89,7 +89,7 @@ class StaffAdminTest extends IntegrationTest {
         }
         assertTrue(found);
 
-        Res login = post("/api/staff/login", Map.of("username", name, "password", STRONG, "deviceId", UUID.randomUUID().toString()), null);
+        Res login = post("/api/staff/login", Map.of("username", name, "email", staffMail(), "password", STRONG, "deviceId", UUID.randomUUID().toString()), null);
         assertEquals(200, login.status());
     }
 
@@ -97,16 +97,16 @@ class StaffAdminTest extends IntegrationTest {
     void createRefusesDuplicatesWeakPasswordsAndBadInput() throws Exception {
         String name = "dup-" + randomHex(4);
         create(name, Staff.Role.LIBRARIAN);
-        Res dup = post("/api/staff", Map.of("username", name.toUpperCase(), "password", STRONG, "role", "ADMIN"), admin.access());
+        Res dup = post("/api/staff", Map.of("username", name.toUpperCase(), "email", staffMail(), "password", STRONG, "role", "ADMIN"), admin.access());
         assertEquals(409, dup.status());
         assertEquals("CONFLICT", dup.code());
 
-        Res weak = post("/api/staff", Map.of("username", "weak-" + randomHex(4), "password", "qwertyuiopasdfghjkl", "role", "ADMIN"), admin.access());
+        Res weak = post("/api/staff", Map.of("username", "weak-" + randomHex(4), "email", staffMail(), "password", "qwertyuiopasdfghjkl", "role", "ADMIN"), admin.access());
         assertEquals(400, weak.status());
         assertEquals("PASSWORD_TOO_WEAK", weak.code());
-        assertEquals("VALIDATION_FAILED", post("/api/staff", Map.of("username", "short-" + randomHex(4), "password", "tooshrt", "role", "ADMIN"), admin.access()).code());
-        assertEquals(400, post("/api/staff", Map.of("username", "has space", "password", STRONG, "role", "ADMIN"), admin.access()).status());
-        assertEquals(400, post("/api/staff", Map.of("username", "role-" + randomHex(4), "password", STRONG, "role", "ROOT"), admin.access()).status());
+        assertEquals("VALIDATION_FAILED", post("/api/staff", Map.of("username", "short-" + randomHex(4), "email", staffMail(), "password", "tooshrt", "role", "ADMIN"), admin.access()).code());
+        assertEquals(400, post("/api/staff", Map.of("username", "has space", "email", staffMail(), "password", STRONG, "role", "ADMIN"), admin.access()).status());
+        assertEquals(400, post("/api/staff", Map.of("username", "role-" + randomHex(4), "email", staffMail(), "password", STRONG, "role", "ROOT"), admin.access()).status());
     }
 
     @Test
@@ -120,12 +120,12 @@ class StaffAdminTest extends IntegrationTest {
         assertEquals(200, off.status());
         assertFalse(off.body().get("active").asBoolean());
         assertEquals(401, get("/api/staff/me", victim.access()).status());
-        assertEquals(401, post("/api/staff/login", Map.of("username", name, "password", STRONG, "deviceId", UUID.randomUUID().toString()), null).status());
+        assertEquals(401, post("/api/staff/login", Map.of("username", name, "email", staffMail(), "password", STRONG, "deviceId", UUID.randomUUID().toString()), null).status());
         assertEquals(1, audit("STAFF_EDIT", id));
 
         Res on = put("/api/staff/" + id, Map.of("role", "LIBRARIAN", "active", true), admin.access());
         assertTrue(on.body().get("active").asBoolean());
-        assertEquals(200, post("/api/staff/login", Map.of("username", name, "password", STRONG, "deviceId", UUID.randomUUID().toString()), null).status());
+        assertEquals(200, post("/api/staff/login", Map.of("username", name, "email", staffMail(), "password", STRONG, "deviceId", UUID.randomUUID().toString()), null).status());
     }
 
     @Test
@@ -171,8 +171,8 @@ class StaffAdminTest extends IntegrationTest {
         String fresh = "amber-harbor-signal-77";
         assertEquals(204, post("/api/staff/" + id + "/password", Map.of("password", fresh), admin.access()).status());
         assertEquals(401, get("/api/staff/me", victim.access()).status());
-        assertEquals(401, post("/api/staff/login", Map.of("username", name, "password", STRONG, "deviceId", UUID.randomUUID().toString()), null).status());
-        assertEquals(200, post("/api/staff/login", Map.of("username", name, "password", fresh, "deviceId", UUID.randomUUID().toString()), null).status());
+        assertEquals(401, post("/api/staff/login", Map.of("username", name, "email", staffMail(), "password", STRONG, "deviceId", UUID.randomUUID().toString()), null).status());
+        assertEquals(200, post("/api/staff/login", Map.of("username", name, "email", staffMail(), "password", fresh, "deviceId", UUID.randomUUID().toString()), null).status());
         assertEquals(1, audit("STAFF_PASSWORD", id));
         assertEquals(404, post("/api/staff/" + UUID.randomUUID() + "/password", Map.of("password", fresh), admin.access()).status());
     }

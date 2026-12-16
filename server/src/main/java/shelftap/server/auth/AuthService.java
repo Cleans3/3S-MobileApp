@@ -2,6 +2,10 @@ package shelftap.server.auth;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import shelftap.server.account.AccountMails;
+import shelftap.server.account.AccountTokens;
+import shelftap.server.account.EmailCodes;
+import shelftap.server.config.ShelfTapProperties;
 import shelftap.server.audit.AuditService;
 import shelftap.server.audit.AuditService.Actor;
 import shelftap.server.card.Card;
@@ -19,6 +23,7 @@ import shelftap.server.web.ApiException;
 import shelftap.server.web.ErrorCode;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
@@ -46,10 +51,19 @@ public class AuthService {
     private final FeeService fees;
     private final EntityManager em;
     private final TrustedDevices trustedDevices;
+    private final EmailCodes codes;
+    private final AccountTokens accountTokens;
+    private final AccountMails mails;
+    private final Duration passwordChangeInterval;
 
     AuthService(MemberRepository members, StaffRepository staff, CardRepository cards, RefreshTokenRepository refreshTokens,
                 TokenService tokens, LockoutService lockout, Passwords passwords, AuditService audit, Clock clock,
-                FeeService fees, EntityManager em, TrustedDevices trustedDevices) {
+                FeeService fees, EntityManager em, TrustedDevices trustedDevices, EmailCodes codes, AccountTokens accountTokens,
+                AccountMails mails, ShelfTapProperties props) {
+        this.codes = codes;
+        this.accountTokens = accountTokens;
+        this.mails = mails;
+        this.passwordChangeInterval = props.auth().passwordChangeInterval();
         this.trustedDevices = trustedDevices;
         this.members = members;
         this.staff = staff;
@@ -198,17 +212,54 @@ public class AuthService {
         });
     }
 
-    /** Needs the current password (counted by the lockout), then ends every other session of the member. */
-    @Transactional(noRollbackFor = ApiException.class)
-    public void changePassword(UUID memberId, UUID currentFamily, String current, String next) {
+    /**
+     * When the member may change the password next: null = now. The forced first change and an account that never changed it are free;
+     * otherwise {@code passwordChangeInterval} (10 days) after the last change.
+     */
+    public Instant nextPasswordChangeAt(Member member) {
+        if (member.mustChangePassword || member.passwordChangedAt == null) {
+            return null;
+        }
+        Instant next = member.passwordChangedAt.plus(passwordChangeInterval);
+        return next.isAfter(clock.instant()) ? next : null;
+    }
+
+    private void requireChangeAllowed(Member member) {
+        Instant next = nextPasswordChangeAt(member);
+        if (next != null) {
+            throw new ApiException(ErrorCode.PASSWORD_CHANGE_TOO_SOON, "you changed your password recently; try again later", null,
+                    java.util.Map.of("nextAllowedAt", next.toString()));
+        }
+    }
+
+    /** Step 1 of a password change: tells the member at once when the 10-day rule blocks it, else mails the code. */
+    @Transactional
+    public EmailCodes.CodeSent requestPasswordChangeCode(UUID memberId) {
         Member member = members.findById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
+        requireChangeAllowed(member);
+        if (!mails.passwordChangeCode(member.email, member.fullName, codes.issue(EmailCodes.Purpose.PASSWORD_CHANGE, member.email))) {
+            throw new ApiException(ErrorCode.MAIL_UNAVAILABLE, "the mail could not be sent; try again later");
+        }
+        return codes.sent();
+    }
+
+    /**
+     * Step 2. Checks in the order of API.md: the email code, the current password (counted by the lockout), the 10-day rule, the
+     * policy. The code is used up only on success, so a mistake after it does not cost a new code. Then every other session ends and
+     * the member is mailed, with the one-time link that recovers the account if it was not them.
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public void changePassword(UUID memberId, UUID currentFamily, String current, String next, String code, String deviceName) {
+        Member member = members.lockById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
         String key = "m:" + normalise(member.email);
         lockedCheck(key, Actor.member(memberId), null, "PASSWORD_CHANGE");
+        codes.check(EmailCodes.Purpose.PASSWORD_CHANGE, member.email, code);
         if (!passwords.matches(current, member.passwordHash)) {
             lockout.recordFailure(key);
             audit.log("PASSWORD_CHANGE", memberId.toString(), "WRONG_CURRENT");
             throw new ApiException(ErrorCode.INVALID_CREDENTIALS, "current password is wrong");
         }
+        requireChangeAllowed(member);
         if (passwords.matches(next, member.passwordHash)) {
             throw new ApiException(ErrorCode.VALIDATION_FAILED, "newPassword: must differ from the current password");
         }
@@ -216,13 +267,18 @@ public class AuthService {
         if (refusal != null) {
             throw new ApiException(ErrorCode.PASSWORD_TOO_WEAK, "newPassword: " + refusal);
         }
+        codes.consume(EmailCodes.Purpose.PASSWORD_CHANGE, member.email);
         lockout.clear(key);
+        Instant now = clock.instant();
         member.passwordHash = passwords.hash(next);
         member.mustChangePassword = false;
+        member.passwordChangedAt = now;
         members.save(member);
-        int ended = refreshTokens.revokeAllExcept(memberId, currentFamily, clock.instant());
+        int ended = refreshTokens.revokeAllExcept(memberId, currentFamily, now);
         trustedDevices.forgetAllBut(memberId, currentFamily);
         audit.log("PASSWORD_CHANGE", memberId.toString(), "OK_SESSIONS_ENDED_" + ended);
+        String recovery = accountTokens.issue(AccountTokens.Kind.RECOVERY, member.email, memberId, Duration.ofDays(7));
+        mails.passwordChanged(member.email, member.fullName, now, deviceName, recovery);
     }
 
     private void lockedCheck(String key, Actor actor, UUID deviceId, String action) {

@@ -29,6 +29,12 @@
 		reverse_proxy server:8080
 	}
 
+	# The password recovery page of the "Not you?" mail is served by the server (its own CSP).
+	@account path /account/*
+	handle @account {
+		reverse_proxy server:8080
+	}
+
 	redir /staff /staff/ 308
 
 	handle /staff/assets/* {

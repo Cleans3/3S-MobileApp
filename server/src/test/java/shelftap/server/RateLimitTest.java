@@ -51,6 +51,26 @@ class RateLimitTest extends IntegrationTest {
         })).status(), "the public catalog is not rate limited");
     }
 
+    @Test
+    void registrationAndRecoveryHaveTheirOwnPerAddressBuckets() throws Exception {
+        String ip = "10.7.7.7";
+        for (int i = 0; i < 5; i++) {
+            assertEquals(202, from("/api/register/email", Map.of("email", "rl-" + randomHex(5) + "@test.example"), ip).status());
+        }
+        Res limited = from("/api/register/email", Map.of("email", "rl-" + randomHex(5) + "@test.example"), ip);
+        assertEquals(429, limited.status());
+        assertEquals("RATE_LIMITED", limited.code());
+        assertTrue(Integer.parseInt(limited.header("Retry-After")) >= 1);
+        assertEquals(429, from("/api/register/verify", Map.of("email", "a@test.example", "code", "123456"), ip).status(), "one bucket for the register routes");
+        assertEquals(400, from("/api/recovery/code", Map.of("token", "t".repeat(43)), ip).status(), "recovery has its own bucket (RECOVERY_INVALID)");
+        for (int i = 0; i < 4; i++) {
+            from("/api/recovery/code", Map.of("token", "t".repeat(43)), ip);
+        }
+        assertEquals(429, from("/api/recovery/code", Map.of("token", "t".repeat(43)), ip).status());
+        assertEquals(401, loginAttempt(ip).status(), "login is a third bucket");
+        assertEquals(202, from("/api/register/email", Map.of("email", "rl-" + randomHex(5) + "@test.example"), "10.7.7.8").status(), "another address");
+    }
+
     /** B5: each route group has its own bucket, so a NAT full of busy kiosks cannot starve the login of everybody else. */
     @Test
     void everyRouteGroupHasItsOwnBudgetPerAddress() throws Exception {

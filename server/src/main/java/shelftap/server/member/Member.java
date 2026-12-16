@@ -54,4 +54,8 @@ public class Member {
     public Instant createdAt;
     public long balanceVnd;
     public LocalDate feePaidUntil;
+    /** False for a member who registered in the app until the desk checks the ID and saves the profile; no loans before. */
+    public boolean identityVerified = true;
+    /** When the password last changed by the member's own action (null: never, may change now). */
+    public Instant passwordChangedAt;
 }

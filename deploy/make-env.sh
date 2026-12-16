@@ -13,6 +13,10 @@ if [ -e .env ]; then
   # SHELFTAP_DB_APP_PASSWORD (the server's rows-only database role, config/AppDbRole.java).
   grep -q '^SHELFTAP_PII_KEY=.' .env || { echo "SHELFTAP_PII_KEY=$(key)" >> .env; echo "added SHELFTAP_PII_KEY to .env"; }
   grep -q '^SHELFTAP_DB_APP_PASSWORD=.' .env || { echo "SHELFTAP_DB_APP_PASSWORD=$(apppw)" >> .env; echo "added SHELFTAP_DB_APP_PASSWORD to .env"; }
+  # Added with the email features: Resend settings. The key is a secret from resend.com that only a person can supply, so it is added empty.
+  grep -q '^RESEND_API_KEY=' .env || { echo "RESEND_API_KEY=" >> .env; echo "added empty RESEND_API_KEY to .env: paste the key from resend.com to send real mail"; }
+  grep -q '^SHELFTAP_MAIL_FROM=' .env || echo 'SHELFTAP_MAIL_FROM="ShelfTap <onboarding@resend.dev>"' >> .env
+  grep -q '^SHELFTAP_PUBLIC_URL=' .env || echo "SHELFTAP_PUBLIC_URL=https://$(grep '^SHELFTAP_DOMAIN=' .env | cut -d= -f2)" >> .env
   echo ".env exists, existing values left alone"
   exit 0
 fi
@@ -27,5 +31,9 @@ SHELFTAP_GATE_KEY=$(key)
 SHELFTAP_PII_KEY=$(key)
 SHELFTAP_DEV_LIBRARIAN_PASSWORD=$(pw)
 SHELFTAP_DEV_MEMBER_PASSWORD=$(pw)
+# Mail through Resend. Paste the API key from resend.com to send real mail; empty = mails are only logged (demo: codes show in docker logs).
+RESEND_API_KEY=
+SHELFTAP_MAIL_FROM="ShelfTap <onboarding@resend.dev>"
+SHELFTAP_PUBLIC_URL=https://$domain
 EOF
 echo ".env written for $domain"

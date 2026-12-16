@@ -20,7 +20,7 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<Object> api(ApiException e) {
-        return Problems.response(e.code, e.code.status, e.getMessage(), e.retryAfterSeconds);
+        return Problems.response(e.code, e.code.status, e.getMessage(), e.retryAfterSeconds, e.extra);
     }
 
     @ExceptionHandler(Exception.class)

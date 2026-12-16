@@ -79,7 +79,7 @@ class StaffSessionTest extends IntegrationTest {
 
     List<Probe> probes(String token, UUID someStaff, UUID someMember) {
         return List.of(
-                probe("POST /api/staff", () -> post("/api/staff", Map.of("username", "new-" + randomHex(4), "password", STRONG, "role", "LIBRARIAN"), token)),
+                probe("POST /api/staff", () -> post("/api/staff", Map.of("username", "new-" + randomHex(4), "email", staffMail(), "password", STRONG, "role", "LIBRARIAN"), token)),
                 probe("PUT /api/staff/{id}", () -> put("/api/staff/" + someStaff, Map.of("role", "LIBRARIAN", "active", true), token)),
                 probe("POST /api/staff/{id}/password", () -> post("/api/staff/" + someStaff + "/password", Map.of("password", NEXT), token)),
                 probe("POST /api/cards", () -> post("/api/cards", Map.of("memberId", someMember.toString()), token)),
@@ -173,7 +173,7 @@ class StaffSessionTest extends IntegrationTest {
     // --- forced change ---
 
     String createStaff(String name) throws Exception {
-        Res res = post("/api/staff", Map.of("username", name, "password", STRONG, "role", "LIBRARIAN"), admin.access());
+        Res res = post("/api/staff", Map.of("username", name, "email", staffMail(), "password", STRONG, "role", "LIBRARIAN"), admin.access());
         assertEquals(201, res.status(), res.body().toString());
         return res.body().get("staffId").asString();
     }
