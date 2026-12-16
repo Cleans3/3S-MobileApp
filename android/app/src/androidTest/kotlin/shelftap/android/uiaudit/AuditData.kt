@@ -2,6 +2,11 @@ package shelftap.android.uiaudit
 
 import shelftap.android.api.AuthApi
 import shelftap.android.api.CardAuthRequest
+import shelftap.android.api.CodeSent
+import shelftap.android.api.RegisterCompleteRequest
+import shelftap.android.api.RegisterEmailRequest
+import shelftap.android.api.RegisterVerifyRequest
+import shelftap.android.api.RegistrationToken
 import shelftap.android.api.ChallengeResponse
 import shelftap.android.api.ChangePasswordRequest
 import shelftap.android.api.ErasureRequest
@@ -97,6 +102,7 @@ object AuditData {
         }
 
         override suspend fun me(): Me = me
+        override suspend fun sendPasswordCode() = CodeSent()
         override suspend fun changePassword(body: ChangePasswordRequest) = Unit
         override suspend fun setPrivacy(body: PrivacyRequest): Me = me.copy(historyEnabled = body.historyEnabled)
         override suspend fun loans(): List<Loan> = loans
@@ -132,6 +138,9 @@ object AuditData {
         override suspend fun login(body: LoginRequest, integrity: String) = TokenPair("at-audit", 900, "rt-audit", false)
         override suspend fun refresh(body: RefreshRequest, integrity: String) = TokenPair("at-audit", 900, "rt-audit", false)
         override suspend fun logout(body: LogoutRequest) = Unit
+        override suspend fun registerEmail(body: RegisterEmailRequest) = CodeSent()
+        override suspend fun registerVerify(body: RegisterVerifyRequest) = RegistrationToken("reg-audit")
+        override suspend fun registerComplete(body: RegisterCompleteRequest, integrity: String) = TokenPair("at-audit", 900, "rt-audit", false)
         override suspend fun challenge(cardId: String): ChallengeResponse = throw UnsupportedOperationException()
         override suspend fun cardAuth(cardId: String, body: CardAuthRequest, integrity: String): TokenPair = throw UnsupportedOperationException()
     }

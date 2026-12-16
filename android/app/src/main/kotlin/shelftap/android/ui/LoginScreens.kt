@@ -177,7 +177,7 @@ internal fun SignInSplitFrame(content: @Composable () -> Unit) {
  * The password lives in memory only: it is not saved with the screen's state. (The board's blur behind the form is not drawn.)
  */
 @Composable
-fun LoginScreen(reason: LogoutReason?, onCard: () -> Unit, split: Boolean = false, onGuest: (() -> Unit)? = null) {
+fun LoginScreen(reason: LogoutReason?, onCard: () -> Unit, split: Boolean = false, onGuest: (() -> Unit)? = null, onRegister: (() -> Unit)? = null) {
     val vm = appViewModel { AuthViewModel(it.session) }
     val state by vm.state.collectAsStateWithLifecycle()
     var email by rememberSaveable { mutableStateOf("") }
@@ -233,10 +233,13 @@ fun LoginScreen(reason: LogoutReason?, onCard: () -> Unit, split: Boolean = fals
             }
             Text(
                 stringResource(R.string.login_footer), style = MaterialTheme.typography.bodySmall, color = c.ink2, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(start = Spacing.xl, end = Spacing.xl, top = Spacing.xl, bottom = if (split && onGuest != null) Spacing.s else Spacing.xl * 2),
+                modifier = Modifier.fillMaxWidth().padding(start = Spacing.xl, end = Spacing.xl, top = Spacing.xl, bottom = Spacing.s),
             )
+            // Self-registration: email, a mailed code, then a password. The desk later checks the ID, which borrowing needs.
+            if (onRegister != null) TextAction(stringResource(R.string.login_register), onClick = onRegister, modifier = Modifier.align(Alignment.CenterHorizontally))
             // With no menu beside the screen (a wide window), the way back to the catalog is here.
             if (split && onGuest != null) TextAction(stringResource(R.string.welcome_guest), onClick = onGuest, modifier = Modifier.align(Alignment.CenterHorizontally))
+            else Spacer(Modifier.height(Spacing.xl * 2))
         }
     }
 }

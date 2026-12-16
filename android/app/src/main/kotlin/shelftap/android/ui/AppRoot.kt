@@ -157,6 +157,7 @@ fun AppRoot() {
                     onStart = { entry = Entry.LOGIN; welcomed = true },
                     onCard = { entry = Entry.CARD; welcomed = true },
                     onGuest = { entry = Entry.CATALOG; welcomed = true },
+                    onRegister = { entry = Entry.REGISTER; welcomed = true },
                 )
             } else {
                 MainNav(guest = true, reason = s.reason, entry = entry)
@@ -185,14 +186,19 @@ fun AppRoot() {
 }
 
 @Composable
-private fun LoggedOutHost(reason: LogoutReason?, startWithCard: Boolean = false, onGuest: (() -> Unit)? = null) {
+private fun LoggedOutHost(reason: LogoutReason?, startWithCard: Boolean = false, startWithRegister: Boolean = false, onGuest: (() -> Unit)? = null) {
     var card by rememberSaveable { mutableStateOf(startWithCard) }
+    var register by rememberSaveable { mutableStateOf(startWithRegister) } // the register screen takes the back button itself and discards what was typed
     BackHandler(enabled = card) { card = false } // back from the card login is the password login, not out of the app
     // From 600 dp wide (a medium or wide window) the sign-in is two columns: shelves of books on the left, the screen on the right.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val split = maxWidth >= AdaptiveSize.signInSplitMin
         val screen: @Composable () -> Unit = {
-            if (card) CardLoginScreen(onBack = { card = false }) else LoginScreen(reason, onCard = { card = true }, split = split, onGuest = onGuest)
+            when {
+                register -> RegisterScreen(onBack = { register = false }, onLogin = { register = false; card = false })
+                card -> CardLoginScreen(onBack = { card = false })
+                else -> LoginScreen(reason, onCard = { card = true }, split = split, onGuest = onGuest, onRegister = { register = true })
+            }
         }
         if (split) SignInSplitFrame(screen) else screen()
     }
@@ -209,7 +215,7 @@ private const val RECOMMEND = "recommend"
 private val TWO_PANE_ROUTES = setOf("loans", "reservations", "account", RECOMMEND)
 
 /** Where a signed-out member goes from the welcome screen. */
-private enum class Entry { CATALOG, LOGIN, CARD }
+private enum class Entry { CATALOG, LOGIN, CARD, REGISTER }
 
 private val memberMenu = listOf(
     MenuItem(CATALOG, R.string.tab_catalog, LucideIcons.MockupCatalog), MenuItem(RECOMMEND, R.string.tab_recommend_menu, LucideIcons.MockupRecommend),
@@ -489,7 +495,7 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
                                     )
                                 }
                             }
-                            composable(LOGIN) { Screen { LoggedOutHost(reason, startWithCard = entry == Entry.CARD, onGuest = { nav.goTo(CATALOG) }) } }
+                            composable(LOGIN) { Screen { LoggedOutHost(reason, startWithCard = entry == Entry.CARD, startWithRegister = entry == Entry.REGISTER, onGuest = { nav.goTo(CATALOG) }) } }
                             composable(RECOMMEND) { Screen { RecommendScreen(onOpen = { nav.navigate("title/$it") }, onCatalog = { nav.goTo(CATALOG) }, onAccount = { nav.goTo("account") }) } }
             composable("loans") { Screen { LoansScreen() } }
                             composable(CHECKOUT) { Screen { CheckoutScreen(onLoans = { nav.goTo("loans") }) } }

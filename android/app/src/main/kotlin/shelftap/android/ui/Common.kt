@@ -108,6 +108,17 @@ fun Throwable.userMessage(): UiText = when (this) {
         ErrorCode.CONFLICT -> uiText(R.string.err_conflict)
         ErrorCode.RATE_LIMITED -> retryAfterSeconds?.let { uiText(R.string.err_rate_limited_retry, it) } ?: uiText(R.string.err_rate_limited)
         ErrorCode.STEP_UP_REQUIRED -> uiText(R.string.err_step_up)
+        ErrorCode.CODE_INVALID -> when (attemptsLeft) {
+            null -> uiText(R.string.err_code_invalid)
+            0 -> uiText(R.string.err_code_expired) // the last wrong try burned the code
+            else -> uiText(R.string.err_code_invalid_left, attemptsLeft)
+        }
+        ErrorCode.CODE_EXPIRED -> uiText(R.string.err_code_expired)
+        ErrorCode.REGISTRATION_EXPIRED -> uiText(R.string.err_registration_expired)
+        ErrorCode.RECOVERY_INVALID -> uiText(R.string.err_recovery_invalid)
+        ErrorCode.PASSWORD_CHANGE_TOO_SOON -> nextAllowedAt?.let { uiText(R.string.err_password_too_soon, formatDay(it)) } ?: uiText(R.string.err_password_too_soon_nodate)
+        ErrorCode.IDENTITY_NOT_VERIFIED -> uiText(R.string.err_identity_not_verified)
+        ErrorCode.MAIL_UNAVAILABLE -> uiText(R.string.err_mail_unavailable)
         ErrorCode.KEY_ALREADY_REGISTERED, ErrorCode.UNKNOWN -> uiText(R.string.err_server, status) // key registration is staff-only
     }
     is ApiException.Network -> uiText(R.string.err_network)

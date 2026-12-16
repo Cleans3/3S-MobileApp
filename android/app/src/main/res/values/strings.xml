@@ -99,7 +99,7 @@
     <string name="login_subtitle">Dùng tài khoản thư viện đã cấp cho bạn.</string>
     <string name="login_with_password">Đăng nhập bằng email và mật khẩu</string>
     <string name="login_or">hoặc</string>
-    <string name="login_footer">Chưa có tài khoản? Đăng ký tại quầy thủ thư, mang theo CCCD.</string>
+    <string name="login_footer">Chưa có tài khoản? Tự đăng ký bằng email. Để mượn sách, hãy đến quầy thủ thư mang theo CCCD để xác minh danh tính.</string>
     <string name="card_title">Đăng nhập bằng thẻ</string>
     <string name="card_subtitle">Áp thẻ thư viện vào mặt sau điện thoại và giữ yên vài giây.</string>
     <string name="card_step_read">Đọc thẻ</string>
@@ -418,4 +418,43 @@
     <string name="update_err_download">Không tải được bản cập nhật. Hãy thử lại.</string>
     <string name="update_err_cancelled">Đã hủy cài đặt.</string>
     <string name="update_err_install">Không cài đặt được bản cập nhật.</string>
+
+    <!-- Self-registration, password change by email code, identity check -->
+    <string name="welcome_register">Tạo tài khoản mới</string>
+    <string name="login_register">Đăng ký bằng email</string>
+    <string name="register_title">Tạo tài khoản</string>
+    <string name="register_step">Bước %1$d / 3</string>
+    <string name="register_email_body">Nhập email của bạn. Chúng tôi sẽ gửi một mã xác minh gồm 6 chữ số.</string>
+    <string name="register_verify_email">Xác minh email</string>
+    <string name="register_sending">Đang gửi mã…</string>
+    <string name="register_code_body">Đã gửi mã tới %1$s. Mã có hiệu lực 10 phút. Chưa thấy thư thì xem cả mục thư rác.</string>
+    <string name="register_confirm_code">Xác nhận mã</string>
+    <string name="register_checking">Đang kiểm tra…</string>
+    <string name="register_change_email">Đổi email</string>
+    <string name="register_password_body">Email đã được xác minh. Hãy cho biết tên của bạn và đặt mật khẩu. Tài khoản chỉ được tạo ở bước này.</string>
+    <string name="register_full_name">Họ và tên</string>
+    <string name="register_create">Tạo tài khoản</string>
+    <string name="register_creating">Đang tạo tài khoản…</string>
+    <string name="code_label">Mã xác minh</string>
+    <string name="code_hint">6 chữ số</string>
+    <string name="code_resend">Gửi lại mã</string>
+    <string name="code_resend_wait">Gửi lại mã sau %1$d giây</string>
+    <string name="pw_send_code">Gửi mã xác nhận</string>
+    <string name="pw_sending_code">Đang gửi mã…</string>
+    <string name="pw_code_info">Chúng tôi sẽ gửi mã 6 chữ số tới email của bạn để xác nhận việc đổi mật khẩu.</string>
+    <string name="pw_code_sent">Đã gửi mã tới email của bạn. Nhập mã để lưu mật khẩu mới.</string>
+    <string name="pw_blocked">Có thể đổi lại sau %1$s</string>
+    <string name="pw_blocked_body">Mật khẩu chỉ đổi được 10 ngày một lần.</string>
+    <string name="err_code_invalid">Mã không đúng.</string>
+    <string name="err_code_invalid_left">Mã không đúng. Bạn còn %1$d lần thử.</string>
+    <string name="err_code_expired">Mã đã hết hạn hoặc đã bị hủy. Hãy gửi lại mã mới.</string>
+    <string name="err_registration_expired">Phiên đăng ký đã hết hạn. Hãy bắt đầu lại.</string>
+    <string name="err_register_email_taken">Email này đã có tài khoản. Hãy đăng nhập, hoặc nhờ thủ thư giúp nếu bạn quên mật khẩu.</string>
+    <string name="err_recovery_invalid">Liên kết không hợp lệ hoặc đã hết hạn.</string>
+    <string name="err_password_too_soon">Mật khẩu chỉ đổi được 10 ngày một lần. Có thể đổi lại sau %1$s.</string>
+    <string name="err_password_too_soon_nodate">Mật khẩu chỉ đổi được 10 ngày một lần. Hãy thử lại sau.</string>
+    <string name="err_identity_not_verified">Tài khoản chưa xác minh danh tính. Hãy đến quầy thủ thư, mang theo CCCD, để được mượn sách.</string>
+    <string name="err_mail_unavailable">Chưa gửi được email lúc này. Hãy thử lại sau ít phút.</string>
+    <string name="identity_banner_title">Chưa xác minh danh tính</string>
+    <string name="identity_banner_body">Bạn vẫn tìm sách, đặt trước và nạp ví được. Để mượn sách, hãy đến quầy thủ thư mang theo CCCD.</string>
 </resources>

@@ -1,6 +1,12 @@
 package shelftap.android.ui
 
 import androidx.activity.compose.LocalActivity
+import shelftap.android.api.ErrorCode
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CancellationException
+import java.time.Instant
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -106,7 +112,7 @@ private val BLOB_SAGE = Color(0xFFB9C7BF)
  * fade out at their edge, which costs no blur. Dimmer on a dark page. Decorative.
  */
 @Composable
-private fun SoftBackdrop(modifier: Modifier = Modifier) {
+internal fun SoftBackdrop(modifier: Modifier = Modifier) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val scale = if (dark) DARK_BLOB_ALPHA else 1f
     Canvas(modifier.clearAndSetSemantics {}) {
@@ -120,7 +126,7 @@ private fun SoftBackdrop(modifier: Modifier = Modifier) {
 
 /** The glass card the three screens share: rounded 34 dp, an edge, a soft shadow. */
 @Composable
-private fun GateCard(modifier: Modifier = Modifier, fill: Float = CARD_FILL, backdrop: BackdropState? = null, content: @Composable () -> Unit) {
+internal fun GateCard(modifier: Modifier = Modifier, fill: Float = CARD_FILL, backdrop: BackdropState? = null, content: @Composable () -> Unit) {
     val c = MaterialTheme.shelfTap
     val shape = RoundedCornerShape(Radius.sheet)
     val blurPx = with(androidx.compose.ui.platform.LocalDensity.current) { CARD_BLUR.toPx() }
@@ -143,63 +149,154 @@ private fun GateBadge(icon: String, tint: androidx.compose.ui.graphics.Color? = 
     }
 }
 
-class PasswordViewModel(private val repo: Repository) : ViewModel() {
-    data class UiState(val busy: Boolean = false, val error: UiText? = null, val done: Boolean = false)
+class PasswordViewModel(private val repo: Repository, private val forced: Boolean = false) : ViewModel() {
+    data class UiState(
+        val busy: Boolean = false,
+        val error: UiText? = null,
+        val done: Boolean = false,
+        /** The email code was sent: the code field and the save button show. */
+        val codeSent: Boolean = false,
+        /** Seconds until "send again" works. */
+        val resendIn: Int = 0,
+        /** The 10-day rule: the instant a change is allowed again, or null when it is allowed now. */
+        val blockedUntil: Instant? = null,
+        val email: String = "",
+        /** A card session asked for a code: it needs the password first. */
+        val stepUp: Boolean = false,
+    )
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
+    private val timer = ResendTimer(viewModelScope) { left -> _state.update { it.copy(resendIn = left) } }
 
-    fun change(current: String, new: String) {
+    init {
+        // The first change after the library issued the password is exempt from the 10-day rule, so only the Account page asks.
+        if (!forced) {
+            viewModelScope.launch {
+                try {
+                    val me = repo.me()
+                    _state.update { it.copy(blockedUntil = passwordChangeBlockedUntil(me.nextPasswordChangeAt), email = me.email) }
+                } catch (_: ApiException) {
+                    // Offline: the server enforces the rule when the code is asked for.
+                }
+            }
+        }
+    }
+
+    /** Asks the server to mail a code (also "send again"). */
+    fun sendCode() = op {
+        try {
+            val sent = repo.sendPasswordCode()
+            _state.update { it.copy(codeSent = true) }
+            timer.start(sent.resendAfter)
+        } catch (e: ApiException.Http) {
+            when {
+                e.code == ErrorCode.STEP_UP_REQUIRED -> _state.update { it.copy(stepUp = true) }
+                e.code == ErrorCode.PASSWORD_CHANGE_TOO_SOON && parseInstantOrNull(e.nextAllowedAt) != null ->
+                    _state.update { it.copy(blockedUntil = parseInstantOrNull(e.nextAllowedAt)) }
+                e.code == ErrorCode.RATE_LIMITED -> {
+                    e.retryAfterSeconds?.let(timer::startAfter)
+                    throw e
+                }
+                else -> throw e
+            }
+        }
+    }
+
+    fun change(current: String, new: String, code: String) = op {
+        try {
+            repo.changePassword(current, new, code)
+            timer.stop()
+            _state.update { it.copy(done = true) }
+        } catch (e: ApiException.Http) {
+            when {
+                e.code == ErrorCode.CODE_EXPIRED || (e.code == ErrorCode.CODE_INVALID && e.attemptsLeft == 0) -> {
+                    timer.stop() // the code is spent: "send again" is open at once
+                    throw e
+                }
+                e.code == ErrorCode.PASSWORD_CHANGE_TOO_SOON && parseInstantOrNull(e.nextAllowedAt) != null ->
+                    _state.update { it.copy(blockedUntil = parseInstantOrNull(e.nextAllowedAt)) }
+                else -> throw e
+            }
+        }
+    }
+
+    /** The card session now holds a password login: ask for the code again. */
+    fun stepUpDone() {
+        _state.update { it.copy(stepUp = false) }
+        sendCode()
+    }
+
+    fun stepUpDismissed() = _state.update { it.copy(stepUp = false) }
+
+    private fun op(block: suspend () -> Unit) {
         if (_state.value.busy) return
-        _state.value = UiState(busy = true)
+        _state.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
-            _state.value = try {
-                repo.changePassword(current, new)
-                UiState(done = true)
-            } catch (e: ApiException) {
-                UiState(error = e.userMessage())
+            try {
+                block()
+                _state.update { it.copy(busy = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(busy = false, error = e.userMessage()) }
             }
         }
     }
 }
 
-/** The server's rule for a new password: at least this many characters (`MeController.PasswordRequest`). */
-private const val MIN_PASSWORD = 8
+/** What the password page needs to draw, apart from the three or four fields it keeps itself. */
+internal data class PasswordUi(
+    val busy: Boolean = false,
+    val error: UiText? = null,
+    val codeSent: Boolean = false,
+    val resendIn: Int = 0,
+    /** The date the 10-day rule opens ("dd/MM/yyyy"), when it is closed now. */
+    val blockedUntil: String? = null,
+)
 
 /**
  * Changing the password, built to the board `ChangePassword`: [forced] (the first sign-in with the password the library issued) says so in a
- * chip and a headline; the three fields sit on a glass card with the rules ticking off as they hold, and the save button wakes when all do.
- * The server checks them again. Changing it ends the member's other sessions. Passwords are kept in memory only.
+ * chip and a headline; the fields sit on a glass card with the rules ticking off as they hold. A change needs a code mailed to the member's
+ * email (also the first one) and, from the Account page, at least 10 days since the last change. Changing it ends the member's other sessions.
+ * Passwords and the code are kept in memory only.
  */
 @Composable
 fun ChangePasswordScreen(forced: Boolean, onDone: () -> Unit) {
-    val vm = appViewModel { PasswordViewModel(it.repository) }
+    val vm = appViewModel(key = if (forced) "password-forced" else "password") { PasswordViewModel(it.repository, forced) }
     val state by vm.state.collectAsStateWithLifecycle()
     val session = LocalContainer.current.session
     val scope = rememberCoroutineScope()
     LaunchedEffect(state.done) { if (state.done) onDone() }
+    if (state.stepUp) StepUpDialog(defaultEmail = state.email, onDismiss = vm::stepUpDismissed, onDone = vm::stepUpDone)
+    val ui = PasswordUi(state.busy, state.error, state.codeSent, state.resendIn, state.blockedUntil?.let { formatDay(it) })
     // The first-login password change is a sign-in screen: in a wide window it is the form beside the shelves, like the login.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val split = forced && maxWidth >= AdaptiveSize.signInSplitMin
         val content: @Composable () -> Unit = {
-            ChangePasswordContent(forced, state.busy, state.error, onSave = vm::change, onLogout = { scope.launch { session.logout() } }, split = split)
+            ChangePasswordContent(forced, ui, onSendCode = vm::sendCode, onSave = vm::change, onLogout = { scope.launch { session.logout() } }, split = split)
         }
         if (split) SignInSplitFrame(content) else content()
     }
 }
 
-/** What the password screen draws and the three fields it keeps (in memory only), apart from the model that saves: [onSave] gets current and new. */
+/** What the password screen draws and the fields it keeps (in memory only), apart from the model that talks to the server. */
 @Composable
-internal fun ChangePasswordContent(forced: Boolean, busy: Boolean, error: UiText?, onSave: (String, String) -> Unit, onLogout: () -> Unit, split: Boolean = false) {
+internal fun ChangePasswordContent(
+    forced: Boolean, ui: PasswordUi, onSendCode: () -> Unit, onSave: (current: String, new: String, code: String) -> Unit, onLogout: () -> Unit, split: Boolean = false,
+) {
     var current by remember { mutableStateOf("") }
     var new by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
     val c = MaterialTheme.shelfTap
 
-    val longEnough = new.length >= MIN_PASSWORD
+    val longEnough = isPasswordLongEnough(new)
     val differs = new.isNotEmpty() && new != current
-    val same = new.isNotEmpty() && new == again
-    val valid = current.isNotEmpty() && longEnough && differs && same
+    val same = passwordsMatch(new, again)
+    val valid = isPasswordChangeValid(current, new, again)
+    val blocked = ui.blockedUntil != null && !forced
+    val fieldsOn = !ui.busy && !blocked
 
     val glass = if (split) null else rememberGateGlass() // beside the shelves ([split]) the card has no backdrop of its own to blur
     Box(Modifier.fillMaxSize()) {
@@ -221,19 +318,45 @@ internal fun ChangePasswordContent(forced: Boolean, busy: Boolean, error: UiText
             }
             Spacer(Modifier.height(if (split) Spacing.l else Spacing.xl + Spacing.m))
             GateCard(backdrop = glass) {
-                LabeledField(stringResource(if (forced) R.string.pw_current_issued else R.string.pw_current), current, { current = it }, keyboardType = KeyboardType.Password, password = true, enabled = !busy)
-                LabeledField(stringResource(R.string.pw_new), new, { new = it }, keyboardType = KeyboardType.Password, password = true, enabled = !busy, placeholder = stringResource(R.string.pw_new_hint))
-                LabeledField(stringResource(R.string.pw_again), again, { again = it }, keyboardType = KeyboardType.Password, password = true, enabled = !busy, placeholder = stringResource(R.string.pw_again_hint))
+                if (blocked) {
+                    Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        Text(stringResource(R.string.pw_blocked, ui.blockedUntil.orEmpty()), style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.pw_blocked_body), style = MaterialTheme.typography.bodySmall, color = c.ink2)
+                    }
+                }
+                LabeledField(stringResource(if (forced) R.string.pw_current_issued else R.string.pw_current), current, { current = it }, keyboardType = KeyboardType.Password, password = true, enabled = fieldsOn)
+                LabeledField(stringResource(R.string.pw_new), new, { new = it }, keyboardType = KeyboardType.Password, password = true, enabled = fieldsOn, placeholder = stringResource(R.string.pw_new_hint))
+                LabeledField(stringResource(R.string.pw_again), again, { again = it }, keyboardType = KeyboardType.Password, password = true, enabled = fieldsOn, placeholder = stringResource(R.string.pw_again_hint))
                 Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
                     RuleRow(stringResource(R.string.pw_rule_length, MIN_PASSWORD), longEnough)
                     RuleRow(stringResource(R.string.pw_rule_differs), differs)
                     RuleRow(stringResource(R.string.pw_rule_same), same)
                 }
-                ErrorText(error)
-                PillAction(
-                    stringResource(if (busy) R.string.pw_saving else R.string.pw_save), onClick = { onSave(current, new) },
-                    container = c.primary, ink = c.onPrimary, enabled = !busy && valid, height = LoginSize.button,
-                )
+                if (!blocked) {
+                    Text(
+                        stringResource(if (ui.codeSent) R.string.pw_code_sent else R.string.pw_code_info), style = MaterialTheme.typography.bodySmall, color = c.ink2,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                if (ui.codeSent && !blocked) {
+                    LabeledField(
+                        stringResource(R.string.code_label), code, { code = codeDigits(it) }, keyboardType = KeyboardType.Number, enabled = !ui.busy,
+                        placeholder = stringResource(R.string.code_hint), autofill = ContentType.SmsOtpCode,
+                    )
+                }
+                ErrorText(ui.error)
+                if (ui.codeSent && !blocked) {
+                    PillAction(
+                        stringResource(if (ui.busy) R.string.pw_saving else R.string.pw_save), onClick = { onSave(current, new, code) },
+                        container = c.primary, ink = c.onPrimary, enabled = !ui.busy && valid && code.length == CODE_LENGTH, height = LoginSize.button,
+                    )
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ResendAction(ui.resendIn, enabled = !ui.busy && valid, onResend = onSendCode) }
+                } else {
+                    PillAction(
+                        stringResource(if (ui.busy) R.string.pw_sending_code else R.string.pw_send_code), onClick = onSendCode,
+                        container = c.primary, ink = c.onPrimary, enabled = !ui.busy && !blocked && valid, height = LoginSize.button,
+                    )
+                }
             }
             if (forced) TextAction(stringResource(R.string.action_logout), onClick = onLogout, modifier = Modifier.align(Alignment.CenterHorizontally))
             Spacer(Modifier.height(Spacing.xl))
@@ -241,9 +364,22 @@ internal fun ChangePasswordContent(forced: Boolean, busy: Boolean, error: UiText
     }
 }
 
+/** "Send the code again": a quiet button, or the seconds left while the server does not allow another. */
+@Composable
+internal fun ResendAction(resendIn: Int, enabled: Boolean, onResend: () -> Unit, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.shelfTap
+    if (resendIn > 0) {
+        Box(modifier.heightIn(min = Spacing.touch).padding(horizontal = Spacing.l), contentAlignment = Alignment.Center) {
+            Text(stringResource(R.string.code_resend_wait, resendIn), style = MaterialTheme.typography.bodyMedium, color = c.ink3, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
+    } else {
+        TextAction(stringResource(R.string.code_resend), onClick = { if (enabled) onResend() }, modifier = modifier, ink = if (enabled) c.ink else c.ink3)
+    }
+}
+
 /** One rule of a new password: a dot that turns into a green tick when the rule holds (said in words too, not only by colour). */
 @Composable
-private fun RuleRow(label: String, ok: Boolean) {
+internal fun RuleRow(label: String, ok: Boolean) {
     val c = MaterialTheme.shelfTap
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m - Spacing.xs / 2)) {
         Box(Modifier.size(Spacing.l + Spacing.xs).clip(CircleShape).background(if (ok) okFill else c.ink.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {

@@ -20,6 +20,15 @@ interface AuthApi {
     @POST("api/auth/logout")
     suspend fun logout(@Body body: LogoutRequest)
 
+    @POST("api/register/email")
+    suspend fun registerEmail(@Body body: RegisterEmailRequest): CodeSent
+
+    @POST("api/register/verify")
+    suspend fun registerVerify(@Body body: RegisterVerifyRequest): RegistrationToken
+
+    @POST("api/register/complete")
+    suspend fun registerComplete(@Body body: RegisterCompleteRequest, @Header(Net.INTEGRITY_HEADER) integrity: String): TokenPair
+
     @POST("api/cards/{cardId}/challenge")
     suspend fun challenge(@Path("cardId") cardId: String): ChallengeResponse
 
@@ -50,6 +59,10 @@ interface ShelfTapApi {
 
     @GET("api/me")
     suspend fun me(): Me
+
+    /** Mails a 6-digit code to the member's email (a password session only). */
+    @POST("api/me/password/code")
+    suspend fun sendPasswordCode(): CodeSent
 
     @POST("api/me/password")
     suspend fun changePassword(@Body body: ChangePasswordRequest)

@@ -47,8 +47,31 @@ data class TokenPair(
 }
 
 @Serializable
-data class ChangePasswordRequest(val currentPassword: String, val newPassword: String) {
+data class ChangePasswordRequest(val currentPassword: String, val newPassword: String, val code: String) {
     override fun toString() = "ChangePasswordRequest(***)"
+}
+
+/** The answer of every "send me a code" call: when the next one may be asked (seconds) and how long this one lives (seconds). */
+@Serializable
+data class CodeSent(val resendAfter: Int = 60, val expiresIn: Int = 600)
+
+@Serializable
+data class RegisterEmailRequest(val email: String)
+
+@Serializable
+data class RegisterVerifyRequest(val email: String, val code: String) {
+    override fun toString() = "RegisterVerifyRequest(***)"
+}
+
+/** Proves the email: single use, 15 minutes, kept in memory only (never saved with the screen or on disk). */
+@Serializable
+data class RegistrationToken(val registrationToken: String, val expiresIn: Int = 900) {
+    override fun toString() = "RegistrationToken(***)"
+}
+
+@Serializable
+data class RegisterCompleteRequest(val registrationToken: String, val fullName: String, val password: String, val deviceId: String, val deviceName: String? = null) {
+    override fun toString() = "RegisterCompleteRequest(***)"
 }
 
 @Serializable
@@ -78,6 +101,11 @@ data class Me(
     val balanceVnd: Long = 0,
     val feePaidUntil: String? = null,
     val annualFeeVnd: Long = 0,
+    /** False for a self-registered member until the desk has checked their ID: they cannot borrow (403 IDENTITY_NOT_VERIFIED). Absent on an older server = verified. */
+    val identityVerified: Boolean = true,
+    val passwordChangedAt: String? = null,
+    /** When the 10-day rule next lets this member change the password; null = now. */
+    val nextPasswordChangeAt: String? = null,
 )
 
 @Serializable

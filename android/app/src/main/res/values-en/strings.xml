@@ -99,7 +99,7 @@
     <string name="login_subtitle">Use the library account you were given.</string>
     <string name="login_with_password">Sign in with email and password</string>
     <string name="login_or">or</string>
-    <string name="login_footer">No account yet? Sign up at the librarian\'s desk and bring your ID card.</string>
+    <string name="login_footer">No account yet? Sign up with your email. To borrow books, visit the librarian\'s desk with your ID card so we can verify your identity.</string>
     <string name="card_title">Sign in with a card</string>
     <string name="card_subtitle">Hold the library card against the back of the phone and keep it still for a few seconds.</string>
     <string name="card_step_read">Reading the card</string>
@@ -422,4 +422,43 @@
     <string name="update_err_download">Could not download the update. Try again.</string>
     <string name="update_err_cancelled">Installation cancelled.</string>
     <string name="update_err_install">Could not install the update.</string>
+
+    <!-- Self-registration, password change by email code, identity check -->
+    <string name="welcome_register">Create a new account</string>
+    <string name="login_register">Sign up with email</string>
+    <string name="register_title">Create an account</string>
+    <string name="register_step">Step %1$d of 3</string>
+    <string name="register_email_body">Enter your email. We will send a 6-digit verification code.</string>
+    <string name="register_verify_email">Verify email</string>
+    <string name="register_sending">Sending code…</string>
+    <string name="register_code_body">We sent a code to %1$s. It is valid for 10 minutes. If it does not show up, check your spam folder.</string>
+    <string name="register_confirm_code">Confirm code</string>
+    <string name="register_checking">Checking…</string>
+    <string name="register_change_email">Change email</string>
+    <string name="register_password_body">Your email is verified. Tell us your name and choose a password. The account is created only at this step.</string>
+    <string name="register_full_name">Full name</string>
+    <string name="register_create">Create account</string>
+    <string name="register_creating">Creating account…</string>
+    <string name="code_label">Verification code</string>
+    <string name="code_hint">6 digits</string>
+    <string name="code_resend">Send the code again</string>
+    <string name="code_resend_wait">Send again in %1$d s</string>
+    <string name="pw_send_code">Send confirmation code</string>
+    <string name="pw_sending_code">Sending code…</string>
+    <string name="pw_code_info">We will email a 6-digit code to confirm the password change.</string>
+    <string name="pw_code_sent">A code was sent to your email. Enter it to save the new password.</string>
+    <string name="pw_blocked">You can change it again after %1$s</string>
+    <string name="pw_blocked_body">The password can be changed once every 10 days.</string>
+    <string name="err_code_invalid">That code is not right.</string>
+    <string name="err_code_invalid_left">That code is not right. %1$d tries left.</string>
+    <string name="err_code_expired">The code expired or was cancelled. Send a new one.</string>
+    <string name="err_registration_expired">The sign-up session expired. Please start again.</string>
+    <string name="err_register_email_taken">This email already has an account. Log in, or ask a librarian if you forgot the password.</string>
+    <string name="err_recovery_invalid">The link is not valid or has expired.</string>
+    <string name="err_password_too_soon">The password can be changed once every 10 days. You can change it again after %1$s.</string>
+    <string name="err_password_too_soon_nodate">The password can be changed once every 10 days. Try again later.</string>
+    <string name="err_identity_not_verified">Your identity is not verified yet. Visit the librarian desk with your ID card to borrow books.</string>
+    <string name="err_mail_unavailable">The email could not be sent right now. Try again in a few minutes.</string>
+    <string name="identity_banner_title">Identity not verified</string>
+    <string name="identity_banner_body">You can still search books, reserve and top up your wallet. To borrow, visit the librarian desk with your ID card.</string>
 </resources>
