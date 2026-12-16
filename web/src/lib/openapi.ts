@@ -1,3 +1,5 @@
+import { isBlockedHeader } from './headers';
+
 // Reads the OpenAPI document the server generates (GET /api/docs/openapi.json) into what the API page shows.
 // Pure functions only, so the grouping, $ref resolving and request building are unit-tested without a DOM.
 
@@ -251,6 +253,24 @@ export function exampleValue(doc: OpenApiDoc, schema: Schema | null | undefined,
     default:
       return null;
   }
+}
+
+export type BuiltHeaders = { ok: true; headers: Record<string, string> } | { ok: false; missing: string };
+
+/** The header parameters the Try it form may send: filled ones only, never a blocked name (Authorization, Cookie, ...). */
+export function buildRequestHeaders(op: Operation, values: Record<string, string>): BuiltHeaders {
+  const headers: Record<string, string> = {};
+  for (const p of headerParams(op)) {
+    const value = values[p.name]?.trim() ?? '';
+    if (value) headers[p.name] = value;
+    else if (p.required) return { ok: false, missing: p.name };
+  }
+  return { ok: true, headers };
+}
+
+/** Header parameters the form shows (the blocked ones stay in the spec table but get no input). */
+export function headerParams(op: Operation): ParamDef[] {
+  return op.params.filter((p) => p.in === 'header' && !isBlockedHeader(p.name));
 }
 
 export type BuiltRequest = { ok: true; url: string } | { ok: false; missing: string };

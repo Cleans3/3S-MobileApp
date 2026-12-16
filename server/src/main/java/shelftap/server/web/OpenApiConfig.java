@@ -6,8 +6,10 @@ import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
+import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import shelftap.server.security.PublicRoutes;
 
 /**
  * Header of the generated OpenAPI document that the staff web portal's API page reads (GET /api/docs/openapi.json, ADMIN only).
@@ -27,5 +29,15 @@ class OpenApiConfig {
                 .components(new Components().addSecuritySchemes(BEARER,
                         new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")))
                 .addSecurityItem(new SecurityRequirement().addList(BEARER));
+    }
+
+    /** Routes the security chain leaves open (PublicRoutes) get an empty security list, which OpenAPI reads as "no login". */
+    @Bean
+    OpenApiCustomizer publicRoutesNeedNoLogin() {
+        return openApi -> openApi.getPaths().forEach((path, item) -> item.readOperationsMap().forEach((method, operation) -> {
+            if (PublicRoutes.matches(method.name(), path)) {
+                operation.setSecurity(java.util.List.of());
+            }
+        }));
     }
 }

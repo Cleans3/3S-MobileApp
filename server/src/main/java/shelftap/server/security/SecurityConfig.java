@@ -76,9 +76,8 @@ class SecurityConfig {
                         .accessDeniedHandler(denied)
                         .jwt(j -> j.jwtAuthenticationConverter(roles)))
                 .authorizeHttpRequests(a -> { a
-                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/staff/login").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/cards/*/challenge", "/api/cards/*/auth", "/api/cards/*/blocked").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/titles", "/api/titles/*", "/api/catalog", "/api/gate/*", "/actuator/health").permitAll()
+                        .requestMatchers(HttpMethod.POST, PublicRoutes.POST).permitAll() // also read by OpenApiConfig, so the API docs match
+                        .requestMatchers(HttpMethod.GET, PublicRoutes.GET).permitAll()
                         .requestMatchers("/api/me/**", "/api/loans/**", "/api/reservations/**").hasRole("MEMBER")
                         .requestMatchers(HttpMethod.PUT, "/api/members/*/status").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/members/*/sessions").hasAnyRole("LIBRARIAN", "ADMIN")

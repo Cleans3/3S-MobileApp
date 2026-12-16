@@ -247,7 +247,7 @@ Copies are never deleted (loans point at them); withdraw one with `status = WITH
 
 | Method, path | Body | 2xx |
 |---|---|---|
-| `GET /api/docs/openapi.json` | – | 200 OpenAPI 3 document generated from the controllers (springdoc, JSON only, no UI), so it follows the code. Title `ShelfTap API`, one relative server `/`, a global `bearerJwt` scheme. No token → 401 `TOKEN_INVALID`, a `LIBRARIAN` or `MEMBER` token → 403 `FORBIDDEN`. A view only: this file stays the contract, and the document marks public routes as bearer too because the scheme is applied globally. Routes of profile `dev` appear only while it is active |
+| `GET /api/docs/openapi.json` | – | 200 OpenAPI 3 document generated from the controllers (springdoc, JSON only, no UI), so it follows the code. Title `ShelfTap API`, one relative server `/`, a global `bearerJwt` scheme. No token → 401 `TOKEN_INVALID`, a `LIBRARIAN` or `MEMBER` token → 403 `FORBIDDEN`. Routes the security chain leaves open (`PublicRoutes`, the same list `SecurityConfig` permits) carry an empty `security` list, so the page shows them as no login; every other operation keeps the global bearer. A view only: this file stays the contract. Routes of profile `dev` appear only while it is active |
 
 ### Dev only (`@Profile("dev")`; not registered outside profile `dev`: the route does not exist and the security chain denies it with 401/403)
 

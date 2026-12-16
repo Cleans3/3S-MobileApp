@@ -31,6 +31,21 @@ class ApiDocsTest extends IntegrationTest {
     }
 
     @Test
+    void publicRoutesAreMarkedNoLoginAndTheRestKeepTheGlobalBearer() throws Exception {
+        Res res = get(DOCS, staffLogin(newStaff(Staff.Role.ADMIN)).access());
+        var paths = res.body().path("paths");
+        for (String[] open : new String[][]{{"/api/titles", "get"}, {"/api/titles/{titleId}", "get"}, {"/api/auth/login", "post"},
+                {"/api/staff/login", "post"}, {"/api/cards/{cardId}/challenge", "post"}}) {
+            var security = paths.path(open[0]).path(open[1]).path("security");
+            assertTrue(security.isArray() && security.isEmpty(), open[1] + " " + open[0] + " should be public: " + security);
+        }
+        // not public: no override, so the global bearerJwt applies
+        assertTrue(paths.path("/api/fines").path("get").path("security").isMissingNode());
+        assertTrue(paths.path("/api/titles").path("post").path("security").isMissingNode(), "POST /api/titles is staff-only");
+        assertTrue(res.body().path("security").get(0).has("bearerJwt"));
+    }
+
+    @Test
     void theDevOnlyRoutesAreNotDocumentedInTheTestProfile() throws Exception {
         Res res = get(DOCS, staffLogin(newStaff(Staff.Role.ADMIN)).access());
         assertFalse(res.body().path("paths").propertyNames().stream().anyMatch(p -> p.startsWith("/api/dev/")));

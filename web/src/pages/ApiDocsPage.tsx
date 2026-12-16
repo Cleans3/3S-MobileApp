@@ -3,10 +3,12 @@ import { api } from '../api/client';
 import { toUserErrorMessage } from '../api/errors';
 import { StatusBanner, type StatusMessage } from '../components/StatusBanner';
 import {
+  buildRequestHeaders,
   buildRequestUrl,
   exampleValue,
   filterGroups,
   groupOperations,
+  headerParams,
   parseOperations,
   schemaRows,
   typeLabel,
@@ -66,8 +68,10 @@ function TryIt({ op, doc }: { op: Operation; doc: OpenApiDoc }) {
   const isRead = op.method === 'GET';
   const pathParams = op.params.filter((p) => p.in === 'path');
   const queryParams = op.params.filter((p) => p.in === 'query');
+  const headerFields = headerParams(op);
   const [pathValues, setPathValues] = useState<Record<string, string>>({});
   const [queryValues, setQueryValues] = useState<Record<string, string>>({});
+  const [headerValues, setHeaderValues] = useState<Record<string, string>>({});
   const [bodyText, setBodyText] = useState(() =>
     op.body ? JSON.stringify(exampleValue(doc, op.body), null, 2) : ''
   );
@@ -85,6 +89,11 @@ function TryIt({ op, doc }: { op: Operation; doc: OpenApiDoc }) {
       setError(`Thiếu tham số bắt buộc: ${built.missing}.`);
       return;
     }
+    const headers = buildRequestHeaders(op, headerValues);
+    if (!headers.ok) {
+      setError(`Thiếu tham số bắt buộc: ${headers.missing}.`);
+      return;
+    }
     let body: unknown;
     if (op.body && bodyText.trim()) {
       try {
@@ -98,7 +107,7 @@ function TryIt({ op, doc }: { op: Operation; doc: OpenApiDoc }) {
     setResult(null);
     const started = performance.now();
     try {
-      const res = await api.explore(op.method, built.url, body);
+      const res = await api.explore(op.method, built.url, body, headers.headers);
       setResult({ ...res, ms: Math.round(performance.now() - started) });
     } catch (err) {
       setError(toUserErrorMessage(err));
@@ -115,17 +124,33 @@ function TryIt({ op, doc }: { op: Operation; doc: OpenApiDoc }) {
   return (
     <form className="stack-sm" onSubmit={send}>
       <h4 className="api-subtitle">Thử gọi</h4>
-      {pathParams.length + queryParams.length > 0 ? (
+      {pathParams.length + queryParams.length + headerFields.length > 0 ? (
         <div className="form-grid">
-          {[...pathParams, ...queryParams].map((p) => {
+          {[...pathParams, ...queryParams, ...headerFields].map((p) => {
             const isPath = p.in === 'path';
-            const bind = isPath ? textFor(pathValues, setPathValues, p.name) : textFor(queryValues, setQueryValues, p.name);
+            const isHeader = p.in === 'header';
+            const bind = isPath
+              ? textFor(pathValues, setPathValues, p.name)
+              : isHeader
+                ? textFor(headerValues, setHeaderValues, p.name)
+                : textFor(queryValues, setQueryValues, p.name);
             return (
               <div className="field" key={`${p.in}-${p.name}`}>
                 <label className="field-label" htmlFor={`${idPrefix}-${p.in}-${p.name}`}>
-                  {p.name} <span className="muted">({isPath ? 'đường dẫn' : 'truy vấn'}{p.required || isPath ? ', bắt buộc' : ''})</span>
+                  {p.name} <span className="muted">({isPath ? 'đường dẫn' : isHeader ? 'header' : 'truy vấn'}{p.required || isPath ? ', bắt buộc' : ''})</span>
                 </label>
-                <input id={`${idPrefix}-${p.in}-${p.name}`} type="text" className="input" {...bind} />
+                <div className="row">
+                  <input id={`${idPrefix}-${p.in}-${p.name}`} type="text" className="input grow" {...bind} />
+                  {isHeader && p.name.toLowerCase() === 'idempotency-key' ? (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setHeaderValues({ ...headerValues, [p.name]: crypto.randomUUID() })}
+                    >
+                      Tạo mới
+                    </button>
+                  ) : null}
+                </div>
               </div>
             );
           })}

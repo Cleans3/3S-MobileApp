@@ -1,4 +1,5 @@
 import { ApiError, CLIENT_ERRORS, parseApiError } from './errors';
+import { isBlockedHeader } from '../lib/headers';
 import type { OpenApiDoc } from '../lib/openapi';
 import type {
   ActiveRow,
@@ -379,11 +380,11 @@ export class StaffApiClient {
   }
 
   /** The API page's Try it: like the calls above (bearer, refresh, step-up) but a non-2xx answer comes back instead of throwing. */
-  async explore(method: string, path: string, body?: unknown): Promise<{ status: number; text: string }> {
+  async explore(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<{ status: number; text: string }> {
     if (!path.startsWith('/api/')) {
       throw new ApiError(400, 'VALIDATION_FAILED');
     }
-    const res = await this.authedRequest(method, path, body, true);
+    const res = await this.authedRequest(method, path, body, { headers });
     return { status: res.status, text: await res.text() };
   }
 
@@ -398,13 +399,16 @@ export class StaffApiClient {
     await this.authedRequest(method, path, body);
   }
 
-  private async authedRequest(method: string, path: string, body?: unknown, keepErrors = false): Promise<Response> {
+  // explore set (the API page's Try it): extra request headers go out and a non-2xx answer is returned, not thrown.
+  private async authedRequest(method: string, path: string, body?: unknown, explore?: { headers: Record<string, string> }): Promise<Response> {
+    const keepErrors = explore !== undefined;
+    const extra = explore?.headers;
     let token = await this.ensureAccessToken();
-    let res = await this.rawFetch(method, path, { body, bearer: token });
+    let res = await this.rawFetch(method, path, { body, bearer: token, extra });
 
     if (res.status === 401) {
       token = await this.refreshAfter401(token);
-      res = await this.rawFetch(method, path, { body, bearer: token });
+      res = await this.rawFetch(method, path, { body, bearer: token, extra });
     }
 
     if (res.status === 403) {
@@ -420,10 +424,10 @@ export class StaffApiClient {
           throw new ApiError(403, CLIENT_ERRORS.STEP_UP_CANCELLED);
         }
         const freshToken = await this.ensureAccessToken();
-        res = await this.rawFetch(method, path, { body, bearer: freshToken });
+        res = await this.rawFetch(method, path, { body, bearer: freshToken, extra });
         if (res.status === 401) {
           const retryToken = await this.refreshAfter401(freshToken);
-          res = await this.rawFetch(method, path, { body, bearer: retryToken });
+          res = await this.rawFetch(method, path, { body, bearer: retryToken, extra });
         }
         if (!res.ok && !keepErrors) {
           throw await parseApiError(res);
@@ -538,11 +542,13 @@ export class StaffApiClient {
   private async rawFetch(
     method: string,
     path: string,
-    opts: { body?: unknown; bearer?: string; cookieClient?: boolean }
+    opts: { body?: unknown; bearer?: string; cookieClient?: boolean; extra?: Record<string, string> }
   ): Promise<Response> {
-    const headers: Record<string, string> = {
-      Accept: 'application/json, application/problem+json'
-    };
+    const headers: Record<string, string> = {};
+    for (const [name, value] of Object.entries(opts.extra ?? {})) {
+      if (!isBlockedHeader(name)) headers[name] = value;
+    }
+    headers.Accept = 'application/json, application/problem+json';
     if (opts.cookieClient) {
       headers['X-ShelfTap-Client'] = 'web';
     }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildRequestHeaders,
   buildRequestUrl,
+  headerParams,
   exampleValue,
   filterGroups,
   groupOperations,
@@ -148,6 +150,40 @@ describe('exampleValue', () => {
       kind: 'BOOK',
       publisher: { name: '', parent: { name: '' } }
     });
+  });
+});
+
+describe('header parameters', () => {
+  const withHeaders = parseOperations({
+    paths: {
+      '/api/desk/loans': {
+        post: {
+          parameters: [
+            { name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string' } },
+            { name: 'Authorization', in: 'header', schema: { type: 'string' } },
+            { name: 'cookie', in: 'header', schema: { type: 'string' } },
+            { name: 'X-Trace', in: 'header', schema: { type: 'string' } },
+            { name: 'Accept-Encoding', in: 'header', schema: { type: 'string' } },
+            { name: 'Sec-Fetch-Mode', in: 'header', schema: { type: 'string' } }
+          ],
+          responses: {}
+        }
+      }
+    }
+  })[0]!;
+
+  it('offers every header except the ones the portal owns', () => {
+    expect(headerParams(withHeaders).map((p) => p.name)).toEqual(['Idempotency-Key', 'X-Trace']);
+  });
+
+  it('sends filled values only and names a missing required one', () => {
+    expect(buildRequestHeaders(withHeaders, { 'Idempotency-Key': ' k-1 ', 'X-Trace': '  ' })).toEqual({ ok: true, headers: { 'Idempotency-Key': 'k-1' } });
+    expect(buildRequestHeaders(withHeaders, {})).toEqual({ ok: false, missing: 'Idempotency-Key' });
+  });
+
+  it('never passes Authorization or Cookie even if a value is supplied for them', () => {
+    const res = buildRequestHeaders(withHeaders, { 'Idempotency-Key': 'k', Authorization: 'Bearer x', cookie: 'a=b' });
+    expect(res).toEqual({ ok: true, headers: { 'Idempotency-Key': 'k' } });
   });
 });
 

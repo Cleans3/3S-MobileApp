@@ -6,11 +6,12 @@ const login = () =>
   new Response(JSON.stringify({ accessToken: 'at', accessExpiresIn: 900, refreshToken: null, mustChangePassword: false }), { status: 200 });
 
 async function loggedIn(answer: () => Response) {
-  const calls: Array<{ url: string; method?: string; auth?: string; body?: string }> = [];
+  const calls: Array<{ url: string; method?: string; auth?: string; headers: Record<string, string>; body?: string }> = [];
   const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url === '/api/staff/login') return login();
-    calls.push({ url, method: init?.method, auth: (init?.headers as Record<string, string>)?.Authorization, body: init?.body as string });
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    calls.push({ url, method: init?.method, auth: headers.Authorization, headers, body: init?.body as string });
     return answer();
   }) as unknown as typeof fetch;
   const client = new StaffApiClient({ fetchImpl, getDeviceId: () => '11111111-1111-4111-8111-111111111111' });
@@ -23,6 +24,22 @@ describe('StaffApiClient.explore (API page Try it)', () => {
     const { client, calls } = await loggedIn(() => new Response('{"a":1}', { status: 200 }));
     expect(await client.explore('POST', '/api/titles', { x: 1 })).toEqual({ status: 200, text: '{"a":1}' });
     expect(calls[0]).toMatchObject({ url: '/api/titles', method: 'POST', auth: 'Bearer at', body: '{"x":1}' });
+  });
+
+  it('sends the extra headers but never lets them replace the bearer or the cookie', async () => {
+    const { client, calls } = await loggedIn(() => new Response('{}', { status: 200 }));
+    await client.explore('POST', '/api/desk/loans', { a: 1 }, {
+      'Idempotency-Key': 'k-1',
+      authorization: 'Bearer evil',
+      Authorization: 'Bearer evil',
+      Cookie: 'x=y',
+      'bad name': 'v'
+    });
+    expect(calls[0]?.headers['Idempotency-Key']).toBe('k-1');
+    expect(calls[0]?.auth).toBe('Bearer at');
+    expect(Object.keys(calls[0]!.headers).map((h) => h.toLowerCase()).filter((h) => h === 'authorization')).toHaveLength(1);
+    expect(Object.keys(calls[0]!.headers).map((h) => h.toLowerCase())).not.toContain('cookie');
+    expect(Object.keys(calls[0]!.headers)).not.toContain('bad name');
   });
 
   it('returns an error answer instead of throwing, body intact', async () => {
