@@ -161,6 +161,11 @@ public final class Ui {
         };
     }
 
+    /** Text of an optional field: "—" when the server has no value (a member not yet identified at the desk). */
+    public static String orDash(String value) {
+        return value == null || value.isBlank() ? "—" : value;
+    }
+
     public static String date(LocalDate d) {
         return d == null ? "" : DATE.format(d);
     }

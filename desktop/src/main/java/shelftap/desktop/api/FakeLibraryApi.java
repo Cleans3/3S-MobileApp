@@ -63,6 +63,7 @@ public final class FakeLibraryApi implements LibraryApi {
     private static final Pattern PHONE = Pattern.compile("\\+?\\d{8,15}");
     private static final Pattern ISBN = Pattern.compile("[0-9Xx-]{10,17}");
     private static final Pattern USERNAME = Pattern.compile("[A-Za-z0-9._-]{3,50}");
+    private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private static final class Member {
@@ -76,6 +77,8 @@ public final class FakeLibraryApi implements LibraryApi {
         String status = "ACTIVE";
         boolean mustChangePassword = true;
         boolean historyEnabled = true;
+        /** False for a member who registered in the app and has not been identified at the desk (no dob/cccd/phone). */
+        boolean identityVerified = true;
         Instant createdAt;
         long balanceVnd;
         LocalDate feePaidUntil;
@@ -121,6 +124,7 @@ public final class FakeLibraryApi implements LibraryApi {
     private static final class StaffRow {
         String staffId;
         String username;
+        String email;
         String password;
         String role;
         boolean active = true;
@@ -174,6 +178,7 @@ public final class FakeLibraryApi implements LibraryApi {
     private final List<String> audit = new ArrayList<>();
     private long nextCard = 1;
     private long nextMember = 1;
+    private boolean mailFails;
     private StaffSession session;
     private Instant authTime;
     // Read outside the monitor: the prompt blocks on a dialog the UI thread shows, and the UI thread may be waiting for
@@ -366,7 +371,7 @@ public final class FakeLibraryApi implements LibraryApi {
     // ---- Staff endpoints ----
 
     @Override
-    public synchronized String createMember(NewMember n) {
+    public synchronized CreatedMember createMember(NewMember n) {
         requireLogin();
         if (n == null || blank(n.fullName()) || n.fullName().length() > 100 || blank(n.email()) || !n.email().contains("@")
                 || n.dateOfBirth() == null || !n.dateOfBirth().isBefore(LocalDate.now(clock))
@@ -378,13 +383,28 @@ public final class FakeLibraryApi implements LibraryApi {
         }
         String email = n.email().strip().toLowerCase(Locale.ROOT);
         boolean taken = members.values().stream()
-                .anyMatch(m -> m.email.equalsIgnoreCase(email) || m.cccd.equals(n.cccd()));
+                .anyMatch(m -> m.email.equalsIgnoreCase(email) || n.cccd().equals(m.cccd));
         if (taken) {
             throw new ApiException(400, "VALIDATION_FAILED");
         }
         Member m = newMember(n.fullName().strip(), email, n.dateOfBirth(), n.cccd(), n.phone(), n.memberType());
         audit.add("MEMBER_REGISTER " + m.id + " OK");
-        return m.id;
+        return new CreatedMember(m.id, !mailFails);
+    }
+
+    /** Makes the next account creations report {@code emailSent == false}, like a server whose mail provider is down. */
+    public synchronized void setMailFails(boolean fails) {
+        mailFails = fails;
+    }
+
+    /**
+     * Adds a member as the app's self-registration would: no date of birth, CCCD or phone, identity not verified. The
+     * desk fills the profile later with {@link #updateMember}.
+     */
+    public synchronized MemberSummary addSelfRegisteredMember(String name, String email) {
+        Member m = newMember(name, email.strip().toLowerCase(Locale.ROOT), null, null, null, "PUBLIC");
+        m.identityVerified = false;
+        return new MemberSummary(m.id, m.fullName, m.email, m.memberType, m.status, null, false);
     }
 
     @Override
@@ -398,17 +418,17 @@ public final class FakeLibraryApi implements LibraryApi {
         String needle = query.toLowerCase(Locale.ROOT);
         List<Member> hits = members.values().stream()
                 .filter(m -> query.isEmpty()
-                        || (CCCD.matcher(query).matches() && m.cccd.equals(query))
+                        || (CCCD.matcher(query).matches() && query.equals(m.cccd))
                         || m.fullName.toLowerCase(Locale.ROOT).contains(needle)
                         || m.email.toLowerCase(Locale.ROOT).contains(needle)
-                        || m.phone.contains(needle))
+                        || (m.phone != null && m.phone.contains(needle)))
                 .sorted(Comparator.comparing((Member m) -> m.fullName).thenComparing(m -> m.id))
                 .toList();
         int from = (int) Math.min((long) page * pageSize, hits.size());
         int to = Math.min(from + pageSize, hits.size());
         List<MemberSummary> items = hits.subList(from, to).stream()
                 .map(m -> new MemberSummary(m.id, m.fullName, m.email, m.memberType, m.status,
-                        "********" + m.cccd.substring(m.cccd.length() - 4)))
+                        m.cccd == null ? null : "********" + m.cccd.substring(m.cccd.length() - 4), m.identityVerified))
                 .toList();
         return new Page<>(items, page, pageSize, hits.size());
     }
@@ -424,7 +444,7 @@ public final class FakeLibraryApi implements LibraryApi {
                 .map(c -> new MemberCard(c.cardId, c.status, c.issuedAt, c.modulus != null))
                 .toList();
         return new MemberDetail(m.id, m.fullName, m.email, m.dateOfBirth, m.cccd, m.phone, m.memberType, m.status,
-                m.mustChangePassword, m.createdAt, list);
+                m.mustChangePassword, m.createdAt, list, m.identityVerified);
     }
 
     @Override
@@ -629,8 +649,8 @@ public final class FakeLibraryApi implements LibraryApi {
     @Override
     public synchronized StaffMe staffMe() {
         requireLoginAny();
-        return new StaffMe(session.staffId(), session.username(), session.role(),
-                staffRows.get(session.staffId()).mustChange);
+        StaffRow me = staffRows.get(session.staffId());
+        return new StaffMe(session.staffId(), session.username(), me.email, session.role(), me.mustChange);
     }
 
     @Override
@@ -645,7 +665,7 @@ public final class FakeLibraryApi implements LibraryApi {
         }
         String email = e.email().strip().toLowerCase(Locale.ROOT);
         boolean taken = members.values().stream()
-                .anyMatch(o -> o != m && (o.email.equalsIgnoreCase(email) || o.cccd.equals(e.cccd())));
+                .anyMatch(o -> o != m && (o.email.equalsIgnoreCase(email) || e.cccd().equals(o.cccd)));
         if (taken) {
             throw new ApiException(409, "CONFLICT");
         }
@@ -655,6 +675,7 @@ public final class FakeLibraryApi implements LibraryApi {
         m.cccd = e.cccd();
         m.phone = e.phone();
         m.memberType = e.memberType();
+        m.identityVerified = true; // the desk has the person and their ID card in front of it
         audit.add("MEMBER_EDIT " + m.id + " OK");
         return member(m.id);
     }
@@ -858,25 +879,31 @@ public final class FakeLibraryApi implements LibraryApi {
     }
 
     @Override
-    public StaffItem createStaff(String username, String password, String role) {
+    public StaffItem createStaff(String username, String email, String password, String role) {
         ensureFresh(true);
-        return createStaffLocked(username, password, role);
+        return createStaffLocked(username, email, password, role);
     }
 
-    private synchronized StaffItem createStaffLocked(String username, String password, String role) {
+    private synchronized StaffItem createStaffLocked(String username, String email, String password, String role) {
         requireAdmin();
         String name = username == null ? "" : username.strip();
-        if (!USERNAME.matcher(name).matches() || !STAFF_ROLES.contains(role)) {
+        String mail = email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
+        if (!USERNAME.matcher(name).matches() || !STAFF_ROLES.contains(role) || !EMAIL.matcher(mail).matches()
+                || mail.length() > 254) {
             throw new ApiException(400, "VALIDATION_FAILED");
         }
         checkStaffPassword(password);
-        if (staffRows.values().stream().anyMatch(s -> s.username.equalsIgnoreCase(name))) {
+        if (staffRows.values().stream().anyMatch(s -> s.username.equalsIgnoreCase(name)
+                || mail.equalsIgnoreCase(s.email))) {
             throw new ApiException(409, "CONFLICT");
         }
         StaffRow s = staffRow(UUID.randomUUID().toString(), name, password, role);
+        s.email = mail;
         s.mustChange = true; // like the server: the person chooses a password of their own at the first login
         audit.add("STAFF_CREATE " + s.staffId + " OK");
-        return toItem(s);
+        StaffItem item = toItem(s);
+        return new StaffItem(item.staffId(), item.username(), item.email(), item.role(), item.active(), item.createdAt(),
+                !mailFails);
     }
 
     @Override
@@ -931,7 +958,7 @@ public final class FakeLibraryApi implements LibraryApi {
     }
 
     private static StaffItem toItem(StaffRow s) {
-        return new StaffItem(s.staffId, s.username, s.role, s.active, s.createdAt);
+        return new StaffItem(s.staffId, s.username, s.email, s.role, s.active, s.createdAt, false);
     }
 
     private List<LoanRow> recentLoans(int days, int limit) {

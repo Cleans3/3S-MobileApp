@@ -15,6 +15,8 @@ import type {
   Wallet
 } from '../api/types';
 import { ConfirmDialog, type ConfirmState } from '../components/ConfirmDialog';
+import { GeneratedPasswordField, PasswordResult, usePasswordField } from '../components/GeneratedPasswordField';
+import { IdentityBadge, MemberProfileRows } from '../components/MemberProfileRows';
 import { StatusBanner, type StatusMessage } from '../components/StatusBanner';
 import { WalletPanel } from '../components/WalletPanel';
 import {
@@ -25,10 +27,19 @@ import {
   isOverdue,
   memberStatusLabel,
   memberTypeLabel,
+  orDash,
   todayIsoDate
 } from '../lib/format';
 import { navigateTo } from '../lib/router';
 import { MEMBER_PASSWORD_MAX, MEMBER_PASSWORD_MIN, validateMemberEdit, validateNewMember } from '../lib/validation';
+
+interface CreatedNotice {
+  fullName: string;
+  memberId: string;
+  email: string;
+  password: string;
+  emailSent: boolean;
+}
 
 interface MembersPageProps {
   selectedMember: MemberSummary | null;
@@ -81,6 +92,8 @@ export default function MembersPage({ selectedMember, onSelectMember }: MembersP
     memberType: 'STUDENT',
     initialPassword: ''
   });
+  const regPassword = usePasswordField();
+  const [createdNotice, setCreatedNotice] = useState<CreatedNotice | null>(null);
   const [regStatus, setRegStatus] = useState<StatusMessage | null>(null);
   const [regBusy, setRegBusy] = useState(false);
 
@@ -149,9 +162,9 @@ export default function MembersPage({ selectedMember, onSelectMember }: MembersP
     setEditForm({
       fullName: d.fullName,
       email: d.email,
-      dateOfBirth: d.dateOfBirth,
-      cccd: d.cccd,
-      phone: d.phone,
+      dateOfBirth: d.dateOfBirth ?? '',
+      cccd: d.cccd ?? '',
+      phone: d.phone ?? '',
       memberType: d.memberType
     });
     setEditError(null);
@@ -183,7 +196,7 @@ export default function MembersPage({ selectedMember, onSelectMember }: MembersP
         text: `Đã cập nhật hồ sơ ${saved.fullName}.${saved.cards.length > 0 ? ' Hồ sơ trên thẻ vật lý chỉ cập nhật được trên ứng dụng desktop.' : ''}`
       });
       if (results) {
-        const masked = `********${saved.cccd.slice(-4)}`;
+        const masked = saved.cccd ? `********${saved.cccd.slice(-4)}` : null;
         setResults({
           ...results,
           items: results.items.map((item) =>
@@ -194,7 +207,8 @@ export default function MembersPage({ selectedMember, onSelectMember }: MembersP
                   email: saved.email,
                   memberType: saved.memberType,
                   status: saved.status,
-                  cccdMasked: masked
+                  cccdMasked: masked,
+                  identityVerified: saved.identityVerified
                 }
               : item
           )
@@ -311,7 +325,8 @@ export default function MembersPage({ selectedMember, onSelectMember }: MembersP
       fullName: regForm.fullName.trim(),
       email: regForm.email.trim(),
       cccd: regForm.cccd.trim(),
-      phone: regForm.phone.trim()
+      phone: regForm.phone.trim(),
+      initialPassword: regPassword.value
     };
     const probs = validateNewMember(cleaned, todayIsoDate());
     if (probs.length > 0) {
@@ -330,6 +345,14 @@ export default function MembersPage({ selectedMember, onSelectMember }: MembersP
         phone: '',
         memberType: 'STUDENT',
         initialPassword: ''
+      });
+      regPassword.reset();
+      setCreatedNotice({
+        fullName: cleaned.fullName,
+        memberId: created.memberId,
+        email: cleaned.email,
+        password: cleaned.initialPassword,
+        emailSent: created.emailSent
       });
       setRegStatus({ kind: 'ok', text: `Đã đăng ký thành viên ${cleaned.fullName} (mã ${created.memberId}).` });
       await runSearch(cleaned.cccd, 0);
@@ -392,7 +415,9 @@ export default function MembersPage({ selectedMember, onSelectMember }: MembersP
                       className={`clickable ${selectedMember?.memberId === m.memberId ? 'selected' : ''}`}
                       onClick={() => onSelectMember(m)}
                     >
-                      <td>{m.fullName}</td>
+                      <td>
+                        {m.fullName} <IdentityBadge verified={m.identityVerified} />
+                      </td>
                       <td>{m.email}</td>
                       <td>{memberTypeLabel(m.memberType)}</td>
                       <td>
@@ -400,7 +425,7 @@ export default function MembersPage({ selectedMember, onSelectMember }: MembersP
                           {memberStatusLabel(m.status)}
                         </span>
                       </td>
-                      <td className="mono">{m.cccdMasked}</td>
+                      <td className="mono">{orDash(m.cccdMasked)}</td>
                     </tr>
                   ))
                 )}
@@ -526,21 +551,29 @@ export default function MembersPage({ selectedMember, onSelectMember }: MembersP
               </div>
             </div>
 
-            <div className="field">
-              <label className="field-label" htmlFor="reg-pw">
-                Mật khẩu ban đầu ({MEMBER_PASSWORD_MIN}–{MEMBER_PASSWORD_MAX} ký tự)
-              </label>
-              <input
-                id="reg-pw"
-                type="password"
-                className="input"
-                autoComplete="new-password"
-                value={regForm.initialPassword}
-                onChange={(e) => setRegForm({ ...regForm, initialPassword: e.target.value })}
-              />
-            </div>
+            <GeneratedPasswordField
+              id="reg-pw"
+              label={`Mật khẩu ban đầu (${MEMBER_PASSWORD_MIN}–${MEMBER_PASSWORD_MAX} ký tự, gửi qua email cho thành viên)`}
+              field={regPassword}
+              disabled={regBusy}
+            />
 
             <StatusBanner status={regStatus} />
+
+            {createdNotice ? (
+              <div className="stack-md">
+                <PasswordResult
+                  email={createdNotice.email}
+                  password={createdNotice.password}
+                  emailSent={createdNotice.emailSent}
+                />
+                <div>
+                  <button type="button" className="btn btn-sm" onClick={() => setCreatedNotice(null)}>
+                    Xong, ẩn mật khẩu
+                  </button>
+                </div>
+              </div>
+            ) : null}
 
             <div>
               <button type="submit" className="btn btn-primary" disabled={regBusy} aria-busy={regBusy}>
@@ -572,19 +605,15 @@ export default function MembersPage({ selectedMember, onSelectMember }: MembersP
               <dd>{full.detail.fullName}</dd>
               <dt>Email</dt>
               <dd>{full.detail.email}</dd>
-              <dt>Ngày sinh</dt>
-              <dd className="tabular">{formatDate(full.detail.dateOfBirth)}</dd>
-              <dt>CCCD</dt>
-              <dd className="mono">{full.detail.cccd}</dd>
-              <dt>Số điện thoại</dt>
-              <dd className="tabular">{full.detail.phone}</dd>
+              <MemberProfileRows detail={full.detail} />
               <dt>Loại</dt>
               <dd>{memberTypeLabel(full.detail.memberType)}</dd>
               <dt>Trạng thái</dt>
               <dd>
                 <span className={`badge ${full.detail.status === 'ACTIVE' ? 'badge-ok' : 'badge-danger'}`}>
                   {memberStatusLabel(full.detail.status)}
-                </span>
+                </span>{' '}
+                <IdentityBadge verified={full.detail.identityVerified} />
               </dd>
               <dt>Mã thành viên</dt>
               <dd className="mono">{full.detail.memberId}</dd>

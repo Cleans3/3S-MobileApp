@@ -139,7 +139,7 @@ public class CirculationController {
 
     private void selectMember(MemberSummary m) {
         currentMember = m;
-        selectedMemberLabel.setText("Thành viên đang chọn: " + m.fullName() + " (" + m.email() + " · " + m.cccdMasked() + ")");
+        selectedMemberLabel.setText("Thành viên đang chọn: " + m.fullName() + " (" + m.email() + " · " + Ui.orDash(m.cccdMasked()) + ")");
         checkoutMessage.setText("");
         updateCheckoutButton();
         loadMemberCirculation(m.memberId());

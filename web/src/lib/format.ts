@@ -14,6 +14,11 @@ export function parseVnd(text: string): number | null {
   return Number.parseInt(digits, 10);
 }
 
+/** Text of an optional field: "—" when the server has no value (e.g. a member who has not been identified yet). */
+export function orDash(value: string | null | undefined): string {
+  return value ? value : '—';
+}
+
 export function formatDate(value: string | null | undefined): string {
   if (!value) return '–';
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {

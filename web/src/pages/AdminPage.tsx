@@ -2,8 +2,9 @@ import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client';
 import { ApiError, toUserErrorMessage } from '../api/errors';
 import type { Policy, StaffItem, StaffMe, StaffRole } from '../api/types';
+import { GeneratedPasswordField, PasswordResult, usePasswordField } from '../components/GeneratedPasswordField';
 import { StatusBanner, type StatusMessage } from '../components/StatusBanner';
-import { formatDateTime, formatVnd, staffRoleLabel } from '../lib/format';
+import { formatDateTime, formatVnd, orDash, staffRoleLabel } from '../lib/format';
 import {
   STAFF_PASSWORD_MAX,
   STAFF_PASSWORD_MIN,
@@ -20,6 +21,7 @@ type ModalMode =
   | { kind: 'create' }
   | { kind: 'edit'; staff: StaffItem }
   | { kind: 'password'; staff: StaffItem }
+  | { kind: 'created'; username: string; email: string; password: string; emailSent: boolean }
   | null;
 
 export default function AdminPage({ me, onOwnSessionEnded }: AdminPageProps) {
@@ -32,7 +34,9 @@ export default function AdminPage({ me, onOwnSessionEnded }: AdminPageProps) {
 
   const [modal, setModal] = useState<ModalMode>(null);
   const [formUsername, setFormUsername] = useState('');
+  const [formEmail, setFormEmail] = useState('');
   const [formPassword, setFormPassword] = useState('');
+  const createPassword = usePasswordField();
   const [formRole, setFormRole] = useState<StaffRole>('LIBRARIAN');
   const [formActive, setFormActive] = useState(true);
   const [modalError, setModalError] = useState<string | null>(null);
@@ -73,7 +77,8 @@ export default function AdminPage({ me, onOwnSessionEnded }: AdminPageProps) {
 
   function openCreate() {
     setFormUsername('');
-    setFormPassword('');
+    setFormEmail('');
+    createPassword.reset();
     setFormRole('LIBRARIAN');
     setModalError(null);
     setModal({ kind: 'create' });
@@ -94,20 +99,28 @@ export default function AdminPage({ me, onOwnSessionEnded }: AdminPageProps) {
 
   async function handleModalSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!modal) return;
+    if (!modal || modal.kind === 'created') return;
     setModalError(null);
 
     if (modal.kind === 'create') {
-      const errs = validateCreateStaff(formUsername, formPassword, formRole);
+      const errs = validateCreateStaff(formUsername, formEmail, createPassword.value, formRole);
       if (errs.length > 0) {
         setModalError(errs.join(' '));
         return;
       }
       setBusy(true);
       try {
-        const created = await api.createStaff(formUsername, formPassword, formRole);
-        setFormPassword('');
-        setModal(null);
+        const password = createPassword.value;
+        const created = await api.createStaff(formUsername, formEmail, password, formRole);
+        createPassword.reset();
+        // The dialog stays open on the result so the password can still be copied if the mail did not go out.
+        setModal({
+          kind: 'created',
+          username: created.username,
+          email: formEmail.trim(),
+          password,
+          emailSent: created.emailSent
+        });
         setStaffStatus({
           kind: 'ok',
           text: `Đã tạo tài khoản ${created.username} (bắt buộc đổi mật khẩu ở lần đăng nhập đầu).`
@@ -189,6 +202,7 @@ export default function AdminPage({ me, onOwnSessionEnded }: AdminPageProps) {
             <thead>
               <tr>
                 <th>Tên đăng nhập</th>
+                <th>Email</th>
                 <th>Vai trò</th>
                 <th>Trạng thái</th>
                 <th>Ngày tạo</th>
@@ -197,7 +211,7 @@ export default function AdminPage({ me, onOwnSessionEnded }: AdminPageProps) {
             <tbody>
               {staffRows.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="muted">
+                  <td colSpan={5} className="muted">
                     Chưa có dữ liệu.
                   </td>
                 </tr>
@@ -209,6 +223,7 @@ export default function AdminPage({ me, onOwnSessionEnded }: AdminPageProps) {
                     onClick={() => setSelectedId(s.staffId)}
                   >
                     <td>{s.username}</td>
+                    <td>{orDash(s.email)}</td>
                     <td>{staffRoleLabel(s.role)}</td>
                     <td>
                       <span className={`badge ${s.active ? 'badge-ok' : 'badge-danger'}`}>
@@ -276,7 +291,17 @@ export default function AdminPage({ me, onOwnSessionEnded }: AdminPageProps) {
           if (!busy) setModal(null);
         }}
       >
-        {modal ? (
+        {modal?.kind === 'created' ? (
+          <div className="dialog-body stack-md">
+            <h2 className="dialog-title">Đã tạo tài khoản {modal.username}</h2>
+            <PasswordResult email={modal.email} password={modal.password} emailSent={modal.emailSent} />
+            <div className="dialog-actions">
+              <button type="button" className="btn btn-primary" onClick={() => setModal(null)}>
+                Đóng
+              </button>
+            </div>
+          </div>
+        ) : modal ? (
           <form className="dialog-body stack-md" onSubmit={handleModalSubmit}>
             <h2 className="dialog-title">
               {modal.kind === 'create'
@@ -301,10 +326,35 @@ export default function AdminPage({ me, onOwnSessionEnded }: AdminPageProps) {
               </div>
             ) : null}
 
-            {modal.kind === 'create' || modal.kind === 'password' ? (
+            {modal.kind === 'create' ? (
+              <div className="field">
+                <label className="field-label" htmlFor="staff-email">
+                  Email (nhận mật khẩu ban đầu)
+                </label>
+                <input
+                  id="staff-email"
+                  type="email"
+                  className="input"
+                  autoComplete="off"
+                  value={formEmail}
+                  onChange={(e) => setFormEmail(e.target.value)}
+                />
+              </div>
+            ) : null}
+
+            {modal.kind === 'create' ? (
+              <GeneratedPasswordField
+                id="staff-password"
+                label={`Mật khẩu ban đầu (${STAFF_PASSWORD_MIN}–${STAFF_PASSWORD_MAX} ký tự)`}
+                field={createPassword}
+                disabled={busy}
+              />
+            ) : null}
+
+            {modal.kind === 'password' ? (
               <div className="field">
                 <label className="field-label" htmlFor="staff-password">
-                  {modal.kind === 'create' ? 'Mật khẩu ban đầu' : 'Mật khẩu mới'} ({STAFF_PASSWORD_MIN}–{STAFF_PASSWORD_MAX} ký tự)
+                  Mật khẩu mới ({STAFF_PASSWORD_MIN}–{STAFF_PASSWORD_MAX} ký tự)
                 </label>
                 <input
                   id="staff-password"

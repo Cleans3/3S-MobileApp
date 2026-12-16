@@ -11,6 +11,7 @@ public final class StaffForm {
     public static final int PASSWORD_MAX = 128;
     /** The server's username rule: 3 to 50 of letters, digits, dot, underscore and dash. */
     public static final java.util.regex.Pattern USERNAME = java.util.regex.Pattern.compile("[A-Za-z0-9._-]{3,50}");
+    private static final java.util.regex.Pattern EMAIL = java.util.regex.Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
 
     private StaffForm() {
     }
@@ -40,11 +41,15 @@ public final class StaffForm {
         return out;
     }
 
-    public static List<String> createProblems(String username, String password, String role) {
+    public static List<String> createProblems(String username, String email, String password, String role) {
         List<String> out = new ArrayList<>();
         String name = username == null ? "" : username.strip();
         if (!USERNAME.matcher(name).matches()) {
             out.add("Tên đăng nhập dài 3 đến 50 ký tự, chỉ gồm chữ không dấu, chữ số, dấu chấm, gạch dưới và gạch ngang.");
+        }
+        String mail = email == null ? "" : email.strip();
+        if (!EMAIL.matcher(mail).matches() || mail.length() > 254) {
+            out.add("Email không hợp lệ.");
         }
         String weak = passwordProblem(password);
         if (weak != null) {
@@ -54,6 +59,12 @@ public final class StaffForm {
             out.add("Chưa chọn vai trò.");
         }
         return out;
+    }
+
+    /** What the desk says after creating an account: where the password went, or to hand it over. */
+    public static String emailResult(String email, boolean emailSent) {
+        return emailSent ? "Đã gửi mật khẩu tới " + email
+                : "Không gửi được email — hãy đưa mật khẩu cho người dùng";
     }
 
     /** Vietnamese label of a staff role. */

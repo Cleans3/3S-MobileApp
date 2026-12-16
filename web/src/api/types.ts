@@ -22,6 +22,7 @@ export interface ReauthResult {
 export interface StaffMe {
   staffId: string;
   username: string;
+  email: string | null;
   role: StaffRole;
   mustChangePassword: boolean;
 }
@@ -29,6 +30,7 @@ export interface StaffMe {
 export interface StaffItem {
   staffId: string;
   username: string;
+  email: string | null;
   role: StaffRole;
   active: boolean;
   createdAt: string;
@@ -47,7 +49,8 @@ export interface MemberSummary {
   email: string;
   memberType: MemberType;
   status: MemberStatus;
-  cccdMasked: string;
+  cccdMasked: string | null;
+  identityVerified: boolean;
 }
 
 export interface MemberCard {
@@ -61,14 +64,26 @@ export interface MemberDetail {
   memberId: string;
   fullName: string;
   email: string;
-  dateOfBirth: string;
-  cccd: string;
-  phone: string;
+  /** null for a member who registered in the app and has not been identified at the desk yet */
+  dateOfBirth: string | null;
+  cccd: string | null;
+  phone: string | null;
   memberType: MemberType;
   status: MemberStatus;
   mustChangePassword: boolean;
+  identityVerified: boolean;
   createdAt: string;
   cards: MemberCard[];
+}
+
+export interface CreatedMember {
+  memberId: string;
+  emailSent: boolean;
+}
+
+/** POST /api/staff answer: the StaffItem plus whether the password mail went out. */
+export interface CreatedStaff extends StaffItem {
+  emailSent: boolean;
 }
 
 export interface NewMemberInput {

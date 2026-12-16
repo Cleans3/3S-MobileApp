@@ -79,10 +79,14 @@ class CatalogFormTest {
 
     @Test
     void staffFormChecksNameRoleAndPasswordLength() {
-        assertTrue(StaffForm.createProblems("newlib", "a".repeat(8), "LIBRARIAN").isEmpty());
-        assertEquals(3, StaffForm.createProblems("ab", "short", "ROOT").size());
-        assertEquals(1, StaffForm.createProblems("lib rarian", "a".repeat(8), "LIBRARIAN").size(), "space in username");
-        assertTrue(StaffForm.createProblems("lib.rar_ian-2", "a".repeat(8), "ADMIN").isEmpty());
+        assertTrue(StaffForm.createProblems("newlib", "newlib@x.test", "a".repeat(8), "LIBRARIAN").isEmpty());
+        assertEquals(4, StaffForm.createProblems("ab", "", "short", "ROOT").size());
+        assertEquals(List.of("Email không hợp lệ."),
+                StaffForm.createProblems("newlib", "not-an-email", "a".repeat(8), "LIBRARIAN"));
+        assertEquals("Đã gửi mật khẩu tới a@x.test", StaffForm.emailResult("a@x.test", true));
+        assertEquals("Không gửi được email — hãy đưa mật khẩu cho người dùng", StaffForm.emailResult("a@x.test", false));
+        assertEquals(1, StaffForm.createProblems("lib rarian", "l@x.test", "a".repeat(8), "LIBRARIAN").size(), "space in username");
+        assertTrue(StaffForm.createProblems("lib.rar_ian-2", "l@x.test", "a".repeat(8), "ADMIN").isEmpty());
         assertTrue(StaffForm.passwordProblem("a".repeat(7)) != null);
         assertEquals(null, StaffForm.passwordProblem("a".repeat(128)));
         assertTrue(StaffForm.passwordProblem("a".repeat(129)) != null);

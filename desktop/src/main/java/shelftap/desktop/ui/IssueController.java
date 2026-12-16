@@ -50,7 +50,7 @@ public class IssueController {
             @Override
             protected void updateItem(MemberSummary m, boolean empty) {
                 super.updateItem(m, empty);
-                setText(empty || m == null ? null : m.fullName() + "  ·  " + m.email() + "  ·  CCCD " + m.cccdMasked()
+                setText(empty || m == null ? null : m.fullName() + "  ·  " + m.email() + "  ·  CCCD " + Ui.orDash(m.cccdMasked())
                         + "  ·  " + CardFlows.memberTypeLabel(m.memberType()));
             }
         });

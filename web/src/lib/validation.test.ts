@@ -45,7 +45,10 @@ describe('validation', () => {
   });
 
   it('validates staff creation and report bounds', () => {
-    expect(validateCreateStaff('ab', '123', 'LIBRARIAN')).toHaveLength(2);
+    expect(validateCreateStaff('ab', 'a@example.com', '123', 'LIBRARIAN')).toHaveLength(2);
+    expect(validateCreateStaff('newlib', '', 'long-enough-pw', 'LIBRARIAN')).toEqual(['Email không hợp lệ.']);
+    expect(validateCreateStaff('newlib', 'not-an-email', 'long-enough-pw', 'ADMIN')).toHaveLength(1);
+    expect(validateCreateStaff('newlib', 'newlib@example.com', 'long-enough-pw', 'ADMIN')).toEqual([]);
     expect(parsePositiveRangeInt('30', 365)).toBe(30);
     expect(parsePositiveRangeInt('366', 365)).toBeNull();
   });

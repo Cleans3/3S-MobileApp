@@ -149,10 +149,14 @@ export function validateStaffPassword(password: string): string | null {
   return null;
 }
 
-export function validateCreateStaff(username: string, password: string, role: StaffRole): string[] {
+export function validateCreateStaff(username: string, email: string, password: string, role: StaffRole): string[] {
   const errors: string[] = [];
   if (!USERNAME_RE.test(username.trim())) {
     errors.push('Tên đăng nhập dài 3 đến 50 ký tự, chỉ gồm chữ không dấu, chữ số, dấu chấm, gạch dưới và gạch ngang.');
+  }
+  const mail = email.trim();
+  if (!EMAIL_RE.test(mail) || mail.length > 254) {
+    errors.push('Email không hợp lệ.');
   }
   const pwProblem = validateStaffPassword(password);
   if (pwProblem) errors.push(pwProblem);

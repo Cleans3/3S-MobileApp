@@ -86,7 +86,7 @@ public final class HttpLibraryApi implements LibraryApi {
         }
     }
 
-    private record Created(String memberId) {
+    private record Created(String memberId, boolean emailSent) {
     }
 
     private record CardIssue(String cardId, String adminKey) {
@@ -194,7 +194,7 @@ public final class HttpLibraryApi implements LibraryApi {
     // ---- Staff endpoints ----
 
     @Override
-    public String createMember(NewMember m) {
+    public CreatedMember createMember(NewMember m) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("fullName", m.fullName());
         body.put("email", m.email());
@@ -207,7 +207,7 @@ public final class HttpLibraryApi implements LibraryApi {
         if (c.memberId() == null) {
             throw new ApiException(201, ApiException.UNEXPECTED_RESPONSE);
         }
-        return c.memberId();
+        return new CreatedMember(c.memberId(), c.emailSent());
     }
 
     @Override
@@ -482,9 +482,10 @@ public final class HttpLibraryApi implements LibraryApi {
     }
 
     @Override
-    public StaffItem createStaff(String username, String password, String role) {
+    public StaffItem createStaff(String username, String email, String password, String role) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("username", username);
+        body.put("email", email);
         body.put("password", password);
         body.put("role", role);
         return read(expect(authed("POST", "/api/staff", body), 201), StaffItem.class);

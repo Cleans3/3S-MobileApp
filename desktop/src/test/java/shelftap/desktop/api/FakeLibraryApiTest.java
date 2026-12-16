@@ -68,8 +68,10 @@ class FakeLibraryApiTest {
     @Test
     void registerThenIssueThenUnlock() {
         login();
-        String id = api.createMember(new NewMember("Hoàng Mai", "mai@x.test", LocalDate.of(2001, 2, 3),
+        CreatedMember created = api.createMember(new NewMember("Hoàng Mai", "mai@x.test", LocalDate.of(2001, 2, 3),
                 "079201009999", "0912009999", "PUBLIC", "initial-password-15"));
+        assertTrue(created.emailSent());
+        String id = created.memberId();
         MemberDetail d = api.member(id);
         assertTrue(d.mustChangePassword());
         assertEquals("079201009999", d.cccd());
@@ -154,7 +156,7 @@ class FakeLibraryApiTest {
         assertEquals("LIBRARIAN", api.staffMe().role());
         assertFalse(api.staffMe().isAdmin());
         assertEquals("FORBIDDEN", code(() -> api.staff()));
-        assertEquals("FORBIDDEN", code(() -> api.createStaff("someone", "a-long-enough-password", "LIBRARIAN")));
+        assertEquals("FORBIDDEN", code(() -> api.createStaff("someone", "x@x.test", "a-long-enough-password", "LIBRARIAN")));
         api.logout();
         loginAdmin();
         assertTrue(api.staffMe().isAdmin());
@@ -301,11 +303,11 @@ class FakeLibraryApiTest {
     @Test
     void staffAccountAdministration() {
         loginAdmin();
-        StaffItem created = api.createStaff("newlib", "a-long-enough-password", "LIBRARIAN");
+        StaffItem created = api.createStaff("newlib", "x@x.test", "a-long-enough-password", "LIBRARIAN");
         assertTrue(created.active());
-        assertEquals("CONFLICT", code(() -> api.createStaff("NEWLIB", "a-long-enough-password", "LIBRARIAN")));
-        assertEquals("VALIDATION_FAILED", code(() -> api.createStaff("short", "tooshrt", "LIBRARIAN")));
-        assertEquals("VALIDATION_FAILED", code(() -> api.createStaff("someone", "a-long-enough-password", "ROOT")));
+        assertEquals("CONFLICT", code(() -> api.createStaff("NEWLIB", "x@x.test", "a-long-enough-password", "LIBRARIAN")));
+        assertEquals("VALIDATION_FAILED", code(() -> api.createStaff("short", "x@x.test", "tooshrt", "LIBRARIAN")));
+        assertEquals("VALIDATION_FAILED", code(() -> api.createStaff("someone", "x@x.test", "a-long-enough-password", "ROOT")));
 
         // the new account can log in, a reset changes its password, a deactivated one cannot
         api.logout();
@@ -324,12 +326,64 @@ class FakeLibraryApiTest {
         assertEquals("INVALID_CREDENTIALS", code(() -> api.login("newlib", "another-long-password")));
 
         loginAdmin();
-        assertEquals("VALIDATION_FAILED", code(() -> api.createStaff("has space", "a-long-enough-password", "LIBRARIAN")));
+        assertEquals("VALIDATION_FAILED", code(() -> api.createStaff("has space", "x@x.test", "a-long-enough-password", "LIBRARIAN")));
         assertEquals("VALIDATION_FAILED", code(() -> api.createTitle(
                 new TitleInput("123", "x", List.of("A"), List.of(), null))), "isbn rule");
         String self = api.staffMe().staffId();
         assertEquals("CONFLICT", code(() -> api.updateStaff(self, "ADMIN", false)), "no self-lockout");
         assertEquals("CONFLICT", code(() -> api.updateStaff(self, "LIBRARIAN", true)), "no self-demotion");
         assertEquals("NOT_FOUND", code(() -> api.updateStaff("00000000-0000-4000-8000-0000000000ff", "ADMIN", true)));
+    }
+
+    @Test
+    void staffCreationNeedsAnEmailAndReportsWhetherItWasMailed() {
+        loginAdmin();
+        StaffItem ok = api.createStaff("mail.one", "Mail.One@x.test", "a-long-enough-password", "LIBRARIAN");
+        assertEquals("mail.one@x.test", ok.email());
+        assertTrue(ok.emailSent());
+        assertEquals("VALIDATION_FAILED", code(() -> api.createStaff("mail.two", " ", "a-long-enough-password", "LIBRARIAN")));
+        assertEquals("VALIDATION_FAILED", code(() -> api.createStaff("mail.two", "nope", "a-long-enough-password", "LIBRARIAN")));
+        assertEquals("CONFLICT", code(() -> api.createStaff("mail.two", "MAIL.one@x.test", "a-long-enough-password", "LIBRARIAN")),
+                "staff email is unique, case-insensitive");
+
+        api.setMailFails(true);
+        StaffItem unsent = api.createStaff("mail.three", "three@x.test", "a-long-enough-password", "LIBRARIAN");
+        assertFalse(unsent.emailSent(), "a failed mail is a result, not an error");
+        assertFalse(api.staff().stream().anyMatch(StaffItem::emailSent), "only the create answer carries emailSent");
+        assertEquals("three@x.test", api.staff().stream().filter(s -> s.username().equals("mail.three")).findFirst().orElseThrow().email());
+    }
+
+    @Test
+    void memberCreationReportsMailFailure() {
+        login();
+        api.setMailFails(true);
+        CreatedMember created = api.createMember(new NewMember("Hoàng Mai", "mai2@x.test", LocalDate.of(2001, 2, 3),
+                "079201009998", "0912009998", "PUBLIC", "initial-password-15"));
+        assertFalse(created.emailSent());
+        assertTrue(api.member(created.memberId()).identityVerified(), "a desk-created member is identified");
+    }
+
+    @Test
+    void selfRegisteredMemberHasNoProfileUntilTheDeskEditsIt() {
+        login();
+        MemberSummary added = api.addSelfRegisteredMember("Bạn Đọc Mới", "new.reader@x.test");
+        assertFalse(added.identityVerified());
+        assertEquals(null, added.cccdMasked());
+
+        MemberSummary found = api.searchMembers("new.reader").get(0);
+        assertEquals(null, found.cccdMasked());
+        assertFalse(found.identityVerified());
+        assertTrue(api.searchMembers("").size() > 1, "listing everyone works with null fields");
+
+        MemberDetail d = api.member(found.memberId());
+        assertEquals(null, d.dateOfBirth());
+        assertEquals(null, d.cccd());
+        assertEquals(null, d.phone());
+        assertFalse(d.identityVerified());
+
+        MemberDetail edited = api.updateMember(d.memberId(), new MemberEdit("Bạn Đọc Mới", "new.reader@x.test",
+                LocalDate.of(2000, 1, 2), "079200777777", "0912777777", "PUBLIC"));
+        assertTrue(edited.identityVerified());
+        assertEquals("********7777", api.searchMembers("079200777777").get(0).cccdMasked());
     }
 }
