@@ -1,0 +1,35 @@
+# chủ đề	kỹ thuật	nơi trong mã (từ android/app/src/main/kotlin/shelftap/android/)	trạng thái	kết quả hoặc tác dụng
+1 · Giao diện và đồ hoạ	Danh sách lười, mỗi hàng có khoá riêng	ui/CatalogScreens.kt	Chưa đo	chỉ dựng hàng đang hiện; hàng đổi chỗ không phải dựng lại
+1 · Giao diện và đồ hoạ	Dựng sẵn 600 dp phía trước, giữ 200 dp phía sau	ui/PreparedList.kt	Đo, có lợi	cuộn trang chủ: khung giật 7,0–7,2% xuống 1,5–2,7% (đo chung với dòng dưới)
+1 · Giao diện và đồ hoạ	Nhớ bìa đã lỗi, không tải lại khi cuộn	ui/CatalogScreens.kt	Đo, có lợi	đo chung với dòng trên
+1 · Giao diện và đồ hoạ	Hoạt ảnh chỉ đọc ở pha vẽ	ui/theme/Motion.kt	Chưa đo	không dựng lại giao diện ở mỗi khung
+1 · Giao diện và đồ hoạ	Hiệu ứng nhấn là node chỉ vẽ	ui/theme/MotionModifiers.kt	Đo, không khác	thay bản cũ trên mỗi hàng; cuộn không nhanh hơn đo được
+1 · Giao diện và đồ hoạ	Ba tầng hiệu ứng theo sức máy	ui/theme/EffectTier.kt	Có kiểm thử	máy yếu hoặc tiết kiệm pin thì bỏ mờ và chuyển động
+1 · Giao diện và đồ hoạ	Chỉ làm mờ lớp nổi, chỉ ghi trang khi menu mở	ui/BackdropBlur.kt	Đo chi phí	dải kính ở đỉnh trang thêm 3–4 ms ở p90
+1 · Giao diện và đồ hoạ	Dựng trang sách từ dữ liệu danh sách	ui/CatalogScreens.kt	Đo, có lợi	mở sách: p90 12–16 ms xuống 8–9 ms (gộp các sửa của trang sách)
+1 · Giao diện và đồ hoạ	Khung hình icon tính sẵn lúc build	ui/icons/MorphIcon.kt	Chưa đo	lúc chạy chỉ nội suy vào một mảng dùng lại
+1 · Giao diện và đồ hoạ	Xoay, gập máy không tạo lại Activity	../../../AndroidManifest.xml	Chưa đo	configChanges giữ nguyên trạng thái màn hình
+2 · Bộ nhớ và tài nguyên	Phân trang 20 cuốn, cuộn tới đâu tải tới đó	data/Repository.kt	Chưa đo	không bao giờ giữ cả 100 nghìn sách trong RAM
+2 · Bộ nhớ và tài nguyên	Bộ nhớ đệm có trần: 200 sách gần nhất	data/Repository.kt	Có kiểm thử	LRU, sách cũ tự bị đẩy ra
+2 · Bộ nhớ và tài nguyên	Ảnh bìa qua Coil: đệm, giải mã theo cỡ khung	ShelfTapApp.kt	Chưa đo	mặc định của Coil; dữ liệu đo chưa có ảnh thật
+2 · Bộ nhớ và tài nguyên	Bìa chữ và icon vẽ bằng mã, không kèm ảnh bitmap	ui/Glass.kt	Chưa đo	thư mục res không có file PNG, JPG hay WebP nào
+2 · Bộ nhớ và tài nguyên	Chỉ tạo khi cần, dùng chung một HTTP client gốc	AppContainer.kt	Chưa đo	by lazy; các client con chung bể kết nối
+2 · Bộ nhớ và tài nguyên	Tải APK theo luồng với bộ đệm 16 KB	update/ApkDownloader.kt	Có kiểm thử	băm SHA-256 ngay khi tải, không nạp cả file vào RAM
+6 · Tính toán	Chỉ mục toàn văn FTS4, tiền tố 2 và 3 chữ	catalog/OfflineCatalog.kt	Đo, có lợi	p95 5,02 ms trên emulator, 100 nghìn sách
+6 · Tính toán	Chỉ mục không giữ bản sao chữ (contentless)	catalog/OfflineCatalog.kt	Đo chi phí	cả kho 100 nghìn sách chiếm 26,0 MB
+6 · Tính toán	Bỏ dấu một lần khi nạp, không bỏ dấu khi tìm	catalog/Fold.kt	Có kiểm thử	cùng một quy tắc cho sách và cho chữ người dùng gõ
+6 · Tính toán	Dừng ở 50 kết quả	catalog/OfflineCatalog.kt	Chưa đo	không gom hàng nghìn dòng để rồi chỉ hiện một trang
+6 · Tính toán	Nạp theo khối 5000, câu lệnh biên dịch sẵn	catalog/OfflineCatalog.kt	Đo chi phí	nạp 100 nghìn sách mất 33,9 s, bản debug
+6 · Tính toán	Đổi bảng trong một giao dịch, bật WAL	catalog/OfflineCatalog.kt	Có kiểm thử	vẫn tìm được trong lúc đang nạp
+3 · Lập lịch và đa luồng	Việc nặng ra khỏi luồng chính	ui/WalletScreen.kt	Chưa đo	SQLite ở IO; vẽ mã QR và kiểm tra máy ở Default
+3 · Lập lịch và đa luồng	Đồng bộ nền bằng WorkManager có điều kiện	catalog/CatalogSyncWorker.kt	Chưa đo	mỗi ngày, mạng không tính phí, pin không yếu
+3 · Lập lịch và đa luồng	Chờ 300 ms khi gõ, huỷ truy vấn cũ	ui/CatalogScreens.kt	Chưa đo	gõ một tràng chỉ thành một yêu cầu
+3 · Lập lịch và đa luồng	Câu trả lời còn mới thì không hỏi lại	ui/CatalogScreens.kt	Có kiểm thử	trang sách 15 giây, danh mục 60 giây
+3 · Lập lịch và đa luồng	ETag, 304 và gzip cho danh mục	catalog/CatalogSync.kt	Đo, có lợi	20.205 byte xuống 5.599 byte; không đổi thì 0 byte thân
+3 · Lập lịch và đa luồng	Một lượt làm mới phiên tại một lúc	session/SessionManager.kt	Có kiểm thử	nhiều yêu cầu cùng hết hạn chỉ gây một lần làm mới
+3 · Lập lịch và đa luồng	Màn hình khuất thì dừng	ui/WalletScreen.kt	Có kiểm thử	ngừng nghe dữ liệu, ngừng hỏi mã QR, tắt đầu đọc NFC
+3 · Lập lịch và đa luồng	Báo thức không chính xác, hỏi nền thưa	reminder/DueNotification.kt	Chưa đo	nhắc hạn trả tính trên máy, không cần server đánh thức
+5 · AI trên máy	Gợi ý sách tính ngay trên điện thoại	recommend/Recommender.kt	Có kiểm thử	TF-IDF và cosine, không cần server tính
+5 · AI trên máy	Tối đa 15 yêu cầu cho một lần gợi ý	recommend/RecommendationService.kt	Có kiểm thử	dùng lại sách đã thấy; server giới hạn 20 mỗi phút
+7 · Hiệu năng và bảo mật	R8, bỏ tài nguyên thừa, xoá lệnh ghi log	../../../../../build.gradle.kts	Đo, có lợi	APK 13,17 MB xuống 3,39 MB
+7 · Hiệu năng và bảo mật	Baseline Profile	../../../baseline-prof.txt	Đo, không khác	p90 12–16 ms khi có, 12–15 ms khi không có

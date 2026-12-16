@@ -432,3 +432,15 @@
 - **Sai:** mục đó ghi bài đang dùng là `security/presentation/`. Đó là bài của môn bảo mật, không phải bài tối ưu hiện tại. Bài tối ưu hiện tại chưa tìm thấy trong repo.
 - **Thay đổi:** sửa `optimization/README.md` và `optimization/archive/README.md`.
 - **AI:** người dùng phát hiện, Claude Opus 5.5 sửa.
+
+## 2026-12-16 17:35 · Bài thuyết trình tối ưu mới: slide và kịch bản
+
+- **Vấn đề:** repo không có bài thuyết trình tối ưu đang dùng. Bài cũ nói về nghiên cứu mã do AI viết, không nói về các kỹ thuật tối ưu của app.
+- **Thay đổi:** thêm `optimization/presentation/`: 23 slide chính (khoảng 21 phút), 4 slide dự phòng, kịch bản nói kèm nguồn và 8 câu hỏi đáp. `ky-thuat.tsv` liệt kê 34 kỹ thuật kèm file và trạng thái (6 đo có lợi, 2 đo không khác, 3 đo chi phí, 10 có kiểm thử, 13 chưa đo). `build.py` dừng nếu một file trong bảng không tồn tại.
+- **Đo mới, ngày 2026-12-16:**
+  - APK release chưa ký tại `09987db`: 13.165.244 byte khi tắt R8 và tắt bỏ tài nguyên thừa, 3.391.014 byte khi bật (−74%).
+  - `/api/catalog` trên server demo (73 đầu sách): 20.205 byte không nén, 5.599 byte gzip, 0 byte phần thân khi trả 304.
+  - SQLite trên laptop, 100 nghìn sách, 300 truy vấn, 3 lần chạy (`fts_vs_scan.py`): p95 của `LIKE` 32,1–34,4 ms, của FTS4 0,75–0,77 ms. Chỉ so hai cách với nhau, không phải số của điện thoại.
+- **AI:** người dùng yêu cầu bài mới bao quát mọi kỹ thuật tối ưu của app. Claude Opus 5.5 rà mã, đo, viết kịch bản và dựng slide.
+- **Kiểm tra:** file PowerPoint qua kiểm tra cấu trúc; đã xem từng slide dựng bằng LibreOffice, chưa mở bằng PowerPoint. Chưa tập nói thử.
+- **Ghi chú cho báo cáo:** vẫn chưa có số trên máy giá rẻ, với ảnh bìa thật, và cho thao tác chạm để mượn.
