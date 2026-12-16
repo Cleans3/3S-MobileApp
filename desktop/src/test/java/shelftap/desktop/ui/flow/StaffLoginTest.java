@@ -28,7 +28,7 @@ class StaffLoginTest {
     void setUp() {
         api = new FakeLibraryApi();
         api.login(FakeLibraryApi.ADMIN_USERNAME, FakeLibraryApi.ADMIN_PASSWORD);
-        StaffItem created = api.createStaff("new.librarian", TEMP, FakeLibraryApi.ROLE_LIBRARIAN);
+        StaffItem created = api.createStaff("new.librarian", "new.librarian@x.test", TEMP, FakeLibraryApi.ROLE_LIBRARIAN);
         assertTrue(created.active());
         api.logout();
     }

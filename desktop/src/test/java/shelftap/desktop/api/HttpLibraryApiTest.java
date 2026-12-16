@@ -97,7 +97,7 @@ class HttpLibraryApiTest {
         loggedIn("A1", "R1", 900);
         server.on("GET /api/members", r -> Response.json(200, """
                 {"items":[{"memberId":"%s","fullName":"Nguyễn Văn An","email":"an@x.test","memberType":"STUDENT",
-                 "status":"ACTIVE","cccdMasked":"********0101","extra":"ignored"}],"page":0,"size":20,"total":1}"""
+                 "status":"ACTIVE","cccdMasked":"********0101","identityVerified":true,"extra":"ignored"}],"page":0,"size":20,"total":1}"""
                 .formatted(MEMBER_ID)));
 
         List<MemberSummary> found = api.searchMembers("Văn An");
@@ -106,7 +106,7 @@ class HttpLibraryApiTest {
         assertEquals("A1", marker(req));
         assertTrue(req.header("Authorization").startsWith("Bearer ey"));
         assertEquals("q=V%C4%83n+An&page=0&size=20", req.query());
-        assertEquals(List.of(new MemberSummary(MEMBER_ID, "Nguyễn Văn An", "an@x.test", "STUDENT", "ACTIVE", "********0101")), found);
+        assertEquals(List.of(new MemberSummary(MEMBER_ID, "Nguyễn Văn An", "an@x.test", "STUDENT", "ACTIVE", "********0101", true)), found);
     }
 
     @Test
@@ -313,17 +313,50 @@ class HttpLibraryApiTest {
     @Test
     void createMemberSendsTheContractFields() throws Exception {
         loggedIn("A1", "R1", 900);
-        server.on("POST /api/members", r -> Response.json(201, "{\"memberId\":\"" + MEMBER_ID + "\"}"));
+        server.on("POST /api/members", r -> Response.json(201, "{\"memberId\":\"" + MEMBER_ID + "\",\"emailSent\":true}"));
 
-        String id = api.createMember(new NewMember("Nguyễn Văn An", "an@x.test", LocalDate.of(2004, 5, 17),
+        CreatedMember created = api.createMember(new NewMember("Nguyễn Văn An", "an@x.test", LocalDate.of(2004, 5, 17),
                 "079204000101", "0912000101", "STUDENT", "initial-password-15"));
 
-        assertEquals(MEMBER_ID, id);
+        assertEquals(MEMBER_ID, created.memberId());
+        assertTrue(created.emailSent());
         JsonNode body = JSON.readTree(server.requests("POST /api/members").get(0).body());
         assertEquals("2004-05-17", body.get("dateOfBirth").asText());
         assertEquals("initial-password-15", body.get("initialPassword").asText());
         assertEquals("Nguyễn Văn An", body.get("fullName").asText());
         assertEquals(7, body.size());
+    }
+
+    @Test
+    void createStaffSendsTheEmailAndReadsTheMailOutcome() throws Exception {
+        loggedIn("A1", "R1", 900);
+        server.on("POST /api/staff", r -> Response.json(201, "{\"staffId\":\"" + STAFF_ID
+                + "\",\"username\":\"new.one\",\"email\":\"new.one@x.test\",\"role\":\"LIBRARIAN\","
+                + "\"active\":true,\"createdAt\":\"2026-12-16T01:00:00Z\",\"emailSent\":false}"));
+
+        StaffItem created = api.createStaff("new.one", "new.one@x.test", "a-long-enough-password", "LIBRARIAN");
+
+        assertEquals("new.one@x.test", created.email());
+        assertFalse(created.emailSent());
+        JsonNode body = JSON.readTree(server.requests("POST /api/staff").get(0).body());
+        assertEquals("new.one@x.test", body.get("email").asText());
+        assertEquals(4, body.size());
+    }
+
+    @Test
+    void memberDetailWithNullIdentityFieldsParses() {
+        loggedIn("A1", "R1", 900);
+        server.on("GET /api/members/" + MEMBER_ID, r -> Response.json(200, "{\"memberId\":\"" + MEMBER_ID
+                + "\",\"fullName\":\"Bạn Đọc\",\"email\":\"b@x.test\",\"dateOfBirth\":null,\"cccd\":null,"
+                + "\"phone\":null,\"memberType\":\"PUBLIC\",\"status\":\"ACTIVE\",\"mustChangePassword\":false,"
+                + "\"identityVerified\":false,\"createdAt\":\"2026-12-16T01:00:00Z\",\"cards\":[]}"));
+
+        MemberDetail d = api.member(MEMBER_ID);
+
+        assertEquals(null, d.dateOfBirth());
+        assertEquals(null, d.cccd());
+        assertEquals(null, d.phone());
+        assertFalse(d.identityVerified());
     }
 
     @Test
@@ -510,7 +543,7 @@ class HttpLibraryApiTest {
 
         StaffMe me = api.staffMe();
 
-        assertEquals(new StaffMe(STAFF_ID, "admin", "ADMIN", false), me);
+        assertEquals(new StaffMe(STAFF_ID, "admin", null, "ADMIN", false), me);
         assertTrue(me.isAdmin());
     }
 
@@ -653,7 +686,7 @@ class HttpLibraryApiTest {
         assertEquals(100_000L, p.annualFeeVnd().get("PUBLIC"));
 
         assertEquals("lib2", api.staff().get(0).username());
-        api.createStaff("lib2", "a-long-enough-password", "LIBRARIAN");
+        api.createStaff("lib2", "x@x.test", "a-long-enough-password", "LIBRARIAN");
         JsonNode created = JSON.readTree(server.requests("POST /api/staff").get(0).body());
         assertEquals("LIBRARIAN", created.get("role").asText());
         assertEquals("a-long-enough-password", created.get("password").asText());
@@ -688,7 +721,7 @@ class HttpLibraryApiTest {
             return java.util.Optional.of("my-password-15-chars");
         });
 
-        StaffItem created = api.createStaff("new.one", "a-long-enough-password", "LIBRARIAN");
+        StaffItem created = api.createStaff("new.one", "x@x.test", "a-long-enough-password", "LIBRARIAN");
 
         assertEquals("new.one", created.username());
         assertEquals(List.of("null"), asked, "asked once, with no earlier error");
@@ -712,7 +745,7 @@ class HttpLibraryApiTest {
         server.on("POST /api/staff", r -> Response.problem(403, "STEP_UP_REQUIRED"));
         api.setStepUpPrompt(err -> java.util.Optional.empty());
 
-        ApiException e = assertThrows(ApiException.class, () -> api.createStaff("new.one", "a-long-enough-password", "LIBRARIAN"));
+        ApiException e = assertThrows(ApiException.class, () -> api.createStaff("new.one", "x@x.test", "a-long-enough-password", "LIBRARIAN"));
 
         assertEquals("STEP_UP_REQUIRED", e.code());
         assertEquals(403, e.status());
@@ -726,7 +759,7 @@ class HttpLibraryApiTest {
         server.on("POST /api/staff", r -> Response.problem(403, "STEP_UP_REQUIRED"));
 
         assertEquals("STEP_UP_REQUIRED", assertThrows(ApiException.class,
-                () -> api.createStaff("new.one", "a-long-enough-password", "LIBRARIAN")).code());
+                () -> api.createStaff("new.one", "x@x.test", "a-long-enough-password", "LIBRARIAN")).code());
         assertEquals(1, server.requests("POST /api/staff").size());
     }
 
@@ -747,7 +780,7 @@ class HttpLibraryApiTest {
             return java.util.Optional.of("pw-" + errors.size());
         });
 
-        api.createStaff("new.one", "a-long-enough-password", "LIBRARIAN");
+        api.createStaff("new.one", "x@x.test", "a-long-enough-password", "LIBRARIAN");
 
         assertEquals(2, errors.size());
         assertEquals(null, errors.get(0));
@@ -764,7 +797,7 @@ class HttpLibraryApiTest {
         server.on("POST /api/staff", r -> Response.problem(403, "STEP_UP_REQUIRED"));
         api.setStepUpPrompt(err -> java.util.Optional.of("nope"));
 
-        ApiException e = assertThrows(ApiException.class, () -> api.createStaff("n.n", "a-long-enough-password", "LIBRARIAN"));
+        ApiException e = assertThrows(ApiException.class, () -> api.createStaff("n.n", "x@x.test", "a-long-enough-password", "LIBRARIAN"));
 
         assertEquals("INVALID_CREDENTIALS", e.code());
         assertEquals(StepUpPrompt.MAX_ATTEMPTS, server.requests("POST /api/staff/reauth").size());

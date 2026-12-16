@@ -34,6 +34,7 @@
                 <TableColumn fx:id="typeCol" text="Loại" prefWidth="95"/>
                 <TableColumn fx:id="statusCol" text="Trạng thái" prefWidth="80"/>
                 <TableColumn fx:id="cccdCol" text="CCCD" prefWidth="105"/>
+                <TableColumn fx:id="identityCol" text="Danh tính" prefWidth="150"/>
             </columns>
             <placeholder><Label text="Chưa có kết quả. Bấm Tìm (để trống để xem tất cả)."/></placeholder>
         </TableView>
@@ -64,6 +65,8 @@
                 <Label fx:id="dStatus" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
                 <Label text="Mã thành viên" GridPane.rowIndex="7"/>
                 <Label fx:id="dId" GridPane.rowIndex="7" GridPane.columnIndex="1"/>
+                <Label text="Danh tính" GridPane.rowIndex="8"/>
+                <Label fx:id="dIdentity" GridPane.rowIndex="8" GridPane.columnIndex="1"/>
             </GridPane>
             <HBox spacing="6">
                 <Button fx:id="editButton" text="Sửa hồ sơ" onAction="#onEditMember"/>
@@ -132,8 +135,7 @@
                         <Label text="Loại thành viên" GridPane.rowIndex="5"/>
                         <ComboBox fx:id="fType" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
                         <Label text="Mật khẩu ban đầu" GridPane.rowIndex="6"/>
-                        <PasswordField fx:id="fPassword" promptText="8 đến 128 ký tự" GridPane.rowIndex="6"
-                                       GridPane.columnIndex="1"/>
+                        <HBox fx:id="fPasswordHost" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
                     </GridPane>
                     <Button fx:id="registerButton" text="Đăng ký" onAction="#onRegister"/>
                     <Label fx:id="formMessage" wrapText="true"/>

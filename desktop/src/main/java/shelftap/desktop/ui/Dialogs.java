@@ -31,11 +31,11 @@ import java.util.function.Function;
 
 /** The modal forms of the librarian screens. Each returns the validated input, or empty when cancelled. */
 final class Dialogs {
-    /** A new password typed by an admin; never shown again. */
-    record NewStaff(String username, String password, String role) {
+    /** A new staff account as entered by an admin (the password is generated or typed). */
+    record NewStaff(String username, String email, String password, String role) {
         @Override
         public String toString() {
-            return "NewStaff[username=" + username + ", role=" + role + ", password=***]";
+            return "NewStaff[username=" + username + ", email=" + email + ", role=" + role + ", password=***]";
         }
     }
 
@@ -113,12 +113,46 @@ final class Dialogs {
     static Optional<NewStaff> newStaff() {
         FormDialog<NewStaff> d = new FormDialog<>("Thêm tài khoản nhân viên");
         TextField username = d.row("Tên đăng nhập", new TextField());
-        PasswordField password = d.row("Mật khẩu (" + StaffForm.PASSWORD_MIN + " đến " + StaffForm.PASSWORD_MAX
-                + " ký tự)", new PasswordField());
+        TextField email = d.row("Email (nhận mật khẩu)", new TextField());
+        GeneratedPasswordBox password = d.row("Mật khẩu ban đầu (" + StaffForm.PASSWORD_MIN + " đến "
+                + StaffForm.PASSWORD_MAX + " ký tự)", new GeneratedPasswordBox());
         ComboBox<String> role = d.row("Vai trò", roleBox());
         role.setValue(LibraryApi.ROLE_LIBRARIAN);
-        return d.show(() -> new NewStaff(username.getText().strip(), password.getText(), role.getValue()),
-                s -> StaffForm.createProblems(s.username(), s.password(), s.role()));
+        return d.show(() -> new NewStaff(username.getText().strip(), email.getText().strip(), password.password(),
+                        role.getValue()),
+                s -> StaffForm.createProblems(s.username(), s.email(), s.password(), s.role()));
+    }
+
+    /**
+     * After an account was created: says where the password went and keeps it on screen, selectable and copyable,
+     * until the dialog is closed (it is not shown again).
+     */
+    static void createdAccount(String title, String who, String email, String password, boolean emailSent) {
+        javafx.scene.control.Dialog<Void> d = new javafx.scene.control.Dialog<>();
+        d.setTitle(title);
+        d.setHeaderText(null);
+        javafx.scene.control.Label result = new javafx.scene.control.Label(StaffForm.emailResult(email, emailSent));
+        result.setWrapText(true);
+        result.getStyleClass().add(emailSent ? "msg-ok" : "msg-error");
+        TextField pw = new TextField(password);
+        pw.setEditable(false);
+        pw.getStyleClass().add("mono");
+        Button copy = new Button("Sao chép");
+        copy.setOnAction(e -> {
+            javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
+            content.putString(password);
+            javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
+        });
+        HBox.setHgrow(pw, Priority.ALWAYS);
+        javafx.scene.control.Label hint = new javafx.scene.control.Label(
+                "Mật khẩu ban đầu của " + who + " (phải đổi ở lần đăng nhập đầu, sẽ không hiện lại):");
+        hint.setWrapText(true);
+        javafx.scene.layout.VBox box = new javafx.scene.layout.VBox(8, result, hint, new HBox(6, pw, copy));
+        box.setPadding(new javafx.geometry.Insets(12));
+        box.setMinWidth(420);
+        d.getDialogPane().setContent(box);
+        d.getDialogPane().getButtonTypes().add(Ui.OK);
+        d.showAndWait();
     }
 
     static Optional<StaffChange> staffChange(StaffItem s) {

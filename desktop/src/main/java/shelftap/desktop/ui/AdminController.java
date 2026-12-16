@@ -25,6 +25,7 @@ public class AdminController {
     @FXML private Button reloadButton;
     @FXML private TableView<StaffItem> table;
     @FXML private TableColumn<StaffItem, String> userCol;
+    @FXML private TableColumn<StaffItem, String> emailCol;
     @FXML private TableColumn<StaffItem, String> roleCol;
     @FXML private TableColumn<StaffItem, String> activeCol;
     @FXML private TableColumn<StaffItem, String> createdCol;
@@ -46,6 +47,7 @@ public class AdminController {
     @FXML
     private void initialize() {
         Ui.col(userCol, StaffItem::username);
+        Ui.col(emailCol, s -> Ui.orDash(s.email()));
         Ui.col(roleCol, s -> StaffForm.roleLabel(s.role()));
         Ui.col(activeCol, s -> s.active() ? "Hoạt động" : "Đã khóa");
         Ui.col(createdCol, s -> Ui.dateTime(s.createdAt()));
@@ -91,10 +93,14 @@ public class AdminController {
 
     @FXML
     private void onAdd() {
-        Dialogs.newStaff().ifPresent(n -> ctx.run(() -> ctx.api().createStaff(n.username(), n.password(), n.role()),
+        Dialogs.newStaff().ifPresent(n -> ctx.run(
+                () -> ctx.api().createStaff(n.username(), n.email(), n.password(), n.role()),
                 s -> {
-                    Ui.status(message, "Đã tạo tài khoản " + s.username() + ".", true);
+                    Ui.status(message, "Đã tạo tài khoản " + s.username() + ". "
+                            + StaffForm.emailResult(n.email(), s.emailSent()), true);
                     onReload();
+                    Dialogs.createdAccount("Đã tạo tài khoản " + s.username(), s.username(), n.email(), n.password(),
+                            s.emailSent());
                 }, e -> Ui.status(message, Ui.message(e), false)));
     }
 

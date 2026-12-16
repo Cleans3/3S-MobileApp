@@ -11,13 +11,14 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
-import javafx.scene.control.PasswordField;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.util.StringConverter;
+import javafx.scene.layout.HBox;
+import shelftap.desktop.api.CreatedMember;
 import shelftap.desktop.api.Fine;
 import shelftap.desktop.api.LibraryApi;
 import shelftap.desktop.api.Loan;
@@ -28,6 +29,7 @@ import shelftap.desktop.api.NewMember;
 import shelftap.desktop.api.Wallet;
 import shelftap.desktop.ui.flow.CardFlows;
 import shelftap.desktop.ui.flow.MemberForm;
+import shelftap.desktop.ui.flow.StaffForm;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -51,6 +53,7 @@ public class MembersController {
     @FXML private TableColumn<MemberSummary, String> typeCol;
     @FXML private TableColumn<MemberSummary, String> statusCol;
     @FXML private TableColumn<MemberSummary, String> cccdCol;
+    @FXML private TableColumn<MemberSummary, String> identityCol;
     @FXML private Label searchMessage;
 
     @FXML private Label dName;
@@ -61,6 +64,7 @@ public class MembersController {
     @FXML private Label dType;
     @FXML private Label dStatus;
     @FXML private Label dId;
+    @FXML private Label dIdentity;
     @FXML private TableView<MemberCard> cardsTable;
     @FXML private TableColumn<MemberCard, String> cardIdCol;
     @FXML private TableColumn<MemberCard, String> cardStatusCol;
@@ -88,7 +92,8 @@ public class MembersController {
     @FXML private TextField fCccd;
     @FXML private TextField fPhone;
     @FXML private ComboBox<String> fType;
-    @FXML private PasswordField fPassword;
+    @FXML private HBox fPasswordHost;
+    private final GeneratedPasswordBox fPassword = new GeneratedPasswordBox();
     @FXML private Button registerButton;
     @FXML private Label formMessage;
 
@@ -113,7 +118,8 @@ public class MembersController {
         col(emailCol, MemberSummary::email);
         col(typeCol, m -> CardFlows.memberTypeLabel(m.memberType()));
         col(statusCol, m -> "ACTIVE".equals(m.status()) ? "Hoạt động" : "Tạm ngưng");
-        col(cccdCol, MemberSummary::cccdMasked);
+        col(cccdCol, m -> Ui.orDash(m.cccdMasked()));
+        col(identityCol, m -> identityText(m.identityVerified()));
         col(cardIdCol, MemberCard::cardId);
         col(cardStatusCol, c -> CardFlows.cardStatusLabel(c.status()));
         col(cardIssuedCol, c -> c.issuedAt() == null ? "" : DATE_TIME.format(c.issuedAt()));
@@ -188,6 +194,8 @@ public class MembersController {
             }
         });
         fDob.setConverter(Ui.dateConverter());
+        fPasswordHost.getChildren().add(fPassword);
+        HBox.setHgrow(fPassword, javafx.scene.layout.Priority.ALWAYS);
         Ui.digitsOnly(fCccd, 12);
         ctx.serverDataVersion().addListener((obs, o, n) -> refreshSelected());
         clearDetail();
@@ -235,9 +243,10 @@ public class MembersController {
         suspendButton.setText(isSuspended(d) ? "Mở khóa thành viên" : "Tạm khóa thành viên");
         dName.setText(d.fullName());
         dEmail.setText(d.email());
-        dDob.setText(Ui.date(d.dateOfBirth()));
-        dCccd.setText(d.cccd());
-        dPhone.setText(d.phone());
+        dDob.setText(d.dateOfBirth() == null ? "—" : Ui.date(d.dateOfBirth()));
+        dCccd.setText(Ui.orDash(d.cccd()));
+        dPhone.setText(Ui.orDash(d.phone()));
+        dIdentity.setText(identityText(d.identityVerified()));
         dType.setText(CardFlows.memberTypeLabel(d.memberType()));
         dStatus.setText("ACTIVE".equals(d.status()) ? "Hoạt động" : "Tạm ngưng");
         dId.setText(d.memberId());
@@ -270,7 +279,7 @@ public class MembersController {
         current = null;
         hasDetail.set(false);
         suspendButton.setText("Tạm khóa thành viên");
-        for (Label l : List.of(dName, dEmail, dDob, dCccd, dPhone, dType, dStatus, dId)) {
+        for (Label l : List.of(dName, dEmail, dDob, dCccd, dPhone, dType, dStatus, dId, dIdentity)) {
             l.setText("–");
         }
         cardsTable.getItems().clear();
@@ -286,6 +295,11 @@ public class MembersController {
             return; // a screen left behind by logout: do not fetch (and audit) member records for it
         }
         loadDetail(table.getSelectionModel().getSelectedItem());
+    }
+
+    /** The badge text of a member who registered in the app and has not been identified at the desk. */
+    static String identityText(boolean verified) {
+        return verified ? "Đã xác minh" : "Chưa xác minh danh tính";
     }
 
     private static boolean canMarkLost(MemberCard c) {
@@ -305,7 +319,9 @@ public class MembersController {
             if (i >= 0) {
                 String cccd = saved.cccd();
                 table.getItems().set(i, new MemberSummary(saved.memberId(), saved.fullName(), saved.email(),
-                        saved.memberType(), saved.status(), "********" + cccd.substring(Math.max(0, cccd.length() - 4))));
+                        saved.memberType(), saved.status(),
+                        cccd == null ? null : "********" + cccd.substring(Math.max(0, cccd.length() - 4)),
+                        saved.identityVerified()));
                 table.getSelectionModel().select(i);
             }
             ctx.serverDataChanged();
@@ -336,7 +352,7 @@ public class MembersController {
             if (i >= 0 && i < table.getItems().size() && table.getItems().get(i).memberId().equals(d.memberId())) {
                 MemberSummary old = table.getItems().get(i);
                 table.getItems().set(i, new MemberSummary(old.memberId(), old.fullName(), old.email(), old.memberType(),
-                        target, old.cccdMasked()));
+                        target, old.cccdMasked(), old.identityVerified()));
                 table.getSelectionModel().select(i);
             }
             ctx.serverDataChanged();
@@ -389,15 +405,18 @@ public class MembersController {
                 fCccd.getText(),
                 fPhone.getText() == null ? null : fPhone.getText().strip(),
                 fType.getValue(),
-                fPassword.getText());
+                fPassword.password());
         List<String> problems = MemberForm.problems(m, LocalDate.now());
         if (!problems.isEmpty()) {
             Ui.status(formMessage, String.join("\n", problems), false);
             return;
         }
-        fPassword.clear();
-        ctx.run(() -> ctx.api().createMember(m), id -> {
-            Ui.status(formMessage, "Đã đăng ký thành viên " + m.fullName() + " (mã " + id + ").", true);
+        ctx.run(() -> ctx.api().createMember(m), (CreatedMember created) -> {
+            Ui.status(formMessage, "Đã đăng ký thành viên " + m.fullName() + " (mã " + created.memberId() + "). "
+                    + StaffForm.emailResult(m.email(), created.emailSent()), true);
+            Dialogs.createdAccount("Đã đăng ký thành viên", m.fullName(), m.email(), m.initialPassword(),
+                    created.emailSent());
+            fPassword.reset();
             fName.clear();
             fEmail.clear();
             fDob.setValue(null);

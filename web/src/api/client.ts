@@ -10,6 +10,8 @@ import type {
   FineFilter,
   FineRow,
   Loan,
+  CreatedMember,
+  CreatedStaff,
   MemberDetail,
   MemberEditInput,
   MemberStatus,
@@ -218,7 +220,7 @@ export class StaffApiClient {
     return this.requestJson('GET', `/api/members?${params.toString()}`);
   }
 
-  createMember(input: NewMemberInput): Promise<{ memberId: string }> {
+  createMember(input: NewMemberInput): Promise<CreatedMember> {
     return this.requestJson('POST', '/api/members', input);
   }
 
@@ -361,8 +363,8 @@ export class StaffApiClient {
     return this.requestJson('GET', '/api/staff');
   }
 
-  createStaff(username: string, password: string, role: StaffRole): Promise<StaffItem> {
-    return this.requestJson('POST', '/api/staff', { username: username.trim(), password, role });
+  createStaff(username: string, email: string, password: string, role: StaffRole): Promise<CreatedStaff> {
+    return this.requestJson('POST', '/api/staff', { username: username.trim(), email: email.trim(), password, role });
   }
 
   updateStaff(staffId: string, role: StaffRole, active: boolean): Promise<StaffItem> {

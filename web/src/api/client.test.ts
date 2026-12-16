@@ -202,7 +202,7 @@ describe('StaffApiClient', () => {
     });
 
     await client.login('admin', 'correct-password');
-    const created = await client.createStaff('newlib', 'long-enough-password-15', 'LIBRARIAN');
+    const created = await client.createStaff('newlib', 'newlib@example.com', 'long-enough-password-15', 'LIBRARIAN');
     expect(created.username).toBe('newlib');
     expect(reauthCalls).toBe(2);
     expect(client.hasSession()).toBe(true);
@@ -298,5 +298,37 @@ describe('StaffApiClient', () => {
       expect(apiErr.message).toBe(messageForErrorCode('LOAN_LIMIT_REACHED'));
       expect(apiErr.message).not.toContain('SECRET_SQL_OR_DETAIL');
     }
+  });
+
+  it('sends the staff email and returns the emailSent outcome of staff and member creation', async () => {
+    const calls: Array<{ url: string; body: unknown }> = [];
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      if (url === '/api/staff/login') {
+        return jsonResponse(200, { accessToken: 'at-1', accessExpiresIn: 900, refreshToken: null, mustChangePassword: false });
+      }
+      if (url === '/api/staff') {
+        return jsonResponse(201, {
+          staffId: 's2', username: 'newlib', email: 'newlib@example.com', role: 'LIBRARIAN',
+          active: true, createdAt: '2026-12-16T00:00:00Z', emailSent: false
+        });
+      }
+      return jsonResponse(201, { memberId: '11111111-1111-4111-8111-111111111112', emailSent: true });
+    }) as unknown as typeof fetch;
+    const client = new StaffApiClient({ fetchImpl, now: () => 1000, getDeviceId: () => deviceId });
+
+    await client.login('admin', 'correct-password');
+    const staff = await client.createStaff(' newlib ', ' newlib@example.com ', 'pw-long-enough', 'LIBRARIAN');
+    const member = await client.createMember({
+      fullName: 'A', email: 'a@example.com', dateOfBirth: '2000-01-01', cccd: '012345678901',
+      phone: '0912345678', memberType: 'STUDENT', initialPassword: 'pw-long-enough'
+    });
+
+    expect(calls.find((c) => c.url === '/api/staff')?.body).toEqual({
+      username: 'newlib', email: 'newlib@example.com', password: 'pw-long-enough', role: 'LIBRARIAN'
+    });
+    expect(staff.emailSent).toBe(false);
+    expect(member.emailSent).toBe(true);
   });
 });

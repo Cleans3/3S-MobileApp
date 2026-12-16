@@ -329,7 +329,7 @@ class CardFlowsTest {
         var ok = new shelftap.desktop.api.NewMember("Đỗ Thị Hoa", "hoa@shelftap.test", LocalDate.of(2001, 2, 3),
                 "079301000999", "0912000999", "STUDENT", "mat-khau-ban-dau");
         assertTrue(MemberForm.problems(ok, LocalDate.now(CLOCK)).isEmpty());
-        String id = api.createMember(ok);
+        String id = api.createMember(ok).memberId();
         assertNotNull(id);
 
         var bad = new shelftap.desktop.api.NewMember(" ", "x", LocalDate.now(CLOCK), "123", "12", null, "short");

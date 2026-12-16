@@ -57,7 +57,7 @@ class FakeStepUpTest {
             throw new AssertionError("no prompt expected");
         });
         clock.advance(FakeLibraryApi.STEP_UP_WINDOW.minusSeconds(1));
-        assertEquals("a.b.c", api.createStaff("a.b.c", "a-long-enough-password", "LIBRARIAN").username());
+        assertEquals("a.b.c", api.createStaff("a.b.c", "x@x.test", "a-long-enough-password", "LIBRARIAN").username());
     }
 
     @Test
@@ -69,8 +69,8 @@ class FakeStepUpTest {
         });
         clock.advance(FakeLibraryApi.STEP_UP_WINDOW.plusSeconds(1));
 
-        api.createStaff("a.b.c", "a-long-enough-password", "LIBRARIAN");
-        api.createStaff("d.e.f", "a-long-enough-password", "LIBRARIAN");
+        api.createStaff("a.b.c", "x@x.test", "a-long-enough-password", "LIBRARIAN");
+        api.createStaff("d.e.f", "d.e.f@x.test", "a-long-enough-password", "LIBRARIAN");
 
         assertEquals(List.of("null"), asked, "the second call is inside the fresh window");
     }
@@ -79,7 +79,7 @@ class FakeStepUpTest {
     void aCancelledPromptOrNoPromptIsStepUpRequired() {
         clock.advance(FakeLibraryApi.STEP_UP_WINDOW.plusSeconds(1));
         assertEquals("STEP_UP_REQUIRED", assertThrows(ApiException.class,
-                () -> api.createStaff("a.b.c", "a-long-enough-password", "LIBRARIAN")).code());
+                () -> api.createStaff("a.b.c", "x@x.test", "a-long-enough-password", "LIBRARIAN")).code());
 
         api.setStepUpPrompt(err -> Optional.empty());
         assertEquals("STEP_UP_REQUIRED", assertThrows(ApiException.class,
@@ -95,7 +95,7 @@ class FakeStepUpTest {
         });
         clock.advance(FakeLibraryApi.STEP_UP_WINDOW.plusSeconds(1));
 
-        api.createStaff("a.b.c", "a-long-enough-password", "LIBRARIAN");
+        api.createStaff("a.b.c", "x@x.test", "a-long-enough-password", "LIBRARIAN");
 
         assertEquals(2, errors.size());
         assertTrue(errors.get(1).equals(ApiException.messageFor("INVALID_CREDENTIALS")));
@@ -108,6 +108,6 @@ class FakeStepUpTest {
 
         api.reauth(FakeLibraryApi.ADMIN_PASSWORD);
 
-        assertEquals("a.b.c", api.createStaff("a.b.c", "a-long-enough-password", "LIBRARIAN").username());
+        assertEquals("a.b.c", api.createStaff("a.b.c", "x@x.test", "a-long-enough-password", "LIBRARIAN").username());
     }
 }

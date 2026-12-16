@@ -19,6 +19,7 @@
         <TableView fx:id="table" VBox.vgrow="ALWAYS">
             <columns>
                 <TableColumn fx:id="userCol" text="Tên đăng nhập" prefWidth="170"/>
+                <TableColumn fx:id="emailCol" text="Email" prefWidth="190"/>
                 <TableColumn fx:id="roleCol" text="Vai trò" prefWidth="120"/>
                 <TableColumn fx:id="activeCol" text="Trạng thái" prefWidth="100"/>
                 <TableColumn fx:id="createdCol" text="Ngày tạo" prefWidth="130"/>

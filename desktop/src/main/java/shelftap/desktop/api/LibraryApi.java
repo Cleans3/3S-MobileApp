@@ -74,8 +74,8 @@ public interface LibraryApi {
      */
     void setStepUpPrompt(StepUpPrompt prompt);
 
-    /** {@code POST /api/members}; returns the new {@code memberId}. */
-    String createMember(NewMember member);
+    /** {@code POST /api/members}; returns the new {@code memberId} and whether the password mail went out. */
+    CreatedMember createMember(NewMember member);
 
     /** First page of {@code GET /api/members?q=}: name, email or phone fragment, or a full 12-digit CCCD. */
     default List<MemberSummary> searchMembers(String q) {
@@ -178,8 +178,11 @@ public interface LibraryApi {
     /** {@code GET /api/staff}, ordered by username. */
     List<StaffItem> staff();
 
-    /** {@code POST /api/staff}; 409 {@code CONFLICT} for a duplicate username, 400 for a weak password. */
-    StaffItem createStaff(String username, String password, String role);
+    /**
+     * {@code POST /api/staff}; 409 {@code CONFLICT} for a duplicate username or email, 400 for a weak password or a bad
+     * email. The returned item has {@link StaffItem#emailSent()} set.
+     */
+    StaffItem createStaff(String username, String email, String password, String role);
 
     /** {@code PUT /api/staff/{staffId}}; 409 {@code CONFLICT} when the caller demotes or deactivates itself. */
     StaffItem updateStaff(String staffId, String role, boolean active);
