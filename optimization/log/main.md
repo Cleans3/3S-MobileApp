@@ -426,3 +426,9 @@
 - **Thay đổi:** chuyển `presentation.html`, `presentation-script.md`, `slides-outline.md`, `Script-ThuyetTrinh.*` và `build-script-docx.py` vào `optimization/archive/`; sửa các liên kết và hai script đọc chúng. Bài đang dùng là `security/presentation/`. Không đổi nội dung slide hay số liệu.
 - **AI:** người dùng yêu cầu, Claude Opus 5.5 thực hiện.
 - **Kiểm tra:** `check_deck_proof.py` 956 dòng, 0 lỗi; `build_playbook_html.py --check` khớp; 19 ảnh và video của slide vẫn mở được.
+
+## 2026-12-16 17:16 · Sửa mục 2026-12-16 17:11
+
+- **Sai:** mục đó ghi bài đang dùng là `security/presentation/`. Đó là bài của môn bảo mật, không phải bài tối ưu hiện tại. Bài tối ưu hiện tại chưa tìm thấy trong repo.
+- **Thay đổi:** sửa `optimization/README.md` và `optimization/archive/README.md`.
+- **AI:** người dùng phát hiện, Claude Opus 5.5 sửa.

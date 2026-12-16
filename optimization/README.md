@@ -29,4 +29,4 @@ Measured before and after every change on a low-cost device.
 | [study/](study/) | The study of AI-written Android code (E1 to E7, article, proof, live demo). Start at [study/README.md](study/README.md) |
 | [log/](log/) | One change log per branch. Rules are in [log/README.md](log/README.md) |
 | `TieuLuan-ToiUu-Android.docx` | An earlier version of the written report |
-| [archive/](archive/) | Earlier talks, not in use. The presentation in use is [security/presentation/](../security/presentation/) |
+| [archive/](archive/) | Earlier talks, not in use. The security talk is separate: [security/presentation/](../security/presentation/) |

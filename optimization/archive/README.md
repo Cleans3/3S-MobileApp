@@ -1,6 +1,6 @@
 # Archive: earlier talks
 
-None of these is the presentation in use. That one is [security/presentation/](../../security/presentation/) (slides and script in its `out/` folder).
+None of these is in use. The security talk is separate: [security/presentation/](../../security/presentation/).
 
 | File | What |
 |---|---|
