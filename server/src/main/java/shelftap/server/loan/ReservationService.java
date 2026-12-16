@@ -1,5 +1,6 @@
 package shelftap.server.loan;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import shelftap.server.audit.AuditService;
@@ -15,6 +16,7 @@ import shelftap.server.web.ErrorCode;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static shelftap.server.loan.Reservation.Status.CANCELLED;
@@ -33,9 +35,17 @@ public class ReservationService {
     private final AuditService audit;
     private final Clock clock;
     private final ShelfTapProperties props;
+    private final JdbcClient jdbc;
+
+    /** Copies of a title that nobody has: lendable, not out, not held. Locked, so two runs cannot hold the same copy twice. */
+    private static final String FREE_COPIES = """
+            select c.id from copy c where c.title_id = :title and c.status = 'LENDABLE'
+               and not exists (select 1 from loan l where l.copy_id = c.id and l.returned_at is null)
+               and not exists (select 1 from reservation r where r.held_copy_id = c.id and r.status = 'READY')
+            order by c.barcode, c.id for update of c""";
 
     ReservationService(ReservationRepository reservations, MemberRepository members, LoanRepository loans, CopyRepository copies,
-                       Catalog catalog, AuditService audit, Clock clock, ShelfTapProperties props) {
+                       Catalog catalog, AuditService audit, Clock clock, ShelfTapProperties props, JdbcClient jdbc) {
         this.reservations = reservations;
         this.members = members;
         this.loans = loans;
@@ -44,13 +54,15 @@ public class ReservationService {
         this.audit = audit;
         this.clock = clock;
         this.props = props;
+        this.jdbc = jdbc;
     }
 
     /** The member row lock serialises one member's concurrent requests, so the open-reservation check cannot race itself. */
     @Transactional(noRollbackFor = ApiException.class)
     public UUID reserve(UUID memberId, UUID titleId) {
         Member member = members.lockById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
-        if (!catalog.exists(titleId)) {
+        Catalog.TitleDetail title = catalog.find(titleId).orElse(null);
+        if (title == null) {
             throw deny("RESERVE", titleId.toString(), ErrorCode.NOT_FOUND, "title not found");
         }
         if (member.status != Member.Status.ACTIVE) {
@@ -58,6 +70,11 @@ public class ReservationService {
         }
         if (reservations.hasOpen(titleId, memberId) || loans.hasOpenLoanOnTitle(memberId, titleId)) {
             throw deny("RESERVE", titleId.toString(), ErrorCode.ALREADY_RESERVED, "you already have this title reserved or on loan");
+        }
+        // A reservation queues for a copy that is out. With one free on the shelf it would only wait for the next return, while the
+        // member could take that copy today (and a free copy is never left beside a waiting reservation: see holdFreeCopies).
+        if (title.copiesAvailable() > 0) {
+            throw deny("RESERVE", titleId.toString(), ErrorCode.COPY_AVAILABLE, "a copy is free on the shelf: borrow it");
         }
         Reservation reservation = new Reservation();
         reservation.titleId = titleId;
@@ -89,19 +106,69 @@ public class ReservationService {
         }
     }
 
-    /** A copy just became free (returned, or its hold ended): the oldest waiting reservation for the title gets it. */
+    /** A copy just became free (returned, or its hold ended): the oldest waiting reservation for the title gets it. True if one did. */
     @Transactional
-    public void promoteNext(Copy copy) {
+    public boolean promoteNext(Copy copy) {
         if (copy.status != Copy.Status.LENDABLE) {
-            return;
+            return false;
         }
-        reservations.findFirstByTitleIdAndStatusOrderBySeqAsc(copy.titleId, WAITING).ifPresent(next -> {
-            next.status = READY;
-            next.readyAt = clock.instant();
-            next.heldCopyId = copy.id;
-            reservations.save(next);
-            audit.log(Actor.SYSTEM, null, "RESERVE_READY", next.id.toString(), copy.id.toString());
-        });
+        Reservation next = reservations.findFirstByTitleIdAndStatusOrderBySeqAsc(copy.titleId, WAITING).orElse(null);
+        if (next == null) {
+            return false;
+        }
+        next.status = READY;
+        next.readyAt = clock.instant();
+        next.heldCopyId = copy.id;
+        reservations.save(next);
+        audit.log(Actor.SYSTEM, null, "RESERVE_READY", next.id.toString(), copy.id.toString());
+        return true;
+    }
+
+    /**
+     * Every free copy of the title goes to a waiting reservation, oldest first, until the copies or the queue run out. Called when
+     * staff add a copy or change one, and by the hourly maintenance run, so a copy is never left on the shelf while someone waits.
+     */
+    @Transactional
+    public int holdFreeCopies(UUID titleId) {
+        reservations.flush(); // the query below is SQL: a release still in the persistence context must be in the database first
+        int held = 0;
+        for (UUID copyId : jdbc.sql(FREE_COPIES).param("title", titleId).query(UUID.class).list()) {
+            if (!promoteNext(copies.findById(copyId).orElseThrow())) {
+                break; // nobody left waiting
+            }
+            held++;
+        }
+        return held;
+    }
+
+    /**
+     * Staff changed a copy. A held copy that is no longer lendable (withdrawn, lost) gives its reservation back to the queue, at its
+     * old place ({@code seq} does not change), and the title's free copies, this one included if it became lendable, are handed out.
+     */
+    @Transactional
+    public void copyChanged(UUID copyId) {
+        Copy copy = copies.findById(copyId).orElseThrow();
+        if (copy.status != Copy.Status.LENDABLE) {
+            reservations.findByHeldCopyIdAndStatus(copyId, READY).ifPresent(held -> {
+                held.status = WAITING;
+                held.readyAt = null;
+                held.heldCopyId = null;
+                reservations.save(held);
+                audit.log("RESERVE_RELEASE", held.id.toString(), "COPY_" + copy.status.name());
+            });
+        }
+        holdFreeCopies(copy.titleId);
+    }
+
+    /** The maintenance run's sweep: every title someone waits for gets its free copies (a copy freed by a path that missed it). */
+    @Transactional
+    public int holdFreeCopiesEverywhere() {
+        List<UUID> titles = jdbc.sql("select distinct title_id from reservation where status = 'WAITING'").query(UUID.class).list();
+        int held = 0;
+        for (UUID titleId : titles) {
+            held += holdFreeCopies(titleId);
+        }
+        return held;
     }
 
     /** Holds that sat unclaimed past the pickup window expire and pass the copy on. */

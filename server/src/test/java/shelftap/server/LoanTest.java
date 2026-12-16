@@ -234,6 +234,7 @@ class LoanTest extends IntegrationTest {
         Session member = login(newMember());
         Session other = login(newMember());
         TitleFixture book = newTitle(1);
+        assertEquals(201, checkout(login(newMember()), book.tagIds().get(0)).status()); // a reservation queues for a copy that is out
 
         Res reserved = post("/api/reservations", Map.of("titleId", book.titleId().toString()), member.access());
         assertEquals(201, reserved.status());

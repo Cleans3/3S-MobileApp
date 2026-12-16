@@ -728,6 +728,17 @@ class TitleViewModel(
                 repo.reserve(titleId)
                 _state.update { it.copy(busy = false, reserved = true, message = uiText(R.string.title_reserved)) }
             } catch (e: ApiException) {
+                // A copy is on the shelf after all (the page counted none): ask for the count first, which turns the button off, and
+                // say why after it, so the answer does not wipe the reason.
+                if (e is ApiException.Http && e.code == ErrorCode.COPY_AVAILABLE) {
+                    try {
+                        val detail = repo.title(titleId)
+                        answeredAt = nowMs()
+                        _state.update { it.copy(title = Load.Ready(detail), partial = false) }
+                    } catch (_: ApiException) {
+                        // the reason below is still said; the count is asked again on the next refresh
+                    }
+                }
                 _state.update {
                     it.copy(busy = false, error = e.userMessage(), reserved = it.reserved || (e is ApiException.Http && e.code == ErrorCode.ALREADY_RESERVED))
                 }

@@ -46,7 +46,8 @@ class DataRightsTest extends IntegrationTest {
         TitleFixture reserved = newTitle(1);
         borrow(s, out);
         loanService.checkIn(borrow(s, returned));
-        post("/api/reservations", Map.of("titleId", reserved.titleId().toString()), s.access());
+        borrow(login(newMember()), reserved); // a reservation queues for a copy that is out
+        assertEquals(201, post("/api/reservations", Map.of("titleId", reserved.titleId().toString()), s.access()).status());
         assertEquals(201, post("/api/me/topups", Map.of("amountVnd", 20_000), s.access()).status());
         Session librarian = staffLogin(newStaff(shelftap.server.member.Staff.Role.LIBRARIAN));
         for (int i = 0; i < 21; i++) {

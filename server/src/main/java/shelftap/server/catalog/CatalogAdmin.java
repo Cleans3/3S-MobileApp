@@ -6,6 +6,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import shelftap.server.audit.AuditService;
+import shelftap.server.loan.ReservationService;
 import shelftap.server.web.ApiException;
 import shelftap.server.web.ErrorCode;
 
@@ -32,11 +33,13 @@ public class CatalogAdmin {
     private final JdbcClient jdbc;
     private final Catalog catalog;
     private final AuditService audit;
+    private final ReservationService reservations;
 
-    CatalogAdmin(JdbcClient jdbc, Catalog catalog, AuditService audit) {
+    CatalogAdmin(JdbcClient jdbc, Catalog catalog, AuditService audit, ReservationService reservations) {
         this.jdbc = jdbc;
         this.catalog = catalog;
         this.audit = audit;
+        this.reservations = reservations;
     }
 
     @Transactional
@@ -111,6 +114,7 @@ public class CatalogAdmin {
             throw new ApiException(ErrorCode.CONFLICT, "barcode or tagId: already used by another copy");
         }
         audit.log("COPY_CREATE", id.toString(), "OK");
+        reservations.holdFreeCopies(titleId); // a member waiting for the title gets the new copy at once
         return copy(id).orElseThrow();
     }
 
@@ -134,6 +138,7 @@ public class CatalogAdmin {
             throw new ApiException(ErrorCode.CONFLICT, "barcode or tagId: already used by another copy");
         }
         audit.log("COPY_EDIT", copyId.toString(), "OK");
+        reservations.copyChanged(copyId); // a withdrawn or lost held copy releases its hold; a copy lendable again is handed out
         return copy(copyId).orElseThrow();
     }
 

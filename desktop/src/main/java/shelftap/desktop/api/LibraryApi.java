@@ -118,6 +118,9 @@ public interface LibraryApi {
     /** {@code POST /api/desk/returns { tagId }}: desk check-in; returns the loan and any accrued fine. */
     ReturnResult deskReturn(String tagId);
 
+    /** {@code GET /api/desk/holds}: copies held for a READY reservation and not yet picked up, the hold ending first at the top. */
+    List<HoldRow> deskHolds();
+
     /** {@code POST /api/fines/{fineId}/pay}: records that an unpaid fine was collected at the desk. */
     Fine payFine(String fineId);
 

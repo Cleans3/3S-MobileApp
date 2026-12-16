@@ -118,6 +118,7 @@ public class Retention {
         Instant now = clock.instant();
         anonymise(null, now.minus(props.privacy().historyRetention()));
         reservations.expireHolds();
+        reservations.holdFreeCopiesEverywhere();
         purgeSpentAuthRows(now);
         scrubAuditOlderThan(now.minus(props.privacy().auditRetention()));
     }

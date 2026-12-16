@@ -9,6 +9,7 @@ import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import shelftap.desktop.api.Fine;
+import shelftap.desktop.api.HoldRow;
 import shelftap.desktop.api.LibraryApi;
 import shelftap.desktop.api.Loan;
 import shelftap.desktop.api.MemberSummary;
@@ -61,7 +62,17 @@ public class CirculationController {
     @FXML private Label rDueAt;
     @FXML private Label rReturnedAt;
     @FXML private Label rFine;
+    @FXML private Label rHeld;
     @FXML private Button payReturnedFineButton;
+
+    @FXML private Label holdsTitle;
+    @FXML private Label holdsMessage;
+    @FXML private TableView<HoldRow> holdsTable;
+    @FXML private TableColumn<HoldRow, String> holdTitleCol;
+    @FXML private TableColumn<HoldRow, String> holdBarcodeCol;
+    @FXML private TableColumn<HoldRow, String> holdShelfCol;
+    @FXML private TableColumn<HoldRow, String> holdMemberCol;
+    @FXML private TableColumn<HoldRow, String> holdUntilCol;
 
     private MemberSummary currentMember;
     private Fine lastReturnedFine;
@@ -75,6 +86,12 @@ public class CirculationController {
 
     @FXML
     private void initialize() {
+        col(holdTitleCol, HoldRow::title);
+        col(holdBarcodeCol, HoldRow::barcode);
+        col(holdShelfCol, h -> h.shelf() == null ? "–" : h.shelf());
+        col(holdMemberCol, HoldRow::fullName);
+        col(holdUntilCol, h -> Ui.date(h.holdUntil()));
+        loadHolds();
         col(nameCol, MemberSummary::fullName);
         col(emailCol, MemberSummary::email);
         col(cccdCol, MemberSummary::cccdMasked);
@@ -210,8 +227,21 @@ public class CirculationController {
                 return;
             }
             showReturnResult(res);
+            if (res.held()) {
+                loadHolds();
+            }
             ctx.serverDataChanged();
         }, e -> Ui.status(returnMessage, Ui.message(e), false));
+    }
+
+    /** The holds shelf: copies kept for a member's reservation until they pick them up. */
+    @FXML
+    private void loadHolds() {
+        ctx.run(() -> ctx.api().deskHolds(), rows -> {
+            holdsTable.getItems().setAll(rows);
+            holdsTitle.setText("Sách đang giữ chờ lấy (" + rows.size() + ")");
+            Ui.status(holdsMessage, "", true);
+        }, e -> Ui.status(holdsMessage, Ui.message(e), false));
     }
 
     private void showReturnResult(ReturnResult res) {
@@ -235,6 +265,18 @@ public class CirculationController {
             setPayButtonVisible(res.fine().isUnpaid());
             Ui.status(returnMessage, "Đã trả sách quá hạn: " + l.title() + ". Tiền phạt phát sinh: "
                     + Ui.vnd(res.fine().amountVnd()) + ".", false);
+        }
+        rHeld.getStyleClass().removeAll("fine-unpaid", "fine-clear");
+        if (res.heldFor() != null) {
+            String who = res.heldFor().fullName() + " đến " + Ui.date(res.heldFor().holdUntil());
+            rHeld.setText("Giữ cho " + who);
+            rHeld.getStyleClass().add("fine-unpaid");
+            // Said apart from the fine and last, so it is what the librarian reads: the copy must not go back on the open shelf.
+            Ui.status(returnMessage, "Bản này đang được giữ cho " + who + " (đặt trước): để lên kệ sách đặt trước, không xếp lại kệ."
+                    + (res.fine() != null ? " Trả quá hạn, tiền phạt " + Ui.vnd(res.fine().amountVnd()) + "." : ""), false);
+        } else {
+            rHeld.setText("Không ai chờ: xếp lại kệ");
+            rHeld.getStyleClass().add("fine-clear");
         }
     }
 

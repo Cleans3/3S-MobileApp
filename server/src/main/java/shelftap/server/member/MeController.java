@@ -164,9 +164,10 @@ class MeController {
     @PostMapping("/returns")
     LoanViews.ReturnResultDto returnBook(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ReturnRequest request) {
         LoanService.ReturnedLoan returned = loans.returnByTag(request.tagId(), Caller.from(jwt).id());
-        return new LoanViews.ReturnResultDto(
-                views.loan(returned.loanId()).orElseThrow(),
-                returned.fine() == null ? null : LoanViews.FineDto.of(returned.fine()));
+        LoanViews.LoanDto loan = views.loan(returned.loanId()).orElseThrow();
+        // The member learns only that the copy is held (leave it at the desk), never for whom.
+        boolean held = views.heldFor(loan.copyId()).isPresent();
+        return new LoanViews.ReturnResultDto(loan, returned.fine() == null ? null : LoanViews.FineDto.of(returned.fine()), held, null);
     }
 
     @GetMapping("/history")

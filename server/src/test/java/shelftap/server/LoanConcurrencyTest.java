@@ -225,8 +225,10 @@ class LoanConcurrencyTest extends IntegrationTest {
             TitleFixture book = newTitle(2);
             Session waitingPhone = login(newMember());
             UUID loanId = JsonNodeLoan.of(checkout(login(newMember()), book.tagIds().get(0))).id;
+            UUID otherCopyLoan = JsonNodeLoan.of(checkout(login(newMember()), book.tagIds().get(1))).id;
             UUID first = reserve(waitingPhone, book);
             UUID second = reserve(login(newMember()), book);
+            freeBehindTheQueue(otherCopyLoan);
 
             List<Outcome> results = raceCalls(List.of(() -> checkIn(loanId), () -> asOutcome(checkout(waitingPhone, book.tagIds().get(1)))));
 
@@ -252,8 +254,10 @@ class LoanConcurrencyTest extends IntegrationTest {
         TitleFixture book = newTitle(2);
         Session waitingPhone = login(newMember());
         UUID loanId = JsonNodeLoan.of(checkout(login(newMember()), book.tagIds().get(0))).id;
+        UUID otherCopyLoan = JsonNodeLoan.of(checkout(login(newMember()), book.tagIds().get(1))).id;
         UUID first = reserve(waitingPhone, book);
         UUID second = reserve(login(newMember()), book);
+        freeBehindTheQueue(otherCopyLoan);
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try (Connection blocker = dataSource.getConnection()) {
@@ -277,6 +281,15 @@ class LoanConcurrencyTest extends IntegrationTest {
 
     Res checkout(Session who, String tagId) throws Exception {
         return post("/api/loans", Map.of("tagId", tagId), who.access());
+    }
+
+    /**
+     * Ends a loan straight in the database, with no hand-out to the queue: the state these races start from, members waiting beside a
+     * free copy. The API no longer leaves it (a free copy is held for the queue, and a title with a free copy cannot be reserved);
+     * only the hourly sweep repairs it, so the borrow and return paths must still be safe against it.
+     */
+    void freeBehindTheQueue(UUID loanId) {
+        jdbc.sql("update loan set returned_at = now() where id = :id").param("id", loanId).update();
     }
 
     UUID reserve(Session who, TitleFixture book) throws Exception {

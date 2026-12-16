@@ -430,6 +430,9 @@ public class KioskMemberController {
                 msg += " Phát sinh tiền phạt quá hạn: " + Ui.vnd(res.fine().amountVnd())
                         + ". Bạn có thể trả bằng số dư ở mục Tiền phạt.";
             }
+            if (res.held()) {
+                msg += " Sách này có bạn đọc khác đang đặt trước: vui lòng để sách ở quầy thủ thư, không xếp lên kệ.";
+            }
             return fetch(msg, res.fine() == null);
         }, this::applyAction, e -> Ui.status(actionMessage, errorMessage(e), false));
     }

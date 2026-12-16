@@ -90,6 +90,25 @@ class CatalogRefreshTest {
     }
 
     @Test
+    fun aReservationRefusedForACopyOnTheShelfCountsTheShelfAgainAndSaysWhy(): Unit = ApiHarness().use { h ->
+        val s = PathServer(h)
+        s.bodies["/api/titles/t1"] = 200 to title(available = 0)
+        val vm = TitleViewModel(h.repo, "t1", nowMs = { 0L })
+        vm.state.await { it.title is Load.Ready }
+        vm.fetches.awaitIdle()
+
+        // A copy came back while the page was open: the server refuses the reservation.
+        s.bodies["/api/titles/t1"] = 200 to title(available = 1)
+        s.bodies["/api/reservations"] = 409 to """{"type":"about:blank","title":"t","status":409,"code":"COPY_AVAILABLE"}"""
+        vm.reserve()
+        val after = vm.state.await { !it.busy && it.error != null }
+        assertEquals(1, (after.title as Load.Ready).value.copiesAvailable, "the count is asked again: the button turns off")
+        assertEquals(uiText(shelftap.android.R.string.err_copy_available), after.error)
+        assertTrue(!after.reserved)
+        assertEquals(2, s.count("/api/titles/t1"))
+    }
+
+    @Test
     fun aFailedReAskKeepsThePageAndSaysWhyUnderTheTitle(): Unit = ApiHarness().use { h ->
         val s = PathServer(h)
         s.bodies["/api/titles/t1"] = 200 to title(available = 1)

@@ -24,6 +24,7 @@ import type {
   PopularRow,
   ReauthResult,
   ReturnResult,
+  HoldRow,
   SessionItem,
   StaffItem,
   StaffMe,
@@ -275,6 +276,10 @@ export class StaffApiClient {
 
   deskReturn(tagId: string): Promise<ReturnResult> {
     return this.requestJson('POST', '/api/desk/returns', { tagId: assertHex16(tagId) });
+  }
+
+  deskHolds(): Promise<HoldRow[]> {
+    return this.requestJson('GET', '/api/desk/holds');
   }
 
   payFine(fineId: string): Promise<Fine> {

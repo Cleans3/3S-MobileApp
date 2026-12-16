@@ -331,3 +331,39 @@
 - **Đo trước → sau:** không đo, chỉ là bố cục.
 - **AI:** người dùng phát hiện trên máy. Claude Opus 5.5 đọc `GlassBand` để tìm ra chiều cao vùng mờ.
 - **Kiểm thử:** Android 237/237, build debug thành công. Chưa kiểm chứng bằng mắt.
+
+## 2026-12-16 · Đặt trước: thủ thư thấy sách đang giữ, bản mới giao cho người chờ, không đặt trước khi sách còn trên kệ
+
+- **Vấn đề:** ba chỗ thiếu của đặt trước.
+  1. Thủ thư không thấy gì. Trả sách ở quầy không báo bản đó đang giữ cho ai, và không có danh sách sách đang giữ, nên dễ xếp nhầm sách lên kệ.
+  2. Thêm bản mới, hoặc đưa bản về LENDABLE, không giao cho người đang chờ. Bản mới ai cũng mượn được trong khi đặt trước vẫn WAITING.
+  3. Đặt trước được cả khi sách còn trên kệ. Khi đó đặt trước chỉ nằm chờ lượt trả kế tiếp.
+- **Thay đổi:**
+  - **API (`server/API.md` sửa trước):**
+    - `ReturnResult` có thêm `held` và `heldFor`. `heldFor` gồm `reservationId`, `memberId`, `fullName`, `holdUntil`, và chỉ có ở `POST /api/desk/returns`.
+    - Route mới `GET /api/desk/holds` trả `[HoldRow]`, chỉ cho nhân viên, audit `HOLDS_VIEW`.
+    - Mã lỗi mới `COPY_AVAILABLE` (409).
+    - Thêm một đoạn mô tả cách đặt trước đi theo bản sách.
+  - **Server:**
+    - `ReservationService.holdFreeCopies(title)` giao mọi bản trống (cho mượn được, không ai đang mượn, không đang giữ) cho người chờ lâu nhất. Truy vấn khoá hàng `copy` bằng `for update of c`.
+    - `copyChanged(copy)`: bản đang giữ bị đổi sang WITHDRAWN hoặc LOST thì đặt trước quay về WAITING, giữ nguyên chỗ trong hàng (`seq`), audit `RESERVE_RELEASE`. Sau đó giao lại các bản trống.
+    - `CatalogAdmin.createCopy` và `editCopy` gọi hai hàm trên.
+    - `Retention.run` mỗi giờ gọi `holdFreeCopiesEverywhere()`, sửa luôn dữ liệu cũ đang lệch.
+    - `reserve()` từ chối khi `copiesAvailable > 0`.
+    - `/api/me/returns` trả `held` nhưng không trả tên người giữ.
+  - **Web và desktop:**
+    - Trả sách ở quầy hiện banner "Bản này đang được giữ cho … đến …: để lên kệ sách đặt trước", và kết quả có thêm dòng "Đặt trước".
+    - Bảng mới "Sách đang giữ chờ lấy" (tên sách, mã vạch, kệ, giữ cho, giữ đến), kèm nút Tải lại.
+    - Kiosk: trả một bản có người đặt trước thì nhắc để sách ở quầy.
+  - **Android:**
+    - Trang sách còn bản trên kệ thì nút đặt trước tắt và ghi "Còn trên kệ · mượn ngay".
+    - Server trả `COPY_AVAILABLE` (có bản vừa được trả lúc trang đang mở) thì trang hỏi lại số bản trước, rồi mới báo lý do.
+  - `security/README.md`: nhân viên chỉ thấy tên người khi bản sách đã được giữ (READY), không thấy ai đang chờ. Thành viên tự trả sách chỉ biết bản đó đang được giữ.
+- **Đo trước → sau:** không đo, chỉ là chức năng.
+- **AI:** người dùng yêu cầu sửa ba chỗ thiếu mà Claude đã chỉ ra khi giải thích chức năng đặt trước. Claude Opus 5.5 thiết kế và viết toàn bộ.
+- **Kiểm thử:**
+  - Server 355/355: thêm `ReservationHoldsTest` 8 test, sửa 4 test cũ vốn đặt trước khi sách còn trên kệ.
+  - Hai test tranh chấp trong `LoanConcurrencyTest` nay tạo trạng thái "có người chờ bên cạnh một bản trống" trực tiếp trong DB, vì API không còn để lại trạng thái đó.
+  - Desktop 251/251 (+2). Web: typecheck và 36/36.
+  - Android 282, 1 hỏng là `ForgotPasswordViewModelTest`, từ nhánh accounts và không liên quan. Chạy lại 3 lần cùng `CatalogRefreshTest` đều 18/18, nên test đó chỉ chập chờn (hết 5 s chờ).
+  - Chưa thử trên giao diện thật.

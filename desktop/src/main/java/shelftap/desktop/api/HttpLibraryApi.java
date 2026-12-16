@@ -287,6 +287,13 @@ public final class HttpLibraryApi implements LibraryApi {
     }
 
     @Override
+    public List<HoldRow> deskHolds() {
+        return read(expect(authed("GET", "/api/desk/holds", null), 200),
+                new TypeReference<List<HoldRow>>() {
+                });
+    }
+
+    @Override
     public List<Fine> memberFines(String memberId) {
         return read(expect(authed("GET", "/api/members/" + uuid(memberId) + "/fines", null), 200),
                 new TypeReference<List<Fine>>() {

@@ -51,6 +51,7 @@
     <string name="err_renewal_not_allowed">Không gia hạn được cuốn này (đã gia hạn, quá hạn hoặc có người đặt trước).</string>
     <string name="err_reserved_by_other">Bản sách này đang được giữ cho thành viên khác.</string>
     <string name="err_already_reserved">Bạn đã đặt trước hoặc đang mượn đầu sách này.</string>
+    <string name="err_copy_available">Sách còn trên kệ, không cần đặt trước: ra kệ lấy sách rồi chạm để mượn.</string>
     <string name="err_rate_limited">Quá nhiều yêu cầu.</string>
     <string name="err_rate_limited_retry">Quá nhiều yêu cầu. Hãy thử lại sau %1$d giây.</string>
     <string name="err_step_up">Việc này cần mật khẩu của bạn. Hãy đăng nhập bằng mật khẩu trước.</string>
@@ -229,6 +230,7 @@
     <string name="title_reserved">Đã đặt trước. Sách sẽ hiện trong mục Đặt trước khi sẵn sàng.</string>
     <string name="title_reserving">Đang gửi yêu cầu…</string>
     <string name="title_reserve">Đặt trước</string>
+    <string name="title_reserve_on_shelf">Còn trên kệ · mượn ngay</string>
     <!-- Trạng thái màn hình -->
     <string name="state_loading">Đang tải…</string>
     <string name="state_offline_title">Không có kết nối</string>

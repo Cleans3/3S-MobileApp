@@ -137,6 +137,30 @@ export interface Fine {
 export interface ReturnResult {
   loan: Loan;
   fine: Fine | null;
+  /** The returned copy is now held for a reservation: it goes on the holds shelf, not back on the open shelf. */
+  held: boolean;
+  heldFor: HeldFor | null;
+}
+
+export interface HeldFor {
+  reservationId: string;
+  memberId: string;
+  fullName: string;
+  holdUntil: string;
+}
+
+/** A copy on the holds shelf (`GET /api/desk/holds`). */
+export interface HoldRow {
+  reservationId: string;
+  titleId: string;
+  title: string;
+  copyId: string;
+  barcode: string;
+  shelf: string | null;
+  memberId: string;
+  fullName: string;
+  readyAt: string;
+  holdUntil: string;
 }
 
 export interface WalletTx {

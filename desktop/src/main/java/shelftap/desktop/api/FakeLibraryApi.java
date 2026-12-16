@@ -830,6 +830,13 @@ public final class FakeLibraryApi implements LibraryApi {
     }
 
     @Override
+    public synchronized List<HoldRow> deskHolds() {
+        requireLogin();
+        audit.add("HOLDS_VIEW holds OK");
+        return List.of(); // the fake has no reservations: nothing is ever held
+    }
+
+    @Override
     public synchronized List<OverdueRow> overdueReport() {
         requireLogin();
         Instant now = clock.instant();

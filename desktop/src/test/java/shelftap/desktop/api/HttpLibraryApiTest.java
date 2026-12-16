@@ -864,6 +864,41 @@ class HttpLibraryApiTest {
 
     // ---- helpers ----
 
+    @Test
+    void aDeskReturnSaysWhoTheCopyIsHeldForAndTheHoldsShelfIsRead() {
+        loggedIn("A1", "R1", 900);
+        server.on("POST /api/desk/returns", r -> Response.json(200, """
+                {"loan":{"loanId":"L1","copyId":"C1","titleId":"T1","title":"Dế Mèn","barcode":"B1","outAt":"2026-12-01T00:00:00Z",
+                 "dueAt":"2026-12-15T00:00:00Z","returnedAt":"2026-12-16T00:00:00Z","renewals":0,"renewable":false},"fine":null,
+                 "held":true,"heldFor":{"reservationId":"R9","memberId":"%s","fullName":"Trần Thị B","holdUntil":"2026-12-19T00:00:00Z"}}"""
+                .formatted(MEMBER_ID)));
+        server.on("GET /api/desk/holds", r -> Response.json(200, """
+                [{"reservationId":"R9","titleId":"T1","title":"Dế Mèn","copyId":"C1","barcode":"B1","shelf":null,"memberId":"%s",
+                  "fullName":"Trần Thị B","readyAt":"2026-12-16T00:00:00Z","holdUntil":"2026-12-19T00:00:00Z"}]"""
+                .formatted(MEMBER_ID)));
+
+        ReturnResult returned = api.deskReturn("0000000000AA04E0");
+        assertTrue(returned.held());
+        assertEquals(new HeldFor("R9", MEMBER_ID, "Trần Thị B", Instant.parse("2026-12-19T00:00:00Z")), returned.heldFor());
+
+        List<HoldRow> holds = api.deskHolds();
+        assertEquals(1, holds.size());
+        assertEquals("Trần Thị B", holds.get(0).fullName());
+        assertEquals(null, holds.get(0).shelf());
+        assertEquals("A1", marker(server.requests("GET /api/desk/holds").get(0)));
+    }
+
+    @Test
+    void aReturnFromAnOlderServerIsNotHeld() {
+        loggedIn("A1", "R1", 900);
+        server.on("POST /api/desk/returns", r -> Response.json(200, """
+                {"loan":{"loanId":"L1","copyId":"C1","titleId":"T1","title":"Dế Mèn","barcode":"B1","outAt":"2026-12-01T00:00:00Z",
+                 "dueAt":"2026-12-15T00:00:00Z","returnedAt":"2026-12-16T00:00:00Z","renewals":0,"renewable":false},"fine":null}"""));
+        ReturnResult returned = api.deskReturn("0000000000AA04E0");
+        assertFalse(returned.held());
+        assertEquals(null, returned.heldFor());
+    }
+
     private void loggedIn(String access, String refresh, long ttl) {
         AtomicInteger logins = new AtomicInteger();
         server.on("POST /api/staff/login", r -> {

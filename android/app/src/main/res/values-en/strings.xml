@@ -51,6 +51,7 @@
     <string name="err_renewal_not_allowed">This loan cannot be renewed (already renewed, overdue or reserved).</string>
     <string name="err_reserved_by_other">This copy is held for another member.</string>
     <string name="err_already_reserved">You already have a reservation or loan for this title.</string>
+    <string name="err_copy_available">A copy is on the shelf, no need to reserve: take it from the shelf and tap to borrow.</string>
     <string name="err_rate_limited">Too many requests.</string>
     <string name="err_rate_limited_retry">Too many requests. Try again in %1$d s.</string>
     <string name="err_step_up">This needs your password. Log in with it first.</string>
@@ -229,6 +230,7 @@
     <string name="title_copies">%1$d of %2$d copies available</string>
     <string name="title_reserved">Reserved. You will see it under Reserved when it is ready.</string>
     <string name="title_reserving">Sending the request…</string>
+    <string name="title_reserve_on_shelf">On the shelf · borrow it now</string>
     <string name="title_reserve">Reserve</string>
     <!-- Trạng thái màn hình -->
     <string name="state_loading">Loading…</string>

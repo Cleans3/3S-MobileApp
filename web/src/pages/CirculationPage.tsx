@@ -1,7 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { toUserErrorMessage } from '../api/errors';
-import type { Fine, Loan, MemberSummary, ReturnResult, Wallet } from '../api/types';
+import type { Fine, HoldRow, Loan, MemberSummary, ReturnResult, Wallet } from '../api/types';
 import { ConfirmDialog, type ConfirmState } from '../components/ConfirmDialog';
 import { StatusBanner, type StatusMessage } from '../components/StatusBanner';
 import { WalletPanel } from '../components/WalletPanel';
@@ -40,6 +40,21 @@ export default function CirculationPage({ selectedMember, onSelectMember }: Circ
   const [lastReturn, setLastReturn] = useState<ReturnResult | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const returnInputRef = useRef<HTMLInputElement>(null);
+
+  // The holds shelf: copies kept for a member's reservation until they pick them up.
+  const [holds, setHolds] = useState<HoldRow[] | null>(null);
+  const [holdsStatus, setHoldsStatus] = useState<StatusMessage | null>(null);
+  const loadHolds = useCallback(async () => {
+    try {
+      setHolds(await api.deskHolds());
+      setHoldsStatus(null);
+    } catch (err) {
+      setHoldsStatus({ kind: 'error', text: toUserErrorMessage(err) });
+    }
+  }, []);
+  useEffect(() => {
+    void loadHolds();
+  }, [loadHolds]);
 
   const loadMemberCirculation = useCallback(async (memberId: string) => {
     try {
@@ -130,7 +145,15 @@ export default function CirculationPage({ selectedMember, onSelectMember }: Circ
       const res = await api.deskReturn(cleanTag);
       setReturnTag('');
       setLastReturn(res);
-      if (res.fine) {
+      if (res.heldFor) {
+        // Said first and apart from the fine: the copy must not go back on the open shelf.
+        setReturnStatus({
+          kind: 'info',
+          text: `Bản này đang được giữ cho ${res.heldFor.fullName} (đặt trước) đến ${formatDate(res.heldFor.holdUntil)}: hãy để lên kệ sách đặt trước, không xếp lại kệ.${
+            res.fine ? ` Trả quá hạn, tiền phạt ${formatVnd(res.fine.amountVnd)}.` : ''
+          }`
+        });
+      } else if (res.fine) {
         setReturnStatus({
           kind: 'error',
           text: `Đã trả sách quá hạn: ${res.loan.title}. Tiền phạt phát sinh: ${formatVnd(res.fine.amountVnd)}.`
@@ -143,6 +166,9 @@ export default function CirculationPage({ selectedMember, onSelectMember }: Circ
       }
       if (selectedMember) {
         await loadMemberCirculation(selectedMember.memberId);
+      }
+      if (res.held) {
+        await loadHolds();
       }
       returnInputRef.current?.focus();
     } catch (err) {
@@ -365,6 +391,16 @@ export default function CirculationPage({ selectedMember, onSelectMember }: Circ
                 <dd className="tabular">{formatDate(lastReturn.loan.dueAt)}</dd>
                 <dt>Thời điểm trả</dt>
                 <dd className="tabular">{formatDateTime(lastReturn.loan.returnedAt)}</dd>
+                <dt>Đặt trước</dt>
+                <dd>
+                  {lastReturn.heldFor ? (
+                    <span className="text-danger">
+                      Giữ cho {lastReturn.heldFor.fullName} đến {formatDate(lastReturn.heldFor.holdUntil)}
+                    </span>
+                  ) : (
+                    <span className="muted">Không ai chờ: xếp lại kệ</span>
+                  )}
+                </dd>
                 <dt>Tiền phạt</dt>
                 <dd>
                   {lastReturn.fine ? (
@@ -396,6 +432,54 @@ export default function CirculationPage({ selectedMember, onSelectMember }: Circ
             <p className="muted">Chưa có lượt trả sách nào trong phiên này.</p>
           )}
         </section>
+      </section>
+
+      <section className="panel stack-md" aria-labelledby="holds-title">
+        <div className="row">
+          <h2 id="holds-title" className="section-title grow">
+            Sách đang giữ chờ lấy{holds ? ` (${holds.length})` : ''}
+          </h2>
+          <button type="button" className="btn" onClick={() => void loadHolds()}>
+            Tải lại
+          </button>
+        </div>
+        <p className="muted">
+          Bản sách được giữ cho thành viên đã đặt trước. Thành viên đến lấy thì mượn như thường; quá hạn giữ, bản sách chuyển cho người
+          chờ kế tiếp hoặc trở lại kệ.
+        </p>
+        <StatusBanner status={holdsStatus} />
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Tên sách</th>
+                <th>Mã vạch</th>
+                <th>Kệ</th>
+                <th>Giữ cho</th>
+                <th>Giữ đến</th>
+              </tr>
+            </thead>
+            <tbody>
+              {!holds || holds.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="muted">
+                    {holds ? 'Không có sách nào đang giữ.' : 'Đang tải…'}
+                  </td>
+                </tr>
+              ) : (
+                holds.map((h) => (
+                  <tr key={h.reservationId}>
+                    <td>{h.title}</td>
+                    <td className="mono">{h.barcode}</td>
+                    <td>{h.shelf ?? '–'}</td>
+                    <td>{h.fullName}</td>
+                    <td className="tabular">{formatDate(h.holdUntil)}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <ConfirmDialog request={confirmState} busy={returnBusy} onClose={() => setConfirmState(null)} />

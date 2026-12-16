@@ -23,6 +23,7 @@ public enum ErrorCode {
     RENEWAL_NOT_ALLOWED(409, "Renewal not allowed"),
     RESERVED_BY_OTHER(409, "Reserved by another member"),
     ALREADY_RESERVED(409, "Already reserved"),
+    COPY_AVAILABLE(409, "A copy is free on the shelf"),
     ACCOUNT_HAS_OPEN_ITEMS(409, "Account has open items"),
     KEY_ALREADY_REGISTERED(409, "Card key already registered"),
     MEMBERSHIP_FEE_DUE(409, "Membership fee due"),

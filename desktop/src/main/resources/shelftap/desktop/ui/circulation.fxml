@@ -89,8 +89,30 @@
             <Label fx:id="rReturnedAt" text="–" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
             <Label text="Tiền phạt" GridPane.rowIndex="5"/>
             <Label fx:id="rFine" text="–" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+            <Label text="Đặt trước" GridPane.rowIndex="6"/>
+            <Label fx:id="rHeld" text="–" GridPane.rowIndex="6" GridPane.columnIndex="1" wrapText="true"/>
         </GridPane>
         <Button fx:id="payReturnedFineButton" text="Ghi nhận đã thu tiền phạt này" onAction="#onPayReturnedFine"
                 visible="false" managed="false"/>
+
+        <Separator/>
+
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Label fx:id="holdsTitle" text="Sách đang giữ chờ lấy" styleClass="section" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+            <Button text="Tải lại" onAction="#loadHolds"/>
+        </HBox>
+        <Label text="Bản sách giữ cho thành viên đã đặt trước. Thành viên đến lấy thì mượn như thường; quá hạn giữ, bản sách chuyển cho người chờ kế tiếp hoặc trở lại kệ."
+               styleClass="hint" wrapText="true"/>
+        <Label fx:id="holdsMessage" wrapText="true"/>
+        <TableView fx:id="holdsTable" prefHeight="170" VBox.vgrow="ALWAYS">
+            <columns>
+                <TableColumn fx:id="holdTitleCol" text="Tên sách" prefWidth="150"/>
+                <TableColumn fx:id="holdBarcodeCol" text="Mã vạch" prefWidth="85"/>
+                <TableColumn fx:id="holdShelfCol" text="Kệ" prefWidth="45"/>
+                <TableColumn fx:id="holdMemberCol" text="Giữ cho" prefWidth="120"/>
+                <TableColumn fx:id="holdUntilCol" text="Giữ đến" prefWidth="80"/>
+            </columns>
+            <placeholder><Label text="Không có sách nào đang giữ."/></placeholder>
+        </TableView>
     </VBox>
 </SplitPane>

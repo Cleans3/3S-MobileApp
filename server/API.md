@@ -42,6 +42,7 @@ This is the wire contract between `server/` and its clients (`android/` now, `de
 | `RENEWAL_NOT_ALLOWED` | 409 | renewal used, overdue, or title reserved by someone else |
 | `RESERVED_BY_OTHER` | 409 | copy is held for another member's reservation |
 | `ALREADY_RESERVED` | 409 | member already has an open reservation or loan for this title |
+| `COPY_AVAILABLE` | 409 | a reservation for a title with a copy free on the shelf: borrow that copy instead (a reservation only queues for a copy that is out) |
 | `ACCOUNT_HAS_OPEN_ITEMS` | 409 | the account cannot be erased while a book is out, a fine is unpaid, or the wallet has a balance or any transaction |
 | `MEMBERSHIP_FEE_DUE` | 409 | annual membership fee is past due and balance is insufficient (blocks new loans; returns still allowed) |
 | `INSUFFICIENT_BALANCE` | 409 | wallet balance is not enough for this payment |
@@ -68,7 +69,9 @@ CatalogEntry    TitleSummary without copiesAvailable
 CatalogChunk    { version (string), items [CatalogEntry], next (titleId|null) }
 Page<T>         { items [T], page (int, 0-based), size (int), total (long) }
 Loan            { loanId, copyId, titleId, title, barcode, outAt, dueAt, returnedAt (null while out), renewals (int), renewable (bool) }
-ReturnResult    { loan: Loan, fine: Fine | null }
+ReturnResult    { loan: Loan, fine: Fine | null, held (bool: the returned copy is now held for a reservation, set it aside), heldFor: HeldFor | null (desk route only; always null on `POST /api/me/returns`) }
+HeldFor         { reservationId, memberId, fullName, holdUntil }
+HoldRow         { reservationId, titleId, title, copyId, barcode, shelf (string|null), memberId, fullName, readyAt, holdUntil }
 HistoryItem     { titleId, title, outAt, returnedAt }
 Reservation     { reservationId, titleId, title, placedAt, readyAt (null), status: WAITING | READY | FULFILLED | CANCELLED | EXPIRED }
 Fine            { fineId, loanId, amountVnd, paidAt (null while unpaid) }
@@ -207,7 +210,7 @@ The server sends mail through Resend (`POST https://api.resend.com/emails`, 5 s 
 | `POST /api/me/topups` | `{ amountVnd }` | 403 `STEP_UP_REQUIRED` for a tap without PIN (`amr=["card"]`); else 201 `Topup`; `amountVnd` in `10000..2000000`, else 400 `VALIDATION_FAILED`; valid for 10 min; `qrPayload = "SHELFTAP-TOPUP\|<topupId>\|<amountVnd>"` (simulated string, NOT real VietQR) |
 | `GET /api/me/topups/{topupId}` | – | 200 `Topup`; caller's own topup only, else 404 `NOT_FOUND`; reports `EXPIRED` when past `expiresAt` |
 | `POST /api/me/fines/{fineId}/pay-from-balance` | – | 403 `STEP_UP_REQUIRED` for a tap without PIN; else 200 `Fine`; caller's own fine only, else 404 `NOT_FOUND`; already paid -> 409 `CONFLICT`; insufficient balance -> 409 `INSUFFICIENT_BALANCE`; audit `FINE_PAY` (`OK_BALANCE`) |
-| `POST /api/reservations` | `{ titleId }` | 201 `Reservation` |
+| `POST /api/reservations` | `{ titleId }` | 201 `Reservation` (`WAITING`); 409 `COPY_AVAILABLE` while a copy of the title is free on the shelf (`copiesAvailable` > 0), 409 `ALREADY_RESERVED`, 403 `FORBIDDEN` for a suspended member, 404 `NOT_FOUND` for an unknown title |
 | `DELETE /api/reservations/{reservationId}` | – | 204 |
 
 While `mustChangePassword` is true, every member endpoint except `GET /api/me`, `POST /api/me/password/code`, `POST /api/me/password` and logout answers 403 `PASSWORD_CHANGE_REQUIRED` for password-login tokens (`amr=pwd`). For a card-login token (`amr=card`), `PASSWORD_CHANGE_REQUIRED` does **not** apply to `GET /api/me`, `GET /api/me/loans`, `GET /api/me/fines`, `POST /api/loans`, `POST /api/loans/{loanId}/renew`, `POST /api/me/returns`, `GET /api/me/wallet`, `/api/me/topups/**`, `POST /api/me/fines/{fineId}/pay-from-balance`, and `POST /api/me/card/blocked`: the app password is separate from the card PIN. Note that at the server, a card-login token proves possession of the card only (C7); verifying the card PIN is enforced locally by the kiosk and cannot be verified by the server. `GET /api/me/history` and `PUT /api/me/privacy` still answer 403 `STEP_UP_REQUIRED` for `amr=card`, with or without PIN (a PIN is not a password). The kiosk's PIN is now proved to the server by the `CARD_PIN` signature, not only checked by the desktop UI.
@@ -247,7 +250,8 @@ The gate has its own rate-limit bucket (see Conventions). A wrong or missing key
 | `GET /api/members/{memberId}/wallet` | – | 200 `Wallet`, 20 newest transactions; 404 `NOT_FOUND` for an unknown member. Audit `MEMBER_WALLET_VIEW` |
 | `POST /api/members/{memberId}/wallet/cash-topup` | `{ amountVnd }` | needs a fresh login; 200 `Wallet`; `amountVnd` in `10000..2000000`, else 400 `VALIDATION_FAILED`; credits wallet, triggers annual fee check if due. Audit `WALLET_CASH_TOPUP` |
 | `POST /api/desk/loans` | `{ memberId, tagId }` | 201 `Loan`; applies the exact same server checkout policy as `POST /api/loans` (so also 403 `IDENTITY_NOT_VERIFIED`). Audit `LOAN_OUT` |
-| `POST /api/desk/returns` | `{ tagId }` | 200 `ReturnResult` (`{ loan, fine \| null }`); accrues overdue fine and promotes the next reservation to `READY`; no open loan for that tag is 404 `NOT_FOUND`; malformed `tagId` is 400 `VALIDATION_FAILED`. Audit `LOAN_RETURN` |
+| `POST /api/desk/returns` | `{ tagId }` | 200 `ReturnResult` (`{ loan, fine \| null, held, heldFor }`); accrues overdue fine and promotes the next reservation to `READY`: then `held` is true and `heldFor` names the member the copy is now held for, so the desk puts it on the holds shelf, not back on the open shelf; no open loan for that tag is 404 `NOT_FOUND`; malformed `tagId` is 400 `VALIDATION_FAILED`. Audit `LOAN_RETURN` |
+| `GET /api/desk/holds` | – | 200 `[HoldRow]`: copies held for a `READY` reservation and not yet picked up, `holdUntil` ascending (`holdUntil` = `readyAt` + `shelftap.loan.reservation-hold`, default 3 days). Only `READY` holds: who is still waiting is not shown. Audit `HOLDS_VIEW` |
 | `POST /api/fines/{fineId}/pay` | – | 200 `Fine` with `paidAt` set; unknown `fineId` is 404 `NOT_FOUND`; already paid is 409 `CONFLICT`. Audit `FINE_PAY` |
 | `POST /api/cards/{cardId}/admin-response` | `{ challenge }` (the 16 bytes C4 GET CHALLENGE returned) | 200 `{ response }` = `AES-128-ECB(K_admin, challenge)`, the data for C4 ADMIN AUTH; for unlocking a blocked card or other admin work on the card. Card must be `ACTIVE` or `BLOCKED`, otherwise 403 `CARD_NOT_ACTIVE`; unknown card 404 `NOT_FOUND`; malformed `cardId` or a challenge that is not 16 bytes 400 `VALIDATION_FAILED` |
 | `GET /api/staff/me` | – | 200 `StaffMe` (the caller, role read from the database, with `mustChangePassword`) |
@@ -272,10 +276,12 @@ Issuing a new card (`POST /api/cards`) revokes the member's other `ACTIVE` and `
 | `PUT /api/titles/{titleId}` | `TitleInput` | 200 `TitleDetail` (whole record replaced); 404 `NOT_FOUND`; 409 `CONFLICT` for another title's ISBN. Audit `TITLE_EDIT` |
 | `DELETE /api/titles/{titleId}` | – | 204; 404 `NOT_FOUND`; 409 `CONFLICT` while the title has any copy (also a reservation: its row points at the title). Audit `TITLE_DELETE` |
 | `GET /api/titles/{titleId}/copies` | – | 200 `[CopyItem]` ordered by barcode; 404 `NOT_FOUND` |
-| `POST /api/titles/{titleId}/copies` | `{ barcode, tagId?, shelf? }` | 201 `CopyItem` (status `LENDABLE`); `barcode` max 40, `tagId` 16 uppercase hex or null (a copy may be shelved before its tag is encoded), `shelf` max 30 (blank is null); 404 `NOT_FOUND`; 409 `CONFLICT` for a barcode or tag already on another copy; 400 `VALIDATION_FAILED` (bad `tagId`). Audit `COPY_CREATE` |
+| `POST /api/titles/{titleId}/copies` | `{ barcode, tagId?, shelf? }` | 201 `CopyItem` (status `LENDABLE`; if a member is waiting for the title, the new copy is held for the oldest reservation at once, which turns `READY`); `barcode` max 40, `tagId` 16 uppercase hex or null (a copy may be shelved before its tag is encoded), `shelf` max 30 (blank is null); 404 `NOT_FOUND`; 409 `CONFLICT` for a barcode or tag already on another copy; 400 `VALIDATION_FAILED` (bad `tagId`). Audit `COPY_CREATE` |
 | `PUT /api/copies/{copyId}` | `{ barcode, tagId, shelf, status }` | 200 `CopyItem`; `tagId` and `shelf` null clear the value; `status` is `LENDABLE`, `WITHDRAWN` or `LOST`; 404 `NOT_FOUND`; 409 `CONFLICT` for a duplicate barcode or tag, or for a status other than `LENDABLE` while the copy is on loan (`onLoan`). Audit `COPY_EDIT` |
 
 Copies are never deleted (loans point at them); withdraw one with `status = WITHDRAWN`.
+
+Reservations follow the copies: a copy that becomes free (a return, a new copy, a copy set back to `LENDABLE`, a hold that is cancelled or expires) is held for the oldest `WAITING` reservation of its title. A held copy set to `WITHDRAWN` or `LOST` releases its reservation, which goes back to `WAITING` at its old place in the queue and takes another free copy if there is one. The hourly maintenance run does the same for any free copy a waiting reservation missed. Audit `RESERVE_READY` / `RESERVE_RELEASE`.
 
 ### Staff accounts (role `ADMIN` only; a `LIBRARIAN` token gets 403 `FORBIDDEN`)
 

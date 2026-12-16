@@ -7,6 +7,7 @@ import shelftap.server.config.ShelfTapProperties;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -33,7 +34,15 @@ public class LoanViews {
         }
     }
 
-    public record ReturnResultDto(LoanDto loan, FineDto fine) {
+    /** `heldFor` is the desk's only: a member returning a book learns that it is held ({@code held}), not for whom. */
+    public record ReturnResultDto(LoanDto loan, FineDto fine, boolean held, HeldFor heldFor) {
+    }
+
+    public record HeldFor(UUID reservationId, UUID memberId, String fullName, Instant holdUntil) {
+    }
+
+    public record HoldRow(UUID reservationId, UUID titleId, String title, UUID copyId, String barcode, String shelf,
+                          UUID memberId, String fullName, Instant readyAt, Instant holdUntil) {
     }
 
     /** `renewable` mirrors LoanService.renew: still out, renewal left, not overdue, nobody else waiting for the title. */
@@ -51,11 +60,40 @@ public class LoanViews {
     private final JdbcClient jdbc;
     private final Clock clock;
     private final int maxRenewals;
+    private final Duration hold;
 
     LoanViews(JdbcClient jdbc, Clock clock, ShelfTapProperties props) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.maxRenewals = props.loan().maxRenewals();
+        this.hold = props.loan().reservationHold();
+    }
+
+    /** The reservation a copy is held for now, if any. */
+    public Optional<HeldFor> heldFor(UUID copyId) {
+        return jdbc.sql("""
+                        select r.id, r.member_id, m.full_name, r.ready_at
+                        from reservation r join member m on m.id = r.member_id
+                        where r.held_copy_id = :copy and r.status = 'READY'""")
+                .param("copy", copyId)
+                .query((rs, n) -> new HeldFor(rs.getObject("id", UUID.class), rs.getObject("member_id", UUID.class),
+                        rs.getString("full_name"), instant(rs, "ready_at").plus(hold)))
+                .optional();
+    }
+
+    /** The desk's holds shelf: copies held for a READY reservation, the hold ending first at the top. */
+    public List<HoldRow> holds() {
+        return jdbc.sql("""
+                        select r.id, r.title_id, t.title, c.id as copy_id, c.barcode, c.shelf, r.member_id, m.full_name, r.ready_at
+                        from reservation r join title t on t.id = r.title_id join copy c on c.id = r.held_copy_id
+                             join member m on m.id = r.member_id
+                        where r.status = 'READY'
+                        order by r.ready_at, r.id limit 500""")
+                .query((rs, n) -> new HoldRow(rs.getObject("id", UUID.class), rs.getObject("title_id", UUID.class), rs.getString("title"),
+                        rs.getObject("copy_id", UUID.class), rs.getString("barcode"), rs.getString("shelf"),
+                        rs.getObject("member_id", UUID.class), rs.getString("full_name"),
+                        instant(rs, "ready_at"), instant(rs, "ready_at").plus(hold)))
+                .list();
     }
 
     public List<LoanDto> current(UUID memberId) {

@@ -29,6 +29,7 @@ const MESSAGES: Record<string, string> = {
   RENEWAL_NOT_ALLOWED: 'Không thể gia hạn lượt mượn này.',
   RESERVED_BY_OTHER: 'Bản sách đang được giữ cho người đặt trước khác.',
   ALREADY_RESERVED: 'Thành viên đã đặt trước hoặc đang mượn đầu sách này.',
+  COPY_AVAILABLE: 'Đầu sách này còn bản trên kệ: hãy mượn luôn, không cần đặt trước.',
   ACCOUNT_HAS_OPEN_ITEMS: 'Tài khoản còn sách đang mượn, tiền phạt hoặc số dư ví.',
   MEMBERSHIP_FEE_DUE: 'Phí thường niên đã đến hạn, vui lòng nạp tiền để tiếp tục mượn sách.',
   INSUFFICIENT_BALANCE: 'Số dư ví không đủ.',

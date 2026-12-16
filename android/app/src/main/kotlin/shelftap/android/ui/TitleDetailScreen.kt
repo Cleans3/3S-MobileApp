@@ -114,7 +114,10 @@ fun TitleDetailScreen(
                     }
                 }
                 val owner = remember { Any() }
-                val reserve = reserveActionOf(owner, state.busy, state.reserved, state.message != null, guest = onLogin != null, onReserve = onLogin ?: vm::reserve)
+                val reserve = reserveActionOf(
+                    owner, state.busy, state.reserved, state.message != null, guest = onLogin != null, onShelf = t.copiesAvailable > 0,
+                    onReserve = onLogin ?: vm::reserve,
+                )
                 val dock = LocalReserveBar.current.takeIf { barInDock }
                 if (dock != null) {
                     // The button is drawn by the dock at the foot of the screen (it does not slide with this page): hand it what to say and do.
@@ -232,14 +235,20 @@ private fun InfoTile(label: String, value: String, valueColor: Color, modifier: 
     }
 }
 
-/** What the reserve button says and does for the page's current state: sending, then done only after the server confirmed; its colour changes with the state. */
+/**
+ * What the reserve button says and does for the page's current state: sending, then done only after the server confirmed; its colour
+ * changes with the state. With a copy on the shelf ([onShelf]) there is nothing to reserve (the server refuses, COPY_AVAILABLE): the
+ * button is off and says to borrow the copy, which the tap button beside it does.
+ */
 @Composable
-private fun reserveActionOf(owner: Any, busy: Boolean, reserved: Boolean, confirmed: Boolean, guest: Boolean, onReserve: () -> Unit): ReserveAction {
+private fun reserveActionOf(owner: Any, busy: Boolean, reserved: Boolean, confirmed: Boolean, guest: Boolean, onShelf: Boolean, onReserve: () -> Unit): ReserveAction {
     val c = MaterialTheme.shelfTap
+    val shelfOnly = onShelf && !reserved && !busy && !guest
     val (fill, ink) = when {
         guest -> c.primary to c.onPrimary
         busy -> busyFill to Color.White
         reserved -> okFill to Color.White
+        shelfOnly -> c.surface to c.ink2
         else -> c.primary to c.onPrimary
     }
     val label = stringResource(
@@ -248,10 +257,11 @@ private fun reserveActionOf(owner: Any, busy: Boolean, reserved: Boolean, confir
             busy -> R.string.title_reserving
             reserved && confirmed -> R.string.title_reserve_confirmed
             reserved -> R.string.title_reserve_done
+            shelfOnly -> R.string.title_reserve_on_shelf
             else -> R.string.title_reserve
         },
     )
-    return ReserveAction(owner, label, fill, ink, enabled = guest || (!busy && !reserved), reserved = !guest && reserved, onClick = onReserve)
+    return ReserveAction(owner, label, fill, ink, enabled = guest || (!busy && !reserved && !shelfOnly), reserved = !guest && reserved, onClick = onReserve)
 }
 
 /**
