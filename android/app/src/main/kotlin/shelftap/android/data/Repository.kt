@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import shelftap.android.api.ApiException
 import shelftap.android.api.ChangePasswordRequest
+import shelftap.android.api.CodeSent
 import shelftap.android.api.ErasureRequest
 import shelftap.android.api.ErrorCode
 import shelftap.android.api.Fine
@@ -72,8 +73,11 @@ class Repository(private val api: ShelfTapApi, private val session: SessionManag
 
     suspend fun me(): Me = call { api.me() }
 
-    suspend fun changePassword(current: String, new: String) {
-        call { api.changePassword(ChangePasswordRequest(current, new)) }
+    /** Mails the 6-digit code that a password change needs. 403 STEP_UP_REQUIRED on a card session, 409 PASSWORD_CHANGE_TOO_SOON inside the 10-day rule. */
+    suspend fun sendPasswordCode(): CodeSent = call { api.sendPasswordCode() }
+
+    suspend fun changePassword(current: String, new: String, code: String) {
+        call { api.changePassword(ChangePasswordRequest(current, new, code)) }
         session.passwordChanged()
     }
 

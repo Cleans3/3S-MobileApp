@@ -128,7 +128,7 @@ class AuthRefreshTest {
         assertEquals(SessionState.PasswordChangeRequired, session.state.value)
 
         enqueue(204)
-        repo.changePassword("old", "new")
+        repo.changePassword("old", "new", "123456")
         assertEquals(SessionState.Active, session.state.value)
     }
 

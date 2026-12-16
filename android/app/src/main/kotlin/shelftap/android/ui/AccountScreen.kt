@@ -58,6 +58,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModel
@@ -336,6 +338,7 @@ fun AccountScreen(onHistory: () -> Unit, onChangePassword: () -> Unit, onSession
         }
         val top: @Composable () -> Unit = {
             ProfileCard(me.fullName, me.email)
+            if (!me.identityVerified) IdentityBanner()
             IntegrityBanner()
             ErrorText(state.error)
         }
@@ -498,6 +501,21 @@ private fun SectionRow(title: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 /** The member's card: the banner colour, a round glass avatar, the name and the email. */
+/** A self-registered member cannot borrow until the desk has checked their ID; everything else works. Said in words, not only by colour. */
+@Composable
+private fun IdentityBanner() {
+    val c = MaterialTheme.shelfTap
+    val shape = RoundedCornerShape(Radius.banner)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(c.glass.copy(alpha = 0.9f)).border(androidx.compose.foundation.BorderStroke(Radius.hairline, dangerSolid.copy(alpha = 0.6f)), shape)
+            .padding(Spacing.l).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        Text(stringResource(R.string.identity_banner_title), style = MaterialTheme.typography.titleSmall, color = c.ink)
+        Text(stringResource(R.string.identity_banner_body), style = MaterialTheme.typography.bodySmall, color = c.ink2)
+    }
+}
+
 @Composable
 private fun ProfileCard(name: String, email: String) {
     Row(

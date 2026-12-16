@@ -16,6 +16,10 @@ import shelftap.android.api.CardAuthRequest
 import shelftap.android.api.ErrorCode
 import shelftap.android.api.LoginRequest
 import shelftap.android.api.LogoutRequest
+import shelftap.android.api.CodeSent
+import shelftap.android.api.RegisterCompleteRequest
+import shelftap.android.api.RegisterEmailRequest
+import shelftap.android.api.RegisterVerifyRequest
 import shelftap.android.api.RefreshRequest
 import shelftap.android.api.TokenPair
 import shelftap.android.api.TokenSource
@@ -95,6 +99,20 @@ class SessionManager(
     suspend fun login(email: String, password: String) {
         val pair = apiCall { authApi.login(LoginRequest(email, password, deviceIds.get(), deviceName()), integrity.header()) }
         adopt(pair)
+        onSignedIn()
+    }
+
+    /** Self-registration step 1: mails a code to [email]. Always accepted for a well-formed email (the server does not say whether it is a member). */
+    suspend fun requestRegistrationCode(email: String): CodeSent = apiCall { authApi.registerEmail(RegisterEmailRequest(email)) }
+
+    /** Step 2: the code proves the email; the answer is a single-use registration token the caller keeps in memory only. */
+    suspend fun verifyRegistrationCode(email: String, code: String): String =
+        apiCall { authApi.registerVerify(RegisterVerifyRequest(email, code)) }.registrationToken
+
+    /** Step 3: the account is created only now; the member is signed in on this phone exactly as after a password login (trusted device). */
+    suspend fun completeRegistration(registrationToken: String, fullName: String, password: String) {
+        val request = RegisterCompleteRequest(registrationToken, fullName, password, deviceIds.get(), deviceName())
+        adopt(apiCall { authApi.registerComplete(request, integrity.header()) })
         onSignedIn()
     }
 

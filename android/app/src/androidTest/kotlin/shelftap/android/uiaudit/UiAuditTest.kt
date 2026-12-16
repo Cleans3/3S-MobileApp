@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import shelftap.android.ui.StartupScreen
 import shelftap.android.ui.CardLoginContent
 import shelftap.android.ui.ChangePasswordContent
+import shelftap.android.ui.PasswordUi
 import shelftap.android.ui.theme.AdaptiveSize
 import shelftap.android.ui.SignInSplitFrame
 import shelftap.android.ui.theme.Spacing
@@ -296,7 +297,7 @@ class UiAuditTest {
                 // as the app draws it: beside the shelves in a wide window
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val split = maxWidth >= AdaptiveSize.signInSplitMin
-                    val content: @Composable () -> Unit = { ChangePasswordContent(forced = true, busy = false, error = null, onSave = { _, _ -> }, onLogout = {}, split = split) }
+                    val content: @Composable () -> Unit = { ChangePasswordContent(forced = true, ui = PasswordUi(), onSendCode = {}, onSave = { _, _, _ -> }, onLogout = {}, split = split) }
                     if (split) SignInSplitFrame(content) else content()
                 }
             }

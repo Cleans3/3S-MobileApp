@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -242,6 +243,7 @@ private const val OFF_FILL = 0.12f
 fun LabeledField(
     label: String, value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier,
     keyboardType: KeyboardType = KeyboardType.Text, password: Boolean = false, enabled: Boolean = true, placeholder: String? = null,
+    autofill: androidx.compose.ui.autofill.ContentType? = null,
 ) {
     val c = MaterialTheme.shelfTap
     var shown by remember { mutableStateOf(false) }
@@ -255,7 +257,10 @@ fun LabeledField(
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.ink), cursorBrush = SolidColor(c.ink),
                 visualTransformation = if (password && !shown) PasswordVisualTransformation() else VisualTransformation.None,
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+                modifier = Modifier.fillMaxWidth().semantics {
+                    contentDescription = label
+                    if (autofill != null) contentType = autofill // e.g. SmsOtpCode: the keyboard offers the code from the SMS or the mail
+                },
                 decorationBox = { inner ->
                     Box(Modifier.fillMaxWidth().heightIn(min = LoginSize.field).padding(start = Spacing.l, end = if (password) Spacing.xl * 2 + Spacing.xs else Spacing.l), contentAlignment = Alignment.CenterStart) {
                         inner()

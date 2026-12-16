@@ -70,12 +70,12 @@ private val CONTENT_MAX = 520.dp // a wide window keeps the text and buttons in 
  * alone (a screen-sized blur on every start is not worth it; real backdrop blur is a separate step, plan §7).
  */
 @Composable
-fun WelcomeScreen(onStart: () -> Unit, onCard: () -> Unit, onGuest: () -> Unit) {
+fun WelcomeScreen(onStart: () -> Unit, onCard: () -> Unit, onGuest: () -> Unit, onRegister: () -> Unit = {}) {
     val c = MaterialTheme.shelfTap
     BoxWithConstraints(Modifier.fillMaxSize().background(c.bg2)) {
         if (maxWidth >= AdaptiveSize.signInSplitMin) {
             // A wide window: the shelves are a column on the left and the welcome is on the page beside them (the boards `Mid*` and `Wide*` sign-in, step "Chào").
-            SignInSplitFrame { WideWelcome(onStart, onCard, onGuest) }
+            SignInSplitFrame { WideWelcome(onStart, onCard, onGuest, onRegister) }
             return@BoxWithConstraints
         }
         WelcomeShelves(Modifier.fillMaxSize())
@@ -109,23 +109,15 @@ fun WelcomeScreen(onStart: () -> Unit, onCard: () -> Unit, onGuest: () -> Unit) 
                     }
                 }
             }
-            // The link is a 48 dp high touch target with its text in the middle.
-            Box(
-                Modifier.fillMaxWidth().heightIn(min = Spacing.touch).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onGuest),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    stringResource(R.string.welcome_guest), style = MaterialTheme.typography.bodyMedium, color = Color.White, textDecoration = TextDecoration.Underline,
-                    textAlign = TextAlign.Center,
-                )
-            }
+            WelcomeLink(stringResource(R.string.welcome_register), onRegister)
+            WelcomeLink(stringResource(R.string.welcome_guest), onGuest)
         }
     }
 }
 
 /** The welcome on the page beside the shelves of a wide window: the name, the headline, the line about the app and the three ways in, in the page's own colours. */
 @Composable
-private fun WideWelcome(onStart: () -> Unit, onCard: () -> Unit, onGuest: () -> Unit) {
+private fun WideWelcome(onStart: () -> Unit, onCard: () -> Unit, onGuest: () -> Unit, onRegister: () -> Unit) {
     val c = MaterialTheme.shelfTap
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l),
@@ -142,7 +134,19 @@ private fun WideWelcome(onStart: () -> Unit, onCard: () -> Unit, onGuest: () -> 
             stringResource(R.string.login_with_card), onClick = onCard, container = c.glass.copy(alpha = 0.85f), ink = c.ink, height = LoginSize.button,
             icon = LucideIcons.CreditCard,
         )
+        TextAction(stringResource(R.string.welcome_register), onClick = onRegister, modifier = Modifier.align(Alignment.CenterHorizontally))
         TextAction(stringResource(R.string.welcome_guest), onClick = onGuest, modifier = Modifier.align(Alignment.CenterHorizontally))
+    }
+}
+
+/** An underlined link of the welcome screen: a 48 dp high touch target with its text in the middle. */
+@Composable
+private fun WelcomeLink(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = Spacing.touch).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = Color.White, textDecoration = TextDecoration.Underline, textAlign = TextAlign.Center)
     }
 }
 
