@@ -1,4 +1,5 @@
 import { ApiError, CLIENT_ERRORS, parseApiError } from './errors';
+import type { OpenApiDoc } from '../lib/openapi';
 import type {
   ActiveRow,
   CardStatus,
@@ -371,6 +372,21 @@ export class StaffApiClient {
     return this.requestVoid('POST', `/api/staff/${assertUuid(staffId)}/password`, { password });
   }
 
+  // ---- API docs (admin) ----
+
+  openApiSpec(): Promise<OpenApiDoc> {
+    return this.requestJson('GET', '/api/docs/openapi.json');
+  }
+
+  /** The API page's Try it: like the calls above (bearer, refresh, step-up) but a non-2xx answer comes back instead of throwing. */
+  async explore(method: string, path: string, body?: unknown): Promise<{ status: number; text: string }> {
+    if (!path.startsWith('/api/')) {
+      throw new ApiError(400, 'VALIDATION_FAILED');
+    }
+    const res = await this.authedRequest(method, path, body, true);
+    return { status: res.status, text: await res.text() };
+  }
+
   // ---- Core transport with refresh-once & step-up retry ----
 
   private async requestJson<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -382,7 +398,7 @@ export class StaffApiClient {
     await this.authedRequest(method, path, body);
   }
 
-  private async authedRequest(method: string, path: string, body?: unknown): Promise<Response> {
+  private async authedRequest(method: string, path: string, body?: unknown, keepErrors = false): Promise<Response> {
     let token = await this.ensureAccessToken();
     let res = await this.rawFetch(method, path, { body, bearer: token });
 
@@ -392,7 +408,7 @@ export class StaffApiClient {
     }
 
     if (res.status === 403) {
-      const err = await parseApiError(res);
+      const err = await parseApiError(keepErrors ? res.clone() : res);
       if (err.code === 'PASSWORD_CHANGE_REQUIRED') {
         this.mustChangePassword = true;
         this.onPasswordChangeRequired?.();
@@ -409,11 +425,12 @@ export class StaffApiClient {
           const retryToken = await this.refreshAfter401(freshToken);
           res = await this.rawFetch(method, path, { body, bearer: retryToken });
         }
-        if (!res.ok) {
+        if (!res.ok && !keepErrors) {
           throw await parseApiError(res);
         }
         return res;
       }
+      if (keepErrors) return res;
       throw err;
     }
 
@@ -424,7 +441,7 @@ export class StaffApiClient {
       throw err;
     }
 
-    if (!res.ok) {
+    if (!res.ok && !keepErrors) {
       throw await parseApiError(res);
     }
     return res;

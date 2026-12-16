@@ -14,6 +14,7 @@ const CatalogPage = lazy(() => import('./pages/CatalogPage'));
 const FinesPage = lazy(() => import('./pages/FinesPage'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
+const ApiDocsPage = lazy(() => import('./pages/ApiDocsPage'));
 
 export function App() {
   const [booting, setBooting] = useState(true);
@@ -152,6 +153,15 @@ export function App() {
                 setAuthNotice('Đã đổi mật khẩu. Phiên đăng nhập đã kết thúc, vui lòng đăng nhập lại.');
               }}
             />
+          ) : null}
+          {route === 'api' ? (
+            me.role === 'ADMIN' ? (
+              <ApiDocsPage />
+            ) : (
+              <div className="banner banner-error" role="alert">
+                Bạn không có quyền xem trang này.
+              </div>
+            )
           ) : null}
           {route === 'password' ? (
             <PasswordChangePage
