@@ -243,6 +243,12 @@ Copies are never deleted (loans point at them); withdraw one with `status = WITH
 | `PUT /api/staff/{staffId}` | `{ role, active }` | needs a fresh login; 200 `StaffItem`; 404 `NOT_FOUND`; 409 `CONFLICT` when the caller demotes or deactivates its own account. A deactivation or a role change ends every session of that account (an access token carries the role, so it is refused at once). Audit `STAFF_EDIT` |
 | `POST /api/staff/{staffId}/password` | `{ password }` | needs a fresh login; 204; same password rules; sets `mustChangePassword` on that account; ends every session of that account (the caller's own too, when it resets itself); 404 `NOT_FOUND`. Audit `STAFF_PASSWORD` |
 
+### API docs (role `ADMIN` only; the staff web portal's **API** page reads it)
+
+| Method, path | Body | 2xx |
+|---|---|---|
+| `GET /api/docs/openapi.json` | – | 200 OpenAPI 3 document generated from the controllers (springdoc, JSON only, no UI), so it follows the code. Title `ShelfTap API`, one relative server `/`, a global `bearerJwt` scheme. No token → 401 `TOKEN_INVALID`, a `LIBRARIAN` or `MEMBER` token → 403 `FORBIDDEN`. A view only: this file stays the contract, and the document marks public routes as bearer too because the scheme is applied globally. Routes of profile `dev` appear only while it is active |
+
 ### Dev only (`@Profile("dev")`; not registered outside profile `dev`: the route does not exist and the security chain denies it with 401/403)
 
 | Method, path | Body | 2xx |

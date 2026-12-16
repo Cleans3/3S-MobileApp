@@ -41,6 +41,11 @@ server:
     include-binding-errors: never
     include-exception: false
 
+# Generated OpenAPI document for the staff web API docs view. Only the JSON, only under /api/docs (SecurityConfig: ADMIN), no UI.
+springdoc:
+  api-docs:
+    path: /api/docs/openapi.json
+
 management:
   endpoints:
     web:

@@ -96,6 +96,7 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/titles/*", "/api/copies/*", "/api/members/*").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/titles/*").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/titles/*/copies", "/api/fines", "/api/reports/*", "/api/policy").hasAnyRole("LIBRARIAN", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/docs/**").hasRole("ADMIN") // generated OpenAPI, see OpenApiConfig
                         ;
                     extraRoutes.orderedStream().forEach(r -> r.apply(a)); // profile-only routes (dev), before the deny-all
                     a.anyRequest().denyAll(); })
