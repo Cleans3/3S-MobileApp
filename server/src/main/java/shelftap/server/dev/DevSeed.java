@@ -21,7 +21,8 @@ import java.util.List;
 
 /**
  * Dev profile only: one librarian, one demo member and a few sample members without cards, passwords from env.
- * Every row is created only when missing, so restarts are idempotent. The demo catalog is db/dev/V100.
+ * Every row is created only when missing, so restarts are idempotent. The small demo catalog is db/dev/V100; the rest of the
+ * demo library (real books with covers, loans, fines, reservations, wallet) is {@link DevDemoData}, run after the accounts.
  */
 @Component
 @Profile("dev")
@@ -48,11 +49,12 @@ class DevSeed implements ApplicationRunner {
     private final shelftap.server.config.LibraryCalendar calendar;
     private final WalletService wallet;
     private final shelftap.server.member.PiiCipher pii;
+    private final DevDemoData demoData;
     private final String librarianPassword;
     private final String memberPassword;
 
     DevSeed(StaffRepository staff, MemberRepository members, Passwords passwords, Clock clock, shelftap.server.config.LibraryCalendar calendar, WalletService wallet,
-            shelftap.server.member.PiiCipher pii,
+            shelftap.server.member.PiiCipher pii, DevDemoData demoData,
             @Value("${SHELFTAP_DEV_LIBRARIAN_PASSWORD:}") String librarianPassword,
             @Value("${SHELFTAP_DEV_MEMBER_PASSWORD:}") String memberPassword) {
         this.staff = staff;
@@ -62,6 +64,7 @@ class DevSeed implements ApplicationRunner {
         this.calendar = calendar;
         this.wallet = wallet;
         this.pii = pii;
+        this.demoData = demoData;
         this.librarianPassword = librarianPassword;
         this.memberPassword = memberPassword;
     }
@@ -123,5 +126,6 @@ class DevSeed implements ApplicationRunner {
             members.save(member);
             log.info("dev sample member '{}' created", s.email());
         }
+        demoData.seed();
     }
 }

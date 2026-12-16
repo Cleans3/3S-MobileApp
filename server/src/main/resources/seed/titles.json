@@ -1,0 +1,899 @@
+{
+ "titles": [
+  {
+   "isbn": "9780134757599",
+   "title": "Refactoring",
+   "authors": [
+    "Martin Fowler"
+   ],
+   "subjects": [
+    "Software engineering",
+    "Programming"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780134757599-M.jpg?default=false",
+   "shelf": "T01",
+   "copies": 2
+  },
+  {
+   "isbn": "9780201633610",
+   "title": "Design Patterns",
+   "authors": [
+    "Erich Gamma",
+    "Richard Helm",
+    "Ralph Johnson",
+    "John Vlissides"
+   ],
+   "subjects": [
+    "Software engineering",
+    "Design patterns"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780201633610-M.jpg?default=false",
+   "shelf": "T02",
+   "copies": 3
+  },
+  {
+   "isbn": "9780262510875",
+   "title": "Structure and Interpretation of Computer Programs",
+   "authors": [
+    "Harold Abelson",
+    "Gerald Jay Sussman"
+   ],
+   "subjects": [
+    "Computer science",
+    "Programming"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780262510875-M.jpg?default=false",
+   "shelf": "T03",
+   "copies": 4
+  },
+  {
+   "isbn": "9780201896831",
+   "title": "The Art of Computer Programming, Volume 1",
+   "authors": [
+    "Donald E. Knuth"
+   ],
+   "subjects": [
+    "Algorithms",
+    "Computer science"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780201896831-M.jpg?default=false",
+   "shelf": "T04",
+   "copies": 2
+  },
+  {
+   "isbn": "9780735619678",
+   "title": "Code Complete",
+   "authors": [
+    "Steve McConnell"
+   ],
+   "subjects": [
+    "Software engineering",
+    "Programming"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780735619678-M.jpg?default=false",
+   "shelf": "T05",
+   "copies": 3
+  },
+  {
+   "isbn": "9780201835953",
+   "title": "The Mythical Man-Month",
+   "authors": [
+    "Frederick P. Brooks Jr."
+   ],
+   "subjects": [
+    "Software engineering",
+    "Project management"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780201835953-M.jpg?default=false",
+   "shelf": "T06",
+   "copies": 4
+  },
+  {
+   "isbn": "9780133594140",
+   "title": "Computer Networking: A Top-Down Approach",
+   "authors": [
+    "James F. Kurose",
+    "Keith W. Ross"
+   ],
+   "subjects": [
+    "Networking",
+    "Computer science"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780133594140-M.jpg?default=false",
+   "shelf": "T07",
+   "copies": 2
+  },
+  {
+   "isbn": "9781118063330",
+   "title": "Operating System Concepts",
+   "authors": [
+    "Abraham Silberschatz",
+    "Peter B. Galvin",
+    "Greg Gagne"
+   ],
+   "subjects": [
+    "Operating systems",
+    "Computer science"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781118063330-M.jpg?default=false",
+   "shelf": "T08",
+   "copies": 3
+  },
+  {
+   "isbn": "9780133591620",
+   "title": "Modern Operating Systems",
+   "authors": [
+    "Andrew S. Tanenbaum",
+    "Herbert Bos"
+   ],
+   "subjects": [
+    "Operating systems",
+    "Computer science"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780133591620-M.jpg?default=false",
+   "shelf": "T09",
+   "copies": 4
+  },
+  {
+   "isbn": "9780124077263",
+   "title": "Computer Organization and Design",
+   "authors": [
+    "David A. Patterson",
+    "John L. Hennessy"
+   ],
+   "subjects": [
+    "Computer architecture",
+    "Computer science"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780124077263-M.jpg?default=false",
+   "shelf": "T10",
+   "copies": 2
+  },
+  {
+   "isbn": "9780134610993",
+   "title": "Artificial Intelligence: A Modern Approach",
+   "authors": [
+    "Stuart Russell",
+    "Peter Norvig"
+   ],
+   "subjects": [
+    "Artificial intelligence",
+    "Computer science"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780134610993-M.jpg?default=false",
+   "shelf": "T11",
+   "copies": 3
+  },
+  {
+   "isbn": "9780262035613",
+   "title": "Deep Learning",
+   "authors": [
+    "Ian Goodfellow",
+    "Yoshua Bengio",
+    "Aaron Courville"
+   ],
+   "subjects": [
+    "Artificial intelligence",
+    "Machine learning"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780262035613-M.jpg?default=false",
+   "shelf": "T12",
+   "copies": 4
+  },
+  {
+   "isbn": "9781492032649",
+   "title": "Hands-On Machine Learning with Scikit-Learn, Keras and TensorFlow",
+   "authors": [
+    "Aurélien Géron"
+   ],
+   "subjects": [
+    "Artificial intelligence",
+    "Machine learning"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781492032649-M.jpg?default=false",
+   "shelf": "T13",
+   "copies": 2
+  },
+  {
+   "isbn": "9781617293290",
+   "title": "Kotlin in Action",
+   "authors": [
+    "Dmitry Jemerov",
+    "Svetlana Isakova"
+   ],
+   "subjects": [
+    "Kotlin",
+    "Mobile development"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781617293290-M.jpg?default=false",
+   "shelf": "T14",
+   "copies": 3
+  },
+  {
+   "isbn": "9780134685991",
+   "title": "Effective Java",
+   "authors": [
+    "Joshua Bloch"
+   ],
+   "subjects": [
+    "Java",
+    "Programming"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780134685991-M.jpg?default=false",
+   "shelf": "T15",
+   "copies": 4
+  },
+  {
+   "isbn": "9781492078005",
+   "title": "Head First Design Patterns",
+   "authors": [
+    "Eric Freeman",
+    "Elisabeth Robson"
+   ],
+   "subjects": [
+    "Software engineering",
+    "Design patterns"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781492078005-M.jpg?default=false",
+   "shelf": "T16",
+   "copies": 2
+  },
+  {
+   "isbn": "9780131103627",
+   "title": "The C Programming Language",
+   "authors": [
+    "Brian W. Kernighan",
+    "Dennis M. Ritchie"
+   ],
+   "subjects": [
+    "C",
+    "Programming"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780131103627-M.jpg?default=false",
+   "shelf": "T17",
+   "copies": 3
+  },
+  {
+   "isbn": "9780078022159",
+   "title": "Database System Concepts",
+   "authors": [
+    "Abraham Silberschatz",
+    "Henry F. Korth",
+    "S. Sudarshan"
+   ],
+   "subjects": [
+    "Databases",
+    "Computer science"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780078022159-M.jpg?default=false",
+   "shelf": "T18",
+   "copies": 4
+  },
+  {
+   "isbn": "9781119642787",
+   "title": "Security Engineering",
+   "authors": [
+    "Ross Anderson"
+   ],
+   "subjects": [
+    "Security",
+    "Computer science"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781119642787-M.jpg?default=false",
+   "shelf": "T19",
+   "copies": 2
+  },
+  {
+   "isbn": "9780470474242",
+   "title": "Cryptography Engineering",
+   "authors": [
+    "Niels Ferguson",
+    "Bruce Schneier",
+    "Tadayoshi Kohno"
+   ],
+   "subjects": [
+    "Cryptography",
+    "Security"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780470474242-M.jpg?default=false",
+   "shelf": "T20",
+   "copies": 3
+  },
+  {
+   "isbn": "9781118026472",
+   "title": "The Web Application Hacker's Handbook",
+   "authors": [
+    "Dafydd Stuttard",
+    "Marcus Pinto"
+   ],
+   "subjects": [
+    "Security",
+    "Web development"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781118026472-M.jpg?default=false",
+   "shelf": "T21",
+   "copies": 4
+  },
+  {
+   "isbn": "9781593278267",
+   "title": "Serious Cryptography",
+   "authors": [
+    "Jean-Philippe Aumasson"
+   ],
+   "subjects": [
+    "Cryptography",
+    "Security"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781593278267-M.jpg?default=false",
+   "shelf": "T22",
+   "copies": 2
+  },
+  {
+   "isbn": "9780451524935",
+   "title": "1984",
+   "authors": [
+    "George Orwell"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780451524935-M.jpg?default=false",
+   "shelf": "F01",
+   "copies": 3
+  },
+  {
+   "isbn": "9780451526342",
+   "title": "Animal Farm",
+   "authors": [
+    "George Orwell"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780451526342-M.jpg?default=false",
+   "shelf": "F02",
+   "copies": 4
+  },
+  {
+   "isbn": "9780061120084",
+   "title": "To Kill a Mockingbird",
+   "authors": [
+    "Harper Lee"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780061120084-M.jpg?default=false",
+   "shelf": "F03",
+   "copies": 2
+  },
+  {
+   "isbn": "9780743273565",
+   "title": "The Great Gatsby",
+   "authors": [
+    "F. Scott Fitzgerald"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780743273565-M.jpg?default=false",
+   "shelf": "F04",
+   "copies": 3
+  },
+  {
+   "isbn": "9780141439518",
+   "title": "Pride and Prejudice",
+   "authors": [
+    "Jane Austen"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780141439518-M.jpg?default=false",
+   "shelf": "F05",
+   "copies": 4
+  },
+  {
+   "isbn": "9780156012195",
+   "title": "The Little Prince",
+   "authors": [
+    "Antoine de Saint-Exupéry"
+   ],
+   "subjects": [
+    "Thiếu nhi",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780156012195-M.jpg?default=false",
+   "shelf": "F06",
+   "copies": 2
+  },
+  {
+   "isbn": "9780684801223",
+   "title": "The Old Man and the Sea",
+   "authors": [
+    "Ernest Hemingway"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780684801223-M.jpg?default=false",
+   "shelf": "F07",
+   "copies": 3
+  },
+  {
+   "isbn": "9780060883287",
+   "title": "One Hundred Years of Solitude",
+   "authors": [
+    "Gabriel García Márquez"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780060883287-M.jpg?default=false",
+   "shelf": "F08",
+   "copies": 4
+  },
+  {
+   "isbn": "9780062315007",
+   "title": "The Alchemist",
+   "authors": [
+    "Paulo Coelho"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780062315007-M.jpg?default=false",
+   "shelf": "F09",
+   "copies": 2
+  },
+  {
+   "isbn": "9780062316110",
+   "title": "Sapiens: A Brief History of Humankind",
+   "authors": [
+    "Yuval Noah Harari"
+   ],
+   "subjects": [
+    "Lịch sử",
+    "Khoa học xã hội"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780062316110-M.jpg?default=false",
+   "shelf": "S01",
+   "copies": 3
+  },
+  {
+   "isbn": "9780374533557",
+   "title": "Thinking, Fast and Slow",
+   "authors": [
+    "Daniel Kahneman"
+   ],
+   "subjects": [
+    "Tâm lý học",
+    "Kinh tế"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780374533557-M.jpg?default=false",
+   "shelf": "S02",
+   "copies": 4
+  },
+  {
+   "isbn": "9780735211292",
+   "title": "Atomic Habits",
+   "authors": [
+    "James Clear"
+   ],
+   "subjects": [
+    "Kỹ năng sống",
+    "Tâm lý học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780735211292-M.jpg?default=false",
+   "shelf": "S03",
+   "copies": 2
+  },
+  {
+   "isbn": "9780553380163",
+   "title": "A Brief History of Time",
+   "authors": [
+    "Stephen Hawking"
+   ],
+   "subjects": [
+    "Khoa học",
+    "Vật lý"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780553380163-M.jpg?default=false",
+   "shelf": "S04",
+   "copies": 3
+  },
+  {
+   "isbn": "9780198788607",
+   "title": "The Selfish Gene",
+   "authors": [
+    "Richard Dawkins"
+   ],
+   "subjects": [
+    "Khoa học",
+    "Sinh học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780198788607-M.jpg?default=false",
+   "shelf": "S05",
+   "copies": 4
+  },
+  {
+   "isbn": "9780345539434",
+   "title": "Cosmos",
+   "authors": [
+    "Carl Sagan"
+   ],
+   "subjects": [
+    "Khoa học",
+    "Thiên văn học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780345539434-M.jpg?default=false",
+   "shelf": "S06",
+   "copies": 2
+  },
+  {
+   "isbn": "9780316769488",
+   "title": "The Catcher in the Rye",
+   "authors": [
+    "J. D. Salinger"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780316769488-M.jpg?default=false",
+   "shelf": "F10",
+   "copies": 3
+  },
+  {
+   "isbn": "9781408855652",
+   "title": "Harry Potter and the Philosopher's Stone",
+   "authors": [
+    "J. K. Rowling"
+   ],
+   "subjects": [
+    "Thiếu nhi",
+    "Giả tưởng"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781408855652-M.jpg?default=false",
+   "shelf": "F11",
+   "copies": 4
+  },
+  {
+   "isbn": "9780547928227",
+   "title": "The Hobbit",
+   "authors": [
+    "J. R. R. Tolkien"
+   ],
+   "subjects": [
+    "Giả tưởng",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780547928227-M.jpg?default=false",
+   "shelf": "F12",
+   "copies": 2
+  },
+  {
+   "isbn": "9780375704024",
+   "title": "Norwegian Wood",
+   "authors": [
+    "Haruki Murakami"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780375704024-M.jpg?default=false",
+   "shelf": "F13",
+   "copies": 3
+  },
+  {
+   "isbn": "9780143058144",
+   "title": "Crime and Punishment",
+   "authors": [
+    "Fyodor Dostoevsky"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780143058144-M.jpg?default=false",
+   "shelf": "F14",
+   "copies": 4
+  },
+  {
+   "isbn": "9781599869773",
+   "title": "The Art of War",
+   "authors": [
+    "Sun Tzu"
+   ],
+   "subjects": [
+    "Quân sự",
+    "Triết học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781599869773-M.jpg?default=false",
+   "shelf": "S07",
+   "copies": 2
+  },
+  {
+   "isbn": "9780807014271",
+   "title": "Man's Search for Meaning",
+   "authors": [
+    "Viktor E. Frankl"
+   ],
+   "subjects": [
+    "Tâm lý học",
+    "Triết học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780807014271-M.jpg?default=false",
+   "shelf": "S08",
+   "copies": 3
+  },
+  {
+   "isbn": "9781612680194",
+   "title": "Rich Dad Poor Dad",
+   "authors": [
+    "Robert T. Kiyosaki"
+   ],
+   "subjects": [
+    "Kinh tế",
+    "Kỹ năng sống"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781612680194-M.jpg?default=false",
+   "shelf": "S09",
+   "copies": 4
+  },
+  {
+   "isbn": "9780671027032",
+   "title": "How to Win Friends and Influence People",
+   "authors": [
+    "Dale Carnegie"
+   ],
+   "subjects": [
+    "Kỹ năng sống",
+    "Tâm lý học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780671027032-M.jpg?default=false",
+   "shelf": "S10",
+   "copies": 2
+  },
+  {
+   "isbn": "9780441013593",
+   "title": "Dune",
+   "authors": [
+    "Frank Herbert"
+   ],
+   "subjects": [
+    "Giả tưởng",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780441013593-M.jpg?default=false",
+   "shelf": "F15",
+   "copies": 3
+  },
+  {
+   "isbn": "9780307887894",
+   "title": "The Lean Startup",
+   "authors": [
+    "Eric Ries"
+   ],
+   "subjects": [
+    "Kinh tế",
+    "Khởi nghiệp"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780307887894-M.jpg?default=false",
+   "shelf": "S11",
+   "copies": 4
+  },
+  {
+   "isbn": "9780980232776",
+   "title": "Introduction to Linear Algebra",
+   "authors": [
+    "Gilbert Strang"
+   ],
+   "subjects": [
+    "Toán học",
+    "Đại số tuyến tính"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780980232776-M.jpg?default=false",
+   "shelf": "S12",
+   "copies": 2
+  },
+  {
+   "isbn": "9781285741550",
+   "title": "Calculus: Early Transcendentals",
+   "authors": [
+    "James Stewart"
+   ],
+   "subjects": [
+    "Toán học",
+    "Giải tích"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781285741550-M.jpg?default=false",
+   "shelf": "S13",
+   "copies": 3
+  },
+  {
+   "isbn": "9780143039433",
+   "title": "The Grapes of Wrath",
+   "authors": [
+    "John Steinbeck"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780143039433-M.jpg?default=false",
+   "shelf": "F16",
+   "copies": 4
+  },
+  {
+   "isbn": "9786041132016",
+   "title": "Cảm ơn người lớn",
+   "authors": [
+    "Nguyễn Nhật Ánh"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học Việt Nam"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9786041132016-M.jpg?default=false",
+   "shelf": "V01",
+   "copies": 2
+  },
+  {
+   "isbn": "9786041015746",
+   "title": "Có hai con mèo ngồi bên cửa sổ",
+   "authors": [
+    "Nguyễn Nhật Ánh"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học Việt Nam"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9786041015746-M.jpg?default=false",
+   "shelf": "V02",
+   "copies": 3
+  },
+  {
+   "isbn": "9786041021976",
+   "title": "Ngồi khóc trên cây",
+   "authors": [
+    "Nguyễn Nhật Ánh"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học Việt Nam"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9786041021976-M.jpg?default=false",
+   "shelf": "V03",
+   "copies": 4
+  },
+  {
+   "isbn": "9786045855287",
+   "title": "Hiểu về trái tim",
+   "authors": [
+    "Minh Niệm"
+   ],
+   "subjects": [
+    "Kỹ năng sống",
+    "Tâm lý học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9786045855287-M.jpg?default=false",
+   "shelf": "V04",
+   "copies": 2
+  },
+  {
+   "isbn": "9786045301906",
+   "title": "Nếu biết trăm năm là hữu hạn",
+   "authors": [
+    "Phạm Lữ Ân"
+   ],
+   "subjects": [
+    "Kỹ năng sống",
+    "Văn học Việt Nam"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9786045301906-M.jpg?default=false",
+   "shelf": "V05",
+   "copies": 3
+  },
+  {
+   "isbn": "9786041005143",
+   "title": "Mắt biếc",
+   "authors": [
+    "Nguyễn Nhật Ánh"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học Việt Nam"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9786041005143-M.jpg?default=false",
+   "shelf": "V06",
+   "copies": 4
+  },
+  {
+   "isbn": "9786041158023",
+   "title": "Tôi thấy hoa vàng trên cỏ xanh",
+   "authors": [
+    "Nguyễn Nhật Ánh"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học Việt Nam"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9786041158023-M.jpg?default=false",
+   "shelf": "V07",
+   "copies": 2
+  },
+  {
+   "isbn": "9786041198418",
+   "title": "Cho tôi xin một vé đi tuổi thơ",
+   "authors": [
+    "Nguyễn Nhật Ánh"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học Việt Nam"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9786041198418-M.jpg?default=false",
+   "shelf": "V08",
+   "copies": 3
+  },
+  {
+   "isbn": "9786046948506",
+   "title": "Nhà giả kim",
+   "authors": [
+    "Paulo Coelho",
+    "Lê Chu Cầu (dịch)"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9786046948506-M.jpg?default=false",
+   "shelf": "V09",
+   "copies": 4
+  }
+ ],
+ "coverPatches": [
+  {
+   "title": "Introduction to Algorithms",
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780262046305-M.jpg?default=false"
+  },
+  {
+   "title": "The Pragmatic Programmer",
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780201616224-M.jpg?default=false"
+  },
+  {
+   "title": "Designing Data-Intensive Applications",
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781449373320-M.jpg?default=false"
+  },
+  {
+   "title": "Java Card Technology for Smart Cards",
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780201703290-M.jpg?default=false"
+  },
+  {
+   "title": "Applied Cryptography",
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781119096726-M.jpg?default=false"
+  },
+  {
+   "title": "Android Programming: The Big Nerd Ranch Guide",
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780134706054-M.jpg?default=false"
+  },
+  {
+   "title": "Truyện Kiều",
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780394483993-M.jpg?default=false"
+  },
+  {
+   "title": "Chí Phèo",
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9782876783355-M.jpg?default=false"
+  }
+ ]
+}
