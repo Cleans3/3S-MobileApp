@@ -6,6 +6,7 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import kotlinx.coroutines.launch
+import shelftap.android.api.Net
 import shelftap.android.catalog.CatalogSyncWorker
 
 class ShelfTapApp : Application(), SingletonImageLoader.Factory {
@@ -28,9 +29,9 @@ class ShelfTapApp : Application(), SingletonImageLoader.Factory {
         container.updateManager.onAppStart()
     }
 
-    /** Covers load through the same pinned, TLS-only client as the API, minus the bearer token. */
+    /** Covers load through the same pinned, TLS-only client as the API, minus the bearer token, plus redirects (Net.imageClient). */
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
-            .components { add(OkHttpNetworkFetcherFactory(callFactory = { container.baseClient })) }
+            .components { add(OkHttpNetworkFetcherFactory(callFactory = { Net.imageClient(container.baseClient) })) }
             .build()
 }

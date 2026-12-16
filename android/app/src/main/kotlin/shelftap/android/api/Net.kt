@@ -54,6 +54,13 @@ object Net {
         }
         .build()
 
+    /**
+     * For cover images: [base] plus redirects. Covers come from other hosts (Open Library answers with two redirects to
+     * archive.org), and the API client refuses every redirect, so no such cover ever loaded. TLS-only still holds: the
+     * connection specs refuse cleartext, and [OkHttpClient.Builder.followSslRedirects] stays off.
+     */
+    fun imageClient(base: OkHttpClient): OkHttpClient = base.newBuilder().followRedirects(true).build()
+
     fun authedClient(base: OkHttpClient, tokens: TokenSource): OkHttpClient = base.newBuilder()
         .addInterceptor(BearerInterceptor(tokens))
         .authenticator(TokenAuthenticator(tokens))
