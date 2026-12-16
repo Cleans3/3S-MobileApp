@@ -740,6 +740,22 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Edge cases:**
   - Clicking **Đăng xuất** on forced screen logs out cleanly; weak/common/username-containing passwords (e.g. `lib2-password-123456`) → `400 PASSWORD_TOO_WEAK`.
 
+### F-65: Web API docs (`API`, `ADMIN` only)
+
+- **Summary:** A Swagger-like view of every server endpoint inside the staff portal. The server generates the OpenAPI document from its controllers (`GET /api/docs/openapi.json`, `ADMIN` only), so the page cannot drift from the code; `server/API.md` stays the contract. The viewer is a small built-in page (no Swagger UI), loaded only when opened.
+- **Demo steps:**
+  1. Log in as `admin` → open **API** in the top bar (page title **Tài liệu API**).
+  2. Type `titles` in **Tìm endpoint** → the list narrows to the matching endpoints; clear it → all groups return.
+  3. Click `GET /api/titles` to expand it: parameters, response schema, then under **Thử gọi** fill `q` and click **Gửi yêu cầu**.
+  4. Expand `POST /api/titles`: the JSON body box is pre-filled from the schema; **Gửi yêu cầu** stays disabled until the checkbox **Tôi hiểu yêu cầu POST này…** is ticked.
+  5. Log in as a `LIBRARIAN` → no **API** item in the top bar; open `/staff/api` directly.
+  6. Anonymous check: `curl -sk -o /dev/null -w '%{http_code}' https://localhost:8443/api/docs/openapi.json`.
+- **Expected result:** Step 3 shows a green `200`, the time in ms and the pretty-printed JSON page; the call uses the same bearer, refresh and password step-up as the rest of the portal. Step 5 shows `Bạn không có quyền xem trang này.` Step 6 prints `401`; a `LIBRARIAN` or member token gets `403`.
+- **Edge cases:**
+  - Public endpoints (login, refresh, logout, card challenge/auth, catalog, gate) show **Công khai**; they come from the same list the security chain permits, so the badge cannot disagree with it. Every other endpoint shows **Cần đăng nhập (Bearer JWT)**.
+  - **Thử gọi** sends path, query and header parameters and the JSON body. Header parameters such as `Idempotency-Key` (`POST /api/loans`) get an input, and `Idempotency-Key` has a **Tạo mới** button that fills a random UUID. `Authorization`, `Cookie` and other headers the browser or portal owns get no input and are never sent from the form. Invalid JSON → `Nội dung JSON không hợp lệ.` and nothing is sent.
+  - Routes registered only under the `dev` profile (`/api/dev/…`) appear only while that profile runs.
+
 ---
 
 ## Android Member App

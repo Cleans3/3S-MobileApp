@@ -1,4 +1,6 @@
 import { ApiError, CLIENT_ERRORS, parseApiError } from './errors';
+import { isBlockedHeader } from '../lib/headers';
+import type { OpenApiDoc } from '../lib/openapi';
 import type {
   ActiveRow,
   CardStatus,
@@ -371,6 +373,21 @@ export class StaffApiClient {
     return this.requestVoid('POST', `/api/staff/${assertUuid(staffId)}/password`, { password });
   }
 
+  // ---- API docs (admin) ----
+
+  openApiSpec(): Promise<OpenApiDoc> {
+    return this.requestJson('GET', '/api/docs/openapi.json');
+  }
+
+  /** The API page's Try it: like the calls above (bearer, refresh, step-up) but a non-2xx answer comes back instead of throwing. */
+  async explore(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<{ status: number; text: string }> {
+    if (!path.startsWith('/api/')) {
+      throw new ApiError(400, 'VALIDATION_FAILED');
+    }
+    const res = await this.authedRequest(method, path, body, { headers });
+    return { status: res.status, text: await res.text() };
+  }
+
   // ---- Core transport with refresh-once & step-up retry ----
 
   private async requestJson<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -382,17 +399,20 @@ export class StaffApiClient {
     await this.authedRequest(method, path, body);
   }
 
-  private async authedRequest(method: string, path: string, body?: unknown): Promise<Response> {
+  // explore set (the API page's Try it): extra request headers go out and a non-2xx answer is returned, not thrown.
+  private async authedRequest(method: string, path: string, body?: unknown, explore?: { headers: Record<string, string> }): Promise<Response> {
+    const keepErrors = explore !== undefined;
+    const extra = explore?.headers;
     let token = await this.ensureAccessToken();
-    let res = await this.rawFetch(method, path, { body, bearer: token });
+    let res = await this.rawFetch(method, path, { body, bearer: token, extra });
 
     if (res.status === 401) {
       token = await this.refreshAfter401(token);
-      res = await this.rawFetch(method, path, { body, bearer: token });
+      res = await this.rawFetch(method, path, { body, bearer: token, extra });
     }
 
     if (res.status === 403) {
-      const err = await parseApiError(res);
+      const err = await parseApiError(keepErrors ? res.clone() : res);
       if (err.code === 'PASSWORD_CHANGE_REQUIRED') {
         this.mustChangePassword = true;
         this.onPasswordChangeRequired?.();
@@ -404,16 +424,17 @@ export class StaffApiClient {
           throw new ApiError(403, CLIENT_ERRORS.STEP_UP_CANCELLED);
         }
         const freshToken = await this.ensureAccessToken();
-        res = await this.rawFetch(method, path, { body, bearer: freshToken });
+        res = await this.rawFetch(method, path, { body, bearer: freshToken, extra });
         if (res.status === 401) {
           const retryToken = await this.refreshAfter401(freshToken);
-          res = await this.rawFetch(method, path, { body, bearer: retryToken });
+          res = await this.rawFetch(method, path, { body, bearer: retryToken, extra });
         }
-        if (!res.ok) {
+        if (!res.ok && !keepErrors) {
           throw await parseApiError(res);
         }
         return res;
       }
+      if (keepErrors) return res;
       throw err;
     }
 
@@ -424,7 +445,7 @@ export class StaffApiClient {
       throw err;
     }
 
-    if (!res.ok) {
+    if (!res.ok && !keepErrors) {
       throw await parseApiError(res);
     }
     return res;
@@ -521,11 +542,13 @@ export class StaffApiClient {
   private async rawFetch(
     method: string,
     path: string,
-    opts: { body?: unknown; bearer?: string; cookieClient?: boolean }
+    opts: { body?: unknown; bearer?: string; cookieClient?: boolean; extra?: Record<string, string> }
   ): Promise<Response> {
-    const headers: Record<string, string> = {
-      Accept: 'application/json, application/problem+json'
-    };
+    const headers: Record<string, string> = {};
+    for (const [name, value] of Object.entries(opts.extra ?? {})) {
+      if (!isBlockedHeader(name)) headers[name] = value;
+    }
+    headers.Accept = 'application/json, application/problem+json';
     if (opts.cookieClient) {
       headers['X-ShelfTap-Client'] = 'web';
     }
