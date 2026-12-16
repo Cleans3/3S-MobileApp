@@ -59,17 +59,51 @@ public class RecoveryService {
         return new Sent(sent.resendAfter(), sent.expiresIn(), mask(m.email));
     }
 
+    /**
+     * "Forgot password" from the login screen: always the same answer for a well-formed email. A member gets a code by mail; an unknown
+     * address gets nothing, but runs the same throttle, so the answer and the 429 do not tell the two apart.
+     */
+    @Transactional
+    public EmailCodes.CodeSent forgot(String rawEmail) {
+        String email = EmailCodes.normalise(rawEmail);
+        Member m = members.findByEmail(email).orElse(null);
+        if (m == null) {
+            codes.throttle(EmailCodes.Purpose.RECOVERY, email);
+        } else if (!mails.recoveryCode(m.email, codes.issue(EmailCodes.Purpose.RECOVERY, m.email))) {
+            throw new ApiException(ErrorCode.MAIL_UNAVAILABLE, "the mail could not be sent; try again later");
+        }
+        return codes.sent();
+    }
+
+    /** The forgot-password finish: the code replaces the link token. An unknown email behaves exactly like a member with no live code. */
+    @Transactional
+    public void forgotComplete(String rawEmail, String code, String newPassword) {
+        String email = EmailCodes.normalise(rawEmail);
+        Member found = members.findByEmail(email).orElse(null);
+        if (found == null) {
+            codes.check(EmailCodes.Purpose.RECOVERY, email, code); // no code exists for it: CODE_EXPIRED
+            throw new ApiException(ErrorCode.CODE_EXPIRED, "the code expired; ask for a new one");
+        }
+        Member m = members.lockById(found.id).orElseThrow(RecoveryService::invalid);
+        reset(m, code, newPassword, null);
+    }
+
     /** Code and password are checked first; the token and the code are used up only when the new password is set. */
     @Transactional
     public void complete(String token, String code, String newPassword) {
         Member m = members.lockById(member(token).id).orElseThrow(RecoveryService::invalid);
+        reset(m, code, newPassword, token);
+    }
+
+    /** Shared finish; {@code token} is null for the forgot-password route, which has none to use up. */
+    private void reset(Member m, String code, String newPassword, String token) {
         codes.check(EmailCodes.Purpose.RECOVERY, m.email, code);
         String refusal = PasswordPolicy.refusal(newPassword, m.email, m.fullName);
         if (refusal != null) {
             throw new ApiException(ErrorCode.PASSWORD_TOO_WEAK, "newPassword: " + refusal);
         }
         codes.consume(EmailCodes.Purpose.RECOVERY, m.email);
-        if (!tokens.consume(RECOVERY, token)) {
+        if (token != null && !tokens.consume(RECOVERY, token)) {
             throw invalid();
         }
         m.passwordHash = passwords.hash(newPassword);

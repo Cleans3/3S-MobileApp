@@ -1612,6 +1612,18 @@ Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers). 
 - **Reason chosen (source):** Owner's choice for the course demo, 2026-12-16: a demo without a mail provider key still works. The public demo already runs profile dev (SEC-104).
 - **How it works:** Put the Resend key in `.env` (`deploy/README.md`); the log mailer is then not used.
 
+### SEC-126
+
+**Forgot password from the login screen: no enumeration, code from the mailbox, no 10-day rule**: status **VERIFIED**
+
+- **Mechanism:** `POST /api/recovery/forgot` answers 202 with the same body for a member and a stranger and runs the same per-email throttle (one a minute, five an hour); only a member gets the recovery code mail. `POST /api/recovery/forgot/complete` checks the code for the normalised email (an unknown email or no live code is `CODE_EXPIRED`, five wrong tries burn the code), then the password policy, and only then uses the code up. Effects as the recovery link (SEC-124): the 10-day rule is ignored, every session and trusted device ends, the login lockout clears, a confirmation mail goes out, audit `PASSWORD_RECOVERY`.
+- **Code:** `server/src/main/java/shelftap/server/account/RecoveryService.java` (`forgot`, `forgotComplete`), `AccountController.java`
+- **Tests (green in addendum 5):** `ForgotPasswordTest#aMemberGetsACodeAndSetsANewPasswordEvenInsideTheTenDays`, `ForgotPasswordTest#anUnknownEmailGetsTheSameAnswerNoMailAndCodeExpired`, `ForgotPasswordTest#sendsAreThrottledAndAMailFailureStoresNothing`, `ForgotPasswordTest#aWrongOrWeakAttemptCountsButLeavesTheCodeUsableAndFiveBurnIt`, `ForgotPasswordTest#aMemberWithNoLiveCodeAndATokenlessCodeFromAnotherPurposeAreRefused`, `ForgotPasswordTest#recoveryClearsAnAccountLockout`
+- **Threat stopped / standard:** Finding which emails are members through the forgot route (T51); guessing the code (T52); a member locked out who cannot wait 10 days. OWASP ASVS V2.5 (recovery), V2.2.
+- **Reason chosen (source):** Owner's request, 2026-12-16 (forgot password on the Android login).
+- **How it works:** Reuses the `RECOVERY` code purpose of SEC-121; no link token is needed.
+- **Note:** A mail outage answers 503 for a member and 202 for a stranger, so an outage briefly tells the two apart. Timing of the two paths is not measured.
+
 ## Known limits and gaps
 
 | Limit | SEC | Source |

@@ -124,3 +124,4 @@ SEC-122	Tự đăng ký: không lộ email có tài khoản, chỉ có tài kho�
 SEC-123	Đổi mật khẩu thành viên: mã email, 10 ngày một lần, thư thông báo	S	AUTH
 SEC-124	Liên kết "Không phải bạn? Đổi mật khẩu ngay"	S	AUTH
 SEC-125	Máy gửi thư ghi log in ra mã ở profile dev	S	AUTH
+SEC-126	Quên mật khẩu ở màn đăng nhập: cùng câu trả lời cho thành viên và người lạ, mã từ hộp thư	S	AUTH
