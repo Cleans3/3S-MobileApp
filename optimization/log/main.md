@@ -502,3 +502,15 @@
 - **AI:** Claude Opus 5.5 đề xuất (đợt audit báo cáo) và viết lại cho phần bỏ dấu; người dùng duyệt đưa lên main.
 - **Kiểm thử:** `CatalogTest` thêm `aShortSearchMatchesLikeALongOneAndKeepsWildcardsLiteral` (6 test đạt, gồm bỏ dấu tiếng Việt và đ/Đ); `AppDbRoleTest` đạt (server chạy bằng role chỉ sửa dòng vẫn tìm được qua index). Toàn bộ `:server:test` ở mục cuối của đợt ghép này.
 - **Ghi chú cho báo cáo:** từ khóa 1–2 ký tự vẫn đọc cả bảng (0,9–1,8 s). Từ khóa phổ biến (20.000 kết quả) còn 220–250 ms vì `count(*)` phải kiểm lại từng dòng khớp. Thêm sách thì ghi thêm vào 5 index. Server demo chỉ có khoảng 73 đầu sách nên migration chạy tức thì.
+
+## 2026-12-16 23:35 · Benchmark chi phí bảo mật trên main
+
+- **Vấn đề:** số chi phí của các biện pháp bảo mật (kiểm thu hồi phiên mỗi request, khóa dòng khi nhiều quầy tranh một đầu sách) trong báo cáo đo trên nhánh `opt/report-fixes`; main không có lớp đo nên không lặp lại được.
+- **Thay đổi:** thêm `server/src/test/java/shelftap/server/SecurityCostBenchmark.java` (lấy nguyên từ commit `b356edbc`; chỉ chạy khi `SHELFTAP_BENCH=1`). Không sửa mã server.
+- **Đo (1 lượt trên mã của main; MockMvc + PostgreSQL 17 Testcontainers; i5-11400H, Windows 11):**
+  - `GET /api/me/loans`, 1000 lần: đủ hai bộ lọc trung vị 3,14 ms, bỏ `SessionRevokedFilter` 2,34 ms → bộ lọc thêm khoảng 0,8 ms mỗi request; riêng câu tra cứu 0,36 ms. Bỏ `UserRateLimitFilter`: 2,77 ms.
+  - Trả sách cùng đầu sách khi N người đang chờ (có khóa dòng): trung vị mỗi lần gọi 18,8 ms (N = 10) và 25,4 ms (N = 20), so với 5,4 và 8,8 ms khi không có ai chờ.
+  - Mượn cùng một tag, N = 10: trung vị 30,7 ms mỗi lần gọi, đúng 1 người thắng mỗi vòng.
+- **AI:** Claude Opus 5.5 ghép và chạy; người dùng duyệt.
+- **Kiểm thử:** 3 test của benchmark đạt khi bật; khi không bật, Gradle bỏ qua.
+- **Ghi chú cho báo cáo:** một lượt, nên chỉ dùng để so các chế độ với nhau. Số 5 lượt ngày 2026-12-12 (bộ lọc +0,57 ms, khóa dòng 1,8–2,7×) đo trên nhánh cũ; muốn so có khóa với không khóa phải sửa tạm `ReservationRepository` như lần đó. Tệp thô lưu ngoài git.
