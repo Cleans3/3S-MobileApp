@@ -957,6 +957,20 @@ Mail goes through Resend (`RESEND_API_KEY`). Without a key (local demo, or the p
   - A newer password change replaces the earlier link; the link expires after 7 days.
   - Page CSP is `script-src 'self'` with no inline script; Caddy routes `/account/*` to the server.
 
+### F-72: Forgot password on the Android login screen
+
+- **Summary:** The login screen has **Quên mật khẩu?**. The member enters the email, taps **Gửi mã**, types the 6-digit code from the mail plus a new password (twice), and is sent back to the login with the email prefilled. It ignores the 10-day rule and signs out every device.
+- **Demo steps:**
+  1. Android: Login → **Quên mật khẩu?** → enter a member email → **Gửi mã**; read the code from the mail (or the server log in profile `dev`).
+  2. Enter the code, a new password and its confirmation → submit; log in with the new password.
+  3. API: `curl -sk -X POST -H 'Content-Type: application/json' -d '{"email":"member@example.test"}' https://localhost:8443/api/recovery/forgot` → `202 {"resendAfter":60,"expiresIn":600}`; then `POST /api/recovery/forgot/complete {email, code, newPassword}` → `204`.
+  4. Repeat step 3 with an address nobody owns.
+- **Expected result:** Step 2 succeeds; the old password and every earlier session stop working; a confirmation mail (no link) arrives; audit row `PASSWORD_RECOVERY`. Step 4 returns the identical `202` body and no mail, and `forgot/complete` for it answers `400 CODE_EXPIRED`.
+- **Edge cases:**
+  - A second send within 60 s, or a sixth in an hour, is `429 RATE_LIMITED` for members and strangers alike.
+  - Wrong code → `400 CODE_INVALID` with `attemptsLeft`; 5 burn the code. A weak password leaves the code usable.
+  - Mail provider down → `503 MAIL_UNAVAILABLE` (members only; nothing stored).
+
 ### F-69: Staff-side creation: generated password, email required, password mailed
 
 - **Summary:** The member form (desk and web) and the staff form (Admin) now require an email and prefill a random 16-character password (CSPRNG, no look-alike characters). The password field is visible with **Sao chép** (copy) and **Tạo lại** (regenerate) buttons; **Tự nhập** clears it for manual entry. The server mails the initial password and, for a member, tells them to change it at first login.

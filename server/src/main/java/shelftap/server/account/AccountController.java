@@ -39,6 +39,13 @@ class AccountController {
                                    @NotBlank @Size(min = 8, max = 128) String newPassword) {
     }
 
+    record ForgotRequest(@NotBlank @Email @Size(max = 254) String email) {
+    }
+
+    record ForgotCompleteRequest(@NotBlank @Email @Size(max = 254) String email, @NotBlank @Pattern(regexp = CODE) String code,
+                                 @NotBlank @Size(min = 8, max = 128) String newPassword) {
+    }
+
     private final RegistrationService registration;
     private final RecoveryService recovery;
 
@@ -68,6 +75,18 @@ class AccountController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     RecoveryService.Sent recoveryCode(@Valid @RequestBody TokenRequest r) {
         return recovery.sendCode(r.token());
+    }
+
+    @PostMapping("/recovery/forgot")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    EmailCodes.CodeSent recoveryForgot(@Valid @RequestBody ForgotRequest r) {
+        return recovery.forgot(r.email());
+    }
+
+    @PostMapping("/recovery/forgot/complete")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void recoveryForgotComplete(@Valid @RequestBody ForgotCompleteRequest r) {
+        recovery.forgotComplete(r.email(), r.code(), r.newPassword());
     }
 
     @PostMapping("/recovery/complete")

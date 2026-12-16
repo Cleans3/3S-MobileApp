@@ -159,6 +159,15 @@ The link in the "password changed" mail is `SHELFTAP_PUBLIC_URL/account/recover?
 | `POST /api/recovery/code` | `{ token }` | 202 `CodeSent` + `{ emailMasked }` (for example `a***@gmail.com`); mails a 6-digit code to the member's email. 400 `RECOVERY_INVALID`, 429, 503 |
 | `POST /api/recovery/complete` | `{ token, code, newPassword }` | 204: sets the password (8..128, same policy), **ignores the 10-day rule**, consumes the token and the code, ends **every** session and trusted device of the member, clears the login lockout, sets `passwordChangedAt` to now and `mustChangePassword` false, and mails a confirmation (no link). 400 `RECOVERY_INVALID`, 400 `CODE_INVALID` / `CODE_EXPIRED`; `VALIDATION_FAILED`, `PASSWORD_TOO_WEAK` and `CODE_INVALID` leave the token usable. Audit `PASSWORD_RECOVERY` |
 
+### Forgot password (public; same `recovery` bucket)
+
+For a member who cannot log in and has no link: the Android login screen asks for the email, mails a code, then sets the password.
+
+| Method, path | Body | 2xx |
+|---|---|---|
+| `POST /api/recovery/forgot` | `{ email }` | 202 `CodeSent`, always for a well-formed email (no enumeration): a member gets a 6-digit recovery code by mail, an unknown address gets no mail but the same throttle (one a minute, five an hour) and the same body. 400 `VALIDATION_FAILED`, 429, 503 `MAIL_UNAVAILABLE` |
+| `POST /api/recovery/forgot/complete` | `{ email, code, newPassword }` | 204: same effects as `/api/recovery/complete` (ignores the 10-day rule, ends every session and trusted device, clears the lockout, `passwordChangedAt` now, `mustChangePassword` false, confirmation mail without link, audit `PASSWORD_RECOVERY`). The code is checked for the normalised email: no live code or an unknown email gives 400 `CODE_EXPIRED`, a wrong one 400 `CODE_INVALID` + `attemptsLeft` (5 burn it). `VALIDATION_FAILED`, `PASSWORD_TOO_WEAK` and `CODE_INVALID` leave the code usable |
+
 ### Mail
 
 The server sends mail through Resend (`POST https://api.resend.com/emails`, 5 s timeout, no retry) with `RESEND_API_KEY`, from `SHELFTAP_MAIL_FROM` (default `ShelfTap <onboarding@resend.dev>`); links use `SHELFTAP_PUBLIC_URL` (default `SHELFTAP_WEB_ORIGIN`). Mails are Vietnamese with a short English line, plain text and HTML. Without `RESEND_API_KEY` a log mailer only logs recipient and subject, plus the body when profile `dev` is active (a demo-only convenience: codes are readable in the server log). A password or code is never logged otherwise.
