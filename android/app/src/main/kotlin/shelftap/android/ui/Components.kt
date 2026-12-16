@@ -129,7 +129,7 @@ fun SkeletonList(rows: Int = 6, modifier: Modifier = Modifier, padded: Boolean =
         animationSpec = infiniteRepeatable(tween(Motion.PULSE_MS, easing = LinearEasing), RepeatMode.Reverse), label = "pulse",
     )
     Column(
-        modifier.then(if (padded) Modifier.padding(pagePadding()) else Modifier).graphicsLayer { alpha = pulse?.value ?: 1f }.clearAndSetSemantics { contentDescription = loading; liveRegion = LiveRegionMode.Polite },
+        modifier.then(if (padded) Modifier.padding(pagePadding(top = BelowBand)) else Modifier).graphicsLayer { alpha = pulse?.value ?: 1f }.clearAndSetSemantics { contentDescription = loading; liveRegion = LiveRegionMode.Polite },
     ) {
         repeat(rows) {
             Row(Modifier.fillMaxWidth().padding(Spacing.l), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {

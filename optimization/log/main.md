@@ -367,3 +367,32 @@
   - Desktop 251/251 (+2). Web: typecheck và 36/36.
   - Android 282, 1 hỏng là `ForgotPasswordViewModelTest`, từ nhánh accounts và không liên quan. Chạy lại 3 lần cùng `CatalogRefreshTest` đều 18/18, nên test đó chỉ chập chờn (hết 5 s chờ).
   - Chưa thử trên giao diện thật.
+
+## 2026-12-16 · App Android: mọi màn bắt đầu dưới dải mờ của thanh trên, màn ngoài khung chính tránh thanh hệ thống
+
+- **Vấn đề (người dùng báo trên 0.1.93):** vài màn bị lệch lên. Kiểm kê mọi route và mọi trạng thái gốc của `AppRoot`, rồi chụp app thật trên emulator `lowend36` ở hai cấu hình (720x1280 và 720x1600) bằng `UiAuditTest.tour`. Mép trên của nội dung được đo bằng điểm ảnh.
+  - **Dính vào dải mờ** (dải này lấn 16 dp dưới thanh): Gợi ý, Ví, Lịch sử đọc, Tài khoản (nội dung cách thanh 8 dp) và ô tìm kiếm của Tất cả sách.
+  - **Đè lên thanh hệ thống:** màn đổi mật khẩu lần đầu ("Đặt mật khẩu của riêng bạn") nằm ngoài khung chính nên khoảng trống phía trên bằng 0. Chip nằm dưới đồng hồ, nút Đăng xuất sát thanh cử chỉ. Màn khoá và màn mất mạng cùng kiểu: chúng căn giữa nên chỉ bị đè khi chữ cỡ lớn.
+  - **Chỉ thấy khi đọc code, bộ chụp không tới được:** đăng nhập bằng thẻ (0 dp, emulator không có NFC nên không mở được màn này); khung xương lúc đang tải của mọi danh sách (0 dp); trang chủ Danh mục khi đang tải, lỗi hoặc rỗng (thấp hơn trạng thái thường 8 dp, nên nhảy khi có dữ liệu).
+- **Thay đổi:**
+  - `pagePadding` có thêm tham số `top`.
+  - Gợi ý, Ví, Lịch sử đọc, Tài khoản, khung xương (`SkeletonList`) và đăng nhập bằng thẻ bắt đầu cách thanh `BelowBand` (24 dp).
+  - Khối tìm kiếm của Tất cả sách hạ 16 dp, kéo theo dải mờ, danh sách và vòng quay "kéo để tải lại".
+  - Trang chủ Danh mục khi đang tải, lỗi hoặc rỗng: + 8 dp.
+  - Màn đổi mật khẩu lần đầu, khoá và mất mạng dùng `systemBarsPadding()`.
+- **Đo trước → sau** (dp từ đáy thanh tới mép nội dung đầu, giống nhau ở cả hai cấu hình):
+
+  | Màn | Trước | Sau |
+  |---|---|---|
+  | Gợi ý | 8 | 27 |
+  | Ví | 8 | 24 |
+  | Lịch sử đọc | 8 | 24 |
+  | Tài khoản | 8 | 24 |
+  | Tất cả sách | 8 | 24 |
+
+  Không đổi: Danh mục 27, Đang mượn 20, Đặt trước 24, Thiết bị 24, Dữ liệu của tôi 27, Đổi mật khẩu 24. Màn đổi mật khẩu lần đầu: chip từ 0 thành dưới thanh trạng thái + 16 dp.
+- **Bộ chụp `UiAuditTest`:**
+  - Thêm Ví và ba trang con của Tài khoản.
+  - Bấm menu bằng thao tác của hàng menu và chờ hàng hiện ra. Trước đó tour hỏng ở bước bấm menu ("Failed to inject touch input"), kể cả trước thay đổi này.
+- **AI:** người dùng phát hiện lệch, rồi chỉ ra màn "Đặt mật khẩu của riêng bạn" mà lần quét đầu bỏ sót (lần đó chỉ đo các màn bộ chụp ghé qua). Claude Opus 5.5 kiểm kê lại toàn bộ và sửa.
+- **Kiểm thử:** Android 284/284, build debug thành công. Tour chạy trọn ở cả hai cấu hình.

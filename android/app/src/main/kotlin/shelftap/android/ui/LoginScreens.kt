@@ -334,7 +334,7 @@ fun CardLoginScreen(onBack: () -> Unit) {
 internal fun CardLoginContent(busy: Boolean, error: UiText?, onBack: () -> Unit) {
     val c = MaterialTheme.shelfTap
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding()).padding(horizontal = Spacing.xl),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding(top = BelowBand)).padding(horizontal = Spacing.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs + Spacing.xs / 2)) {

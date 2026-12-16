@@ -369,7 +369,7 @@ fun AccountScreen(onHistory: () -> Unit, onChangePassword: () -> Unit, onSession
             detailTitle = stringResource(section.label),
             list = { twoPane ->
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding(GlassSize.page, Spacing.s)),
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding(GlassSize.page, Spacing.s, top = BelowBand)),
                     verticalArrangement = Arrangement.spacedBy(Spacing.m),
                 ) {
                     top()

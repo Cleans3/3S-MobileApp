@@ -121,7 +121,7 @@ fun HistoryScreen(onAccount: () -> Unit = {}) {
             LoadView(state.items, onRetry = vm::load, loading = { SkeletonList(modifier = Modifier.fillMaxSize()) }) { items ->
                 val rise = rememberRiseIn()
                 LazyColumn(
-                    Modifier.fillMaxSize(), state = rememberPreparedListState(), contentPadding = pagePadding(GlassSize.page, Spacing.s),
+                    Modifier.fillMaxSize(), state = rememberPreparedListState(), contentPadding = pagePadding(GlassSize.page, Spacing.s, top = BelowBand),
                     verticalArrangement = Arrangement.spacedBy(Spacing.m - Spacing.xs / 2),
                 ) {
                     state.error?.let { item { ErrorText(it) } }

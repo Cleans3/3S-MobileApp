@@ -23,9 +23,12 @@ val LocalPageInsets = compositionLocalOf { PageInsets() }
  */
 val BelowBand = Spacing.xl
 
-/** Padding for the content of a scrolling page: its own [horizontal] and [vertical] margins plus the room the bars take. */
+/**
+ * Padding for the content of a scrolling page: its own [horizontal] and [vertical] margins plus the room the bars take. [top] is the
+ * margin under the top bar when it differs from the one at the foot (a page whose first card or line would sit in the band: [BelowBand]).
+ */
 @Composable
-fun pagePadding(horizontal: Dp = Spacing.none, vertical: Dp = Spacing.none): PaddingValues {
+fun pagePadding(horizontal: Dp = Spacing.none, vertical: Dp = Spacing.none, top: Dp = vertical): PaddingValues {
     val insets = LocalPageInsets.current
-    return PaddingValues(start = horizontal, end = horizontal, top = insets.top + vertical, bottom = insets.bottom + vertical)
+    return PaddingValues(start = horizontal, end = horizontal, top = insets.top + top, bottom = insets.bottom + vertical)
 }

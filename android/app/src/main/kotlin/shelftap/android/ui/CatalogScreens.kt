@@ -340,7 +340,9 @@ fun CatalogScreen(onOpen: (String) -> Unit, guest: Boolean = false, onRecommend:
         // It changes state after a short run in one direction (no following the finger), then plays a 260 ms animation read in the draw phase.
         // With a screen reader on it stays. Folded away, it is not on screen, not touchable and not read out.
         val insets = LocalPageInsets.current
-        val searchBlock = GlassSize.search + Spacing.s * 2 + Spacing.touch
+        // The search starts below the top bar's glass band ([BelowBand] from the bar to the field), not in its blur.
+        val searchTop = BelowBand - Spacing.s
+        val searchBlock = searchTop + GlassSize.search + Spacing.s * 2 + Spacing.touch
         val slopPx = with(LocalDensity.current) { Spacing.xl.toPx() }
         val screenReader = rememberTouchExploration()
         val tier = LocalEffectTier.current
@@ -371,7 +373,7 @@ fun CatalogScreen(onOpen: (String) -> Unit, guest: Boolean = false, onRecommend:
                 Box(Modifier.align(Alignment.TopCenter).graphicsLayer { alpha = open.value }) {
                     FadeBand(insets.top + searchBlock, fromTop = true)
                     Box(
-                        Modifier.padding(top = insets.top, start = GlassSize.page, end = GlassSize.page)
+                        Modifier.padding(top = insets.top + searchTop, start = GlassSize.page, end = GlassSize.page)
                             .drawWithContent {
                                 val side = size.width * (1f - open.value) / 2f
                                 // Open, nothing is clipped (the chips run out to the screen's edges); folding, the band narrows to its middle.
@@ -427,9 +429,9 @@ private fun CatalogHome(
 ) {
     val top = LocalPageInsets.current.top
     when {
-        state.items.isEmpty() && state.loading -> Column { Spacer(Modifier.height(top)); Column(Modifier.padding(horizontal = GlassSize.page)) { header() }; SkeletonList(rows = 6, padded = false) }
-        state.items.isEmpty() && state.error != null -> Column { Spacer(Modifier.height(top)); Column(Modifier.padding(horizontal = GlassSize.page)) { header() }; ErrorState(state.error!!, state.offline, onRetry) }
-        state.items.isEmpty() -> Column { Spacer(Modifier.height(top)); Column(Modifier.padding(horizontal = GlassSize.page)) { header() }; EmptyState(R.string.catalog_empty, R.string.catalog_empty_hint) }
+        state.items.isEmpty() && state.loading -> Column { Spacer(Modifier.height(top + Spacing.s)); Column(Modifier.padding(horizontal = GlassSize.page)) { header() }; SkeletonList(rows = 6, padded = false) }
+        state.items.isEmpty() && state.error != null -> Column { Spacer(Modifier.height(top + Spacing.s)); Column(Modifier.padding(horizontal = GlassSize.page)) { header() }; ErrorState(state.error!!, state.offline, onRetry) }
+        state.items.isEmpty() -> Column { Spacer(Modifier.height(top + Spacing.s)); Column(Modifier.padding(horizontal = GlassSize.page)) { header() }; EmptyState(R.string.catalog_empty, R.string.catalog_empty_hint) }
         else -> {
             val strips = remember(state.items) { stripsOf(state.items) }
             LazyColumn(Modifier.fillMaxSize(), state = rememberPreparedListState(), contentPadding = pagePadding(GlassSize.page, Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.l)) {

@@ -336,7 +336,7 @@ fun WalletScreen() {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 state = rememberPreparedListState(),
-                contentPadding = pagePadding(GlassSize.page, Spacing.s),
+                contentPadding = pagePadding(GlassSize.page, Spacing.s, top = BelowBand),
                 verticalArrangement = Arrangement.spacedBy(Spacing.m),
             ) {
                 state.refreshError?.let { item { ErrorText(it) } }

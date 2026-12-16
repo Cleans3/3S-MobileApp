@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -302,7 +303,12 @@ internal fun ChangePasswordContent(
     Box(Modifier.fillMaxSize()) {
         if (!split) SoftBackdrop(Modifier.fillMaxWidth().height(GateSize.backdrop).then(if (glass != null) Modifier.recordBackdrop(glass) else Modifier))
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding(vertical = if (forced) Spacing.none else BelowBand)).padding(horizontal = Spacing.l),
+            // Under the account the page sits below the top bar (pagePadding). The first-login screen is drawn on its own, with no bar and no
+            // page insets: it clears the status bar and the navigation bar itself, so its chip is not under the clock and its sign-out not
+            // on the gesture bar.
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .then(if (forced) Modifier.systemBarsPadding().padding(top = Spacing.l, bottom = Spacing.s) else Modifier.padding(pagePadding(vertical = BelowBand)))
+                .padding(horizontal = Spacing.l),
             verticalArrangement = if (split) Arrangement.Center else Arrangement.Top,
         ) {
             Column(Modifier.padding(horizontal = Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.m - Spacing.xs / 2)) {
@@ -440,7 +446,7 @@ internal fun LockContent(onUnlock: () -> Unit, onLogout: () -> Unit) {
             LockedBackdrop(Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = LOCK_VEIL)))
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding()).padding(horizontal = Spacing.xl), verticalArrangement = Arrangement.Center) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = Spacing.xl), verticalArrangement = Arrangement.Center) {
             GateCard(fill = if (glass != null) LOCK_BLUR_CARD_FILL else LOCK_CARD_FILL, backdrop = glass) {
                 GateBadge(LucideIcons.Lock)
                 Text(stringResource(R.string.lock_locked_title), style = MaterialTheme.typography.headlineSmall)
@@ -489,7 +495,7 @@ internal fun OfflineContent(busy: Boolean, tries: Int, onRetry: () -> Unit, onLo
     val glass = rememberGateGlass()
     Box(Modifier.fillMaxSize()) {
         SoftBackdrop(Modifier.fillMaxWidth().height(GateSize.backdrop).then(if (glass != null) Modifier.recordBackdrop(glass) else Modifier))
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding()).padding(horizontal = Spacing.l), verticalArrangement = Arrangement.Center) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding().padding(horizontal = Spacing.l), verticalArrangement = Arrangement.Center) {
             GateCard(backdrop = glass) {
                 GateBadge(LucideIcons.WifiOff, tint = c.danger)
                 Text(stringResource(R.string.offline_title), style = MaterialTheme.typography.headlineSmall)

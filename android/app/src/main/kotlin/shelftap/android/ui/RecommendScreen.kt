@@ -107,7 +107,7 @@ private fun RecommendList(
     val c = MaterialTheme.shelfTap
     val rise = rememberRiseIn()
     LazyColumn(
-        Modifier.fillMaxWidth(), state = rememberPreparedListState(), contentPadding = pagePadding(GlassSize.page, Spacing.s),
+        Modifier.fillMaxWidth(), state = rememberPreparedListState(), contentPadding = pagePadding(GlassSize.page, Spacing.s, top = BelowBand),
         verticalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
         item {

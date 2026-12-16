@@ -355,6 +355,14 @@ class UiAuditTest {
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             compose.waitForIdle()
 
+            // The pages one level under the account, each with the top bar's ← and its name: where their first line starts under the bar.
+            accountSubPage(R.string.account_privacy, R.string.account_my_data, "mydata", activity, scenario, str(R.string.mydata_notice))
+            accountSubPage(R.string.account_security, R.string.account_change_password, "password", activity, scenario, str(R.string.pw_new))
+            accountSubPage(R.string.account_security, R.string.account_sessions, "sessions", activity, scenario,
+                str(R.string.sessions_end_others), str(R.string.sessions_only_this))
+            tab(R.string.tab_wallet); waitFor(str(R.string.tab_wallet)); compose.waitForIdle()
+            audit("wallet", activity)
+
             menuFrames(activity)
             openMenu()
             audit("menu", activity)
@@ -494,11 +502,27 @@ class UiAuditTest {
         val burger = hasBurger()
         if (burger) {
             openMenu()
-            compose.onAllNodesWithText(str(id)).onLast().performClick()
+            // By the row's action, not a touch: the panel fades in, and a touch injected while it is still settling can be refused.
+            val rows = compose.onAllNodesWithText(str(id)).filter(hasClickAction())
+            compose.waitUntil(5_000) { rows.fetchSemanticsNodes().isNotEmpty() } // the panel is still coming in
+            rows.onLast().performSemanticsAction(SemanticsActions.OnClick)
         } else {
             // The always-visible navigation reads each entry as "Go to <name>".
             compose.onNodeWithContentDescription(str(R.string.nav_go_to, str(id))).performClick()
         }
+        compose.waitForIdle()
+    }
+
+    /** Opens the account entry [entry] (in [section] on a wide window), records the page as [screen] once one of [texts] shows, and comes back. */
+    private fun accountSubPage(section: Int, entry: Int, screen: String, activity: MainActivity, scenario: ActivityScenario<MainActivity>, vararg texts: String) {
+        tab(R.string.tab_account); waitFor(AuditData.me.fullName)
+        openAccountSection(section)
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText(str(entry)))).performScrollToNode(hasText(str(entry)))
+        compose.waitForIdle()
+        compose.onAllNodesWithText(str(entry)).filter(hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        waitFor(*texts)
+        audit(screen, activity)
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
     }
 
