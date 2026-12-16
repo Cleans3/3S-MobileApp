@@ -143,6 +143,7 @@ One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on t
 - **No copy on the shelf:** the reservation queues (`WAITING`). The next copy that comes free is held for the oldest one (`READY`), to be picked up within 3 days.
 - **One copy on the shelf:** no reservation. The last copy stays for whoever comes in person; the member borrows it by tapping its tag.
 - **Two or more copies on the shelf:** a *shelf hold*. One copy is held for the member at once (`READY`); staff move it from the open shelf to the holds shelf, and the member picks it up within 48 hours or it goes back. At least one copy always stays on the open shelf.
+- **Hold swap:** a copy held from the shelf stays on the open shelf until staff fetch it. If another member taps that very copy to borrow it and the title still has a free copy, they borrow the copy in their hand and the hold moves to the free copy, keeping its pickup deadline (audit `RESERVE_SWAP`); the desk's holds list then shows the new barcode to fetch. With no free copy left the tap is refused (`RESERVED_BY_OTHER`). A queued reservation's held copy (already on the holds shelf) is never swapped.
 - Shelf-hold limits: at most 5 open shelf holds per member, at most 2 copies of the same title, and only for a member whose identity the desk has verified. A shelf hold does not stop another member renewing a loan of the title (nobody waits for that copy).
 
 ## 7. Privacy and security constraints

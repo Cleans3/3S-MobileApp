@@ -119,6 +119,36 @@ public class ReservationService {
         return reservation.id;
     }
 
+    /**
+     * Hold swap (SPEC.md §6.3): a member at the shelf borrows a copy that is held from the shelf for someone else. If the title has
+     * another free copy, the hold moves to it, keeping its readyAt and so its deadline, and the caller lends the copy in hand. True if
+     * the hold moved. A queued reservation's copy (already on the holds shelf) never moves. Runs inside the checkout's transaction,
+     * after it locked the member and this copy: it locks the free copies, then the reservation (lock order member, copy, reservation).
+     */
+    @Transactional
+    public boolean swapShelfHold(Copy copy, UUID takerId) {
+        // A plain read first: locking the reservation before the free copies would break the lock order.
+        var peek = jdbc.sql("select member_id, from_shelf from reservation where held_copy_id = :copy and status = 'READY'")
+                .param("copy", copy.id).query((rs, n) -> new Object[]{rs.getObject("member_id", UUID.class), rs.getBoolean("from_shelf")})
+                .optional().orElse(null);
+        if (peek == null || !(Boolean) peek[1] || takerId.equals(peek[0])) {
+            return false;
+        }
+        jdbc.sql(FREE_COPIES).param("title", copy.titleId).query(UUID.class).list(); // lock them; read again below
+        List<UUID> free = jdbc.sql(FREE_COPIES_NOW).param("title", copy.titleId).query(UUID.class).list();
+        if (free.isEmpty()) {
+            return false;
+        }
+        Reservation held = reservations.findByHeldCopyIdAndStatus(copy.id, READY).orElse(null);
+        if (held == null || !held.fromShelf || held.memberId.equals(takerId)) {
+            return false; // it changed while we waited for the locks
+        }
+        held.heldCopyId = free.get(0);
+        reservations.save(held);
+        audit.log("RESERVE_SWAP", held.id.toString(), "OK");
+        return true;
+    }
+
     /** Someone else's reservation answers NOT_FOUND, exactly like an unknown id. */
     @Transactional(noRollbackFor = ApiException.class)
     public void cancel(UUID memberId, UUID reservationId) {

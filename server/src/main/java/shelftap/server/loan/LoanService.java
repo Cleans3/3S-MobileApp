@@ -111,6 +111,8 @@ public class LoanService {
         if (loans.countByMemberIdAndReturnedAtIsNull(memberId) >= policy.maxLoans()) {
             throw deny("LOAN_OUT", tagId, ErrorCode.LOAN_LIMIT_REACHED, "you have reached the loan limit");
         }
+        // A copy held from the shelf for someone else, taken off the shelf by this member: the hold moves to another free copy if there is one.
+        reservationService.swapShelfHold(copy, memberId);
         Reservation held = reservations.findByHeldCopyIdAndStatus(copy.id, Reservation.Status.READY).orElse(null);
         if (held != null && !held.memberId.equals(memberId)) {
             throw deny("LOAN_OUT", tagId, ErrorCode.RESERVED_BY_OTHER, "this copy is held for another member");

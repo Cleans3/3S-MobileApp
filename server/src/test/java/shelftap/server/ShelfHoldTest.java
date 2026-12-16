@@ -236,6 +236,133 @@ class ShelfHoldTest extends IntegrationTest {
         assertFalse(after.get("fromShelf").asBoolean());
     }
 
+    String tagOf(TitleFixture book, String copyId) {
+        return book.tagIds().get(book.copyIds().indexOf(UUID.fromString(copyId)));
+    }
+
+    @Test
+    void someoneTakingAShelfHeldCopyBorrowsItAndTheHoldMovesToAFreeCopy() throws Exception {
+        Session holder = login(newMember());
+        TitleFixture book = newTitle(3);
+        Res held = reserve(holder, book.titleId());
+        String reservationId = held.body().get("reservationId").asString();
+        String heldCopy = holdRow(reservationId).get("copyId").asString();
+
+        Res taken = borrow(login(newMember()), tagOf(book, heldCopy));
+        assertEquals(201, taken.status(), "the copy in hand is lent");
+        JsonNode row = holdRow(reservationId);
+        assertNotNull(row, "still on the holds list");
+        assertFalse(heldCopy.equals(row.get("copyId").asString()), "the hold moved to another copy");
+        assertTrue(row.get("fromShelf").asBoolean());
+        JsonNode after = reservation(holder, reservationId);
+        assertEquals("READY", after.get("status").asString());
+        assertEquals(held.body().get("readyAt").asString(), after.get("readyAt").asString(), "same start");
+        assertEquals(held.body().get("holdUntil").asString(), after.get("holdUntil").asString(), "same deadline");
+        assertEquals(0, onShelf(book.titleId()), "one lent, one held");
+        assertEquals(1L, jdbc.sql("select count(*) from audit_log where action = 'RESERVE_SWAP' and target = :r")
+                .param("r", reservationId).query(Long.class).single());
+
+        assertEquals(201, borrow(holder, tagOf(book, row.get("copyId").asString())).status(), "the holder picks up the new copy");
+        assertEquals("FULFILLED", reservation(holder, reservationId).get("status").asString());
+    }
+
+    @Test
+    void withNoFreeCopyLeftTheShelfHeldCopyIsRefused() throws Exception {
+        TitleFixture book = newTitle(2);
+        String reservationId = reserve(login(newMember()), book.titleId()).body().get("reservationId").asString();
+        String heldCopy = holdRow(reservationId).get("copyId").asString();
+        String freeTag = book.tagIds().get(1 - book.copyIds().indexOf(UUID.fromString(heldCopy)));
+        assertEquals(201, borrow(login(newMember()), freeTag).status(), "the last free copy goes");
+
+        Res refused = borrow(login(newMember()), tagOf(book, heldCopy));
+        assertEquals(409, refused.status());
+        assertEquals("RESERVED_BY_OTHER", refused.code());
+        assertEquals(heldCopy, holdRow(reservationId).get("copyId").asString(), "the hold did not move");
+    }
+
+    @Test
+    void aQueuedHoldIsNeverSwapped() throws Exception {
+        TitleFixture book = newTitle(2);
+        Session first = login(newMember());
+        Session second = login(newMember());
+        assertEquals(201, borrow(first, book.tagIds().get(0)).status());
+        assertEquals(201, borrow(second, book.tagIds().get(1)).status());
+        Session waiter = login(newMember());
+        String reservationId = reserve(waiter, book.titleId()).body().get("reservationId").asString();
+        assertEquals(200, post("/api/desk/returns", Map.of("tagId", book.tagIds().get(0)), librarian.access()).status()); // held for the waiter
+        assertEquals(200, post("/api/desk/returns", Map.of("tagId", book.tagIds().get(1)), librarian.access()).status()); // free: nobody else waits
+        assertEquals(1, onShelf(book.titleId()));
+
+        Res refused = borrow(login(newMember()), book.tagIds().get(0));
+        assertEquals(409, refused.status());
+        assertEquals("RESERVED_BY_OTHER", refused.code());
+        assertEquals(book.copyIds().get(0).toString(), holdRow(reservationId).get("copyId").asString());
+    }
+
+    @Test
+    void aDeskLoanSwapsTheHoldToo() throws Exception {
+        TitleFixture book = newTitle(3);
+        String reservationId = reserve(login(newMember()), book.titleId()).body().get("reservationId").asString();
+        String heldCopy = holdRow(reservationId).get("copyId").asString();
+        Account reader = newMember();
+        Res lent = post("/api/desk/loans", Map.of("memberId", reader.id().toString(), "tagId", tagOf(book, heldCopy)), librarian.access());
+        assertEquals(201, lent.status());
+        assertFalse(heldCopy.equals(holdRow(reservationId).get("copyId").asString()));
+    }
+
+    @Test
+    void twoMembersTakingTwoShelfHeldCopiesCannotBothHaveTheLastFreeCopy() throws Exception {
+        TitleFixture book = newTitle(4);
+        String r1 = reserve(login(newMember()), book.titleId()).body().get("reservationId").asString();
+        String r2 = reserve(login(newMember()), book.titleId()).body().get("reservationId").asString();
+        assertEquals(2, onShelf(book.titleId()));
+        // One free copy goes, so exactly one is left for the two swaps below.
+        String c1 = holdRow(r1).get("copyId").asString();
+        String c2 = holdRow(r2).get("copyId").asString();
+        String someFree = null;
+        for (int i = 0; i < 4; i++) {
+            String id = book.copyIds().get(i).toString();
+            if (!id.equals(c1) && !id.equals(c2)) {
+                someFree = book.tagIds().get(i);
+                break;
+            }
+        }
+        assertEquals(201, borrow(login(newMember()), someFree).status());
+        assertEquals(1, onShelf(book.titleId()));
+
+        List<Session> takers = List.of(login(newMember()), login(newMember()));
+        List<String> tags = List.of(tagOf(book, c1), tagOf(book, c2));
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<Res>> answers = new ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                Session who = takers.get(i);
+                String tag = tags.get(i);
+                Callable<Res> call = () -> {
+                    start.await();
+                    return borrow(who, tag);
+                };
+                answers.add(pool.submit(call));
+            }
+            start.countDown();
+            int lent = 0;
+            for (Future<Res> answer : answers) {
+                Res res = answer.get();
+                if (res.status() == 201) {
+                    lent++;
+                } else {
+                    assertEquals("RESERVED_BY_OTHER", res.code());
+                }
+            }
+            assertEquals(1, lent, "one swap took the last free copy, the other was refused");
+        } finally {
+            pool.shutdownNow();
+        }
+        assertEquals(0, onShelf(book.titleId()));
+        assertFalse(holdRow(r1).get("copyId").asString().equals(holdRow(r2).get("copyId").asString()), "two holds never share a copy");
+    }
+
     @Test
     void twoMembersCannotBothTakeTheSecondToLastCopy() throws Exception {
         TitleFixture book = newTitle(2);
