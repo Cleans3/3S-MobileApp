@@ -396,3 +396,14 @@
   - Bấm menu bằng thao tác của hàng menu và chờ hàng hiện ra. Trước đó tour hỏng ở bước bấm menu ("Failed to inject touch input"), kể cả trước thay đổi này.
 - **AI:** người dùng phát hiện lệch, rồi chỉ ra màn "Đặt mật khẩu của riêng bạn" mà lần quét đầu bỏ sót (lần đó chỉ đo các màn bộ chụp ghé qua). Claude Opus 5.5 kiểm kê lại toàn bộ và sửa.
 - **Kiểm thử:** Android 284/284, build debug thành công. Tour chạy trọn ở cả hai cấu hình.
+
+## 2026-12-16 16:40 · Trang sách nhớ các bản đang giữ khi mở lại
+
+- **Vấn đề:** giữ 2 bản từ kệ rồi mở lại trang sách, nút quay về "Giữ để đến lấy". Số bản đang giữ (`heldHere`) chỉ được tăng trong bộ nhớ của trang sau khi bấm, không bao giờ hỏi server, nên trang tạo lại thì về 0. Đặt trước xếp hàng cũng mất trạng thái như vậy.
+- **Thay đổi:**
+  - `Repository.signedIn`: đã đăng nhập (`SessionState.Active`).
+  - `TitleViewModel.mine()`: sau khi tải trang sách, thành viên đã đăng nhập hỏi `GET /api/me/reservations`, lọc theo đầu sách, rồi đặt `heldHere` (số lượt giữ từ kệ READY), `holdUntil` (hạn muộn nhất) và `reserved` (có lượt xếp hàng). Khách không hỏi. Lỗi mạng thì giữ nguyên nút, server vẫn chặn những gì không được phép.
+  - `ShelfHoldTest` thêm 3 test: mở lại trang khi đã giữ 2 bản, khi đang xếp hàng, và khách không gọi API.
+- **Đo:** thêm 1 request mỗi lần trang sách hỏi lại server (không quá 1 lần mỗi 15 giây mỗi sách, như trước), chỉ với thành viên đã đăng nhập, ở bucket của route thành viên, không phải bucket danh mục.
+- **AI:** người dùng phát hiện lỗi trên máy thật (bản 0.1.100). Claude Opus 5.5 tìm nguyên nhân và sửa.
+- **Kiểm tra:** Android 290/290 test, `assembleDebug` qua.

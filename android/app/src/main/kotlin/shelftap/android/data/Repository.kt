@@ -26,6 +26,7 @@ import shelftap.android.api.TopupRequest
 import shelftap.android.api.Wallet
 import shelftap.android.api.apiCall
 import shelftap.android.session.SessionManager
+import shelftap.android.session.SessionState
 
 /** Member and catalog calls. Every failure is an [ApiException]; the one cross-cutting reaction lives here. */
 class Repository(private val api: ShelfTapApi, private val session: SessionManager) {
@@ -53,6 +54,9 @@ class Repository(private val api: ShelfTapApi, private val session: SessionManag
             synchronized(seen) { result.items.forEach { seen[it.titleId] = it } }
             if (query.isBlank()) catalogSize = result.total
         }
+
+    /** A member is signed in and may ask for their own rows (a guest browsing the catalog may not). */
+    val signedIn: Boolean get() = session.state.value is SessionState.Active
 
     /** What a list showed of this book, or null when it did not (the page then waits for the server). */
     fun seenTitle(titleId: String): TitleSummary? = synchronized(seen) { seen[titleId] }

@@ -95,6 +95,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import shelftap.android.R
 import shelftap.android.api.ApiException
+import shelftap.android.api.ReservationStatus
 import shelftap.android.api.ErrorCode
 import shelftap.android.api.TitleDetail
 import shelftap.android.api.TitleSummary
@@ -713,11 +714,31 @@ class TitleViewModel(
             val detail = repo.title(titleId)
             answeredAt = nowMs()
             _state.update { it.copy(title = Load.Ready(detail), partial = false, error = null) }
+            mine()
         } catch (e: ApiException) {
             // With the page already on screen (from the list, or an earlier answer), a failed answer is said under the title, not
             // instead of the page.
             _state.update { if (it.title is Load.Ready) it.copy(error = e.userMessage()) else it.copy(title = e.toFailed()) }
         }
+    }
+
+    /**
+     * The member's own reservations of this book, from the server: the copies held from the shelf (and when the last one ends) and a
+     * queued reservation. The page is built again when it reopens, so what it knew after a tap is gone; without this the button
+     * offered "hold" again with two copies already held. A guest asks nothing; a failure leaves the button as it was (the server
+     * still refuses what is not allowed).
+     */
+    private suspend fun mine() {
+        if (!repo.signedIn) return
+        val open = try {
+            repo.reservations().filter { it.titleId == titleId }
+        } catch (_: ApiException) {
+            return
+        }
+        val holds = open.filter { it.fromShelf && it.status == ReservationStatus.READY }
+        val queued = open.any { !it.fromShelf && (it.status == ReservationStatus.WAITING || it.status == ReservationStatus.READY) }
+        val until = holds.mapNotNull { it.holdUntil }.maxOrNull()?.let(::formatDayTime)
+        _state.update { if (it.busy) it else it.copy(heldHere = holds.size, holdUntil = until, reserved = queued) }
     }
 
     companion object {

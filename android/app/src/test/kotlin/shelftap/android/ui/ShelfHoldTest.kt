@@ -79,6 +79,54 @@ class ShelfHoldTest {
         assertEquals(ReserveMode.HOLD_MORE, reserveModeOf(after.busy, after.reserved, false, 2, after.heldHere), "a second copy may be held")
     }
 
+    private fun hold(id: String, until: String, titleId: String = "t1") =
+        """{"reservationId":"$id","titleId":"$titleId","title":"Animal Farm","placedAt":"2026-12-16T03:00:00Z",""" +
+            """"readyAt":"2026-12-16T03:00:00Z","status":"READY","fromShelf":true,"holdUntil":"$until"}"""
+
+    private fun signedIn(h: ApiHarness, s: PathServer) {
+        s.bodies["/api/auth/login"] = 200 to ApiHarness.tokenPair("at1", "rt1")
+        runBlocking { h.session.login("an@x.vn", "pw") }
+    }
+
+    @Test
+    fun aReopenedPageKnowsTheCopiesAlreadyHeld(): Unit = ApiHarness().use { h ->
+        val s = PathServer(h)
+        signedIn(h, s)
+        s.bodies["/api/titles/t1"] = 200 to title(available = 3)
+        val later = "2026-12-18T09:00:00Z"
+        s.bodies["/api/me/reservations"] = 200 to
+            "[${hold("r1", holdUntil)},${hold("r2", later)},${hold("r9", later, titleId = "t2")}]"
+        // A new page for the book, as after leaving it and coming back: it starts from nothing.
+        val vm = TitleViewModel(h.repo, "t1", nowMs = { 0L })
+        val st = vm.state.await { it.title is Load.Ready && it.heldHere == 2 }
+        assertEquals(formatDayTime(later), st.holdUntil, "the last of this book's holds")
+        assertTrue(!st.reserved)
+        assertEquals(ReserveMode.HELD, reserveModeOf(st.busy, st.reserved, false, 3, st.heldHere), "no third copy is offered")
+    }
+
+    @Test
+    fun aReopenedPageKnowsAQueuedReservation(): Unit = ApiHarness().use { h ->
+        val s = PathServer(h)
+        signedIn(h, s)
+        s.bodies["/api/titles/t1"] = 200 to title(available = 0)
+        s.bodies["/api/me/reservations"] = 200 to
+            """[{"reservationId":"r3","titleId":"t1","title":"Animal Farm","placedAt":"2026-12-16T03:00:00Z","status":"WAITING"}]"""
+        val vm = TitleViewModel(h.repo, "t1", nowMs = { 0L })
+        val st = vm.state.await { it.title is Load.Ready && it.reserved }
+        assertEquals(0, st.heldHere)
+    }
+
+    @Test
+    fun aGuestPageAsksForNoReservations(): Unit = ApiHarness().use { h ->
+        val s = PathServer(h)
+        s.bodies["/api/titles/t1"] = 200 to title(available = 3)
+        val vm = TitleViewModel(h.repo, "t1", nowMs = { 0L })
+        vm.state.await { it.title is Load.Ready }
+        vm.fetches.awaitIdle()
+        assertEquals(0, s.count("/api/me/reservations"))
+        assertEquals(0, vm.state.value.heldHere)
+    }
+
     @Test
     fun overTheLimitSaysWhyAndCountsTheShelfAgain(): Unit = ApiHarness().use { h ->
         val s = PathServer(h)
