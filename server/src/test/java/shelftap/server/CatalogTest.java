@@ -68,6 +68,26 @@ class CatalogTest extends IntegrationTest {
         assertEquals(200, get("/api/titles/" + plain.titleId(), null).status(), "table still there");
     }
 
+    /** Under 3 characters the search reads the table instead of the trigram indexes (Catalog.MATCH_SCAN): same matching, same escaping. */
+    @Test
+    void aShortSearchMatchesLikeALongOneAndKeepsWildcardsLiteral() throws Exception {
+        String word = "Qx" + randomHex(3);
+        TitleFixture marked = newTitle(word + " %_ mark", 1);
+        TitleFixture plain = newTitle(word + " ab mark", 1);
+
+        JsonNode literal = get("/api/titles?q=%_", null).body();
+        assertTrue(contains(literal, marked.titleId()), "the two characters % and _ are found as written");
+        assertTrue(!contains(literal, plain.titleId()), "% and _ are not wildcards on the short path either");
+        assertEquals(jdbc.sql("select count(*) from title where title like '%!%!_%' escape '!'").query(Long.class).single(),
+                literal.get("total").asLong());
+
+        JsonNode twoLetters = get("/api/titles?q=" + word.substring(0, 2).toUpperCase(), null).body();
+        assertEquals(jdbc.sql("select count(*) from title where shelftap_fold(title) like :p or shelftap_fold(isbn) like :p"
+                        + " or shelftap_fold(array_to_string(authors, ' ')) like :p or shelftap_fold(array_to_string(subjects, ' ')) like :p")
+                        .param("p", "%" + word.substring(0, 2).toLowerCase() + "%").query(Long.class).single(),
+                twoLetters.get("total").asLong(), "a two-letter search counts every field, folded, as a long one does");
+    }
+
     @Test
     void detailShowsCopyCounts() throws Exception {
         TitleFixture book = newTitle(3);

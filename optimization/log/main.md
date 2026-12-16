@@ -480,3 +480,25 @@
 - **AI:** Claude Opus 5.5 viết benchmark; dữ liệu là sách giả sinh tự động, không phải danh mục thật.
 - **Kiểm thử:** `CatalogTest` đạt; benchmark chạy 1 lượt.
 - **Ghi chú cho báo cáo:** đo qua `Catalog`, không có HTTP. So với số ngày 2026-12-12 trước khi có bỏ dấu (`ILIKE`, khoảng 200–250 ms), bỏ dấu ở mỗi dòng làm tìm kiếm có từ khóa chậm khoảng 7 lần (khoảng 1,7 s).
+
+## 2026-12-16 23:20 · Index trigram cho tìm kiếm danh mục (V16)
+
+- **Vấn đề:** như mục trước: mọi tìm kiếm có từ khóa đọc cả bảng và bỏ dấu từng dòng (khoảng 1,7 s trên 100.000 sách); trang đầu không có từ khóa phải sắp xếp cả bảng.
+- **Thay đổi:** migration `V16__search_index.sql`: bật `pg_trgm` (extension tin cậy từ PostgreSQL 13, Flyway tạo bằng owner), hàm `shelftap_join(text[])` khai báo `IMMUTABLE` bọc `array_to_string`, 4 index GIN `gin_trgm_ops` trên đúng biểu thức tìm: `shelftap_fold(title)`, `shelftap_fold(isbn)`, `shelftap_fold(shelftap_join(authors))`, `shelftap_fold(shelftap_join(subjects))`, và index B-tree `(title, id)` cho thứ tự trang. `Catalog` viết bộ lọc đúng các biểu thức đó (ngữ nghĩa giữ nguyên: OR của bốn trường, bỏ dấu); tìm rỗng thì không có `where`. Từ khóa dưới 3 ký tự không có trigram nào, nên bộ lọc và `order by` viết ở dạng không khớp index (`|| ''`, `array_to_string`), tức chạy như trước. API không đổi. Dựa trên commit `73ca5346` của nhánh `opt/report-fixes` (bản đó là `V8__search_index.sql` trên `title`, chưa có bỏ dấu), viết lại cho main.
+- **Đo trước → sau (trung vị / p95 của 30 lần, ms; cùng máy, cùng bộ truy vấn, mỗi bản 1 lượt chạy):**
+
+  | Truy vấn | Kết quả | Trước | Sau |
+  |---|---|---|---|
+  | `""` (trang đầu) | 100.000 | 41,5 / 65,3 | 7,5 / 8,1 |
+  | `"a"` | 100.000 | 903 / 999 | 971 / 1.063 |
+  | `"ab"` | 0 | 1.776 / 1.860 | 1.755 / 1.880 |
+  | `"nam"` | 20.000 | 1.741 / 1.889 | 252 / 270 |
+  | `"nam cao"` | 100 | 1.741 / 1.968 | 3,8 / 4,5 |
+  | một ISBN | 1 | 1.725 / 1.792 | 7,1 / 8,2 |
+  | `"khoa học"` | 20.000 | 1.713 / 1.821 | 221 / 232 |
+  | `"tác giả 4242"` | 20 | 1.702 / 1.872 | 11,3 / 12,9 |
+
+  Kích thước index của bảng `title`: 8,1 MB → 47 MB (bảng 18 MB); riêng `title_order_ix` 12 MB, mỗi index trigram 5,7–9,3 MB.
+- **AI:** Claude Opus 5.5 đề xuất (đợt audit báo cáo) và viết lại cho phần bỏ dấu; người dùng duyệt đưa lên main.
+- **Kiểm thử:** `CatalogTest` thêm `aShortSearchMatchesLikeALongOneAndKeepsWildcardsLiteral` (6 test đạt, gồm bỏ dấu tiếng Việt và đ/Đ); `AppDbRoleTest` đạt (server chạy bằng role chỉ sửa dòng vẫn tìm được qua index). Toàn bộ `:server:test` ở mục cuối của đợt ghép này.
+- **Ghi chú cho báo cáo:** từ khóa 1–2 ký tự vẫn đọc cả bảng (0,9–1,8 s). Từ khóa phổ biến (20.000 kết quả) còn 220–250 ms vì `count(*)` phải kiểm lại từng dòng khớp. Thêm sách thì ghi thêm vào 5 index. Server demo chỉ có khoảng 73 đầu sách nên migration chạy tức thì.

@@ -48,27 +48,64 @@ public class Catalog {
         this.jdbc = jdbc;
     }
 
-    /** The search filter on the folded text; parameters {@code :q} (folded search text) and {@code :p} ({@link #likePattern}). */
+    /**
+     * The search filter on the folded text (parameter {@code :p}, {@link #likePattern}). Each side is written exactly as an index
+     * expression of V16 (a trigram GIN index per field), so a search of 3 or more characters reads those indexes. An empty search
+     * has no filter at all (see {@link #where}): a {@code :q = ''} test inside the filter would keep a generic plan from using them.
+     */
     private static final String MATCH = """
-            (:q = '' or shelftap_fold(t.title) like :p escape '\\'
+            (shelftap_fold(t.title) like :p escape '\\'
                or shelftap_fold(t.isbn) like :p escape '\\'
+               or shelftap_fold(shelftap_join(t.authors)) like :p escape '\\'
+               or shelftap_fold(shelftap_join(t.subjects)) like :p escape '\\')""";
+
+    /**
+     * The same filter in a form no index matches ({@code || ''} and {@code array_to_string} change no value). A pattern under 3
+     * characters has no trigram, so a trigram index can only hand back every row; the planner still picks it, and measured slower than
+     * reading the table. Such a search reads the table, as it did before the indexes.
+     */
+    private static final String MATCH_SCAN = """
+            (shelftap_fold(t.title || '') like :p escape '\\'
+               or shelftap_fold(t.isbn || '') like :p escape '\\'
                or shelftap_fold(array_to_string(t.authors, ' ')) like :p escape '\\'
                or shelftap_fold(array_to_string(t.subjects, ' ')) like :p escape '\\')""";
+
+    /** Shorter than this, a search text yields no trigram (pg_trgm takes them from runs of 3 characters of the LIKE pattern). */
+    private static final int TRIGRAM = 3;
+
+    private static boolean isShort(String folded) {
+        return !folded.isEmpty() && folded.codePointCount(0, folded.length()) < TRIGRAM;
+    }
+
+    private static String where(String folded) {
+        if (folded.isEmpty()) {
+            return "";
+        }
+        return " where " + (isShort(folded) ? MATCH_SCAN : MATCH);
+    }
+
+    /**
+     * Pages go by title, then id ({@code title_order_ix}). A short search orders by a copy of the title so that index is not walked
+     * either: for a rare match the planner walked it nearly to the end. Same order, same collation.
+     */
+    private static String orderBy(String folded) {
+        return isShort(folded) ? " order by (t.title || ''), t.id" : " order by t.title, t.id";
+    }
 
     /** {@code %q%} for an already folded {@code q}, with its LIKE wildcards escaped. */
     public static String likePattern(String folded) {
         return "%" + escapeLike(folded) + "%";
     }
 
-    /** The count behind a search's {@code total}, for a folded search text. Public for the search benchmark's EXPLAIN. */
+    /** The count behind a search's {@code total}, for a folded search text; parameter {@code :p} (none for an empty search). */
     public static String countSql(String folded) {
-        return "select count(*) from title t where " + MATCH;
+        return "select count(*) from title t" + where(folded);
     }
 
-    /** One page of a search, for a folded search text; parameters {@code :q}, {@code :p}, {@code :size}, {@code :offset}. */
+    /** One page of a search, for a folded search text; parameters {@code :p} (none for an empty search), {@code :size}, {@code :offset}. */
     public static String pageSql(String folded) {
-        return "select t.id, t.isbn, t.title, t.authors, t.subjects, t.cover_url, " + AVAILABLE + " as available from title t where "
-                + MATCH + " order by t.title, t.id limit :size offset :offset";
+        return "select t.id, t.isbn, t.title, t.authors, t.subjects, t.cover_url, " + AVAILABLE + " as available from title t"
+                + where(folded) + orderBy(folded) + " limit :size offset :offset";
     }
 
     public PageDto<TitleSummary> search(String q, int page, int size) {
