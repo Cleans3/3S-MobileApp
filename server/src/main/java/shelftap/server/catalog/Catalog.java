@@ -48,19 +48,35 @@ public class Catalog {
         this.jdbc = jdbc;
     }
 
+    /** The search filter on the folded text; parameters {@code :q} (folded search text) and {@code :p} ({@link #likePattern}). */
+    private static final String MATCH = """
+            (:q = '' or shelftap_fold(t.title) like :p escape '\\'
+               or shelftap_fold(t.isbn) like :p escape '\\'
+               or shelftap_fold(array_to_string(t.authors, ' ')) like :p escape '\\'
+               or shelftap_fold(array_to_string(t.subjects, ' ')) like :p escape '\\')""";
+
+    /** {@code %q%} for an already folded {@code q}, with its LIKE wildcards escaped. */
+    public static String likePattern(String folded) {
+        return "%" + escapeLike(folded) + "%";
+    }
+
+    /** The count behind a search's {@code total}, for a folded search text. Public for the search benchmark's EXPLAIN. */
+    public static String countSql(String folded) {
+        return "select count(*) from title t where " + MATCH;
+    }
+
+    /** One page of a search, for a folded search text; parameters {@code :q}, {@code :p}, {@code :size}, {@code :offset}. */
+    public static String pageSql(String folded) {
+        return "select t.id, t.isbn, t.title, t.authors, t.subjects, t.cover_url, " + AVAILABLE + " as available from title t where "
+                + MATCH + " order by t.title, t.id limit :size offset :offset";
+    }
+
     public PageDto<TitleSummary> search(String q, int page, int size) {
         String folded = fold(q);
-        String pattern = "%" + escapeLike(folded) + "%";
-        String match = """
-                (:q = '' or shelftap_fold(t.title) like :p escape '\\'
-                   or shelftap_fold(t.isbn) like :p escape '\\'
-                   or shelftap_fold(array_to_string(t.authors, ' ')) like :p escape '\\'
-                   or shelftap_fold(array_to_string(t.subjects, ' ')) like :p escape '\\')""";
-        long total = jdbc.sql("select count(*) from title t where " + match)
+        String pattern = likePattern(folded);
+        long total = jdbc.sql(countSql(folded))
                 .param("q", folded).param("p", pattern).query(Long.class).single();
-        List<TitleSummary> items = jdbc.sql("select t.id, t.isbn, t.title, t.authors, t.subjects, t.cover_url, "
-                        + AVAILABLE + " as available from title t where " + match
-                        + " order by t.title, t.id limit :size offset :offset")
+        List<TitleSummary> items = jdbc.sql(pageSql(folded))
                 .param("q", folded).param("p", pattern).param("size", size).param("offset", (long) page * size)
                 .query((rs, n) -> new TitleSummary(rs.getObject("id", UUID.class), rs.getString("isbn"),
                         rs.getString("title"), strings(rs, "authors"), strings(rs, "subjects"),
@@ -103,7 +119,7 @@ public class Catalog {
     }
 
     /** Folds case and Vietnamese/Unicode diacritics (incl. đ/Đ -> d) to match {@code shelftap_fold} in SQL. */
-    static String fold(String s) {
+    public static String fold(String s) {
         String replaced = (s == null ? "" : s).replace('đ', 'd').replace('Đ', 'D');
         return COMBINING_MARKS.matcher(Normalizer.normalize(replaced, Normalizer.Form.NFD)).replaceAll("")
                 .toLowerCase(Locale.ROOT);

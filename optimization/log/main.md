@@ -471,3 +471,12 @@
 - **AI:** Claude Opus 5.5 đề xuất trong đợt audit báo cáo, viết và ghép lên main; người dùng duyệt.
 - **Kiểm thử:** `SignedOutCleanupTest` (6 test). Kết quả chạy ở mục cuối của đợt ghép này.
 - **Ghi chú cho báo cáo:** bìa sách là dữ liệu công khai; điều cần giấu là việc một người đã mở những bìa nào. Tắt lịch sử đọc mà không đăng xuất thì chưa dọn.
+
+## 2026-12-16 23:05 · Benchmark tìm kiếm danh mục trên server, số trước khi có index
+
+- **Vấn đề:** `GET /api/titles?q=` lọc bằng `shelftap_fold(...) like '%q%'` (bỏ dấu, V13) trên bốn trường, cộng `count(*)` và `order by title offset`, trên cả bảng sách. Không có index nào phục vụ bộ lọc hay thứ tự trang, và chưa có số đo phía server.
+- **Thay đổi:** `Catalog` tách câu SQL ra `countSql`, `pageSql`, `likePattern` và để `fold` công khai (cùng câu lệnh, không đổi hành vi), để benchmark chạy `EXPLAIN ANALYZE` đúng câu đó. Thêm `server/src/test/java/shelftap/server/SearchCostBenchmark.java` (chỉ chạy khi `SHELFTAP_BENCH=1`): nạp 100.000 sách bằng `generate_series`, mỗi truy vấn 5 lượt khởi động + 30 lượt đo qua `Catalog.search`, ghi kế hoạch thực thi và kích thước index vào `build/search-cost/search.txt`. Dựa trên commit `df78704f` của nhánh `opt/report-fixes`, viết lại cho phần bỏ dấu của main.
+- **Đo (trước; trung vị / p95 của 30 lần, ms; PostgreSQL 17 Testcontainers, i5-11400H, Windows 11):** `""` (trang đầu) 41,5 / 65,3; `"a"` (100.000 kết quả sau bỏ dấu) 903 / 999; `"ab"` (0) 1.776 / 1.860; `"nam"` (20.000) 1.741 / 1.889; `"nam cao"` (100) 1.741 / 1.968; một ISBN 1.725 / 1.792; `"khoa học"` (20.000) 1.713 / 1.821; `"tác giả 4242"` (20) 1.702 / 1.872. Kế hoạch: Seq Scan cả bảng, mỗi dòng tính `shelftap_fold` cho bốn trường. Bảng 18 MB, index 8,1 MB (khóa chính, ISBN, `updated_at`).
+- **AI:** Claude Opus 5.5 viết benchmark; dữ liệu là sách giả sinh tự động, không phải danh mục thật.
+- **Kiểm thử:** `CatalogTest` đạt; benchmark chạy 1 lượt.
+- **Ghi chú cho báo cáo:** đo qua `Catalog`, không có HTTP. So với số ngày 2026-12-12 trước khi có bỏ dấu (`ILIKE`, khoảng 200–250 ms), bỏ dấu ở mỗi dòng làm tìm kiếm có từ khóa chậm khoảng 7 lần (khoảng 1,7 s).
