@@ -26,3 +26,12 @@
 - **AI:** Claude Code (Opus 5.5). Luật do người dùng đặt (qua phiên phụ); AI viết hợp đồng, code và 5 test mới trong `ShelfHoldTest.java`: đổi thành công (hạn không đổi, người giữ nhận được bản mới), hết bản trống thì từ chối, lượt giữ xếp hàng không đổi, mượn ở quầy cũng đổi, hai người cùng tranh bản trống cuối thì chỉ một người được.
 - **Kiểm thử:** `gradlew :server:compileTestJava` qua. Chưa chạy `:server:test` (cần Docker Desktop).
 - **Ghi chú cho báo cáo:** danh sách kệ giữ chỗ tự hiện mã vạch mới, nên thủ thư đi lấy đúng bản; app thành viên không cần đổi.
+
+## 2026-12-16 15:45 · Sửa mục 2026-12-16 15:35: migration là V15, không phải V10
+
+- **Vấn đề:** mục 15:35 ghi migration `V10__shelf_hold.sql`, nhưng số 10 đã có migration Java `V10__encrypt_cccd` và repo đã tới `V14`; Flyway từ chối khởi động ("Found more than one migration with version 10"), 323/371 test server fail vì không dựng được context.
+- **Thay đổi:** đổi tên thành `V15__shelf_hold.sql` (nội dung không đổi). Sửa hai test trong `ShelfHoldTest.java`: số bản còn trên kệ sau khi đổi lượt giữ là 1 (3 bản: 1 cho mượn, 1 đang giữ), và đăng nhập lại sau khi tua đồng hồ 47 giờ (access token chỉ sống 15 phút).
+- **Đo trước → sau:** chưa đo.
+- **AI:** Claude Code (Opus 5.5) đọc sai danh sách migration (sắp theo chữ, V10–V14 đứng trước V1) khi chọn số; tự phát hiện khi chạy test.
+- **Kiểm thử:** `gradlew :server:test` lượt đầu sau khi đổi tên: 371 test, 2 fail (hai test trên). Sau khi sửa: `:server:test --tests ShelfHoldTest` 15/15 qua, `:desktop:test` 251 qua (1 bỏ qua).
+- **Ghi chú cho báo cáo:** không có.

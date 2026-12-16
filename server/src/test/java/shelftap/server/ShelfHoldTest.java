@@ -158,27 +158,29 @@ class ShelfHoldTest extends IntegrationTest {
 
     @Test
     void anUnclaimedShelfHoldExpiresAfterFortyEightHoursAndTheCopyGoesBack() throws Exception {
-        Session holder = login(newMember());
+        Account holderAccount = newMember();
         TitleFixture book = newTitle(2);
-        String shelfHold = reserve(holder, book.titleId()).body().get("reservationId").asString();
+        String shelfHold = reserve(login(holderAccount), book.titleId()).body().get("reservationId").asString();
 
         // A queued hold made at the same time keeps its 3 days.
-        Session waiter = login(newMember());
+        Account waiterAccount = newMember();
+        Session waiter = login(waiterAccount);
         TitleFixture queued = newTitle(1);
         String tag = queued.tagIds().get(0);
         Res loan = borrow(login(newMember()), tag);
         String waiting = reserve(waiter, queued.titleId()).body().get("reservationId").asString();
         assertEquals(200, post("/api/desk/returns", Map.of("tagId", tag), librarian.access()).status());
 
+        // Access tokens last 15 minutes: log in again after moving the clock.
         clock.advance(Duration.ofHours(47));
         reservationService.expireHolds();
-        assertEquals("READY", reservation(holder, shelfHold).get("status").asString(), "still inside 48 hours");
+        assertEquals("READY", reservation(login(holderAccount), shelfHold).get("status").asString(), "still inside 48 hours");
 
         clock.advance(Duration.ofHours(2));
         assertTrue(reservationService.expireHolds() >= 1);
-        assertEquals("EXPIRED", reservation(holder, shelfHold).get("status").asString());
+        assertEquals("EXPIRED", reservation(login(holderAccount), shelfHold).get("status").asString());
         assertEquals(2, onShelf(book.titleId()), "the copy is free again");
-        assertEquals("READY", reservation(waiter, waiting).get("status").asString(), "a queued hold has 3 days");
+        assertEquals("READY", reservation(login(waiterAccount), waiting).get("status").asString(), "a queued hold has 3 days");
         assertNotNull(loan);
     }
 
@@ -258,7 +260,7 @@ class ShelfHoldTest extends IntegrationTest {
         assertEquals("READY", after.get("status").asString());
         assertEquals(held.body().get("readyAt").asString(), after.get("readyAt").asString(), "same start");
         assertEquals(held.body().get("holdUntil").asString(), after.get("holdUntil").asString(), "same deadline");
-        assertEquals(0, onShelf(book.titleId()), "one lent, one held");
+        assertEquals(1, onShelf(book.titleId()), "three copies: one lent, one held, one left on the shelf");
         assertEquals(1L, jdbc.sql("select count(*) from audit_log where action = 'RESERVE_SWAP' and target = :r")
                 .param("r", reservationId).query(Long.class).single());
 
