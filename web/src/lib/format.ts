@@ -51,6 +51,12 @@ export function isOverdue(isoInstant: string | null | undefined): boolean {
   return !Number.isNaN(t) && t < Date.now();
 }
 
+/** An open overdue loan's line: days late and the fine so far (recorded only when the book comes back). Null when not overdue. */
+export function overdueNote(loan: { overdueDays?: number; fineDueVnd?: number }): string | null {
+  if (!loan.overdueDays) return null;
+  return `Quá hạn ${loan.overdueDays} ngày · phạt tạm tính ${formatVnd(loan.fineDueVnd ?? 0)}`;
+}
+
 export function todayIsoDate(): string {
   const now = new Date();
   const y = now.getFullYear();

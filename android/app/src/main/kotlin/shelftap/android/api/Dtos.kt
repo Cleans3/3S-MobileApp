@@ -169,6 +169,10 @@ data class Loan(
     val returnedAt: String? = null,
     val renewals: Int,
     val renewable: Boolean,
+    /** Days past [dueAt] while the book is out (a started day counts); 0 when not overdue. */
+    val overdueDays: Int = 0,
+    /** The fine a return now would charge: an estimate from the server, recorded as a [Fine] only when the book comes back. */
+    val fineDueVnd: Long = 0,
 )
 
 /** A fine for an overdue loan; `paidAt` is null while it is unpaid. Payable from wallet balance or at the desk. */

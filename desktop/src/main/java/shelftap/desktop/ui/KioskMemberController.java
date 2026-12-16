@@ -336,7 +336,7 @@ public class KioskMemberController {
         loanTitleCol.setCellValueFactory(cd -> new ReadOnlyStringWrapper(nz(cd.getValue().title())));
         loanBarcodeCol.setCellValueFactory(cd -> new ReadOnlyStringWrapper(nz(cd.getValue().barcode())));
         loanOutCol.setCellValueFactory(cd -> new ReadOnlyStringWrapper(Ui.date(cd.getValue().outAt())));
-        loanDueCol.setCellValueFactory(cd -> new ReadOnlyStringWrapper(Ui.date(cd.getValue().dueAt())));
+        loanDueCol.setCellValueFactory(cd -> new ReadOnlyStringWrapper(Ui.due(cd.getValue())));
         loanActionCol.setCellValueFactory(cd -> new ReadOnlyObjectWrapper<>(cd.getValue()));
         loanActionCol.setCellFactory(col -> new TableCell<>() {
             private final Button renewBtn = new Button("Gia hạn");
@@ -567,6 +567,7 @@ public class KioskMemberController {
                 case "COPY_NOT_AVAILABLE" -> "Bản sách này không sẵn sàng để mượn (đang được mượn hoặc đã thanh lý).";
                 case "LOAN_LIMIT_REACHED" -> "Bạn đã mượn đủ số sách tối đa cho phép.";
                 case "UNPAID_FINE" -> "Bạn còn tiền phạt chưa trả, hãy trả bằng số dư hoặc thanh toán tại quầy.";
+                case "OVERDUE_LOAN" -> "Bạn đang giữ sách quá hạn. Hãy trả sách đó trước rồi mượn tiếp.";
                 case "MEMBERSHIP_FEE_DUE" -> "Phí thường niên đã đến hạn, vui lòng nạp tiền để tiếp tục mượn sách";
                 case "INSUFFICIENT_BALANCE" -> "Số dư không đủ";
                 case "RESERVED_BY_OTHER" -> "Bản sách đang được giữ cho người đặt trước khác.";

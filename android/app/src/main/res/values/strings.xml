@@ -48,6 +48,7 @@
     <string name="err_already_yours">Bạn đang mượn quyển này rồi.</string>
     <string name="err_loan_limit">Bạn đã mượn tối đa số sách được phép.</string>
     <string name="err_unpaid_fine">Bạn còn tiền phạt chưa đóng. Hãy đóng tại quầy trước.</string>
+    <string name="err_overdue_loan">Bạn đang giữ sách quá hạn. Hãy trả sách đó trước rồi mượn tiếp.</string>
     <string name="err_renewal_not_allowed">Không gia hạn được cuốn này (đã gia hạn, quá hạn hoặc có người đặt trước).</string>
     <string name="err_reserved_by_other">Bản sách này đang được giữ cho thành viên khác.</string>
     <string name="err_already_reserved">Bạn đã đặt trước hoặc đang mượn đầu sách này.</string>
@@ -251,6 +252,7 @@
     <string name="loans_due_plain">Hạn trả: %1$s</string>
     <string name="loans_due_new">Hạn trả mới: %1$s</string>
     <string name="loans_overdue_fine">%1$s · phạt %2$s</string>
+    <string name="loans_overdue_fine_est">%1$s · phạt tạm tính %2$s</string>
     <string name="loans_overdue_note">Không gia hạn được vì đã quá hạn. Hãy trả sách và thanh toán tại quầy.</string>
     <string name="loans_renewed">Đã gia hạn</string>
     <string name="loans_renewed_for">Đã gia hạn %1$s</string>

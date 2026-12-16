@@ -22,6 +22,7 @@ public enum ErrorCode {
     UNPAID_FINE(409, "Unpaid fine"),
     RENEWAL_NOT_ALLOWED(409, "Renewal not allowed"),
     RESERVED_BY_OTHER(409, "Reserved by another member"),
+    OVERDUE_LOAN(409, "Return your overdue book first"),
     ALREADY_RESERVED(409, "Already reserved"),
     COPY_AVAILABLE(409, "The last copy on the shelf stays for whoever comes in"),
     HOLD_LIMIT_REACHED(409, "Shelf hold limit reached"),

@@ -198,6 +198,31 @@ class LoanTest extends IntegrationTest {
     }
 
     @Test
+    void anOverdueBookBlocksNewLoansAndShowsItsFineSoFar() throws Exception {
+        Account account = newMember();
+        TitleFixture book = newTitle(2);
+        JsonNode loan = checkout(login(account), book.tagIds().get(0)).body();
+        assertEquals(0, loan.get("overdueDays").asInt());
+        assertEquals(0, loan.get("fineDueVnd").asInt());
+
+        clock.advance(Duration.ofDays(14).plusHours(30));
+        Session later = login(account);
+        JsonNode out = get("/api/me/loans", later.access()).body().get(0);
+        assertEquals(2, out.get("overdueDays").asInt(), "30 hours late is 2 started days");
+        assertEquals(2000, out.get("fineDueVnd").asInt());
+        assertTrue(get("/api/me/fines", later.access()).body().isEmpty(), "an estimate: no fine is recorded while the book is out");
+
+        Res blocked = checkout(later, book.tagIds().get(1));
+        assertEquals(409, blocked.status());
+        assertEquals("OVERDUE_LOAN", blocked.code());
+
+        loanService.checkIn(openLoanId(book.tagIds().get(0)));
+        JsonNode fines = get("/api/me/fines", later.access()).body();
+        assertEquals(2000, fines.get(0).get("amountVnd").asInt(), "the fine charged at the return is the estimate");
+        assertEquals("UNPAID_FINE", checkout(later, book.tagIds().get(1)).code(), "then the fine blocks until it is paid");
+    }
+
+    @Test
     void renewIsRefusedWhileAnotherMemberWaitsForTheTitle() throws Exception {
         Session holder = login(newMember());
         Session waiter = login(newMember());

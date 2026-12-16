@@ -101,7 +101,7 @@ public class CirculationController {
         col(loanTitleCol, l -> l.title() == null ? "" : l.title());
         col(loanBarcodeCol, l -> l.barcode() == null ? "" : l.barcode());
         col(loanOutCol, l -> Ui.date(l.outAt()));
-        col(loanDueCol, l -> Ui.date(l.dueAt()));
+        col(loanDueCol, Ui::due);
         loansTable.setRowFactory(tv -> new TableRow<>() {
             @Override
             protected void updateItem(Loan loan, boolean empty) {

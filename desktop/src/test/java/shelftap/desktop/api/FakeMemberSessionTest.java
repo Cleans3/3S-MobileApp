@@ -23,6 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FakeMemberSessionTest {
     private static final String TAG_1 = "00000000000104E0";
     private static final String TAG_2 = "00000000000204E0";
+    /** Copy 24 of the fake seed, on loan to Cường and due 6 days ago. */
+    private static final String OVERDUE_TAG = "00000000001804E0";
     private static final String TAG_WITHDRAWN = "00000000000B04E0";
 
     private Instant now;
@@ -343,6 +345,20 @@ class FakeMemberSessionTest {
     void aZeroFeePastItsDateNeverBlocksALoan() {
         String staffMember = staff.searchMembers("Lê Hoàng Cường").get(0).memberId();
         staff.setFeePaidUntil(staffMember, LocalDate.of(2020, 1, 1)); // like the server: STAFF fee 0 is never "due"
+        // The seed gives Cường a book 6 days overdue, which blocks a loan (OVERDUE_LOAN): bring it back and settle its fine first.
+        ApiException overdue = assertThrows(ApiException.class, () -> staff.deskCheckout(staffMember, TAG_1));
+        assertEquals("OVERDUE_LOAN", overdue.code());
+        Fine fine = staff.deskReturn(OVERDUE_TAG).fine();
+        assertEquals(6000, fine.amountVnd(), "the fine so far the loan showed");
+        staff.payFine(fine.fineId());
         assertEquals("Truyện Kiều", staff.deskCheckout(staffMember, TAG_1).title());
+    }
+
+    @Test
+    void anOverdueLoanShowsItsFineSoFar() {
+        String staffMember = staff.searchMembers("Lê Hoàng Cường").get(0).memberId();
+        Loan late = staff.memberLoans(staffMember).get(0);
+        assertEquals(6, late.overdueDays());
+        assertEquals(6000, late.fineDueVnd());
     }
 }

@@ -178,6 +178,14 @@ public final class Ui {
         return instant == null ? "" : DATE_TIME.format(instant);
     }
 
+    /** A loan's due date, and for an open overdue loan its days late and the fine so far (recorded only at the return). */
+    public static String due(shelftap.desktop.api.Loan loan) {
+        String day = date(loan.dueAt());
+        return loan.overdueDays() > 0
+                ? day + " · quá hạn " + loan.overdueDays() + " ngày, phạt tạm tính " + vnd(loan.fineDueVnd())
+                : day;
+    }
+
     /** Formats an integer amount in VND, e.g. {@code 5.000 đ}. */
     public static String vnd(int amountVnd) {
         return NumberFormat.getIntegerInstance(VI).format(amountVnd) + " đ";

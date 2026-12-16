@@ -48,6 +48,7 @@
     <string name="err_already_yours">You already have this book on loan.</string>
     <string name="err_loan_limit">You have reached the maximum number of loans.</string>
     <string name="err_unpaid_fine">You have an unpaid fine. Pay it at the desk first.</string>
+    <string name="err_overdue_loan">You have an overdue book. Return it first, then borrow again.</string>
     <string name="err_renewal_not_allowed">This loan cannot be renewed (already renewed, overdue or reserved).</string>
     <string name="err_reserved_by_other">This copy is held for another member.</string>
     <string name="err_already_reserved">You already have a reservation or loan for this title.</string>
@@ -252,6 +253,7 @@
     <string name="loans_due_plain">Due %1$s</string>
     <string name="loans_due_new">New due date: %1$s</string>
     <string name="loans_overdue_fine">%1$s · fine %2$s</string>
+    <string name="loans_overdue_fine_est">%1$s · fine so far %2$s</string>
     <string name="loans_overdue_note">It cannot be renewed because it is overdue. Please return it and pay the fine at the desk.</string>
     <string name="loans_renewed">Renewed</string>
     <string name="loans_renewed_for">Renewed %1$s</string>

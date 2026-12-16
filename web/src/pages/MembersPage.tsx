@@ -25,6 +25,7 @@ import {
   formatDateTime,
   formatVnd,
   isOverdue,
+  overdueNote,
   memberStatusLabel,
   memberTypeLabel,
   orDash,
@@ -795,7 +796,10 @@ export default function MembersPage({ selectedMember, onSelectMember, canDelete 
                           <td>{l.title}</td>
                           <td className="mono">{l.barcode}</td>
                           <td className="tabular">{formatDate(l.outAt)}</td>
-                          <td className="tabular">{formatDate(l.dueAt)}</td>
+                          <td className="tabular">
+                            {formatDate(l.dueAt)}
+                            {overdueNote(l) && <div className="overdue-note">{overdueNote(l)}</div>}
+                          </td>
                         </tr>
                       ))
                     )}

@@ -99,6 +99,7 @@ fun Throwable.userMessage(): UiText = when (this) {
         ErrorCode.ALREADY_BORROWED_BY_YOU -> uiText(R.string.err_already_yours)
         ErrorCode.LOAN_LIMIT_REACHED -> uiText(R.string.err_loan_limit)
         ErrorCode.UNPAID_FINE -> uiText(R.string.err_unpaid_fine)
+        ErrorCode.OVERDUE_LOAN -> uiText(R.string.err_overdue_loan)
         ErrorCode.RENEWAL_NOT_ALLOWED -> uiText(R.string.err_renewal_not_allowed)
         ErrorCode.RESERVED_BY_OTHER -> uiText(R.string.err_reserved_by_other)
         ErrorCode.ALREADY_RESERVED -> uiText(R.string.err_already_reserved)

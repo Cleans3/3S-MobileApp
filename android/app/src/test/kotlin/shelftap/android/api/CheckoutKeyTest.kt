@@ -43,4 +43,21 @@ class CheckoutKeyTest {
             assertEquals(ErrorCode.ALREADY_BORROWED_BY_YOU, e.code)
         }
     }
+
+    @Test
+    fun anOverdueBookIsItsOwnCodeAndItsFineSoFarIsRead(): Unit = ApiHarness().use { h ->
+        runBlocking {
+            h.enqueueProblem(409, "OVERDUE_LOAN")
+            val e = assertFailsWith<ApiException.Http> { h.repo.checkout("E004010000000001") }
+            assertEquals(ErrorCode.OVERDUE_LOAN, e.code)
+
+            h.enqueue(200, "[" + loan.replace("\"renewable\":true}", "\"renewable\":false,\"overdueDays\":16,\"fineDueVnd\":16000}") + "]")
+            val out = h.repo.loans().single()
+            assertEquals(16, out.overdueDays)
+            assertEquals(16000L, out.fineDueVnd)
+
+            h.enqueue(200, "[$loan]") // a server without the fields: nothing due
+            assertEquals(0L, h.repo.loans().single().fineDueVnd)
+        }
+    }
 }

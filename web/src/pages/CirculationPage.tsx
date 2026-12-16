@@ -10,6 +10,7 @@ import {
   formatDateTime,
   formatVnd,
   isOverdue,
+  overdueNote,
   memberStatusLabel
 } from '../lib/format';
 import { isValidTagId } from '../lib/validation';
@@ -329,7 +330,10 @@ export default function CirculationPage({ selectedMember, onSelectMember }: Circ
                           <td>{l.title}</td>
                           <td className="mono">{l.barcode}</td>
                           <td className="tabular">{formatDate(l.outAt)}</td>
-                          <td className="tabular">{formatDate(l.dueAt)}</td>
+                          <td className="tabular">
+                            {formatDate(l.dueAt)}
+                            {overdueNote(l) && <div className="overdue-note">{overdueNote(l)}</div>}
+                          </td>
                         </tr>
                       ))
                     )}

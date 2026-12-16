@@ -111,7 +111,7 @@ class CheckoutViewModel(private val repo: Repository) : ViewModel() {
         data object Working : UiState
         data class Done(val loan: Loan) : UiState
         /** [unpaidFine]: the server refused because of a fine, so the way on is the loans screen, where it is shown. */
-        data class Failed(val message: UiText, val unpaidFine: Boolean = false, val alreadyYours: Boolean = false) : UiState
+        data class Failed(val message: UiText, val unpaidFine: Boolean = false, val alreadyYours: Boolean = false, val overdue: Boolean = false) : UiState
     }
 
     private val _state = MutableStateFlow<UiState>(UiState.Idle)
@@ -134,6 +134,7 @@ class CheckoutViewModel(private val repo: Repository) : ViewModel() {
                     e.userMessage(),
                     unpaidFine = e is ApiException.Http && e.code == ErrorCode.UNPAID_FINE,
                     alreadyYours = e is ApiException.Http && e.code == ErrorCode.ALREADY_BORROWED_BY_YOU,
+                    overdue = e is ApiException.Http && e.code == ErrorCode.OVERDUE_LOAN,
                 )
             }
         }
@@ -256,8 +257,9 @@ internal fun FailedCard(s: CheckoutViewModel.UiState.Failed, onAgain: () -> Unit
         if (s.unpaidFine) {
             PillAction(stringResource(R.string.checkout_view_fines), onClick = onLoans, container = dangerSolid, ink = Color.White)
             TextAction(stringResource(R.string.checkout_try_other), onClick = onAgain, modifier = Modifier.align(Alignment.CenterHorizontally), ink = c.ink2)
-        } else if (s.alreadyYours) {
-            // The book is already among the member's loans (a second tap, a second phone): show them where it is.
+        } else if (s.alreadyYours || s.overdue) {
+            // The book is already among the member's loans (a second tap, a second phone), or an overdue one there blocks the loan:
+            // show them where it is.
             PillAction(stringResource(R.string.checkout_view_loans), onClick = onLoans, container = c.primary, ink = c.onPrimary)
             TextAction(stringResource(R.string.checkout_try_other), onClick = onAgain, modifier = Modifier.align(Alignment.CenterHorizontally), ink = c.ink2)
         } else {

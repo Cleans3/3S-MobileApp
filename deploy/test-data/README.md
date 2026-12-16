@@ -34,18 +34,19 @@ changed it). Staff web `/staff/`: `librarian` with `SHELFTAP_DEV_LIBRARIAN_PASSW
 
 ## Test steps, in this order
 
-The order matters: borrowing is blocked first by the unpaid fines, then by the loan limit.
+The order matters: borrowing is blocked first by the unpaid fines, then by the overdue book (Refactoring), then by the loan limit.
 
 | # | Function | Where | Steps | Expected |
 |---|---|---|---|---|
 | 1 | Borrow blocked by a fine | App or staff web, Circulation | Check out tag `1D085ACEE532F408` (1984) | 409 `UNPAID_FINE` |
-| 2 | Loans and overdue | App, My loans | Open the list | 6 loans, Refactoring marked overdue |
+| 2 | Loans and overdue | App, My loans | Open the list | 6 loans, Refactoring marked overdue with its fine so far (6 000 VND, not yet a fine) |
 | 3 | Renew | App, My loans | Renew The Little Prince | New due date 14 days later |
 | 4 | Renew refused | App, My loans | Renew Refactoring, The Hobbit, Atomic Habits | Refused: overdue, no renewals left, another member waiting |
 | 5 | Pay a fine from the wallet | App, Fines | Pay The Alchemist (15 000) | Paid; wallet 157 000; a `FINE_PAYMENT` row in the wallet |
 | 6 | Pay a fine at the desk | Staff web, Fines (or member page) | Record payment for Cosmos (4 000) | Paid; no fine left |
-| 7 | Borrow blocked by the limit | App or staff web | Check out tag `1D085ACEE532F408` again | 409 `LOAN_LIMIT_REACHED` |
-| 8 | Return an overdue book | Staff web, Circulation, Return | Tag `258BE88F50A7AA98` (Refactoring) | Returned with a 6 000 VND fine; pay it (step 5 or 6) |
+| 7 | Borrow blocked by an overdue book | App or staff web | Check out tag `1D085ACEE532F408` again | 409 `OVERDUE_LOAN` |
+| 8 | Return an overdue book | Staff web, Circulation, Return | Tag `258BE88F50A7AA98` (Refactoring) | Returned with a 6 000 VND fine (the amount step 2 showed); pay it (step 5 or 6) |
+| 8b | Borrow blocked by the limit | App or staff web | Check out tag `1D085ACEE532F408` again | 409 `LOAN_LIMIT_REACHED` (5 loans out) |
 | 9 | Return | Staff web, Circulation, Return | Tag `00000000000C04E0` (Clean Code) | Returned, no fine (4 loans left) |
 | 10 | Pick up a reservation | App self-checkout or staff web checkout | Tag `6389DCF464E27CF2` (held Sapiens) | Loan created; the reservation becomes FULFILLED |
 | 11 | Borrow | App self-checkout or staff web checkout | Tag `1D085ACEE532F408` (1984) | Loan created, due in 14 days (5 loans: limit reached again) |

@@ -108,6 +108,10 @@ public class LoanService {
         if (fines.existsByMemberIdAndPaidAtIsNull(memberId)) {
             throw deny("LOAN_OUT", tagId, ErrorCode.UNPAID_FINE, "pay your fine at the desk first");
         }
+        // The fine of an overdue book is only recorded when it comes back, so the unpaid-fine check above does not see it yet.
+        if (loans.existsByMemberIdAndReturnedAtIsNullAndDueAtBefore(memberId, clock.instant())) {
+            throw deny("LOAN_OUT", tagId, ErrorCode.OVERDUE_LOAN, "return your overdue book first");
+        }
         if (loans.countByMemberIdAndReturnedAtIsNull(memberId) >= policy.maxLoans()) {
             throw deny("LOAN_OUT", tagId, ErrorCode.LOAN_LIMIT_REACHED, "you have reached the loan limit");
         }
@@ -149,6 +153,11 @@ public class LoanService {
         }
         audit.log("LOAN_OUT", loan.id.toString(), "OK");
         return loan.id;
+    }
+
+    /** Whole days from `dueAt` to `at`, a started day counting as one; 0 when `at` is not past `dueAt`. The return's fine and the estimate (LoanViews) use it. */
+    static long overdueDays(Instant dueAt, Instant at) {
+        return at.isAfter(dueAt) ? (Duration.between(dueAt, at).toSeconds() + 86_399) / 86_400 : 0;
     }
 
     /** One renewal if the loan is still out, not overdue, and nobody else is waiting for the title. */
@@ -194,7 +203,7 @@ public class LoanService {
         loan.returnedAt = now;
         boolean fined = false;
         if (now.isAfter(loan.dueAt)) {
-            long overdueDays = (Duration.between(loan.dueAt, now).toSeconds() + 86_399) / 86_400;
+            long overdueDays = overdueDays(loan.dueAt, now);
             Fine fine = new Fine();
             fine.loanId = loan.id;
             fine.memberId = loan.memberId;

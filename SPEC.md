@@ -136,7 +136,7 @@ One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on t
 
 ### 6.2 Loan policy (defaults, set in config)
 
-14-day loans, at most 5 at once, 1 renewal if nobody has reserved the title, overdue fine per day per book, no new loans while a fine is unpaid or the annual membership fee is past due.
+14-day loans, at most 5 at once, 1 renewal if nobody has reserved the title, overdue fine per day per book, no new loans while a fine is unpaid, a book is out past its due date, or the annual membership fee is past due. The fine of an overdue book is recorded when it comes back; until then the apps show it so far (days late × the daily fine).
 
 ### 6.3 Reservations and shelf holds (defaults, set in config)
 
@@ -168,3 +168,4 @@ Members have a **server-side wallet** backed by an append-only transaction ledge
 - 2026-11-16: members do not self-register. Staff create the account after the ID check, and the member must change the first password at first login.
 - 2026-12-02: ví trên server, phí thường niên, nạp QR giả lập; kiosk là màn khởi động, không cần thủ thư.
 - 2026-12-16: giữ sách từ kệ khi còn ít nhất 2 bản (luôn chừa 1 bản trên kệ), tối đa 5 lượt giữ mỗi người và 2 bản mỗi đầu sách, hạn lấy 48 giờ, chỉ cho tài khoản đã xác minh (§6.3). Thay luật "còn bản trên kệ thì không đặt trước".
+- 2026-12-16: đang giữ sách quá hạn thì không mượn thêm được (`OVERDUE_LOAN`), trả xong mới mượn tiếp. Tiền phạt vẫn ghi lúc trả sách; trước đó app hiện số tạm tính.

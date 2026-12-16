@@ -407,3 +407,15 @@
 - **Đo:** thêm 1 request mỗi lần trang sách hỏi lại server (không quá 1 lần mỗi 15 giây mỗi sách, như trước), chỉ với thành viên đã đăng nhập, ở bucket của route thành viên, không phải bucket danh mục.
 - **AI:** người dùng phát hiện lỗi trên máy thật (bản 0.1.100). Claude Opus 5.5 tìm nguyên nhân và sửa.
 - **Kiểm tra:** Android 290/290 test, `assembleDebug` qua.
+
+## 2026-12-16 17:05 · Sách quá hạn chặn mượn thêm, hiện tiền phạt tạm tính
+
+- **Vấn đề:** tiền phạt chỉ được ghi lúc trả sách, nên người đang giữ sách quá hạn (ví dụ duc.vo: 2 cuốn, quá hạn 16 và 6 ngày) không có khoản phạt nào và vẫn mượn thêm được. Các app cũng không cho biết sẽ bị phạt bao nhiêu.
+- **Thay đổi:**
+  - `SPEC.md` §6.2 và `server/API.md`: lỗi mới `OVERDUE_LOAN` (409), `Loan` thêm `overdueDays` và `fineDueVnd` (số tạm tính, tiền phạt vẫn ghi lúc trả).
+  - Server: `LoanService.checkout` từ chối khi thành viên có khoản mượn quá hạn chưa trả (sau `UNPAID_FINE`, trước giới hạn 5 cuốn), áp dụng cho cả tự mượn, quầy và kiosk. `LoanService.overdueDays` dùng chung cho tiền phạt lúc trả và số tạm tính trong `LoanViews`, nên hai số luôn khớp.
+  - Android: thẻ khoản mượn quá hạn hiện "Quá hạn N ngày · phạt tạm tính X"; mượn bị chặn thì có nút "Xem khoản mượn".
+  - Web (Lưu thông, trang thành viên) và desktop (Lưu thông, Thành viên, Hồ sơ, kiosk): cột hạn trả thêm số ngày quá hạn và tiền phạt tạm tính; thông báo cho `OVERDUE_LOAN`. Desktop chế độ giả lập (`FakeLibraryApi`) cũng áp dụng luật mới.
+  - `deploy/test-data/README.md`: bước 7 của cuong.le giờ ra `OVERDUE_LOAN`, thêm bước 8b cho giới hạn 5 cuốn.
+- **AI:** người dùng hỏi vì sao duc.vo quá hạn mà không bị phạt và chọn hai cách sửa. Claude Opus 5.5 làm cả hai.
+- **Kiểm thử:** server 372/372 (test mới `anOverdueBookBlocksNewLoansAndShowsItsFineSoFar`), desktop 252 qua và 1 bỏ qua, card 23/23, web typecheck và 38/38, Android 291 (1 lỗi ở `ForgotPasswordViewModelTest` do hết 5 giây chờ khi máy chạy song song bản build server; chạy riêng thì qua).

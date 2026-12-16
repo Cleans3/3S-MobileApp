@@ -43,6 +43,7 @@ public class ApiException extends RuntimeException {
             Map.entry("COPY_NOT_AVAILABLE", "Bản sách này không sẵn sàng để mượn."),
             Map.entry("LOAN_LIMIT_REACHED", "Thành viên đã mượn đủ số sách tối đa."),
             Map.entry("UNPAID_FINE", "Bạn còn tiền phạt chưa trả, vui lòng thanh toán tại quầy."),
+            Map.entry("OVERDUE_LOAN", "Thành viên đang giữ sách quá hạn: trả sách đó trước rồi mới mượn tiếp."),
             Map.entry("RENEWAL_NOT_ALLOWED", "Không thể gia hạn lượt mượn này."),
             Map.entry("RESERVED_BY_OTHER", "Bản sách đang được giữ cho người đặt trước khác."),
             Map.entry("ALREADY_RESERVED", "Thành viên đã đặt trước hoặc đang mượn đầu sách này."),

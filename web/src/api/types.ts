@@ -125,6 +125,10 @@ export interface Loan {
   returnedAt: string | null;
   renewals: number;
   renewable: boolean;
+  /** Days past dueAt while the book is out (a started day counts); 0 when not overdue. */
+  overdueDays: number;
+  /** The fine a return now would charge: an estimate, recorded as a Fine only at the return. */
+  fineDueVnd: number;
 }
 
 export interface Fine {

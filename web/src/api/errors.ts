@@ -26,6 +26,7 @@ const MESSAGES: Record<string, string> = {
   ALREADY_BORROWED_BY_YOU: 'Thành viên đã mượn bản sách này rồi.',
   LOAN_LIMIT_REACHED: 'Thành viên đã mượn đủ số sách tối đa.',
   UNPAID_FINE: 'Thành viên còn tiền phạt chưa trả, vui lòng thanh toán tại quầy.',
+  OVERDUE_LOAN: 'Thành viên đang giữ sách quá hạn: trả sách đó trước rồi mới mượn tiếp.',
   RENEWAL_NOT_ALLOWED: 'Không thể gia hạn lượt mượn này.',
   RESERVED_BY_OTHER: 'Bản sách đang được giữ cho người đặt trước khác.',
   ALREADY_RESERVED: 'Thành viên đã đặt trước hoặc đang mượn đầu sách này.',

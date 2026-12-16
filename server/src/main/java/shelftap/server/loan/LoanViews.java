@@ -19,7 +19,7 @@ import java.util.UUID;
 @Component
 public class LoanViews {
     public record LoanDto(UUID loanId, UUID copyId, UUID titleId, String title, String barcode, Instant outAt,
-                          Instant dueAt, Instant returnedAt, int renewals, boolean renewable) {
+                          Instant dueAt, Instant returnedAt, int renewals, boolean renewable, int overdueDays, int fineDueVnd) {
     }
 
     public record HistoryItem(UUID titleId, String title, Instant outAt, Instant returnedAt) {
@@ -63,6 +63,7 @@ public class LoanViews {
     private final JdbcClient jdbc;
     private final Clock clock;
     private final int maxRenewals;
+    private final int finePerDayVnd;
     private final Duration hold;
     private final Duration shelfHold;
 
@@ -70,6 +71,7 @@ public class LoanViews {
         this.jdbc = jdbc;
         this.clock = clock;
         this.maxRenewals = props.loan().maxRenewals();
+        this.finePerDayVnd = props.loan().finePerDayVnd();
         this.hold = props.loan().reservationHold();
         this.shelfHold = props.loan().shelfHold();
     }
@@ -107,13 +109,13 @@ public class LoanViews {
     public List<LoanDto> current(UUID memberId) {
         return jdbc.sql(LOAN_SELECT + "where l.member_id = :member and l.returned_at is null order by l.due_at, l.id")
                 .param("maxRenewals", maxRenewals).param("now", odt(clock.instant())).param("member", memberId)
-                .query(LoanViews::loan).list();
+                .query(this::loanRow).list();
     }
 
     public Optional<LoanDto> loan(UUID loanId) {
         return jdbc.sql(LOAN_SELECT + "where l.id = :id")
                 .param("maxRenewals", maxRenewals).param("now", odt(clock.instant())).param("id", loanId)
-                .query(LoanViews::loan).optional();
+                .query(this::loanRow).optional();
     }
 
     public List<HistoryItem> history(UUID memberId) {
@@ -142,11 +144,15 @@ public class LoanViews {
         return OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
     }
 
-    private static LoanDto loan(ResultSet rs, int n) throws SQLException {
+    /** An open overdue loan carries the fine a return now would charge (an estimate: the fine is recorded at the return). */
+    private LoanDto loanRow(ResultSet rs, int n) throws SQLException {
+        Instant dueAt = instant(rs, "due_at");
+        Instant returnedAt = instant(rs, "returned_at");
+        int late = returnedAt == null ? Math.toIntExact(LoanService.overdueDays(dueAt, clock.instant())) : 0;
         return new LoanDto(rs.getObject("id", UUID.class), rs.getObject("copy_id", UUID.class),
                 rs.getObject("title_id", UUID.class), rs.getString("title"), rs.getString("barcode"),
-                instant(rs, "out_at"), instant(rs, "due_at"), instant(rs, "returned_at"),
-                rs.getInt("renewals"), rs.getBoolean("renewable"));
+                instant(rs, "out_at"), dueAt, returnedAt,
+                rs.getInt("renewals"), rs.getBoolean("renewable"), late, late * finePerDayVnd);
     }
 
     private ReservationDto reservationRow(ResultSet rs, int n) throws SQLException {

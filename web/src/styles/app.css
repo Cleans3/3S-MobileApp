@@ -385,6 +385,12 @@ textarea {
   font-weight: 600;
 }
 
+.overdue-note {
+  font-size: 0.85em;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 .cell-num {
   text-align: right;
   font-variant-numeric: tabular-nums;

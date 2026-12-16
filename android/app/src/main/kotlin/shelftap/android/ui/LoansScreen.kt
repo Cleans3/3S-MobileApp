@@ -441,7 +441,7 @@ private fun LoanDetail(
     }
     if (overdue) {
         Text(
-            if (fine > 0) stringResource(R.string.loans_overdue_fine, stringResource(R.string.loans_overdue), formatVnd(fine)) else stringResource(R.string.loans_overdue),
+            overdueWords(stringResource(R.string.loans_overdue), fine, loan),
             style = MaterialTheme.typography.labelLarge, color = c.danger,
         )
         Text(stringResource(R.string.loans_overdue_note), style = MaterialTheme.typography.bodyMedium, color = c.ink2)
@@ -496,7 +496,7 @@ private fun LoanCard(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs + Spacing.xs / 2)) {
                     LucideIcon(LucideIcons.CircleAlert, tint = c.danger, size = Spacing.l)
                     Text(
-                        if (fine > 0) stringResource(R.string.loans_overdue_fine, words, formatVnd(fine)) else words,
+                        overdueWords(words, fine, loan),
                         style = MaterialTheme.typography.labelLarge, color = c.danger,
                     )
                 }
@@ -534,6 +534,14 @@ private fun LoanCard(
             }
         }
     }
+}
+
+/** "Overdue N days" with its fine: the recorded one, or while the book is still out the server's estimate ("so far"). */
+@Composable
+private fun overdueWords(words: String, fine: Long, loan: Loan): String = when {
+    fine > 0 -> stringResource(R.string.loans_overdue_fine, words, formatVnd(fine))
+    loan.fineDueVnd > 0 -> stringResource(R.string.loans_overdue_fine_est, words, formatVnd(loan.fineDueVnd))
+    else -> words
 }
 
 @Composable

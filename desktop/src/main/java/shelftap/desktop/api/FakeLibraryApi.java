@@ -1301,6 +1301,13 @@ public final class FakeLibraryApi implements LibraryApi {
             audit.add("LOAN_OUT " + tag + " DENIED_UNPAID_FINE");
             throw new ApiException(409, "UNPAID_FINE");
         }
+        Instant checkedAt = clock.instant();
+        boolean hasOverdue = loans.values().stream()
+                .anyMatch(l -> m.id.equals(l.memberId) && l.returnedAt == null && l.dueAt.isBefore(checkedAt));
+        if (hasOverdue) {
+            audit.add("LOAN_OUT " + tag + " DENIED_OVERDUE_LOAN");
+            throw new ApiException(409, "OVERDUE_LOAN");
+        }
         long openCount = loans.values().stream()
                 .filter(l -> m.id.equals(l.memberId) && l.returnedAt == null)
                 .count();
@@ -1354,7 +1361,7 @@ public final class FakeLibraryApi implements LibraryApi {
         open.returnedAt = now;
         Fine accrued = null;
         if (now.isAfter(open.dueAt)) {
-            long overdueDays = (Duration.between(open.dueAt, now).toSeconds() + 86_399) / 86_400;
+            long overdueDays = overdueDays(open.dueAt, now);
             FineRow f = new FineRow();
             f.fineId = UUID.randomUUID().toString();
             f.loanId = open.loanId;
@@ -1371,8 +1378,14 @@ public final class FakeLibraryApi implements LibraryApi {
     private Loan toLoan(LoanRow r) {
         Instant now = clock.instant();
         boolean renewable = r.returnedAt == null && r.renewals < MAX_RENEWALS && !now.isAfter(r.dueAt);
+        int late = r.returnedAt == null ? Math.toIntExact(overdueDays(r.dueAt, now)) : 0;
         return new Loan(r.loanId, r.copy.copyId, r.copy.titleId, r.copy.title, r.copy.barcode,
-                r.outAt, r.dueAt, r.returnedAt, r.renewals, renewable);
+                r.outAt, r.dueAt, r.returnedAt, r.renewals, renewable, late, late * FINE_PER_DAY_VND);
+    }
+
+    /** Like the server: whole days past the due date, a started day counting as one; 0 when not past it. */
+    private static long overdueDays(Instant dueAt, Instant at) {
+        return at.isAfter(dueAt) ? (Duration.between(dueAt, at).toSeconds() + 86_399) / 86_400 : 0;
     }
 
     private static Fine toFine(FineRow r) {

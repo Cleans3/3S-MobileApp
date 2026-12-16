@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -16,6 +17,9 @@ public interface LoanRepository extends JpaRepository<Loan, UUID> {
     boolean existsByCopyIdAndReturnedAtIsNull(UUID copyId);
 
     long countByMemberIdAndReturnedAtIsNull(UUID memberId);
+
+    /** A book still out past its due date: no new loan until it comes back (OVERDUE_LOAN). */
+    boolean existsByMemberIdAndReturnedAtIsNullAndDueAtBefore(UUID memberId, Instant now);
 
     Optional<Loan> findFirstByCopyIdAndReturnedAtIsNull(UUID copyId);
 
