@@ -8,9 +8,9 @@ const ISBN_RE = /^[0-9Xx-]{10,17}$/;
 const USERNAME_RE = /^[A-Za-z0-9._-]{3,50}$/;
 const HTTPS_URL_RE = /^https:\/\/\S+$/i;
 
-export const STAFF_PASSWORD_MIN = 15;
+export const STAFF_PASSWORD_MIN = 8;
 export const STAFF_PASSWORD_MAX = 128;
-export const MEMBER_PASSWORD_MIN = 15;
+export const MEMBER_PASSWORD_MIN = 8;
 export const MEMBER_PASSWORD_MAX = 128;
 export const MIN_CASH_TOPUP_VND = 10_000;
 export const MAX_CASH_TOPUP_VND = 2_000_000;

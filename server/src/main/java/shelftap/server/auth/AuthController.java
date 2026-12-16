@@ -42,7 +42,7 @@ class AuthController {
     record ReauthRequest(@NotBlank @Size(max = 128) String password) {
     }
 
-    record StaffPasswordRequest(@NotBlank @Size(max = 128) String currentPassword, @NotBlank @Size(min = 15, max = 128) String newPassword) {
+    record StaffPasswordRequest(@NotBlank @Size(max = 128) String currentPassword, @NotBlank @Size(min = 8, max = 128) String newPassword) {
     }
 
     private final AuthService auth;

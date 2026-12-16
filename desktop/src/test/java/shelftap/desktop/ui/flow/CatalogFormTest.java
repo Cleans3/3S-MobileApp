@@ -24,14 +24,14 @@ class CatalogFormTest {
     }
 
     @Test
-    void initialMemberPasswordNeedsFifteenCharactersLikeTheServer() {
+    void initialMemberPasswordNeedsEightCharactersLikeTheServer() {
         java.util.function.Function<String, List<String>> check = pw -> MemberForm.problems(new shelftap.desktop.api.NewMember(
                 "Hoàng Mai", "mai@x.test", LocalDate.of(2001, 2, 3), "079201009999", "0912009999", "PUBLIC", pw),
                 LocalDate.of(2026, 12, 15));
-        assertEquals(1, check.apply("only-14-chars!").size());
+        assertEquals(1, check.apply("only-7c").size());
         assertEquals(1, check.apply(null).size());
-        assertTrue(check.apply("exactly-15-chars").isEmpty());
-        assertTrue(check.apply("only-14-chars!").get(0).contains("15"));
+        assertTrue(check.apply("exactly8").isEmpty());
+        assertTrue(check.apply("only-7c").get(0).contains("8"));
     }
 
     @Test
@@ -79,10 +79,11 @@ class CatalogFormTest {
 
     @Test
     void staffFormChecksNameRoleAndPasswordLength() {
-        assertTrue(StaffForm.createProblems("newlib", "a".repeat(15), "LIBRARIAN").isEmpty());
+        assertTrue(StaffForm.createProblems("newlib", "a".repeat(8), "LIBRARIAN").isEmpty());
         assertEquals(3, StaffForm.createProblems("ab", "short", "ROOT").size());
-        assertEquals(1, StaffForm.createProblems("lib rarian", "a".repeat(15), "LIBRARIAN").size(), "space in username");
-        assertTrue(StaffForm.createProblems("lib.rar_ian-2", "a".repeat(15), "ADMIN").isEmpty());
+        assertEquals(1, StaffForm.createProblems("lib rarian", "a".repeat(8), "LIBRARIAN").size(), "space in username");
+        assertTrue(StaffForm.createProblems("lib.rar_ian-2", "a".repeat(8), "ADMIN").isEmpty());
+        assertTrue(StaffForm.passwordProblem("a".repeat(7)) != null);
         assertEquals(null, StaffForm.passwordProblem("a".repeat(128)));
         assertTrue(StaffForm.passwordProblem("a".repeat(129)) != null);
         assertEquals("Quản trị viên", StaffForm.roleLabel("ADMIN"));

@@ -7,7 +7,7 @@ import java.util.List;
 
 /** Client-side checks of the staff-account forms (admin tab); the server's password rules are the same as the member's. */
 public final class StaffForm {
-    public static final int PASSWORD_MIN = 15;
+    public static final int PASSWORD_MIN = 8;
     public static final int PASSWORD_MAX = 128;
     /** The server's username rule: 3 to 50 of letters, digits, dot, underscore and dash. */
     public static final java.util.regex.Pattern USERNAME = java.util.regex.Pattern.compile("[A-Za-z0-9._-]{3,50}");

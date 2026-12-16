@@ -132,7 +132,7 @@
                         <Label text="Loại thành viên" GridPane.rowIndex="5"/>
                         <ComboBox fx:id="fType" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
                         <Label text="Mật khẩu ban đầu" GridPane.rowIndex="6"/>
-                        <PasswordField fx:id="fPassword" promptText="15 đến 128 ký tự" GridPane.rowIndex="6"
+                        <PasswordField fx:id="fPassword" promptText="8 đến 128 ký tự" GridPane.rowIndex="6"
                                        GridPane.columnIndex="1"/>
                     </GridPane>
                     <Button fx:id="registerButton" text="Đăng ký" onAction="#onRegister"/>

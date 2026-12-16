@@ -9,7 +9,7 @@ import {
 } from './validation';
 
 describe('validation', () => {
-  it('enforces 15-char minimum initial member password (S14)', () => {
+  it('enforces 8-char minimum initial member password (S14)', () => {
     const errs = validateNewMember(
       {
         fullName: 'Nguyen Van A',
@@ -18,12 +18,12 @@ describe('validation', () => {
         cccd: '012345678901',
         phone: '0912345678',
         memberType: 'STUDENT',
-        initialPassword: 'short-password'
+        initialPassword: 'short-7'
       },
       '2026-12-15'
     );
     expect(errs).toHaveLength(1);
-    expect(errs[0]).toContain('15');
+    expect(errs[0]).toContain('8');
   });
 
   it('enforces https-only coverUrl (S18)', () => {

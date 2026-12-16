@@ -498,16 +498,16 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 
 ### F-19: Member search, full detail (audited), registration & profile edit
 
-- **Summary:** Librarian searches members (masked CCCD in list, full CCCD/DOB/phone in detail), registers new members with a 15+ char initial password, and edits member details.
+- **Summary:** Librarian searches members (masked CCCD in list, full CCCD/DOB/phone in detail), registers new members with a 8+ char initial password, and edits member details.
 - **Demo steps:**
   1. Open tab **Thành viên**. Click **Tìm** with empty query to list all seeded members.
   2. Select a member → inspect right-hand detail pane (cards, open loans, unpaid fines, wallet).
   3. Click **Sửa hồ sơ** → update phone/name → save.
-  4. Fill the **Đăng ký thành viên mới** form (12-digit CCCD, `yyyy-MM-dd` DOB in the past, 8–15 digit phone, 15–128 char strong initial password) and submit.
+  4. Fill the **Đăng ký thành viên mới** form (12-digit CCCD, `yyyy-MM-dd` DOB in the past, 8–15 digit phone, 8–128 char strong initial password) and submit.
 - **Expected result:** List shows `********0101`; detail shows full `079204000101` and writes `MEMBER_VIEW` to `audit_log`; newly registered member starts with `mustChangePassword = true` and `feePaidUntil = +1 year`.
 - **Edge cases:**
   - Partial CCCD/phone search → returns no match (exact full match required for CCCD/phone; partial case-insensitive match works for name/email).
-  - Duplicate email/CCCD → error banner (`CONFLICT`); initial password `< 15` chars or on blocklist → `VALIDATION_FAILED` / `PASSWORD_TOO_WEAK`.
+  - Duplicate email/CCCD → error banner (`CONFLICT`); initial password `< 8` chars or on blocklist → `VALIDATION_FAILED` / `PASSWORD_TOO_WEAK`.
 
 ### F-20: Suspend/reactivate member, mark card lost & re-issue card
 
@@ -575,7 +575,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Demo steps:**
   1. Open tab **Báo cáo** → view overdue loans, run popular titles (`days=30, limit=10`) and active members (`days=30, limit=20`).
   2. Log in as `librarian` → confirm **Quản trị** tab is hidden.
-  3. Log in as `admin` → open **Quản trị** → view read-only policy, create a new `LIBRARIAN` account (15+ char password), edit role/active status, and reset a staff password.
+  3. Log in as `admin` → open **Quản trị** → view read-only policy, create a new `LIBRARIAN` account (8+ char password), edit role/active status, and reset a staff password.
 - **Expected result:** Creating or resetting a staff account flags `mustChangePassword = true`; deactivating or changing role revokes that staff member's active sessions immediately.
 - **Edge cases:**
   - `days` outside `1..365` or `limit` outside `1..100` → rejected locally.
@@ -685,7 +685,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
   3. Test **Tạm khóa** / **Mở khóa**, view card status list, click **Đăng xuất mọi thiết bị** on sessions, and top up `50000` in **Ví & phí thường niên**.
 - **Expected result:** All changes persist to PostgreSQL; cash top-up triggers the **Xác thực lại mật khẩu** step-up modal if > 5 minutes have passed since login.
 - **Edge cases:**
-  - Client-side validation catches invalid 12-digit CCCD, future DOB, UTF-8 name `> 64` bytes (card TLV limit), and `< 15`-char initial password before sending.
+  - Client-side validation catches invalid 12-digit CCCD, future DOB, UTF-8 name `> 64` bytes (card TLV limit), and `< 8`-char initial password before sending.
 
 ### F-34: Web Desk Circulation (`Mượn / trả`)
 
@@ -723,7 +723,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Summary:** Browser admin screen for creating/editing/locking/resetting staff accounts and inspecting read-only loan & fee policy.
 - **Demo steps:**
   1. Log in as `admin` → open **Quản trị**.
-  2. Click **Thêm tài khoản**, create `lib2` (`LIBRARIAN`, 15+ char password).
+  2. Click **Thêm tài khoản**, create `lib2` (`LIBRARIAN`, 8+ char password).
   3. Edit role/active state or reset password on `lib2`.
 - **Expected result:** `lib2` is created with `mustChangePassword = true`; resetting your own `ADMIN` password ends your browser session with `"Đã đổi mật khẩu. Phiên đăng nhập đã kết thúc, vui lòng đăng nhập lại."` and redirects to login.
 - **Edge cases:**
@@ -734,7 +734,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 - **Summary:** Forces newly created or admin-reset staff to change their password before accessing any portal page, and supports voluntary password changes.
 - **Demo steps:**
   1. Log in as `lib2` (created in `F-37`) → forced **Bắt buộc đổi mật khẩu** screen renders on the current route with no sidebar/tabs.
-  2. Enter current password and a new 15+ char password twice → submit via **Cập nhật mật khẩu**.
+  2. Enter current password and a new 8+ char password twice → submit via **Cập nhật mật khẩu**.
   3. From top bar, click **Đổi mật khẩu** anytime to change again.
 - **Expected result:** Forced screen blocks `/staff/members` etc. until password is changed; changing password revokes all other sessions of that staff account.
 - **Edge cases:**
@@ -767,7 +767,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
   1. Launch ShelfTap on `test34`.
   2. Tap **Xem sách mà không cần đăng nhập** → verify guest banner (`Bạn đang xem với tư cách khách`) and catalog search work, and tapping **Đặt trước** asks to log in.
   3. Tap **Đăng nhập** → sign in with `an.nguyen@shelftap.test` and `$SHELFTAP_DEV_MEMBER_PASSWORD`.
-  4. (Optional) Register a new member via Desk/Web (`mustChangePassword=true`) and log in on Android to verify the forced password change screen with live rule checklist (15+ chars, differs, matches).
+  4. (Optional) Register a new member via Desk/Web (`mustChangePassword=true`) and log in on Android to verify the forced password change screen with live rule checklist (8+ chars, differs, matches).
 - **Expected result:** Authenticated home opens **Danh mục** with the full ☰ drawer (`Danh mục`, `Gợi ý`, `Đang mượn`, `Đặt trước`, `Ví`, `Lịch sử đọc`, `Tài khoản`) and floating **Chạm sách để mượn** pill.
 - **Edge cases:**
   - Missing CA cert on `test34` → network error / offline screen (`Không kết nối được thư viện`) with **Tìm sách khi không có mạng** fallback.
@@ -1009,12 +1009,12 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 
 ### F-58: Forced password change gate & NIST-aligned password policy
 
-- **Summary:** Accounts with `mustChangePassword=true` are blocked with `403 PASSWORD_CHANGE_REQUIRED` on all routes except profile check, password change, and auth; new passwords must be `15..128` characters and pass context/pattern/blocklist checks (`common-passwords.txt`).
+- **Summary:** Accounts with `mustChangePassword=true` are blocked with `403 PASSWORD_CHANGE_REQUIRED` on all routes except profile check, password change, and auth; new passwords must be `8..128` characters and pass context/pattern/blocklist checks (`common-passwords.txt`).
 - **Demo steps:**
-  1. Register a member via Desk/Web with a valid 15+ char initial password (e.g. `correct-maple-4829-river`).
+  1. Register a member via Desk/Web with a valid 8+ char initial password (e.g. `correct-maple-4829-river`).
   2. Log in via `POST /api/auth/login` (`mustChangePassword: true`), then call `GET /api/me/loans` → returns `403 PASSWORD_CHANGE_REQUIRED`.
   3. Try `POST /api/me/password` with `"passwordpassword"` (blocklisted), `"aaaaaaaaaaaaaaa"` (repeating), or `"annguyen123456789"` / `"shelftap123456789"` (context words).
-- **Expected result:** Weak passwords return `400 PASSWORD_TOO_WEAK` (or `400 VALIDATION_FAILED` if `< 15` chars); changing to a strong passphrase clears `mustChangePassword` and revokes all other sessions.
+- **Expected result:** Weak passwords return `400 PASSWORD_TOO_WEAK` (or `400 VALIDATION_FAILED` if `< 8` chars); changing to a strong passphrase clears `mustChangePassword` and revokes all other sessions.
 - **Edge cases:**
   - Card-login tokens (`amr=card`) bypass `PASSWORD_CHANGE_REQUIRED` for kiosk circulation/wallet routes (`GET /api/me`, loans, returns, wallet, topups, card block).
 

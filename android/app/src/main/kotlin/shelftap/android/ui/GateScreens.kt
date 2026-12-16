@@ -164,7 +164,7 @@ class PasswordViewModel(private val repo: Repository) : ViewModel() {
 }
 
 /** The server's rule for a new password: at least this many characters (`MeController.PasswordRequest`). */
-private const val MIN_PASSWORD = 15
+private const val MIN_PASSWORD = 8
 
 /**
  * Changing the password, built to the board `ChangePassword`: [forced] (the first sign-in with the password the library issued) says so in a

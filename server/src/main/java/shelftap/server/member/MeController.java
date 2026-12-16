@@ -44,7 +44,7 @@ class MeController {
         }
     }
 
-    record PasswordRequest(@NotBlank @Size(max = 128) String currentPassword, @NotBlank @Size(min = 15, max = 128) String newPassword) {
+    record PasswordRequest(@NotBlank @Size(max = 128) String currentPassword, @NotBlank @Size(min = 8, max = 128) String newPassword) {
     }
 
     record PrivacyRequest(@NotNull Boolean historyEnabled) {
