@@ -20,7 +20,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * While a member must change their password, every member endpoint except GET /api/me and POST /api/me/password answers 403
+ * While a member must change their password, every member endpoint except GET /api/me, POST /api/me/password/code and POST /api/me/password answers 403
  * for password-login tokens (amr=pwd). For card-login tokens (amr=card), kiosk circulation routes are exempt because the app
  * password is separate from the card PIN and the card session verified C7 + PIN; /api/me/history and /api/me/privacy also
  * pass through so MeController answers STEP_UP_REQUIRED.
@@ -44,7 +44,7 @@ public class PasswordChangeGateFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = Paths.of(request);
         boolean allowed = ("GET".equals(request.getMethod()) && path.equals("/api/me"))
-                || ("POST".equals(request.getMethod()) && path.equals("/api/me/password"));
+                || ("POST".equals(request.getMethod()) && (path.equals("/api/me/password") || path.equals("/api/me/password/code")));
         return allowed || !MEMBER_PATHS.matcher(path).matches();
     }
 

@@ -99,6 +99,16 @@ class CardLoginTest extends IntegrationTest {
     }
 
     @Test
+    void aCardSessionCannotAskForAPasswordChangeCode() throws Exception {
+        Account member = newMember();
+        Session viaCard = cardSession(issueCard(member.id(), true));
+        Res refused = post("/api/me/password/code", null, viaCard.access());
+        assertEquals(403, refused.status());
+        assertEquals("STEP_UP_REQUIRED", refused.code());
+        assertEquals(null, mailer.lastCode(member.email()), "no mail was sent");
+    }
+
+    @Test
     void aCardSessionLendsButCannotReadHistoryOrChangePrivacy() throws Exception {
         Account member = newMember();
         Session viaCard = cardSession(issueCard(member.id(), true));

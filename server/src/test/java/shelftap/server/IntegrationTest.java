@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 
@@ -65,6 +66,12 @@ abstract class IntegrationTest {
         MutableClock testClock() {
             return new MutableClock();
         }
+
+        @Bean
+        @Primary
+        CapturingMailer testMailer() {
+            return new CapturingMailer();
+        }
     }
 
     @DynamicPropertySource
@@ -95,6 +102,8 @@ abstract class IntegrationTest {
     StaffRepository staffRepository;
     @Autowired
     MutableClock clock;
+    @Autowired
+    CapturingMailer mailer;
 
     /**
      * Marks a phone as one where the card's member signed in with the password, which a plain card tap needs (SEC-119). Tests of
@@ -105,6 +114,23 @@ abstract class IntegrationTest {
                 + " on conflict (member_id, device_id) do update set trusted_at = excluded.trusted_at")
                 .param("d", device).param("c", cardId)
                 .param("at", java.time.OffsetDateTime.ofInstant(clock.instant(), java.time.ZoneOffset.UTC)).update(); // the test clock, not the database's
+    }
+
+    /** Asks for the password change code and returns it from the captured mail; a throttled or refused request returns the last code. */
+    String passwordCode(Session session, String email) throws Exception {
+        post("/api/me/password/code", null, session.access());
+        String code = mailer.lastCode(email);
+        return code == null ? "000000" : code;
+    }
+
+    /** The member's password change as the app does it: code first, then the form. */
+    Res changePassword(Session session, Account account, String current, String next) throws Exception {
+        return post("/api/me/password", Map.of("currentPassword", current, "newPassword", next, "code", passwordCode(session, account.email())),
+                session.access());
+    }
+
+    static String staffMail() {
+        return "staff-" + randomHex(4).toLowerCase() + "@test.example";
     }
 
     static String randomKey() {

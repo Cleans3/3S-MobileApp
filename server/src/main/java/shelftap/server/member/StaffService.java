@@ -20,14 +20,22 @@ import java.util.UUID;
 @Service
 public class StaffService {
     /** `StaffItem` of API.md. */
-    public record StaffItem(UUID staffId, String username, Staff.Role role, boolean active, Instant createdAt) {
+    public record StaffItem(UUID staffId, String username, String email, Staff.Role role, boolean active, Instant createdAt) {
         static StaffItem of(Staff s) {
-            return new StaffItem(s.id, s.username, s.role, s.active, s.createdAt);
+            return new StaffItem(s.id, s.username, s.email, s.role, s.active, s.createdAt);
+        }
+    }
+
+    /** `POST /api/staff` answer: a `StaffItem` plus whether the password mail went out. */
+    public record StaffCreated(UUID staffId, String username, String email, Staff.Role role, boolean active, Instant createdAt,
+                               boolean emailSent) {
+        static StaffCreated of(StaffItem i, boolean emailSent) {
+            return new StaffCreated(i.staffId(), i.username(), i.email(), i.role(), i.active(), i.createdAt(), emailSent);
         }
     }
 
     /** `StaffMe` of API.md. */
-    public record StaffMe(UUID staffId, String username, Staff.Role role, boolean mustChangePassword) {
+    public record StaffMe(UUID staffId, String username, String email, Staff.Role role, boolean mustChangePassword) {
     }
 
     private final StaffRepository staff;
@@ -46,7 +54,7 @@ public class StaffService {
 
     public StaffMe me(UUID staffId) {
         Staff s = get(staffId);
-        return new StaffMe(s.id, s.username, s.role, s.mustChangePassword);
+        return new StaffMe(s.id, s.username, s.email, s.role, s.mustChangePassword);
     }
 
     public List<StaffItem> list() {
@@ -54,14 +62,19 @@ public class StaffService {
     }
 
     @Transactional
-    public StaffItem create(String username, String password, Staff.Role role) {
+    public StaffItem create(String username, String email, String password, Staff.Role role) {
         String name = username.strip();
+        String mail = email.strip();
         if (staff.findByUsername(name).isPresent()) {
             throw usernameTaken();
+        }
+        if (staff.emailTaken(mail)) {
+            throw emailTaken();
         }
         requireStrong(password, name);
         Staff s = new Staff();
         s.username = name;
+        s.email = mail;
         s.passwordHash = passwords.hash(password);
         s.role = role;
         s.active = true;
@@ -70,7 +83,7 @@ public class StaffService {
         try {
             staff.saveAndFlush(s);
         } catch (DataIntegrityViolationException e) {
-            throw usernameTaken();
+            throw usernameTaken(); // the username or the email index: one answer for both races
         }
         audit.log("STAFF_CREATE", s.id.toString(), "OK");
         return StaffItem.of(s);
@@ -120,6 +133,10 @@ public class StaffService {
         if (refusal != null) {
             throw new ApiException(ErrorCode.PASSWORD_TOO_WEAK, "password: " + refusal);
         }
+    }
+
+    private static ApiException emailTaken() {
+        return new ApiException(ErrorCode.CONFLICT, "email: already used by another staff account");
     }
 
     private static ApiException usernameTaken() {

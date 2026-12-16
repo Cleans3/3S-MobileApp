@@ -20,6 +20,8 @@ public class Staff {
     @GeneratedValue(strategy = GenerationType.UUID)
     public UUID id;
     public String username;
+    /** Where the account's initial password was mailed; null for accounts made before email was required. */
+    public String email;
     public String passwordHash;
     @Enumerated(EnumType.STRING)
     public Role role;

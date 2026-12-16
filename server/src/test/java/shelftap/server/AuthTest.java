@@ -114,11 +114,11 @@ class AuthTest extends IntegrationTest {
         Session phone = login(member);
         Session tablet = login(member);
 
-        assertEquals("INVALID_CREDENTIALS", post("/api/me/password", Map.of("currentPassword", "nope", "newPassword", "a brand new passphrase"), phone.access()).code());
-        assertEquals("VALIDATION_FAILED", post("/api/me/password", Map.of("currentPassword", member.password(), "newPassword", member.password()), phone.access()).code());
-        assertEquals("VALIDATION_FAILED", post("/api/me/password", Map.of("currentPassword", member.password(), "newPassword", "short"), phone.access()).code());
+        assertEquals("INVALID_CREDENTIALS", changePassword(phone, member, "nope", "a brand new passphrase").code());
+        assertEquals("VALIDATION_FAILED", changePassword(phone, member, member.password(), member.password()).code());
+        assertEquals("VALIDATION_FAILED", changePassword(phone, member, member.password(), "short").code());
 
-        assertEquals(204, post("/api/me/password", Map.of("currentPassword", member.password(), "newPassword", "a brand new passphrase"), phone.access()).status());
+        assertEquals(204, changePassword(phone, member, member.password(), "a brand new passphrase").status());
 
         assertEquals("TOKEN_INVALID", post("/api/auth/refresh", Map.of("refreshToken", tablet.refresh(), "deviceId", tablet.device().toString()), null).code());
         assertEquals(200, post("/api/auth/refresh", Map.of("refreshToken", phone.refresh(), "deviceId", phone.device().toString()), null).status());
@@ -143,7 +143,7 @@ class AuthTest extends IntegrationTest {
         assertEquals("PASSWORD_CHANGE_REQUIRED", put("/api/me/privacy", Map.of("historyEnabled", false), session.access()).code());
         assertEquals(200, get("/api/titles", session.access()).status(), "public catalog stays open");
 
-        assertEquals(204, post("/api/me/password", Map.of("currentPassword", member.password(), "newPassword", "a brand new passphrase"), session.access()).status());
+        assertEquals(204, changePassword(session, member, member.password(), "a brand new passphrase").status());
         assertEquals(200, get("/api/me/loans", session.access()).status(), "the gate lifts at once, same access token");
         assertEquals(false, get("/api/me", session.access()).body().get("mustChangePassword").asBoolean());
     }

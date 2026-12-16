@@ -80,6 +80,9 @@ IDs T1–T36 keep their numbers from draft 1. T37–T47 are new in draft 2 and s
 | T6 | Steal the refresh token from the phone | A3, A2 | S, I | Stored as SHA-256 on the server; on the phone encrypted with a non-exportable Keystore key (StrongBox when present); backups and device transfer off; bound to the device ID; rotated on every use; reuse revokes the whole family (SEC-07, SEC-53, SEC-54, SEC-56, SEC-58). The member sees every session and can end one (SEC-85) | Mitigated |
 | T7 | Use an unlocked stolen phone | A3 | S, I | Inactivity logout, which since the merge also holds after the process is killed (SEC-57, SEC-96); optional biometric lock on the Keystore key (SEC-55); `FLAG_SECURE` on the app window (SEC-63). Neither the biometric lock with an enrolled fingerprint nor the cold-start wiring has run on a phone | Partial |
 | T8 | Skip the first password change | A2 | E | Server answers 403 to everything but `/api/me`, the password change and logout while `mustChangePassword` is set (SEC-09) | Mitigated |
+| T51 | Find which emails have accounts through self-registration or recovery | A1 | I | `POST /api/register/email` answers 202 with the same body for a new email and a member and passes the same throttle; a member gets a mail, not a code (SEC-122); a recovery link says nothing about the account until it is used | Mitigated |
+| T52 | Guess or flood email codes (brute force, mail bombing one address) | A1 | S, D | 10^6 values, 5 tries then the code is burned, 10-minute life, one send a minute and five an hour per email, per-address limit on the routes, codes stored only as an HMAC (SEC-121) | Mitigated |
+| T53 | Change the password of an unlocked phone's account, or lock the owner out with a password change | A3 | S, E | Needs an email code and the current password, one change in 10 days, a notice with a one-time recovery link that bypasses the 10-day rule and ends every session (SEC-123, SEC-124). The mailbox is the second factor, so a mailbox open on the same phone is not independent | Partial |
 | T37 | Keep a stolen session alive for good, or pile up sessions | A3 | S | At most 5 sessions per member and a 90-day absolute life (SEC-86); the member lists and ends sessions, which needs a password login from the last 15 minutes (SEC-85, SEC-87); staff list and end a member's sessions (SEC-91). 90 days is a choice; NIST SP 800-63B-4 advises at most 30 days at AAL1 | Mitigated |
 
 ### Transport and app
@@ -162,12 +165,12 @@ IDs T1–T36 keep their numbers from draft 1. T37–T47 are new in draft 2 and s
 
 | Status | Count | Threats |
 |---|---|---|
-| Mitigated | 21 | T1, T2, T5, T6, T8, T9, T10, T11, T12, T16, T19, T22, T23, T24, T25, T26, T30, T34, T37, T38, T40 |
-| Partial | 22 | T4, T7, T13, T15, T20, T28, T29, T31, T32, T33, T35, T36, T41, T42, T43, T44, T45, T46, T47, T48, T49, T50 |
+| Mitigated | 23 | T1, T2, T5, T6, T8, T9, T10, T11, T12, T16, T19, T22, T23, T24, T25, T26, T30, T34, T37, T38, T40, T51, T52 |
+| Partial | 23 | T4, T7, T13, T15, T20, T28, T29, T31, T32, T33, T35, T36, T41, T42, T43, T44, T45, T46, T47, T48, T49, T50, T53 |
 | Open | 3 | T3, T18, T27 |
 | Accepted | 4 | T14, T17, T21, T39 |
 
-50 threats. The counts describe where things stand; they are not a score, and one Open row can matter more than several Partial ones.
+53 threats. The counts describe where things stand; they are not a score, and one Open row can matter more than several Partial ones.
 
 Changes since draft 1: T5 Partial → Mitigated (SEC-84, SEC-88), T19 and T26 stay Mitigated with stronger evidence (SEC-95, SEC-87, SEC-94), T1, T4, T7 and T9 gained mechanisms but kept their status, T29 now names the scrub exception, and T37–T47 are new (sessions, data rights, wallet, kiosk, staff suspend, supply chain).
 

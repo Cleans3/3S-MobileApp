@@ -28,6 +28,13 @@ public enum ErrorCode {
     MEMBERSHIP_FEE_DUE(409, "Membership fee due"),
     INSUFFICIENT_BALANCE(409, "Insufficient balance"),
     CONFLICT(409, "Conflict"),
+    CODE_INVALID(400, "Email code invalid"),
+    CODE_EXPIRED(400, "Email code expired"),
+    REGISTRATION_EXPIRED(400, "Registration expired"),
+    RECOVERY_INVALID(400, "Recovery link invalid"),
+    PASSWORD_CHANGE_TOO_SOON(409, "Password changed too recently"),
+    IDENTITY_NOT_VERIFIED(403, "Identity not verified"),
+    MAIL_UNAVAILABLE(503, "Mail unavailable"),
     RATE_LIMITED(429, "Too many requests"),
     INTERNAL_ERROR(500, "Internal error");
 

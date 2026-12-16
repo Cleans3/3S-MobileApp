@@ -913,6 +913,88 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 
 ---
 
+## Accounts, Email Codes & Recovery
+
+Mail goes through Resend (`RESEND_API_KEY`). Without a key (local demo, or the public demo before a key is added) the server only logs mails: in profile `dev` the log shows the body, so read the code or password from the server console (`./gradlew :server:bootRun`) or `docker compose logs server`, line `mail body (dev profile only)`. With a key the mail arrives in the inbox; Resend's test sender delivers only to the Resend account owner. API contract: `server/API.md` (Self-registration, Password recovery, Mail).
+
+### F-66: Mobile self-registration (email → 6-digit code → password)
+
+- **Summary:** A reader creates an account in the Android app: enters an email, taps **Verify email**, types the 6-digit code from the mail, then chooses a name and password. The account exists only after the password is set; anything failing earlier creates nothing. The new member is a `PUBLIC` reader with `identityVerified = false` and is logged in at once.
+- **Demo steps:**
+  1. Android: Welcome → register, enter a new email, tap **Verify email**; read the code from the mail (or the server log in profile `dev`), enter it, then enter a full name and a password.
+  2. Same flow by API: `curl -sk -X POST -H 'Content-Type: application/json' -d '{"email":"reader@example.test"}' https://localhost:8443/api/register/email` → `202 {"resendAfter":60,"expiresIn":600}`; `POST /api/register/verify {email, code}` → `{registrationToken, expiresIn:900}`; `POST /api/register/complete {registrationToken, fullName, password, deviceId}` → `201 TokenPair`.
+  3. Check the row only appears at the last step: `select email, identity_verified, date_of_birth, phone from member where email = 'reader@example.test';` returns nothing after steps 1-2 of the API flow and one row after `complete`.
+- **Expected result:** `202` for the email step whether or not the address already has an account (an existing member gets a mail saying so, no code). `GET /api/me` shows `identityVerified: false`, `feePaidUntil` = today, `memberType: PUBLIC`. Audit row `MEMBER_SELF_REGISTER`.
+- **Edge cases:**
+  - 5 wrong codes burn the code (`400 CODE_INVALID` with `attemptsLeft`, then `400 CODE_EXPIRED`); a code lives 10 minutes; a new code replaces the old; one send a minute and five an hour per email (`429 RATE_LIMITED` + `Retry-After`); the registration token lives 15 minutes and is single use.
+  - A weak or short password leaves the token usable (`400 PASSWORD_TOO_WEAK` / `VALIDATION_FAILED`); the email and name count as context words.
+  - Mail provider down: `503 MAIL_UNAVAILABLE`, nothing stored, retry at once.
+
+### F-67: Member password change in the app (email code, once per 10 days)
+
+- **Summary:** In the app a member asks for a code by email, then changes the password with the code, the current password and the new one. At most one change in 10 days; the forced first change (`mustChangePassword`) also needs a code but is exempt from the 10-day wait.
+- **Demo steps:**
+  1. Log in on Android as a member → Account → change password → **Send code**; read the code from the mail.
+  2. Enter the code, the current password and a new password (8-128 characters) → submit.
+  3. Open the change screen again right away.
+  4. API: `POST /api/me/password/code` (Bearer) → `202`; `POST /api/me/password {currentPassword, newPassword, code}` → `204`.
+- **Expected result:** Step 2 succeeds, every other session is signed out, `GET /api/me` shows `passwordChangedAt` and `nextPasswordChangeAt` = 10 days later. Step 3 (and `POST /api/me/password/code`) answers `409 PASSWORD_CHANGE_TOO_SOON` with `nextAllowedAt`.
+- **Edge cases:**
+  - Checks run in order: code (`CODE_INVALID`/`CODE_EXPIRED`), current password (`401 INVALID_CREDENTIALS`, counted by the lockout), 10-day rule, password policy. The code is used up only on success.
+  - A card-login session cannot request a code (`403 STEP_UP_REQUIRED`).
+
+### F-68: "Password changed" mail, "Not you?" recovery link and page
+
+- **Summary:** Every password change mails the member the time, the device name and a link "Không phải bạn? Đổi mật khẩu ngay / Not you? Change password now" (`SHELFTAP_PUBLIC_URL/account/recover?token=…`, single use, 7 days). The page, served by the server, bypasses the 10-day rule but proves the mailbox again with a code.
+- **Demo steps:**
+  1. Do F-67; open the link from the mail (or the log line) in a browser.
+  2. Click **Gửi mã / Send code**; the page shows the masked address (for example `a***@gmail.com`). Read the code from the mail.
+  3. Enter the code and a new password twice → **Đổi mật khẩu**.
+  4. API equivalent: `POST /api/recovery/code {token}` → `202 {…, emailMasked}`; `POST /api/recovery/complete {token, code, newPassword}` → `204`.
+- **Expected result:** Step 3 shows "Đã đổi mật khẩu"; every session and trusted device of the member is ended (the app asks to log in again), the login lockout is cleared, a confirmation mail without a link is sent, audit row `PASSWORD_RECOVERY`. The same link again answers `400 RECOVERY_INVALID`.
+- **Edge cases:**
+  - A wrong code, a weak password or mismatched fields leave the link usable; 5 wrong codes burn the code but not the link.
+  - A newer password change replaces the earlier link; the link expires after 7 days.
+  - Page CSP is `script-src 'self'` with no inline script; Caddy routes `/account/*` to the server.
+
+### F-69: Staff-side creation: generated password, email required, password mailed
+
+- **Summary:** The member form (desk and web) and the staff form (Admin) now require an email and prefill a random 16-character password (CSPRNG, no look-alike characters). The password field is visible with **Sao chép** (copy) and **Tạo lại** (regenerate) buttons; **Tự nhập** clears it for manual entry. The server mails the initial password and, for a member, tells them to change it at first login.
+- **Demo steps:**
+  1. Web `/staff/` (or desktop desk) → Members → register member; leave the generated password, fill the other fields with a real email → submit.
+  2. Admin tab → create staff account with username, email, role; leave the generated password.
+  3. Click **Tạo lại** once; click **Tự nhập** and type a password by hand.
+  4. Make the mail fail (profile `dev` has no failing mode: use a key-less run with an invalid `RESEND_API_KEY`, or read `emailSent` from the API).
+- **Expected result:** The result line reads "Đã gửi mật khẩu tới <email>" (`emailSent: true`); the member or staff logs in with the mailed password and must change it. If the mail failed: "Không gửi được email — hãy đưa mật khẩu cho người dùng" and the password stays visible to copy. API: `POST /api/members` → `201 {memberId, emailSent}`; `POST /api/staff` → `201 StaffItem + {emailSent}`.
+- **Edge cases:**
+  - Missing or malformed email → `400 VALIDATION_FAILED`; a staff email already used (any letter case) → `409 CONFLICT`; staff created before this feature show no email.
+  - A failed mail never undoes the account.
+
+### F-70: Identity verification at the desk (`identityVerified`)
+
+- **Summary:** A member who registered in the app has no date of birth, national ID or phone and cannot borrow until the librarian checks the ID and saves the profile. Desk-created members and every member that existed before are verified.
+- **Demo steps:**
+  1. Register in the app (F-66) and try to borrow: tap a book tag (**Tự mượn**), or `POST /api/loans {tagId}`.
+  2. Desk or web → Members → search the email: the list and the detail show **Chưa xác minh danh tính**; date of birth, national ID and phone read "—".
+  3. Edit the member, fill date of birth, CCCD and phone from the ID card → save.
+  4. Borrow again.
+- **Expected result:** Step 1 answers `403 IDENTITY_NOT_VERIFIED` (also from `POST /api/desk/loans`), checked before the annual fee; reserving, the wallet and the catalog stay open. After step 3 `identityVerified` is true and step 4 works (subject to the annual fee: top up first).
+- **Edge cases:**
+  - Searching by name or email finds an unverified member; `cccdMasked` is `null` for them.
+
+### F-71: Rich demo data (dev profile seed)
+
+- **Summary:** The dev profile fills the demo database so every screen has something to show: a catalog of real titles with working cover images and several copies each (shelf and tag), sample members with current, overdue and recently returned loans, paid and unpaid fines, waiting and ready reservations, wallet transactions of every kind and top-ups in states PENDING and PAID, plus one self-registered-style member with `identityVerified = false`. It is idempotent: restarting adds nothing twice, and it is safe on a database that already has titles and members.
+- **Demo steps:**
+  1. Start the server with profile `dev`; open Web → **Báo cáo** (overdue, popular titles, active members) and **Tiền phạt** (unpaid, paid).
+  2. Open the catalog in the web portal or the app and scroll: covers load.
+  3. Log in to the Android app as the demo member and open My Loans, Reservations, Fines and Wallet.
+- **Expected result:** Reports and fines lists are not empty; the demo member's loans include an overdue one; the wallet history shows top-ups, the annual fee and a fine payment.
+- **Edge cases:**
+  - Seed rows are written directly with back-dated times, so overdue fines can differ by a day from what the nightly job would have charged.
+
+---
+
 ## Deploy, CI & In-App Update
 
 ### F-51: Production Docker Compose + Caddy edge + APK download page

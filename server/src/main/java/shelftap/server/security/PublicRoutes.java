@@ -9,8 +9,9 @@ import org.springframework.web.util.pattern.PathPatternParser;
  */
 public final class PublicRoutes {
     public static final String[] POST = {"/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/staff/login",
-            "/api/cards/*/challenge", "/api/cards/*/auth", "/api/cards/*/blocked"};
-    public static final String[] GET = {"/api/titles", "/api/titles/*", "/api/catalog", "/api/gate/*", "/actuator/health"};
+            "/api/cards/*/challenge", "/api/cards/*/auth", "/api/cards/*/blocked", "/api/register/*", "/api/recovery/*"};
+    public static final String[] GET = {"/api/titles", "/api/titles/*", "/api/catalog", "/api/gate/*", "/actuator/health",
+            "/account/recover", "/account/recover.js", "/account/recover.css"};
 
     private static final PathPatternParser PARSER = PathPatternParser.defaultInstance;
 

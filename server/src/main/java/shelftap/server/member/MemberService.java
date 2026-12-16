@@ -25,16 +25,18 @@ import java.util.UUID;
 @Service
 public class MemberService {
     /** `MemberSummary` of API.md: what a search list shows, national ID masked. */
-    public record MemberSummary(UUID memberId, String fullName, String email, String memberType, String status, String cccdMasked) {
+    public record MemberSummary(UUID memberId, String fullName, String email, String memberType, String status, String cccdMasked,
+                                boolean identityVerified) {
         static MemberSummary of(Member m) {
-            return new MemberSummary(m.id, m.fullName, m.email, m.memberType.name(), m.status.name(), maskCccd(m.cccd));
+            return new MemberSummary(m.id, m.fullName, m.email, m.memberType.name(), m.status.name(),
+                    m.cccd == null ? null : maskCccd(m.cccd), m.identityVerified);
         }
     }
 
     /** `MemberDetail` of API.md: the full record the desk writes into the card profile. No password hash, no history. */
     public record MemberDetail(UUID memberId, String fullName, String email, LocalDate dateOfBirth, String cccd, String phone,
                                String memberType, String status, boolean mustChangePassword, Instant createdAt,
-                               List<MemberCard> cards) {
+                               List<MemberCard> cards, boolean identityVerified) {
     }
 
     /** `MemberCard` of API.md. The key itself is never returned, only whether one is registered. */
@@ -90,7 +92,7 @@ public class MemberService {
     private MemberDetail toDetail(Member m) {
         List<MemberCard> memberCards = cards.findByMemberIdOrderByIssuedAtDesc(m.id).stream().map(MemberCard::of).toList();
         return new MemberDetail(m.id, m.fullName, m.email, m.dateOfBirth, m.cccd, m.phone, m.memberType.name(), m.status.name(),
-                m.mustChangePassword, m.createdAt, memberCards);
+                m.mustChangePassword, m.createdAt, memberCards, m.identityVerified);
     }
 
     /**
@@ -111,6 +113,7 @@ public class MemberService {
         m.cccd = cccd;
         m.phone = phone;
         m.memberType = type;
+        m.identityVerified = true; // the desk saved the profile it checked against the ID
         try {
             members.saveAndFlush(m);
         } catch (org.springframework.dao.DataIntegrityViolationException e) {
@@ -154,6 +157,7 @@ public class MemberService {
         member.phone = phone;
         member.memberType = type;
         member.status = Member.Status.ACTIVE;
+        member.identityVerified = true;
         String refusal = PasswordPolicy.refusal(initialPassword, email, fullName);
         if (refusal != null) {
             throw new ApiException(ErrorCode.PASSWORD_TOO_WEAK, "initialPassword: " + refusal);

@@ -1549,6 +1549,69 @@ Fresh runs in this branch: `./gradlew :card:test --rerun-tasks` 23/23, `./gradle
 - **How it works:** `deploy/README.md`, Certificate pins.
 - **Note:** If both keys are lost, installed apps reach the server only after a new APK is installed from the download page.
 
+## Addendum 5 (2026-12-16): self-registration, email codes, password change and recovery
+
+Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers). The new tests are `RegistrationTest`, `PasswordFlowsTest`, `IdentityTest`, `StaffAndMemberMailTest`, `RecoveryPageTest`, `ResendMailerTest` and `RateLimitTest#registrationAndRecoveryHaveTheirOwnPerAddressBuckets`. Android, web and desktop clients of these routes are built by other branches.
+
+### SEC-121
+
+**Email codes: 6 digits, hashed, short-lived, attempt-capped, throttled**: status **VERIFIED**
+
+- **Mechanism:** A code (registration, password change, recovery) is 6 digits from `SecureRandom`, stored only as HMAC-SHA-256 of `purpose|email|code` under a key derived from `SHELFTAP_PII_KEY`, compared in constant time, valid 10 minutes. Five wrong tries burn it (each wrong try is committed in its own transaction, so the count survives the error). A new code for the same purpose and email replaces the old one, and a code of one purpose does not open another. Sends are throttled per purpose and email: one per 60 s, five per hour, then 429 with `Retry-After`. A code is used up only when the action it guards succeeded.
+- **Code:** `server/src/main/java/shelftap/server/account/EmailCodes.java`, `server/src/main/resources/db/migration/V14__accounts.sql`
+- **Tests (green in addendum 5):** `RegistrationTest#theWholeFlowCreatesAnUnverifiedReaderAndLogsThemIn`, `RegistrationTest#fiveWrongCodesBurnItEvenForTheRightCode`, `RegistrationTest#aCodeExpiresAfterTenMinutes`, `RegistrationTest#aNewCodeReplacesTheOldOne`, `RegistrationTest#sendsAreThrottledPerEmailOneAMinuteAndFiveAnHour`, `PasswordFlowsTest#aRegistrationOrRecoveryCodeIsNotInterchangeableWithAPasswordChangeCode`
+- **Threat stopped / standard:** Guessing a code (10^6 values, 5 tries), mail bombing one address, a stolen database revealing live codes (T52). OWASP ASVS V6.6 (out-of-band verifier: random, hashed, 10-minute life, single use), NIST SP 800-63B-4 §3.1.3.
+- **Reason chosen (source):** Owner's request for email codes with full security, 2026-12-16.
+- **How it works:** Tables `email_code` (one live row per purpose and email) and `email_code_send` (the throttle's log). The mail goes out through Resend (`mail/ResendMailer.java`); a refused mail stores nothing and costs no throttle slot (503 `MAIL_UNAVAILABLE`).
+- **Note:** The throttle and the per-address limits are per node in the database and in memory respectively; the code table is shared, the address bucket is not (see T4).
+
+### SEC-122
+
+**Self-registration: no enumeration, no account before the password, no loans before the desk**: status **VERIFIED**
+
+- **Mechanism:** `POST /api/register/email` answers 202 with the same body for a new address and an existing member (the member gets a mail that says so, no code) and passes the same throttle. `verify` turns a correct code into a single-use registration token (32 random bytes, stored as SHA-256, 15 minutes, bound to the email). `complete` checks the password policy (the email and name count as context words) before the token is used up, so a weak password leaves it usable, and only then creates the member: type PUBLIC, `identityVerified` false. Nothing is written to `member` before that. `POST /api/loans` and `POST /api/desk/loans` answer 403 `IDENTITY_NOT_VERIFIED` until the desk saves the profile it checked against the ID (`PUT /api/members/{id}`).
+- **Code:** `server/src/main/java/shelftap/server/account/RegistrationService.java`, `AccountController.java`, `server/src/main/java/shelftap/server/loan/LoanService.java`, `server/src/main/java/shelftap/server/member/MemberService.java`
+- **Tests (green in addendum 5):** `RegistrationTest#anExistingMemberGetsTheSameAnswerAndNoCode`, `RegistrationTest#aWeakOrShortPasswordLeavesTheTokenUsable`, `RegistrationTest#aTokenExpiresAfterFifteenMinutesAndAnUnknownOneIsRefused`, `RegistrationTest#aSecondVerificationReplacesTheFirstToken`, `RegistrationTest#anEmailThatBecameAMemberMeanwhileIsAConflict`, `RegistrationTest#aRefusedMailStoresNothingAndCostsNoThrottle`, `IdentityTest#anUnverifiedMemberCannotBorrowAtTheKioskOrTheDeskButCanReserveAndReadTheWallet`, `IdentityTest#staffSeeTheFlagAndNullsAndSavingTheProfileVerifies`
+- **Threat stopped / standard:** Finding which emails have accounts through the new public routes (T51); a throwaway account borrowing books without a checked identity. OWASP ASVS V2.2 (no account enumeration), V2.5.
+- **Reason chosen (source):** Owner's request, 2026-12-16: the account exists only after the password is set; identity is verified at the desk.
+- **How it works:** `account_token` holds the registration token hash. Every new route has its own per-address bucket (`register`, `recovery`, 20 a minute).
+- **Note:** Timing of the existing-member and new-email paths is not measured; both do the same database write and mail round trip.
+
+### SEC-123
+
+**Member password change: email code as second factor, 10-day rule, notification**: status **VERIFIED**
+
+- **Mechanism:** `POST /api/me/password/code` (password login only, 403 `STEP_UP_REQUIRED` on a card session) mails a code; `POST /api/me/password` checks, in this order, the code, the current password (counted by the login lockout), the 10-day rule from `passwordChangedAt` (409 `PASSWORD_CHANGE_TOO_SOON` with `nextAllowedAt`, skipped while `mustChangePassword`) and the policy. Success ends every other session and mails a notice with the time, the device name and a one-time recovery link.
+- **Code:** `server/src/main/java/shelftap/server/auth/AuthService.java`, `server/src/main/java/shelftap/server/member/MeController.java`
+- **Tests (green in addendum 5):** `PasswordFlowsTest#theCodeMailGoesToTheMemberAndTheFormNeedsIt`, `PasswordFlowsTest#aWrongCodeCountsAndFiveBurnTheCode`, `PasswordFlowsTest#theCodeIsCheckedFirstThenThePasswordThenThePolicyAndOnlySuccessUsesItUp`, `PasswordFlowsTest#theTenDayRuleBlocksTheCodeAndTheFormUntilItIsOver`, `PasswordFlowsTest#theForcedFirstChangeNeedsACodeButNotTheTenDayWait`, `PasswordFlowsTest#aChangeMailsANotificationWithADeviceNameAndARecoveryLink`, `CardLoginTest#aCardSessionCannotAskForAPasswordChangeCode`
+- **Threat stopped / standard:** Someone with an unlocked phone or the current password changing it without the mailbox, and changing it again and again (T53). NIST SP 800-63B-4: the 8-character minimum is acceptable with a second factor, and a change notice to the subscriber is required.
+- **Reason chosen (source):** Owner's request, 2026-12-16.
+- **How it works:** The code is used up only on success, so a typo in the form does not cost a new code.
+- **Note:** The mailbox is the second factor, so a mailbox on the same stolen phone is not independent.
+
+### SEC-124
+
+**Recovery link: "Not you? Change password now"**: status **VERIFIED**
+
+- **Mechanism:** The notice carries `SHELFTAP_PUBLIC_URL/account/recover?token=…` (32 random bytes, stored as SHA-256, 7 days, single use, one live token per member). The page the server serves there asks for a code mailed to the account, then a new password. `POST /api/recovery/complete` ignores the 10-day rule, ends every session and trusted device, clears the login lockout, sets `passwordChangedAt` and sends a confirmation without a link. A wrong code, a weak password or a short one leaves the token usable; the audit log has `PASSWORD_RECOVERY`.
+- **Code:** `server/src/main/java/shelftap/server/account/RecoveryService.java`, `RecoveryPageController.java`, `server/src/main/resources/account/`
+- **Tests (green in addendum 5):** `PasswordFlowsTest#theRecoveryLinkSetsANewPasswordInsideTheTenDaysAndEndsEverySession`, `PasswordFlowsTest#aWrongWeakOrShortAttemptLeavesTheTokenAndTheCodeUsable`, `PasswordFlowsTest#fiveWrongRecoveryCodesBurnTheCodeButNotTheLink`, `PasswordFlowsTest#anUnknownExpiredOrReplacedLinkIsRefused`, `PasswordFlowsTest#recoveryClearsAnAccountLockout`, `PasswordFlowsTest#recoveryCodesAreThrottledAndAMailFailureStoresNothing`, `RecoveryPageTest#thePageItsScriptAndItsStyleAreServedWithoutALoginUnderAStrictCsp`
+- **Threat stopped / standard:** A password changed by someone else staying changed because the 10-day rule blocks the owner (T53). The link alone does nothing: it needs the code from the mailbox.
+- **Reason chosen (source):** Owner's request, 2026-12-16.
+- **How it works:** The page is served by the API with `script-src 'self'` and no inline script or style; Caddy routes `/account/*` to the server.
+- **Note:** The token is in a URL, so it can reach browser history; the page sends `no-referrer` and `no-store`, and a used or replaced token is dead.
+
+### SEC-125
+
+**The log mailer prints codes and initial passwords in profile dev**: status **KNOWN LIMIT**
+
+- **Mechanism:** Without `RESEND_API_KEY` the server only logs mails: recipient and subject always, the body (a code, an initial password) only when profile `dev` is active, so a demo can read a code from `docker compose logs server`. With a key the mail goes to Resend over TLS and is never logged.
+- **Code:** `server/src/main/java/shelftap/server/mail/LogMailer.java`, `server/src/main/java/shelftap/server/mail/MailConfig.java`
+- **Tests (green in addendum 5):** none (`ResendMailerTest#theLogMailerAcceptsEverything` only checks it does not fail)
+- **Threat stopped / standard:** None; this row records a gap. Anyone who can read the server log reads codes and initial passwords of the demo.
+- **Reason chosen (source):** Owner's choice for the course demo, 2026-12-16: a demo without a mail provider key still works. The public demo already runs profile dev (SEC-104).
+- **How it works:** Put the Resend key in `.env` (`deploy/README.md`); the log mailer is then not used.
+
 ## Known limits and gaps
 
 | Limit | SEC | Source |
@@ -1557,6 +1620,7 @@ Fresh runs in this branch: `./gradlew :card:test --rerun-tasks` 23/23, `./gradle
 | Rate limiter is in memory on one node and keys on the socket address (behind a proxy all clients share one IP unless the two settings commented in `application.yml` are set; the deployment sets them, SEC-101); the per-caller limit (SEC-89) has the same single-node limit | SEC-05, SEC-89 | README; `RateLimiter.java:10` |
 | Lockout keys on account plus client address (5 in 15 minutes) with a per-account ceiling of 50 across addresses; the ceiling can still be used to lock an account for everybody, and there is no staff-lockout alert | SEC-04, SEC-113 | Addendum 3 |
 | The deferred findings of the 2026-12-15 audit: staff second factor (declined), column and backup encryption, SHA pins (database roles and the CI environment are done, SEC-117, SEC-118), insider card issue, desk money caps, JWT key rotation, device-bound refresh, cover host allow-list, desktop items | SEC-116, SEC-79, SEC-103 | Addendum 3 |
+| The log mailer prints codes and initial passwords while profile dev is active and no `RESEND_API_KEY` is set (demo only) | SEC-125, SEC-104 | Addendum 5 |
 | Member date of birth and phone are stored in clear in PostgreSQL (the CCCD is encrypted since migration V10, SEC-79); the DB connection has no TLS by default | SEC-79 | README (column encryption "a candidate next step"); `application.yml` datasource URL (audit) |
 | ~~There is no production server, so no release with real pins exists~~. Closed by addendum 2: CI builds pinned releases for the demo server. A release build without two pins still fails unless `-Pshelftap.allowUnpinnedRelease=true` is passed | SEC-65, SEC-82, SEC-97 | README; `android/app/build.gradle.kts:27` |
 | ~~Release builds pin the Let's Encrypt roots, not the server key, so any Let's Encrypt certificate for the host passes; a Let's Encrypt root change needs a new APK before the switch~~. Closed by SEC-120: the pins are the server's own key and an offline backup key. The cost is that the server key must not be lost (`deploy/README.md`, Certificate pins) | SEC-65, SEC-120 | Addendum 4 |

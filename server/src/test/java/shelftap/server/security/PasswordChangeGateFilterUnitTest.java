@@ -138,7 +138,7 @@ class PasswordChangeGateFilterUnitTest {
             assertEquals(403, res.getStatus(), route[0] + " " + route[1]);
             assertTrue(res.getContentAsString().contains("PASSWORD_CHANGE_REQUIRED"), route[0] + " " + route[1]);
         }
-        for (String[] ok : new String[][]{{"GET", "/api/me"}, {"POST", "/api/me/password"}}) {
+        for (String[] ok : new String[][]{{"GET", "/api/me"}, {"POST", "/api/me/password"}, {"POST", "/api/me/password/code"}}) {
             MockHttpServletRequest req = req(ok[0], ok[1]);
             MockHttpServletResponse res = new MockHttpServletResponse();
             FilterChain chain = mock(FilterChain.class);
