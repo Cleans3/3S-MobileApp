@@ -6,7 +6,7 @@ import shelftap.server.security.PasswordPolicy;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/** The blocklist and pattern rules, without Spring (length is the request's job: 15 to 128). */
+/** The blocklist and pattern rules, without Spring (length is the request's job: 8 to 128). */
 class PasswordPolicyTest {
     static final String EMAIL = "nguyen.an@example.vn";
     static final String NAME = "Nguy\u1ec5n V\u0103n An";
@@ -51,6 +51,14 @@ class PasswordPolicyTest {
         assertNotNull(refusal("nguyen.an reads 12 books a year"));
         assertNotNull(refusal("my name is Nguyen and I read"));
         assertNull(refusal("an reads twelve books a year"), "a two-letter word of the name is not a context word");
+    }
+
+    @Test
+    void eightCharactersCountLettersAndDigitsOnly() {
+        assertNull(refusal("plumbus7"));
+        assertNotNull(refusal("plumbu-7"), "seven letters and digits once the dash is ignored");
+        assertNotNull(refusal("ab cd ef"));
+        assertNotNull(refusal("12345678"), "a common password and a run, now reachable at 8");
     }
 
     @Test

@@ -121,7 +121,7 @@
     <string name="pw_forced_body">Mật khẩu thư viện cấp chỉ dùng một lần. Đổi xong, các thiết bị khác đang đăng nhập sẽ bị đăng xuất.</string>
     <string name="pw_body">Đổi xong, các thiết bị khác đang đăng nhập sẽ bị đăng xuất.</string>
     <string name="pw_current_issued">Mật khẩu thư viện cấp</string>
-    <string name="pw_new_hint">Ít nhất 15 ký tự, một cụm từ dài cũng được</string>
+    <string name="pw_new_hint">Ít nhất 8 ký tự, một cụm từ dài càng tốt</string>
     <string name="pw_again_hint">Nhập lại</string>
     <string name="pw_rule_length">Ít nhất %1$d ký tự</string>
     <string name="pw_rule_differs">Khác mật khẩu hiện tại</string>

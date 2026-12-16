@@ -234,6 +234,8 @@ Chuẩn nói gì: MASVS-RESILIENCE-1 (kiểm toàn vẹn nền tảng) có trong
 
 Chi phí sửa nhỏ: tăng tối thiểu, thêm danh sách ngoại tuyến (vài chục nghìn mật khẩu phổ biến; tra mật khẩu bị lộ qua dịch vụ ngoài làm lộ tiền tố băm ra ngoài nên ưu tiên danh sách cục bộ). Cái giá thật là UX: thành viên đổi mật khẩu một lần do nhân viên cấp sẽ phải nghĩ ra cụm 15 ký tự; có thể giảm bằng gợi ý "cụm từ dài".
 
+> Ghi chú 16/12/2026: bảng trên là kết quả kiểm tra ngày đó, giữ nguyên. Sau đó mức tối thiểu được nâng lên 15, rồi theo quyết định của dự án cho buổi demo hạ xuống 8 (thấp hơn chuẩn NIST cho mật khẩu một yếu tố; rủi ro đã chấp nhận, xem `README.md` mục hạn chế đã biết và SEC-90 trong `EVIDENCE.md`).
+
 ### 4.4 Passkey
 
 **Chưa có.** Yêu cầu: Credential Manager chạy từ API 28 (minSdk dự án là 26, cần đường lùi), Digital Asset Links (`/.well-known/assetlinks.json` trên một miền thật; dự án chưa có miền, chỉ có `api.shelftap.example`), server cài WebAuthn (đăng ký, xác nhận, lưu khóa công khai, danh sách gốc ký APK). NIST Phụ lục B: passkey đồng bộ được tới AAL2; ASVS chỉ nhắc passkey như ví dụ ở L3.

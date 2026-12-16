@@ -114,7 +114,7 @@ public class StaffService {
         return staff.lockById(id).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "staff account not found"));
     }
 
-    /** Length 15..128 is the request's check; the rest is the member password policy, with the username as the context word. */
+    /** Length 8..128 is the request's check; the rest is the member password policy, with the username as the context word. */
     private static void requireStrong(String password, String username) {
         String refusal = PasswordPolicy.refusal(password, username, null);
         if (refusal != null) {

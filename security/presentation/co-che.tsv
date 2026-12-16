@@ -88,7 +88,7 @@ SEC-86	Giới hạn phiên: tối đa 5 mỗi thành viên, sống tối đa 90 
 SEC-87	Step-up có độ mới: đăng nhập mật khẩu trong 15 phút gần nhất	S	AUTH
 SEC-88	Access token có kiểu at+jwt và gắn audience	S	AUTH
 SEC-89	Giới hạn tần suất theo người gọi đã đăng nhập	S	AUTH
-SEC-90	Chính sách mật khẩu: 15 đến 128 ký tự và danh sách chặn	S	AUTH
+SEC-90	Chính sách mật khẩu: 8 đến 128 ký tự và danh sách chặn	S	AUTH
 SEC-91	Nhân viên tạm ngưng thành viên, xem và kết thúc phiên của thành viên	S	AUTH
 SEC-92	Quyền truy cập dữ liệu: thành viên tải xuống mọi thứ server giữ	S	PRIVACY
 SEC-93	Quyền xoá dữ liệu, từ chối khi thư viện hoặc thành viên còn khoản chưa xong	S	PRIVACY

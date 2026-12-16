@@ -7,20 +7,20 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Changing the password through the API (API.md: 15 to 128 characters, blocklist, reasons). */
+/** Changing the password through the API (API.md: 8 to 128 characters, blocklist, reasons). */
 class PasswordPolicyApiTest extends IntegrationTest {
     Res change(Session who, Account account, String next) throws Exception {
         return post("/api/me/password", Map.of("currentPassword", account.password(), "newPassword", next), who.access());
     }
 
     @Test
-    void fourteenCharactersAreTooShortAndFifteenAreEnough() throws Exception {
+    void sevenCharactersAreTooShortAndEightAreEnough() throws Exception {
         Account account = newMember();
         Session session = login(account);
-        Res tooShort = change(session, account, "a long enough!"); // 14
+        Res tooShort = change(session, account, "plumbu7"); // 7
         assertEquals(400, tooShort.status());
         assertEquals("VALIDATION_FAILED", tooShort.code());
-        assertEquals(204, change(session, account, "a long enough!!").status()); // 15
+        assertEquals(204, change(session, account, "plumbus7").status()); // 8
     }
 
     @Test
@@ -43,7 +43,7 @@ class PasswordPolicyApiTest extends IntegrationTest {
                 "deviceId", java.util.UUID.randomUUID().toString()), null).status());
     }
 
-    /** B6 (audit S14): the password staff set when they register a member goes through the same policy, min 15. */
+    /** B6 (audit S14): the password staff set when they register a member goes through the same policy, min 8. */
     @Test
     void theInitialPasswordOfARegisteredMemberFollowsThePolicyToo() throws Exception {
         Session staff = staffLogin(newStaff(shelftap.server.member.Staff.Role.LIBRARIAN));
@@ -57,13 +57,24 @@ class PasswordPolicyApiTest extends IntegrationTest {
                 throw new IllegalStateException(e);
             }
         };
-        assertEquals("VALIDATION_FAILED", register.apply("only 12 chars").code(), "ten used to be enough");
+        assertEquals("VALIDATION_FAILED", register.apply("sevenpw").code(), "seven is too short");
         Res common = register.apply("Password-Password-1");
         assertEquals("PASSWORD_TOO_WEAK", common.code());
         assertTrue(common.body().get("detail").asString().contains("initialPassword"));
         assertEquals("PASSWORD_TOO_WEAK", register.apply("aaaaaaaaaaaaaaaaaaaa").code());
         assertEquals("PASSWORD_TOO_WEAK", register.apply("a nice walk with " + email.split("@")[0]).code(), "the email name is a context word");
         assertEquals(201, register.apply("an unremarkable sentence 42").status());
+    }
+
+    /** Eight raw characters are enough for the request, but the policy counts letters and digits: the reason says so. */
+    @Test
+    void eightCharactersOfMostlyPunctuationAreRefusedWithTheReason() throws Exception {
+        Account account = newMember();
+        Session session = login(account);
+        Res res = change(session, account, "ab-cd-ef");
+        assertEquals(400, res.status());
+        assertEquals("PASSWORD_TOO_WEAK", res.code());
+        assertTrue(res.body().get("detail").asString().contains("too short"), "the reason is given");
     }
 
     @Test

@@ -12,13 +12,16 @@ import java.util.Set;
 
 /**
  * What a new password may not be (NIST SP 800-63B-4 section 3.1.1.2, ASVS 6.2). There are no composition rules and no
- * expiry; length is checked by the request (15 to 128). A password is refused when, ignoring case, spaces and punctuation,
+ * expiry; length is checked by the request (8 to 128, a project decision: NIST asks 15 for a single-factor password, see
+ * security/README.md). A password is refused when, ignoring case, spaces and punctuation,
  * it is on the list of common passwords ({@code common-passwords.txt}), a trivial pattern (one character, a short block
  * repeated, a run of consecutive characters, a stretch of keyboard), or contains context-specific words: "shelftap", the
  * part of the email before the @, or a word of the member's name. The reason is returned so the member can choose another.
  */
 public final class PasswordPolicy {
     private static final Set<String> COMMON = load();
+    /** Letters and digits a password must keep once case, spaces and punctuation are ignored. */
+    private static final int MIN_SIGNIFICANT = 8;
     private static final String KEYBOARD = "qwertyuiopasdfghjklzxcvbnm1234567890";
 
     private PasswordPolicy() {
@@ -27,7 +30,9 @@ public final class PasswordPolicy {
     /** Null when the password is acceptable, else a short reason. */
     public static String refusal(String password, String email, String fullName) {
         String n = normalise(password);
-        if (n.length() < 8) {
+        // The request already guarantees 8 raw characters; this is the same 8 counted on letters and digits only, so "ab-cd-ef" is
+        // refused here with this reason (returned to the user) instead of passing as a pattern-free but nearly empty password.
+        if (n.length() < MIN_SIGNIFICANT) {
             return "too short once spaces and punctuation are ignored";
         }
         if (COMMON.contains(n)) {

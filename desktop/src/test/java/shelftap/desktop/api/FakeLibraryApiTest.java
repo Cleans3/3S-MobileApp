@@ -304,7 +304,7 @@ class FakeLibraryApiTest {
         StaffItem created = api.createStaff("newlib", "a-long-enough-password", "LIBRARIAN");
         assertTrue(created.active());
         assertEquals("CONFLICT", code(() -> api.createStaff("NEWLIB", "a-long-enough-password", "LIBRARIAN")));
-        assertEquals("VALIDATION_FAILED", code(() -> api.createStaff("short", "too-short", "LIBRARIAN")));
+        assertEquals("VALIDATION_FAILED", code(() -> api.createStaff("short", "tooshrt", "LIBRARIAN")));
         assertEquals("VALIDATION_FAILED", code(() -> api.createStaff("someone", "a-long-enough-password", "ROOT")));
 
         // the new account can log in, a reset changes its password, a deactivated one cannot

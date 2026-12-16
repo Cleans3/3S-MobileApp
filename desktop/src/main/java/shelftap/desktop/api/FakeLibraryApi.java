@@ -373,7 +373,7 @@ public final class FakeLibraryApi implements LibraryApi {
                 || n.cccd() == null || !CCCD.matcher(n.cccd()).matches()
                 || n.phone() == null || !PHONE.matcher(n.phone()).matches()
                 || !MEMBER_TYPES.contains(n.memberType())
-                || n.initialPassword() == null || n.initialPassword().length() < 15 || n.initialPassword().length() > 128) {
+                || n.initialPassword() == null || n.initialPassword().length() < 8 || n.initialPassword().length() > 128) {
             throw new ApiException(400, "VALIDATION_FAILED");
         }
         String email = n.email().strip().toLowerCase(Locale.ROOT);
@@ -925,7 +925,7 @@ public final class FakeLibraryApi implements LibraryApi {
     }
 
     private static void checkStaffPassword(String password) {
-        if (password == null || password.length() < 15 || password.length() > 128) {
+        if (password == null || password.length() < 8 || password.length() > 128) {
             throw new ApiException(400, "VALIDATION_FAILED");
         }
     }

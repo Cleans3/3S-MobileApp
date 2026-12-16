@@ -121,7 +121,7 @@ Phần: C · Tính năng bảo mật · MASVS-AUTH
 | Thử từ một máy, nhiều tài khoản | 20 yêu cầu đăng nhập mỗi phút mỗi IP, HTTP 429 | SEC-05 · [[ST SEC-05]] |
 | Dò xem email nào có tài khoản | sai mật khẩu và email không tồn tại trả cùng một lỗi | SEC-02 · [[ST SEC-02]] |
 | Lấy bảng mật khẩu rồi bẻ ngoại tuyến | Argon2id, m=19 456 KiB, t=2, p=1 | SEC-01 · [[ST SEC-01]] |
-| Mật khẩu yếu như 12345678 | mới phải dài 15 đến 128 ký tự, có danh sách chặn | SEC-90 · [[ST SEC-90]] |
+| Mật khẩu yếu như 12345678 | mới phải dài 8 đến 128 ký tự (ít hơn 15 ký tự NIST khuyến nghị, rủi ro đã chấp nhận), có danh sách chặn | SEC-90 · [[ST SEC-90]] |
 - Còn hở: khoá theo tên đăng nhập, nên kẻ xấu có thể cố ý khoá nạn nhân 15 phút (SEC-04, D3)
 Nguồn: EVIDENCE.md SEC-01, 02, 04, 05, 90; OWASP Password Storage Cheat Sheet; NIST SP 800-63B-4
 

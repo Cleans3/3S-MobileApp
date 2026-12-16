@@ -151,7 +151,7 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 | [SEC-87](#sec-87) | Server session | Step-up with freshness: a password login from the last 15 minutes | VERIFIED | 5 |
 | [SEC-88](#sec-88) | Server tokens | Access tokens are typed (`at+jwt`) and audience-bound | VERIFIED | 2 |
 | [SEC-89](#sec-89) | Server platform | Per-caller rate limit for signed-in requests | VERIFIED | 2 |
-| [SEC-90](#sec-90) | Server auth | Password policy: 15 to 128 characters and a blocklist, with the reason returned | VERIFIED | 7 |
+| [SEC-90](#sec-90) | Server auth | Password policy: 8 to 128 characters and a blocklist, with the reason returned | VERIFIED | 9 |
 | [SEC-91](#sec-91) | Server staff | Staff suspend and reactivate a member and see or end the member's sessions | VERIFIED | 6 |
 | [SEC-92](#sec-92) | Server privacy | Right of access: the member downloads everything the server keeps | VERIFIED | 3 |
 | [SEC-93](#sec-93) | Server privacy | Right to erasure, refused while the library or the member still has a claim | VERIFIED | 8 |
@@ -1182,15 +1182,15 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 
 ### SEC-90
 
-**Password policy: 15 to 128 characters and a blocklist, with the reason returned**: status **VERIFIED**
+**Password policy: 8 to 128 characters and a blocklist, with the reason returned**: status **VERIFIED**
 
-- **Mechanism:** Password policy: 15 to 128 characters and a blocklist, with the reason returned. Merged after the audit; `path:line` at the merge with main (see the addendum).
+- **Mechanism:** Password policy: 8 to 128 characters and a blocklist, with the reason returned. Merged after the audit; `path:line` at the merge with main (see the addendum).
 - **Code:** `server/src/main/java/shelftap/server/security/PasswordPolicy.java:28`, `server/src/main/java/shelftap/server/member/MeController.java:47`
-- **Tests (green in the addendum run):** `PasswordPolicyTest#aLongPhraseIsFine` (server); `PasswordPolicyTest#commonPasswordsAreRefusedWhateverTheCaseSpacesOrPunctuation` (server); `PasswordPolicyTest#trivialPatternsAreRefused` (server); `PasswordPolicyTest#contextWordsAreRefused` (server); `PasswordPolicyApiTest#fourteenCharactersAreTooShortAndFifteenAreEnough` (server); `PasswordPolicyApiTest#aWeakPasswordIsRefusedWithItsReason` (server); `PasswordPolicyApiTest#thePasswordIsStillCheckedForTheCurrentOneFirst` (server)
+- **Tests (green in the addendum run):** `PasswordPolicyTest#aLongPhraseIsFine` (server); `PasswordPolicyTest#commonPasswordsAreRefusedWhateverTheCaseSpacesOrPunctuation` (server); `PasswordPolicyTest#trivialPatternsAreRefused` (server); `PasswordPolicyTest#contextWordsAreRefused` (server); `PasswordPolicyTest#eightCharactersCountLettersAndDigitsOnly` (server); `PasswordPolicyApiTest#sevenCharactersAreTooShortAndEightAreEnough` (server); `PasswordPolicyApiTest#eightCharactersOfMostlyPunctuationAreRefusedWithTheReason` (server); `PasswordPolicyApiTest#aWeakPasswordIsRefusedWithItsReason` (server); `PasswordPolicyApiTest#thePasswordIsStillCheckedForTheCurrentOneFirst` (server)
 - **Threat stopped / standard:** Short or common passwords fall to online guessing despite lockout (NIST SP 800-63B-4 §3.1.1.2; ASVS 4.0.3 V2.1.1, V2.1.7).
-- **Reason chosen (source):** NIST SP 800-63B-4 (single-factor password at least 15 characters, blocklist, no composition rules).
-- **How it works:** A member's new password must have 15 to 128 characters and is refused when, ignoring case, spaces and punctuation, it is on a short hand-made list, a trivial pattern, or contains the member's email or name; the reason is returned in the problem detail.
-- **Note:** The list is not a breach corpus. One-time passwords issued by staff still need only 10 characters (SEC-09).
+- **Reason chosen (source):** NIST SP 800-63B-4 (blocklist, no composition rules). **Deviation, by project decision (2026-12-16, for the demo):** the standard asks at least 15 characters when the password is the only factor and accepts 8 only as part of multi-factor authentication (§3.1.1.2); ShelfTap uses 8 for a password that is the only factor of a member or staff sign-in. The risk is accepted: online guessing stays limited by the account lockout (SEC-04), the per-IP rate limit (SEC-05) and the blocklist, and a stolen hash is still Argon2id (SEC-01). The 15-character minimum stays the recommended setting for production.
+- **How it works:** A member's new password must have 8 to 128 characters and is refused when, ignoring case, spaces and punctuation, it is on a short hand-made list, a trivial pattern, or contains the member's email or name; the reason is returned in the problem detail.
+- **Note:** The list is not a breach corpus. One-time passwords issued by staff follow the same 8 to 128 characters and policy (SEC-09, SEC-114). Because the minimum is now 8, the policy also counts letters and digits only: a password such as `ab-cd-ef` has 8 characters but 6 once the dashes are ignored, and is refused with the reason "too short once spaces and punctuation are ignored".
 
 ### SEC-91
 
@@ -1400,7 +1400,7 @@ Fresh runs in this branch: `./gradlew :card:test --rerun-tasks` 23/23, `./gradle
 
 **Staff forced password change and own password change**: status **VERIFIED**
 
-- **Mechanism:** A staff account created by an admin or reset by one has `must_change_password`; until the person changes it, it can only call `GET /api/staff/me`, `POST /api/staff/me/password` and `/api/auth/*` (403 `PASSWORD_CHANGE_REQUIRED`). The change needs the current password, the member password policy and 15 characters, and ends the account's other sessions.
+- **Mechanism:** A staff account created by an admin or reset by one has `must_change_password`; until the person changes it, it can only call `GET /api/staff/me`, `POST /api/staff/me/password` and `/api/auth/*` (403 `PASSWORD_CHANGE_REQUIRED`). The change needs the current password and the member password policy (8 to 128 characters), and ends the account's other sessions.
 - **Code:** `server/src/main/java/shelftap/server/security/StaffPasswordGateFilter.java:25`, `server/src/main/java/shelftap/server/auth/AuthService.java:112`, `server/src/main/resources/db/migration/V11__staff_session_hardening.sql`
 - **Tests (green in addendum 3):** `StaffSessionTest#anAccountAnAdminCreatedMustChangeItsPasswordFirst`, `#changingYourPasswordEndsYourOtherSessionsButNotThisOne`, `#anAdminResetSetsTheFlagAgain`, `#theForcedChangeLeavesMembersAndOrdinaryStaffAlone`; `StaffStepUpFilterUnitTest#aForcedChangeAccountMayOnlyReadItselfChangeItsPasswordAndUseAuth`
 - **Threat stopped / standard:** An admin knowing every staff password; no self-service change (S3, ASVS 2.1.5).
@@ -1470,7 +1470,7 @@ Fresh runs in this branch: `./gradlew :card:test --rerun-tasks` 23/23, `./gradle
 
 **Initial member password and cover URLs**: status **VERIFIED**
 
-- **Mechanism:** The one-time password staff set at `POST /api/members` is 15 to 128 characters and goes through `PasswordPolicy` (SEC-90); a title's `coverUrl` must be `https://`.
+- **Mechanism:** The one-time password staff set at `POST /api/members` is 8 to 128 characters and goes through `PasswordPolicy` (SEC-90); a title's `coverUrl` must be `https://`.
 - **Code:** `server/src/main/java/shelftap/server/member/MemberService.java:154`, `server/src/main/java/shelftap/server/member/MemberController.java`, `server/src/main/java/shelftap/server/catalog/CatalogAdminController.java:32`
 - **Tests (green in addendum 3):** `PasswordPolicyApiTest#theInitialPasswordOfARegisteredMemberFollowsThePolicyToo`, `CatalogAdminTest#invalidTitleInputIsRejected`
 - **Threat stopped / standard:** A guessable first password; a plaintext cover fetched by every member's phone (S14, S18).
@@ -1570,7 +1570,7 @@ Fresh runs in this branch: `./gradlew :card:test --rerun-tasks` 23/23, `./gradle
 | KEK = SHA-256(salt ‖ 6-digit PIN): someone who dumps the chip can brute-force 10^6 PINs offline; protection rests on chip tamper resistance and the 3-try limit | SEC-48 | `SPEC.md` §7; `card-spec.md:30` |
 | Plain card signing needs no PIN and works while the PIN is blocked (the PIN-bound command refuses until the PIN was verified); a relay of a live nonce is not prevented by the protocol | SEC-14, SEC-49, SEC-109 | Audit note; addendum 3 |
 | Audit and ledger triggers fire on row UPDATE/DELETE only: TRUNCATE, a dropped trigger or a superuser bypass them | SEC-26, SEC-38 | Audit; `V1__schema.sql:148` says "SQL row operations" |
-| A member's new password and, since addendum 3, the one-time password staff set at registration need 15 characters and pass a short hand-made blocklist (not a breach corpus) | SEC-09, SEC-90, SEC-114 | Audit; addendum |
+| A member's new password and, since addendum 3, the one-time password staff set at registration need 8 characters (15 until 2026-12-16, then lowered by project decision, see SEC-90) and pass a short hand-made blocklist (not a breach corpus) | SEC-09, SEC-90, SEC-114 | Audit; addendum |
 | One shared HS256 key for access tokens, no key rotation | SEC-06 | Audit |
 | Device-integrity checks run on the client and can be bypassed on a rooted phone; no server-verified attestation | SEC-67 | Audit |
 | The `measure` build type trusts user CAs and is signed with the debug key; it must never be shipped | SEC-66 | Audit; comment in `src/measure/.../network_security_config.xml` |

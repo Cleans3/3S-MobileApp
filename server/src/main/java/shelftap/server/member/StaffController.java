@@ -25,14 +25,14 @@ import java.util.UUID;
 @RequestMapping("/api/staff")
 class StaffController {
     record CreateRequest(@NotBlank @Pattern(regexp = "[A-Za-z0-9._-]{3,50}") String username,
-                         @NotBlank @Size(min = 15, max = 128) String password,
+                         @NotBlank @Size(min = 8, max = 128) String password,
                          @NotNull Staff.Role role) {
     }
 
     record EditRequest(@NotNull Staff.Role role, @NotNull Boolean active) {
     }
 
-    record PasswordRequest(@NotBlank @Size(min = 15, max = 128) String password) {
+    record PasswordRequest(@NotBlank @Size(min = 8, max = 128) String password) {
     }
 
     private final StaffService staff;

@@ -104,7 +104,7 @@ class StaffAdminTest extends IntegrationTest {
         Res weak = post("/api/staff", Map.of("username", "weak-" + randomHex(4), "password", "qwertyuiopasdfghjkl", "role", "ADMIN"), admin.access());
         assertEquals(400, weak.status());
         assertEquals("PASSWORD_TOO_WEAK", weak.code());
-        assertEquals("VALIDATION_FAILED", post("/api/staff", Map.of("username", "short-" + randomHex(4), "password", "tooshort", "role", "ADMIN"), admin.access()).code());
+        assertEquals("VALIDATION_FAILED", post("/api/staff", Map.of("username", "short-" + randomHex(4), "password", "tooshrt", "role", "ADMIN"), admin.access()).code());
         assertEquals(400, post("/api/staff", Map.of("username", "has space", "password", STRONG, "role", "ADMIN"), admin.access()).status());
         assertEquals(400, post("/api/staff", Map.of("username", "role-" + randomHex(4), "password", STRONG, "role", "ROOT"), admin.access()).status());
     }
