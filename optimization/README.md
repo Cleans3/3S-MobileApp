@@ -26,7 +26,7 @@ Measured before and after every change on a low-cost device.
 | [ux-test.md](ux-test.md) | Script for testing with 5 users per version. No session has been run yet. |
 | [ui-ux/](ui-ux/) | Audit, before/after comparisons, frame measurement (`measure/`), recording tools, videos |
 | [ui-ux-mockup/](ui-ux-mockup/) | Screen mockups |
-| [study/](study/) | The study of AI-written Android code (E1 to E7, article, slides, proof, live demo). Start at [study/README.md](study/README.md) |
+| [study/](study/) | The study of AI-written Android code (E1 to E7, article, proof, live demo). Start at [study/README.md](study/README.md) |
 | [log/](log/) | One change log per branch. Rules are in [log/README.md](log/README.md) |
 | `TieuLuan-ToiUu-Android.docx` | An earlier version of the written report |
-| `Script-ThuyetTrinh.md` | An earlier version of the talk script; `build-script-docx.py` rebuilds `Script-ThuyetTrinh.docx` from it. The presentation in use is [security/presentation/](../security/presentation/) |
+| [archive/](archive/) | Earlier talks, not in use. The presentation in use is [security/presentation/](../security/presentation/) |

@@ -2,7 +2,7 @@
 
 ## Current deck
 
-This record is for the deck re-ordered on 2026-11-28 (talk flow hook → claim → experiments → results → problems → solutions → close): 27 main slides plus backup slides D1..D12 (39 slides) in [../presentation.html](../presentation.html).
+This record is for the deck re-ordered on 2026-11-28 (talk flow hook → claim → experiments → results → problems → solutions → close): 27 main slides plus backup slides D1..D12 (39 slides) in [../presentation.html](../../archive/presentation.html).
 Current counts from `python3 -I optimization/study/proof/check_deck_proof.py`, run from the repo root (exit 0): 956 rows checked (518 direct, 109 derived, 329 label), 0 bad, 0 stale, 929 data values, 0 unproven.
 Slide numbers in this section and in the talk-flow pass below refer to the current deck. The earlier passes under it keep the numbering of the 25 + 9 deck they were written for; the old → new map below translates them. Earlier decks are under "History".
 
@@ -120,7 +120,7 @@ New backup slide 34 "D9 · Phép thử quy mô (E7, thăm dò)" after D8; main s
 
 Slide numbers and quoted wording below refer to the decks before the 2026-11-28 rebuild (the last one at commit cf39ad5) and do not match the current slides.
 
-This is the 2026-11-25 pass over the deck of that date, not the current one. It was found while building the earlier rows of [deck-proof.csv](deck-proof.csv), which were all deleted and rewritten on 2026-11-28 (see Current deck). **No number in that deck contradicted its source.** The issues are wording that overstated a source, labels that were missing, and pairings that mixed run types. Section 1 lists what was changed in [../presentation.html](../presentation.html) at the time; section 2 lists what stays open and why; section 3 keeps the reviewers' full notes.
+This is the 2026-11-25 pass over the deck of that date, not the current one. It was found while building the earlier rows of [deck-proof.csv](deck-proof.csv), which were all deleted and rewritten on 2026-11-28 (see Current deck). **No number in that deck contradicted its source.** The issues are wording that overstated a source, labels that were missing, and pairings that mixed run types. Section 1 lists what was changed in [../presentation.html](../../archive/presentation.html) at the time; section 2 lists what stays open and why; section 3 keeps the reviewers' full notes.
 
 ### 1. Fixed in the deck
 

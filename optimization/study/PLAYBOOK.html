@@ -56,7 +56,7 @@ h4{margin-top:1.6rem}
 </style></head><body>
 <nav class="toc"><div class="tochead">Contents</div><ol><li class="l2"><a href="#1-the-story-in-one-paragraph">1. The story in one paragraph</a></li><li class="l2"><a href="#2-questions-hypotheses-verdicts">2. Questions, hypotheses, verdicts</a></li><li class="l2"><a href="#3-rules-that-make-the-numbers-trustworthy">3. Rules that make the numbers trustworthy</a></li><li class="l2"><a href="#4-data-pipeline-where-a-number-travels">4. Data pipeline — where a number travels</a></li><li class="l2"><a href="#5-the-article-chapter-by-chapter">5. The article, chapter by chapter</a></li><li class="l2"><a href="#6-the-talk">6. The talk</a></li><li class="l3"><a href="#how-the-talk-is-built">How the talk is built</a></li><li class="l3"><a href="#slides-what-each-one-claims-and-where-its-numbers-are-proven">Slides: what each one claims and where its numbers are proven</a></li><li class="l3"><a href="#script-slide-by-slide">Script, slide by slide</a></li><li class="l2"><a href="#6b-the-plain-language-report">6b. The plain-language report</a></li><li class="l2"><a href="#7-proof-of-every-number-in-the-deck">7. Proof of every number in the deck</a></li><li class="l2"><a href="#8-language-vietnamese">8. Language (Vietnamese)</a></li><li class="l2"><a href="#9-group-material-how-it-fits">9. Group material — how it fits</a></li><li class="l2"><a href="#10-checklists">10. Checklists</a></li></ol></nav>
 <main><h1 id="playbook-the-ai-slop-study-from-protocol-to-talk">PLAYBOOK — the AI-slop study, from protocol to talk</h1>
-<p>How the study is built, what each part claims, where every number comes from, how to check it, and what to say in the talk. Read this before you write, cut, translate or present any part of the study. Folder: <code>optimization/study/</code>. The article is <a href="ARTICLE.html">ARTICLE.md</a> (Vietnamese); the talk is <a href="presentation.html">presentation.html</a>; the spoken script is embedded in section 6.</p>
+<p>How the study is built, what each part claims, where every number comes from, how to check it, and what to say in the talk. Read this before you write, cut, translate or present any part of the study. Folder: <code>optimization/study/</code>. The article is <a href="ARTICLE.html">ARTICLE.md</a> (Vietnamese); the talk is <a href="../archive/presentation.html">presentation.html</a>; the spoken script is embedded in section 6.</p>
 <h2 id="1-the-story-in-one-paragraph">1. The story in one paragraph</h2>
 <p>We let AI coding assistants write first drafts of an Android app (ShelfTap, an NFC library app), then measured what those drafts cost in UI performance, memory and security, and which costs the known optimisation techniques do not remove. Six experiments:</p>
 <ul>
@@ -297,17 +297,17 @@ uv run --no-project --with markdown python article-build/build_html.py ARTICLE.m
 </thead>
 <tbody>
 <tr>
-<td><a href="presentation.html">presentation.html</a></td>
-<td>the deck: 27 main slides + 12 backup (D1–D12), Vietnamese, one offline HTML with embedded fonts. It needs <a href="evidence/">evidence/</a> (videos, hype thumbnails, screenshots) and <a href="e6-oneshot/img/">e6-oneshot/img/</a> next to it</td>
+<td><a href="../archive/presentation.html">presentation.html</a></td>
+<td>the deck: 27 main slides + 12 backup (D1–D12), Vietnamese, one offline HTML with embedded fonts. It needs <a href="evidence/">evidence/</a> (videos, hype thumbnails, screenshots) and <a href="e6-oneshot/img/">e6-oneshot/img/</a> under <code>optimization/study/</code></td>
 <td>speaker notes sum to 19:30</td>
 </tr>
 <tr>
-<td><a href="presentation-script.md">presentation-script.md</a></td>
+<td><a href="../archive/presentation-script.md">presentation-script.md</a></td>
 <td>the spoken script, one section per main slide (Lời nói, Thao tác, Lưu ý), a timing table, Q&amp;A mapped to D1–D12, a preparation checklist and a number check. The per-slide sections are copied below</td>
 <td>19:30 (matching slide notes)</td>
 </tr>
 <tr>
-<td><a href="slides-outline.md">slides-outline.md</a></td>
+<td><a href="../archive/slides-outline.md">slides-outline.md</a></td>
 <td>slide-by-slide outline grouped by the five parts: message, evidence, source</td>
 <td>—</td>
 </tr>
@@ -677,7 +677,7 @@ uv run --no-project --with markdown python article-build/build_html.py ARTICLE.m
 </tbody>
 </table>
 <h3 id="script-slide-by-slide">Script, slide by slide</h3>
-<p>Copied from <a href="presentation-script.md">presentation-script.md</a> by <code>build_playbook_html.py</code>. Edit the script file, then rebuild; never edit this block by hand. The timing table, the Q&amp;A table (<a href="presentation-script.md">Hỏi đáp dự kiến</a>), the preparation checklist and the number check stay in the script file.</p>
+<p>Copied from <a href="../archive/presentation-script.md">presentation-script.md</a> by <code>build_playbook_html.py</code>. Edit the script file, then rebuild; never edit this block by hand. The timing table, the Q&amp;A table (<a href="../archive/presentation-script.md">Hỏi đáp dự kiến</a>), the preparation checklist and the number check stay in the script file.</p>
 <!-- SCRIPT:START -->
 <!-- filled by build_playbook_html.py from presentation-script.md; edit the script, not this block -->
 <h4>1. Trông hoàn thiện, chưa tối ưu (0:00 đến 0:15) — slide 1</h4>
@@ -884,7 +884,7 @@ python3 -I optimization/study/proof/check_deck_proof.py --slide 5  # check one s
 </li>
 <li>Adding or changing a number on a slide means adding or fixing its row in the same change, then running the checker.</li>
 <li>Use primary records first: a results CSV, a REPORT.md, or the measurement log. Never use the orchestrator's inventory. ARTICLE.md is a valid source only for values computed there, and the row says so.</li>
-<li>The script has its own number check, the &quot;Kiểm số liệu&quot; heredoc at the end of presentation-script.md. It checks that every spoken number is on that slide's face or in its notes: <code>python3 -I - presentation.html presentation-script.md</code>, run from <code>optimization/study</code> with the heredoc as stdin.</li>
+<li>The script has its own number check, the &quot;Kiểm số liệu&quot; heredoc at the end of presentation-script.md. It checks that every spoken number is on that slide's face or in its notes: <code>python3 -I - presentation.html presentation-script.md</code>, run from <code>optimization/archive</code> with the heredoc as stdin.</li>
 </ul>
 <h2 id="8-language-vietnamese">8. Language (Vietnamese)</h2>
 <p>The deck, script, outline, report and article share one binding glossary and register. Use it in any group material too. PLAYBOOK and README prose stays English; the embedded script is Vietnamese.</p>
@@ -1149,7 +1149,7 @@ python3 -I optimization/study/proof/check_deck_proof.py --slide 5  # check one s
 <td>source of the four original questions</td>
 </tr>
 <tr>
-<td><code>optimization/TieuLuan-ToiUu-Android.docx</code>, <code>optimization/Script-ThuyetTrinh.docx</code> (Huy, commit e4259e1)</td>
+<td><code>optimization/TieuLuan-ToiUu-Android.docx</code>, <code>optimization/archive/Script-ThuyetTrinh.docx</code> (Huy, commit e4259e1)</td>
 <td>a technique-by-technique essay and a 25-minute script. Their numbers are the B (tuned) side of E2, plus the ShelfTap MobSF rows of E3 and the product's security design</td>
 <td>fits as the baseline layer (ARTICLE Chapter 2) and as product security. Each B number needs its A (before) number next to it. It must not present P03+P04, Baseline Profile or card effects as wins the A/B data does not show (slides 12 and 13). Offline FTS search exists only in <code>android/optlab</code>, not in the member app</td>
 </tr>

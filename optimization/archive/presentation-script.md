@@ -320,7 +320,7 @@ Khớp nguyên vẹn với `presentation.html` (27 slide chính theo mạch năm
 
 ## Kiểm số liệu
 
-Mỗi số trong các dòng **Lời nói**, **Thao tác**, **Lưu ý** và bảng Hỏi đáp phải có trong chữ của `presentation.html` (đã bỏ CSS, script, ảnh nhúng). Chạy trong thư mục `optimization/study`:
+Mỗi số trong các dòng **Lời nói**, **Thao tác**, **Lưu ý** và bảng Hỏi đáp phải có trong chữ của `presentation.html` (đã bỏ CSS, script, ảnh nhúng). Chạy trong thư mục `optimization/archive`:
 
 ```
 python3 -I - presentation.html presentation-script.md <<'PY'

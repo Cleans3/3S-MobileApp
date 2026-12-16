@@ -419,3 +419,10 @@
   - `deploy/test-data/README.md`: bước 7 của cuong.le giờ ra `OVERDUE_LOAN`, thêm bước 8b cho giới hạn 5 cuốn.
 - **AI:** người dùng hỏi vì sao duc.vo quá hạn mà không bị phạt và chọn hai cách sửa. Claude Opus 5.5 làm cả hai.
 - **Kiểm thử:** server 372/372 (test mới `anOverdueBookBlocksNewLoansAndShowsItsFineSoFar`), desktop 252 qua và 1 bỏ qua, card 23/23, web typecheck và 38/38, Android 291 (1 lỗi ở `ForgotPasswordViewModelTest` do hết 5 giây chờ khi máy chạy song song bản build server; chạy riêng thì qua).
+
+## 2026-12-16 17:11 · Đưa các bài thuyết trình cũ vào `optimization/archive/`
+
+- **Vấn đề:** slide HTML của nghiên cứu và kịch bản 25 phút nằm cạnh tài liệu đang dùng nên dễ bị nhầm là bài trình bày hiện tại.
+- **Thay đổi:** chuyển `presentation.html`, `presentation-script.md`, `slides-outline.md`, `Script-ThuyetTrinh.*` và `build-script-docx.py` vào `optimization/archive/`; sửa các liên kết và hai script đọc chúng. Bài đang dùng là `security/presentation/`. Không đổi nội dung slide hay số liệu.
+- **AI:** người dùng yêu cầu, Claude Opus 5.5 thực hiện.
+- **Kiểm tra:** `check_deck_proof.py` 956 dòng, 0 lỗi; `build_playbook_html.py --check` khớp; 19 ảnh và video của slide vẫn mở được.

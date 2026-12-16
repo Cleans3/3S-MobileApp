@@ -12,7 +12,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 STUDY = HERE.parent
 REPO = STUDY.parent.parent
-DECK = STUDY / "presentation.html"
+DECK = STUDY.parent / "archive" / "presentation.html"
 PROOF = HERE / "deck-proof.csv"
 
 VN_ATTRS = ("data-n", "data-k", "data-count", "data-vals", "data-from", "data-tp")

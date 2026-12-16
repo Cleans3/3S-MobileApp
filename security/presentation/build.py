@@ -50,7 +50,7 @@ OUTLINE_DOCX = REPO / 'optimization' / 'study' / 'De_cuong_AI_Coding_UI_UX_Hieu_
 
 PLACEHOLDER = re.compile(r'\{\{[^{}]*\}\}')
 SEC_ID = re.compile(r'\bSEC-\d{2,3}\b')
-WORDS_PER_MIN = 120  # README.md §Ngân sách thời gian: 2.342 từ / 19:30 in optimization/study/presentation-script.md:19
+WORDS_PER_MIN = 120  # README.md §Ngân sách thời gian: 2.342 từ / 19:30 in optimization/archive/presentation-script.md:19
 
 # Look measured from the precedent files (README.md §Định dạng kế thừa).
 REPORT_LOOK = dict(margins=(3.0, 2.0, 2.0, 2.0), line=1.3, h1_center=True, h_color=RGBColor(0, 0, 0))

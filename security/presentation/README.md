@@ -69,7 +69,7 @@ Slide: 16:9, thanh màu xanh 1E46D1 bên trái, tiêu đề 30 pt, dòng `Nguồ
 
 ## Ngân sách thời gian
 
-Tiền lệ: `optimization/study/presentation-script.md` có 2.342 từ lời nói cho 19 phút 30 giây (dòng 19), tức khoảng 120 từ mỗi phút; `build.py` dùng 120 từ/phút và cảnh báo khi lời nói của một slide dài hơn thời lượng quá 15%. Đề cương gợi ý phần trình diễn khoảng 10 phút (P125); báo cáo tiến độ này dài hơn vì phải đủ các phần giảng viên yêu cầu (dữ liệu, tính năng, bằng chứng, đã làm và chưa làm, kế hoạch). Bảng thời lượng nằm trong `KICH-BAN.md` và `PLAYBOOK.md`, do `build.py` sinh từ `SLIDES.md`.
+Tiền lệ: `optimization/archive/presentation-script.md` có 2.342 từ lời nói cho 19 phút 30 giây (dòng 19), tức khoảng 120 từ mỗi phút; `build.py` dùng 120 từ/phút và cảnh báo khi lời nói của một slide dài hơn thời lượng quá 15%. Đề cương gợi ý phần trình diễn khoảng 10 phút (P125); báo cáo tiến độ này dài hơn vì phải đủ các phần giảng viên yêu cầu (dữ liệu, tính năng, bằng chứng, đã làm và chưa làm, kế hoạch). Bảng thời lượng nằm trong `KICH-BAN.md` và `PLAYBOOK.md`, do `build.py` sinh từ `SLIDES.md`.
 
 ## Từ vựng
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rebuild Script-ThuyetTrinh.docx from Script-ThuyetTrinh.md, keeping the docx's own styles and page setup.
 
-Run: uv run --no-project --with python-docx python3 optimization/build-script-docx.py
+Run: uv run --no-project --with python-docx python3 optimization/archive/build-script-docx.py
 Markdown subset: "# " title, "## " slide heading, a line in [brackets] = action (italic grey), "- " bullet,
 "**Q?** answer" = question and answer; [placeholders] inside a sentence are greyed too.
 The closing "Slide | Nội dung | Thời lượng" table is generated from the slide headings.

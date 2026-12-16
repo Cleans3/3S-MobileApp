@@ -1,7 +1,7 @@
 """Build PLAYBOOK.html from PLAYBOOK.md (same look as ARTICLE.html).
 
 Before rendering, the block between <!-- SCRIPT:START --> and <!-- SCRIPT:END --> in PLAYBOOK.md is
-refilled from the per-slide sections of presentation-script.md (headings demoted to level 4/5 so they
+refilled from the per-slide sections of ../archive/presentation-script.md (headings demoted to level 4/5 so they
 stay out of the table of contents; the timing table, Q&A, checklist and number check are not copied).
 
 Run:   python3 build_playbook_html.py           (needs markdown-it-py; without it:
@@ -17,7 +17,7 @@ START, END = '<!-- SCRIPT:START -->', '<!-- SCRIPT:END -->'
 
 
 def script_block():
-    lines = (here / 'presentation-script.md').read_text(encoding='utf-8').split('\n')
+    lines = (here.parent / 'archive' / 'presentation-script.md').read_text(encoding='utf-8').split('\n')
     first = next(i for i, l in enumerate(lines) if re.match(r'## 1\. ', l))
     last = next(i for i, l in enumerate(lines) if i > first and l.startswith('## ') and not re.match(r'## \d+\. ', l))
     body = '\n'.join(lines[first:last]).strip()

@@ -1,6 +1,6 @@
 # PLAYBOOK — the AI-slop study, from protocol to talk
 
-How the study is built, what each part claims, where every number comes from, how to check it, and what to say in the talk. Read this before you write, cut, translate or present any part of the study. Folder: `optimization/study/`. The article is [ARTICLE.md](ARTICLE.md) (Vietnamese); the talk is [presentation.html](presentation.html); the spoken script is embedded in section 6.
+How the study is built, what each part claims, where every number comes from, how to check it, and what to say in the talk. Read this before you write, cut, translate or present any part of the study. Folder: `optimization/study/`. The article is [ARTICLE.md](ARTICLE.md) (Vietnamese); the talk is [presentation.html](../archive/presentation.html); the spoken script is embedded in section 6.
 
 ## 1. The story in one paragraph
 
@@ -111,9 +111,9 @@ uv run --no-project --with markdown python article-build/build_html.py ARTICLE.m
 
 | File | What | Length |
 |---|---|---|
-| [presentation.html](presentation.html) | the deck: 27 main slides + 12 backup (D1–D12), Vietnamese, one offline HTML with embedded fonts. It needs [evidence/](evidence/) (videos, hype thumbnails, screenshots) and [e6-oneshot/img/](e6-oneshot/img/) next to it | speaker notes sum to 19:30 |
-| [presentation-script.md](presentation-script.md) | the spoken script, one section per main slide (Lời nói, Thao tác, Lưu ý), a timing table, Q&A mapped to D1–D12, a preparation checklist and a number check. The per-slide sections are copied below | 19:30 (matching slide notes) |
-| [slides-outline.md](slides-outline.md) | slide-by-slide outline grouped by the five parts: message, evidence, source | — |
+| [presentation.html](../archive/presentation.html) | the deck: 27 main slides + 12 backup (D1–D12), Vietnamese, one offline HTML with embedded fonts. It needs [evidence/](evidence/) (videos, hype thumbnails, screenshots) and [e6-oneshot/img/](e6-oneshot/img/) under `optimization/study/` | speaker notes sum to 19:30 |
+| [presentation-script.md](../archive/presentation-script.md) | the spoken script, one section per main slide (Lời nói, Thao tác, Lưu ý), a timing table, Q&A mapped to D1–D12, a preparation checklist and a number check. The per-slide sections are copied below | 19:30 (matching slide notes) |
+| [slides-outline.md](../archive/slides-outline.md) | slide-by-slide outline grouped by the five parts: message, evidence, source | — |
 | [demo/README.md](demo/README.md) | the live demo kit for slide 20 (Vietnamese) | 120 s slot |
 
 ### How the talk is built
@@ -207,7 +207,7 @@ The data-title column is exactly the slide's `data-title` in the deck. Script, o
 
 ### Script, slide by slide
 
-Copied from [presentation-script.md](presentation-script.md) by `build_playbook_html.py`. Edit the script file, then rebuild; never edit this block by hand. The timing table, the Q&A table ([Hỏi đáp dự kiến](presentation-script.md)), the preparation checklist and the number check stay in the script file.
+Copied from [presentation-script.md](../archive/presentation-script.md) by `build_playbook_html.py`. Edit the script file, then rebuild; never edit this block by hand. The timing table, the Q&A table ([Hỏi đáp dự kiến](../archive/presentation-script.md)), the preparation checklist and the number check stay in the script file.
 
 <!-- SCRIPT:START -->
 <!-- filled by build_playbook_html.py from presentation-script.md; edit the script, not this block -->
@@ -526,7 +526,7 @@ python3 -I optimization/study/proof/check_deck_proof.py --slide 5  # check one s
   - The matcher accepts ×100, ×0.01, ×1000, ×0.001, a sign flip and rounding. Keep every quote to the narrowest fragment that holds the claimed number.
 - Adding or changing a number on a slide means adding or fixing its row in the same change, then running the checker.
 - Use primary records first: a results CSV, a REPORT.md, or the measurement log. Never use the orchestrator's inventory. ARTICLE.md is a valid source only for values computed there, and the row says so.
-- The script has its own number check, the "Kiểm số liệu" heredoc at the end of presentation-script.md. It checks that every spoken number is on that slide's face or in its notes: `python3 -I - presentation.html presentation-script.md`, run from `optimization/study` with the heredoc as stdin.
+- The script has its own number check, the "Kiểm số liệu" heredoc at the end of presentation-script.md. It checks that every spoken number is on that slide's face or in its notes: `python3 -I - presentation.html presentation-script.md`, run from `optimization/archive` with the heredoc as stdin.
 
 ## 8. Language (Vietnamese)
 
@@ -593,7 +593,7 @@ Figures that still print an older term are glossed in their captions (section 5)
 | Material | Status | How to use it |
 |---|---|---|
 | Group outline `De_cuong_AI_Coding_UI_UX_Hieu_nang_Bao_mat_ban_mo_rong.docx` (Cuong) | the plan the study implements; ARTICLE.md §1.6 and §3.7 map it | source of the four original questions |
-| `optimization/TieuLuan-ToiUu-Android.docx`, `optimization/Script-ThuyetTrinh.docx` (Huy, commit e4259e1) | a technique-by-technique essay and a 25-minute script. Their numbers are the B (tuned) side of E2, plus the ShelfTap MobSF rows of E3 and the product's security design | fits as the baseline layer (ARTICLE Chapter 2) and as product security. Each B number needs its A (before) number next to it. It must not present P03+P04, Baseline Profile or card effects as wins the A/B data does not show (slides 12 and 13). Offline FTS search exists only in `android/optlab`, not in the member app |
+| `optimization/TieuLuan-ToiUu-Android.docx`, `optimization/archive/Script-ThuyetTrinh.docx` (Huy, commit e4259e1) | a technique-by-technique essay and a 25-minute script. Their numbers are the B (tuned) side of E2, plus the ShelfTap MobSF rows of E3 and the product's security design | fits as the baseline layer (ARTICLE Chapter 2) and as product security. Each B number needs its A (before) number next to it. It must not present P03+P04, Baseline Profile or card effects as wins the A/B data does not show (slides 12 and 13). Offline FTS search exists only in `android/optlab`, not in the member app |
 | ShelfTap UI/UX log (teammate PR, merged 2026-11-28) | real-phone measurements in `optimization/log/opt-ui-ux.md` and `optimization/ui-ux/measure/` | source of slides 8, 13, D8 and D10; re-locate line numbers after each merge |
 | Canva deck (group) | not reviewed: Canva blocks automated browsers | export to PDF into the repo to review |
 
