@@ -514,3 +514,12 @@
 - **AI:** Claude Opus 5.5 ghép và chạy; người dùng duyệt.
 - **Kiểm thử:** 3 test của benchmark đạt khi bật; khi không bật, Gradle bỏ qua.
 - **Ghi chú cho báo cáo:** một lượt, nên chỉ dùng để so các chế độ với nhau. Số 5 lượt ngày 2026-12-12 (bộ lọc +0,57 ms, khóa dòng 1,8–2,7×) đo trên nhánh cũ; muốn so có khóa với không khóa phải sửa tạm `ReservationRepository` như lần đó. Tệp thô lưu ngoài git.
+
+## 2026-12-16 23:55 · Kiểm thử đợt ghép các sửa của báo cáo lên main
+
+- **Vấn đề:** năm thay đổi ở các mục từ 22:35 đến 23:35 được làm ngày 2026-12-12 trên nhánh `opt/report-fixes`, gốc 2026-12-08. Main đã đổi nhiều từ đó (tìm offline, bỏ dấu V13, bảo mật SEC-105..120), nên phải kiểm lại trên mã của main.
+- **Thay đổi:** không sửa mã; chỉ ghi kết quả kiểm thử.
+- **Đo trước → sau:** `RiseInRecompositionTest` trên emulator `lowend36ui` (Android 16), chạy trên mã của main: bỏ sửa `riseIn` thì test đỏ với "composed 21 times while it rose", có sửa thì xanh. Vậy **21 → 1** đúng trên main.
+- **AI:** Claude Opus 5.5 chạy; người dùng duyệt đưa lên main.
+- **Kiểm thử:** `./gradlew test`: card 23, server 377 (4 benchmark bỏ qua khi không bật `SHELFTAP_BENCH`), desktop 252 (1 bỏ qua), không lỗi. Android `assembleDebug testDebugUnitTest`: 300 test đạt, `compileDebugAndroidTestKotlin` đạt. Lần chạy đầu, `ForgotPasswordViewModelTest` quá thời gian chờ 5 s khi máy đang chạy song song test server, chạy lại thì đạt (test có sẵn của main, không liên quan đợt này).
+- **Ghi chú cho báo cáo:** các số "sau" của `riseIn`, `failedCovers`, cache ảnh, index tìm kiếm và chi phí bảo mật trong báo cáo nay khớp với mã trên main.
