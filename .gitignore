@@ -16,3 +16,6 @@ web/dist/
 # Python bytecode from the study harnesses and the presentation builders
 __pycache__/
 *.pyc
+
+# Machine settings of demo-shelftap.ps1 (template: demo.env.example)
+/demo.env
