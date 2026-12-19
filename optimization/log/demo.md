@@ -25,3 +25,14 @@
 - **Đo trước → sau:** chưa đo lại: `FLAG_SECURE` chỉ chặn chụp và ghi màn hình, không đổi đường vẽ khung hình của app.
 - **AI:** Claude Code (Opus 5.5), theo yêu cầu của người dùng.
 - **Kiểm thử:** chạy hàm trên mã của commit 62c49874: đổi 7 file (cửa sổ chính và 7 chỗ dialog/bottom sheet), chạy lần hai không đổi thêm; `:app:compileDebugKotlin` của mã đã sửa thành công; script không lỗi cú pháp trên PowerShell 7 và 5.1.
+
+## 2026-12-19 23:30 · Thêm báo cáo Word, slide và hướng dẫn chạy script demo
+
+- **Vấn đề:** người clone nhánh demo không có báo cáo và slide để đối chiếu số đo, cũng không có hướng dẫn chạy script.
+- **Thay đổi:** thư mục mới `optimization/bao-cao/`:
+  - `BaoCao-ToiUu-GiaoDien-BoNho-BaoMat.docx`: bản báo cáo ngày 18/12. Theo lựa chọn của người dùng, bìa đã bỏ mã sinh viên của 4 thành viên, giữ họ tên nhóm và giảng viên; phần còn lại giữ nguyên.
+  - `SlideThuyetTrinh-ToiUu.pptx`: slide thuyết trình ngày 18/12, giữ nguyên.
+  - `HUONG-DAN-CHAY-DEMO.md`: yêu cầu máy, cấu hình `demo.env`, các phần demo, bảng mã đo Chương 3, lưu ý khi chia sẻ màn hình và các lỗi hay gặp.
+- **Đo trước → sau:** không áp dụng: chỉ thêm tài liệu.
+- **AI:** Claude Code (Opus 5.5), theo yêu cầu của người dùng.
+- **Kiểm thử:** mở bản Word đã sửa bằng Word: 73 trang, bìa hiển thị đúng, không còn mã sinh viên.
