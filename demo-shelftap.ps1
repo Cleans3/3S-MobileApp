@@ -35,6 +35,9 @@ param(
     [switch]$SkipEmulator,
     [switch]$IncludeRandomRace,
     [switch]$StreamSafe,
+    # Mac dinh moi ban app script cai len emulator deu bo FLAG_SECURE (chia se man hinh Teams khong bi den).
+    # -KeepSecureFlag: giu FLAG_SECURE nhu ban phat hanh (vd. de do dung y ban that).
+    [switch]$KeepSecureFlag,
 
     [ValidateSet('filter', 'full')]
     [string]$BenchMode = 'filter',
@@ -897,7 +900,7 @@ function Invoke-PartUi {
     $pkg = 'shelftap.android'
     $installed = (& $AdbExe -s $serial shell pm list packages $pkg 2>$null) -join "`n"
     $exactPkgPattern = "(?m)^package:$([regex]::Escape($pkg))\r?$"
-    if ($StreamSafe) {
+    if ($StreamSafe -or -not $KeepSecureFlag) {
         Install-StreamSafeApk -Serial $serial | Out-Null
     } elseif ($installed -notmatch $exactPkgPattern) {
         if (-not (Install-StreamSafeApk -Serial $serial)) {
@@ -1700,8 +1703,26 @@ function Install-Ch3Apk {
     Write-Fail ("Cai that bai: " + ($out -join ' ')); return $false
 }
 
+# Bo FLAG_SECURE trong worktree tam truoc khi build (khong bao gio sua repo chinh): cua so chinh khong dat co, cac dialog va
+# bottom sheet doi SecureOn -> Inherit (theo cua so cha). Ban phat hanh that van giu co. Bo qua neu -KeepSecureFlag.
+function Remove-SecureFlagInTree {
+    param([string]$Tree)
+    if ($KeepSecureFlag -or -not $Tree) { return }
+    $src = Join-Path $Tree 'android\app\src\main'
+    if (-not (Test-Path $src)) { return }
+    $n = 0
+    foreach ($f in Get-ChildItem -Path $src -Recurse -Filter '*.kt') {
+        $text = [System.IO.File]::ReadAllText($f.FullName)
+        $new = [regex]::Replace($text, '(?m)^([ \t]*)(window\.(setFlags|addFlags)\([^\r\n]*FLAG_SECURE[^\r\n]*?)(?=\r?$)', '$1// demo-shelftap: bo FLAG_SECURE de chia se man hinh. $2')
+        $new = $new -replace 'SecureFlagPolicy\.SecureOn', 'SecureFlagPolicy.Inherit'
+        if ($new -ne $text) { [System.IO.File]::WriteAllText($f.FullName, $new, (New-Object System.Text.UTF8Encoding($false))); $n++ }
+    }
+    if ($n) { Write-Info "Da bo FLAG_SECURE trong $n file cua worktree tam (chia se man hinh khong bi den; -KeepSecureFlag de giu)." }
+}
+
 function Install-Ch3DebugPair {
     param([string]$Tree, [string]$Serial, [switch]$NoBuild)
+    Remove-SecureFlagInTree -Tree $Tree
     $apk  = Join-Path $Tree 'android\app\build\outputs\apk\debug\app-debug.apk'
     $tapk = Join-Path $Tree 'android\app\build\outputs\apk\androidTest\debug\app-debug-androidTest.apk'
     if (-not $NoBuild -or -not (Test-Path $apk) -or -not (Test-Path $tapk)) {
@@ -1715,6 +1736,7 @@ function Install-Ch3DebugPair {
 function Install-Ch3Measure {
     # Ban measure mac dinh tro toi dia chi release (khong co that): khi can server dev phai truyen -ApiUrl.
     param([string]$Tree, [string]$Serial, [string]$ApiUrl = 'https://10.0.2.2:8443/')
+    Remove-SecureFlagInTree -Tree $Tree
     $mapk = Join-Path $Tree 'android\app\build\outputs\apk\measure\app-measure.apk'
     # Ban measure chi tin CA he thong + CA nguoi dung tu cai. Emulator chua cai CA cua server dev thi TLS loi ("No connection").
     # Chi trong worktree tam (khong bao gio phat hanh): dong kem chung chi dev vao cau hinh mang cua ban measure.
@@ -2458,6 +2480,8 @@ function Show-Ch3List {
     Write-Info 'Nhanh, chay truc tiep duoc: ETAG (10 s), GHI, FTS phan laptop (~1 phut). Cac muc build/benchmark nen chay truoc buoi.'
     Write-Info 'Them -Before de do ca ban "truoc" (A2, TRIGRAM). Muc Android ghi de app tren emulator: cai lai demo-stream.apk (-Part install-stream) truoc khi share man hinh.'
     Write-Info "Code do: commit $Ref (doi bang -Ref). Ket qua luu o $Ch3OutRoot\<thoi gian>\."
+    if ($KeepSecureFlag) { Write-Info 'Giu FLAG_SECURE nhu ban phat hanh: chia se man hinh se bi den khi app chay.' }
+    else { Write-Info 'Ban app do da bo FLAG_SECURE (chi trong worktree tam) de chia se man hinh thay duoc app; -KeepSecureFlag de giu.' }
 }
 
 function Invoke-PartCh3 {
@@ -2653,7 +2677,7 @@ function Show-DemoHelp {
     Write-Host '    fallback-all    Mo nhanh compare.html + tat ca video quay san (khong can Docker/Emulator)' -ForegroundColor White
     Write-Host ''
     Write-Host '  Cac co tuy chon:' -ForegroundColor Yellow
-    Write-Host '    -StreamSafe            Cai de ban bo FLAG_SECURE (demo-stream.apk trong SHELFTAP_DEMO_APK_DIR) khi chay -Part ui' -ForegroundColor White
+    Write-Host '    -KeepSecureFlag        Giu FLAG_SECURE nhu ban phat hanh. Mac dinh moi ban app script cai deu bo co nay (Teams khong bi den)' -ForegroundColor White
     Write-Host '    -Window <ten>          Dung voi -Part resize: phone169|tall209|ultra219|land|flipcover|widecover|foldopen|trifold|reset' -ForegroundColor White
     Write-Host '    -BenchMode filter|full Dung voi -Part bench (filter ~1,5 phut; full ~2-3 phut)' -ForegroundColor White
     Write-Host '    -IncludeRandomRace     Chay them bai ngau nhien 100 vong o Phan 3' -ForegroundColor White

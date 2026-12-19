@@ -14,3 +14,14 @@
 - **Đo trước → sau:** chưa đo lại: commit này thêm công cụ đo, không đổi code app. Lượt chạy đủ 14 mục ngày 19/12 trên emulator `lowend36`: 12/16 dòng khớp, cùng xu hướng hoặc đạt mục tiêu; 2 dòng cần xem lại (PSS sau 200 lần vuốt, Baseline Profile trên emulator); 2 dòng chỉ ghi số để xem (race, cuộn danh mục).
 - **AI:** Claude Code (Opus 5.5), theo yêu cầu của người dùng.
 - **Kiểm thử:** script không lỗi cú pháp trên PowerShell 7 và 5.1; mục ETag chạy với `demo.env` (KHỚP: 20.205 → 5.599 byte, 304 có thân 0 byte) và không có `demo.env` (BỎ QUA đúng như dự kiến).
+
+## 2026-12-19 23:00 · Mặc định bỏ FLAG_SECURE ở mọi bản app script cài lên emulator
+
+- **Vấn đề:** khi chia sẻ màn hình qua Teams, app bị đen trong các phần đo Chương 3, vì các bản `measure` và debug build từ commit đo vẫn giữ `FLAG_SECURE` như bản phát hành; demo giao diện cũng chỉ dùng bản bỏ cờ khi có `-StreamSafe`.
+- **Thay đổi:** `demo-shelftap.ps1`:
+  - Hàm `Remove-SecureFlagInTree`: trong worktree tạm, trước khi build bản debug hoặc `measure`, chuyển dòng `window.setFlags(... FLAG_SECURE ...)` thành chú thích và đổi `SecureFlagPolicy.SecureOn` thành `Inherit` ở các dialog và bottom sheet. Repo chính và bản phát hành không bị sửa. Bản release đo kích thước APK (C1) không bị đụng tới.
+  - `-Part ui` mặc định cài bản demo bỏ cờ (`demo-stream.apk`), không còn cần `-StreamSafe`.
+  - Cờ mới `-KeepSecureFlag` giữ `FLAG_SECURE` như bản phát hành. Đầu phần đo Chương 3 in ra bản đang đo có bỏ cờ hay không.
+- **Đo trước → sau:** chưa đo lại: `FLAG_SECURE` chỉ chặn chụp và ghi màn hình, không đổi đường vẽ khung hình của app.
+- **AI:** Claude Code (Opus 5.5), theo yêu cầu của người dùng.
+- **Kiểm thử:** chạy hàm trên mã của commit 62c49874: đổi 7 file (cửa sổ chính và 7 chỗ dialog/bottom sheet), chạy lần hai không đổi thêm; `:app:compileDebugKotlin` của mã đã sửa thành công; script không lỗi cú pháp trên PowerShell 7 và 5.1.
