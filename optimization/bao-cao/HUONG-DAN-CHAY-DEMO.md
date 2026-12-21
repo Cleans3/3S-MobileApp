@@ -98,13 +98,34 @@ Cách script đo:
 - Server của commit đó chạy trên một database riêng là `shelftap_ch3`, được thêm sách tổng hợp cho đủ 100.000 đầu sách.
 - Kết quả từng lần chạy nằm trong `SHELFTAP_DEMO_OUT_DIR\<thời gian>\`, gồm `tong-hop.csv`, `tong-hop.html` và `log-day-du.txt`. Mỗi dòng được chấm KHỚP, CÙNG XU HƯỚNG, ĐẠT MỤC TIÊU, XEM LẠI hoặc XEM SỐ.
 
-## 6. Lưu ý khi chia sẻ màn hình
+## 6. Xem trực tiếp khi demo tối ưu giao diện
+
+Ba cách, dùng kết hợp được. Cả ba đều chạy trên emulator.
+
+| Lệnh | Menu | Thấy gì |
+|---|---|---|
+| `.\demo-shelftap.ps1 -Part live` | `[L]` | Trang `http://localhost:8130`, cập nhật mỗi giây: số khung hình/giây, tỷ lệ khung trễ, p50/p90/p95/p99 thời gian khung, RAM của app (PSS) theo thời gian. Nút "Đặt lại bộ đếm" xóa số cũ trước mỗi thao tác. Nhấn Ctrl+C trong cửa sổ PowerShell để dừng |
+| `.\demo-shelftap.ps1 -Part bars` | `[B]` | Mỗi khung hình là một cột màu vẽ đè lên app; cột vượt đường ngang xanh lá (16 ms) là khung trễ. Chạy lại lệnh để tắt |
+| `.\demo-shelftap.ps1 -Part overdraw` | `[O]` | Tô màu vùng bị vẽ chồng nhiều lớp (xanh dương 2 lớp, xanh lá 3, hồng 4, đỏ 5 trở lên). Chạy lại lệnh để tắt |
+| `.\demo-shelftap.ps1 -Part inspector` | `[I]` | Build và cài bản **debug** (từ commit HEAD, đã bỏ `FLAG_SECURE`), rồi mở Android Studio |
+
+Trang `live` lấy số từ `dumpsys gfxinfo` và `dumpsys meminfo`, cùng nguồn với các phép đo Chương 3. Riêng việc đọc RAM mỗi 2 giây cũng tốn một ít CPU của emulator.
+
+Trong Android Studio (sau `-Part inspector`):
+
+1. **View → Tool Windows → Layout Inspector**, chọn tiến trình `shelftap.android` trên emulator.
+2. Bật **Show Recomposition Counts**. Khi thao tác trên app, số lần vẽ lại của từng composable tăng trực tiếp. Đây là phép đo A2: với bản đã sửa, hàng có hiệu ứng `riseIn` chỉ tăng 1 lần. Để xem bản trước khi sửa (khoảng 21 lần), chạy `-Part inspector -Ref 744b9dd2`.
+3. **View → Tool Windows → Profiler**: CPU, bộ nhớ và khung hình theo thời gian thực.
+
+Layout Inspector chỉ kết nối được với bản debug, nên `demo-stream.apk` không dùng được cho việc này. Demo xong, chạy `-Part restore` để cài lại app bản demo.
+
+## 7. Lưu ý khi chia sẻ màn hình
 
 - Mặc định, **mọi bản app script cài lên emulator đều đã bỏ `FLAG_SECURE`**, nên Teams không bị đen. Việc sửa chỉ làm trong worktree tạm; bản phát hành vẫn giữ cờ. Muốn đo đúng bản phát hành thì thêm `-KeepSecureFlag`.
 - `FLAG_SECURE` chỉ chặn chụp và ghi màn hình, không làm đổi số đo hiệu năng.
 - Bàn phím ảo của emulator được tắt trong lúc đo. Riêng D2 vẫn hiện khoảng 18 giây, vì test bấm vào ô tìm kiếm.
 
-## 7. Lỗi hay gặp
+## 8. Lỗi hay gặp
 
 | Hiện tượng | Cách xử lý |
 |---|---|

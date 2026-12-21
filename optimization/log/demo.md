@@ -36,3 +36,15 @@
 - **Đo trước → sau:** không áp dụng: chỉ thêm tài liệu.
 - **AI:** Claude Code (Opus 5.5), theo yêu cầu của người dùng.
 - **Kiểm thử:** mở bản Word đã sửa bằng Word: 73 trang, bìa hiển thị đúng, không còn mã sinh viên.
+
+## 2026-12-21 14:20 · Xem trực tiếp khi demo tối ưu giao diện: trang theo dõi, biểu đồ khung hình, Layout Inspector
+
+- **Vấn đề:** khi demo tối ưu giao diện, người xem chỉ thấy app chạy, không thấy con số khung hình hay bộ nhớ thay đổi theo thao tác.
+- **Thay đổi:** `demo-shelftap.ps1`, bốn phần mới (có trong menu: `[L]`, `[B]`, `[O]`, `[I]`):
+  - `-Part live`: trang `http://localhost:8130` cập nhật mỗi giây từ `dumpsys gfxinfo` và `dumpsys meminfo`: số khung hình/giây, tỷ lệ khung trễ, p50/p90/p95/p99 thời gian khung, PSS theo thời gian; nút đặt lại bộ đếm (`dumpsys gfxinfo reset`) và bảng số.
+  - `-Part bars` / `-Part overdraw`: bật hoặc tắt cột thời gian khung hình (`debug.hwui.profile=visual_bars`) và tô màu vẽ chồng (`debug.hwui.overdraw=show`), rồi mở lại app.
+  - `-Part inspector`: build bản debug từ HEAD (hoặc `-Ref`) trong worktree tạm, bỏ `FLAG_SECURE`, cho bản debug tin chứng chỉ server dev, cài lên emulator, bật server dev và mở Android Studio để dùng Layout Inspector (đếm recomposition) và Profiler.
+  - `optimization/bao-cao/HUONG-DAN-CHAY-DEMO.md`: thêm mục 6 hướng dẫn ba cách xem trực tiếp.
+- **Đo trước → sau:** không áp dụng: công cụ xem số, không đổi code app.
+- **AI:** Claude Code (Opus 5.5), theo yêu cầu của người dùng.
+- **Kiểm thử:** trên emulator `lowend36`: `bars` bật và tắt được, cột hiện đè lên app; `live` trả số đúng khi vuốt (ví dụ 50 khung/s, khung trễ 9,2%, p90 32 ms, PSS 34,9 MB) và trang hiển thị đủ ô số và hai biểu đồ; `inspector` build và cài bản debug (cờ `DEBUGGABLE`, không có `FLAG_SECURE`), server dev chạy ở cổng 8443, Android Studio mở; script không lỗi cú pháp trên PowerShell 7 và 5.1.

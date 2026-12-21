@@ -24,7 +24,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('menu', 'status', 'ui', 'security', 'race', 'bench', 'ch3', 'ch3all', 'fallback-all', 'install-stream', 'restore', 'resize')]
+    [ValidateSet('menu', 'status', 'ui', 'security', 'race', 'bench', 'ch3', 'ch3all', 'fallback-all', 'install-stream', 'restore', 'resize', 'live', 'bars', 'overdraw', 'inspector')]
     [string]$Part = 'menu',
 
     [Alias('h')]
@@ -85,6 +85,7 @@ if ($PSVersionTable.PSVersion.Major -lt 7 -and -not $env:SHELFTAP_DEMO_RELAUNCHE
 $ErrorActionPreference = 'Continue'
 $script:RoundsGiven = $PSBoundParameters.ContainsKey('Rounds')
 $script:AvdGiven = $PSBoundParameters.ContainsKey('Avd')
+$script:RefGiven = $PSBoundParameters.ContainsKey('Ref')
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
 
@@ -2603,6 +2604,347 @@ function Invoke-Ch3All {
     Open-PathOrUrl -Target $html -Label 'Trang tong hop Chuong 3'
 }
 
+# ------------------------------------------------------------- Xem truc tiep khi demo giao dien
+# -Part live      : trang web cap nhat moi giay: khung hinh/giay, ty le khung tre, p50/p90/p95, PSS (dumpsys gfxinfo + meminfo).
+# -Part bars      : bat/tat cot thoi gian khung hinh ve de len app (Profile HWUI rendering), mo lai app.
+# -Part overdraw  : bat/tat to mau vung ve chong (Debug GPU overdraw), mo lai app.
+# -Part inspector : build ban debug (bo FLAG_SECURE, tin chung chi server dev) tu commit HEAD, cai len emulator, mo Android Studio
+#                   de xem Layout Inspector (dem so lan recomposition) va Profiler. Chi emulator-*.
+
+$LivePackage = 'shelftap.android'
+$LivePort = 8130
+
+function Get-DemoEmulatorOrFail {
+    $s = Get-RunningEmulatorSerial
+    if (-not $s) { Write-Fail 'Chua co emulator-* dang chay. Mo emulator truoc.'; return $null }
+    if ($s -notmatch '^emulator-\d+$') { Write-Fail "TU CHOI: $s khong phai emulator."; return $null }
+    return $s
+}
+
+function Restart-DemoApp {
+    param([string]$Serial)
+    & $AdbExe -s $Serial shell am force-stop $LivePackage 2>$null | Out-Null
+    & $AdbExe -s $Serial shell monkey -p $LivePackage -c android.intent.category.LAUNCHER 1 2>$null | Out-Null
+}
+
+function Switch-HwuiOverlay {
+    param([ValidateSet('bars', 'overdraw')][string]$What)
+    $serial = Get-DemoEmulatorOrFail
+    if (-not $serial) { return }
+    $prop, $onValue, $label = if ($What -eq 'bars') { 'debug.hwui.profile', 'visual_bars', 'Cot thoi gian khung hinh (Profile HWUI rendering)' }
+                              else { 'debug.hwui.overdraw', 'show', 'To mau ve chong (Debug GPU overdraw)' }
+    $cur = ((& $AdbExe -s $serial shell getprop $prop 2>$null) -join '').Trim()
+    $new = if ($cur -eq $onValue) { 'false' } else { $onValue }
+    & $AdbExe -s $serial shell setprop $prop $new 2>$null | Out-Null
+    Restart-DemoApp -Serial $serial
+    if ($new -eq $onValue) {
+        Write-Ok "${label}: BAT tren $serial (app da mo lai)."
+        if ($What -eq 'bars') {
+            Write-Info 'Moi cot la mot khung hinh, cao theo thoi gian ve. Duong ngang xanh la = 16 ms (60 fps): cot vuot len la khung tre.'
+        } else {
+            Write-Info 'Mau theo so lop ve chong: khong mau = 1 lan, xanh duong = 2, xanh la = 3, hong = 4, do = 5 lan tro len.'
+        }
+        Write-Info "Chay lai lenh nay de tat."
+    } else {
+        Write-Ok "${label}: TAT tren $serial (app da mo lai)."
+    }
+}
+
+function Get-LiveSample {
+    param([string]$Serial, [switch]$WithMemory)
+    $gfx = & $AdbExe -s $Serial shell dumpsys gfxinfo $LivePackage 2>$null
+    $text = ($gfx -join "`n")
+    $s = [ordered]@{ t = [DateTimeOffset]::Now.ToUnixTimeMilliseconds(); running = $false }
+    if ($text -match 'Total frames rendered:\s*(\d+)') {
+        $s.running = $true
+        $s.frames = [int]$Matches[1]
+        if ($text -match '(?m)^\s*Janky frames:\s*(\d+)') { $s.janky = [int]$Matches[1] } else { $s.janky = 0 }
+        foreach ($p in 50, 90, 95, 99) {
+            if ($text -match "(?m)^\s*$($p)th percentile:\s*(\d+)ms") { $s["p$p"] = [int]$Matches[1] }
+        }
+    }
+    if ($WithMemory -and $s.running) {
+        $m = (& $AdbExe -s $Serial shell dumpsys meminfo $LivePackage 2>$null) -join "`n"
+        if ($m -match 'TOTAL PSS:\s+(\d+)') { $s.pssKb = [int]$Matches[1] } elseif ($m -match '(?m)^\s*TOTAL\s+(\d+)') { $s.pssKb = [int]$Matches[1] }
+        if ($m -match '(?m)^\s*Java Heap:\s+(\d+)') { $s.javaKb = [int]$Matches[1] }
+    }
+    return $s
+}
+
+$LiveHtml = @'
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>ShelfTap - theo doi truc tiep</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root { --surface:#ffffff; --text:#191919; --muted:#666666; --grid:#e6e6e6; --s1:#257de0; --bad:#d03b3b; }
+@media (prefers-color-scheme: dark) { :root { --surface:#191919; --text:#efefef; --muted:#9c9c9c; --grid:#333333; --s1:#338ced; --bad:#e66767; } }
+* { box-sizing:border-box; }
+body { margin:0; padding:20px 28px; background:var(--surface); color:var(--text); font:15px/1.4 "Segoe UI", Arial, sans-serif; }
+header { display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
+h1 { font-size:22px; margin:0; font-weight:600; }
+#state { color:var(--muted); }
+button { font:inherit; padding:6px 14px; border:1px solid var(--grid); border-radius:6px; background:transparent; color:var(--text); cursor:pointer; }
+button:hover { border-color:var(--muted); }
+.tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:16px; margin-bottom:20px; }
+.tile .v { font-size:40px; font-weight:600; font-variant-numeric:tabular-nums; }
+.tile .u { font-size:16px; color:var(--muted); margin-left:4px; font-weight:400; }
+.tile .l { color:var(--muted); }
+.charts { display:grid; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); gap:24px; }
+.chart h2 { font-size:15px; font-weight:600; margin:0 0 6px; }
+.chart .note { color:var(--muted); font-size:13px; margin:0 0 6px; }
+.plot { position:relative; }
+canvas { width:100%; height:240px; display:block; }
+.tip { position:absolute; pointer-events:none; background:var(--surface); border:1px solid var(--grid); border-radius:6px; padding:4px 8px; font-size:13px; display:none; white-space:nowrap; }
+table { border-collapse:collapse; margin-top:12px; font-variant-numeric:tabular-nums; }
+td, th { padding:3px 10px; text-align:right; border-bottom:1px solid var(--grid); }
+th { color:var(--muted); font-weight:400; }
+#tableWrap { display:none; }
+</style></head><body>
+<header>
+  <h1>ShelfTap: theo dõi trực tiếp trên emulator</h1>
+  <span id="state">Đang kết nối…</span>
+  <button id="reset" title="Đặt lại bộ đếm khung hình của app (dumpsys gfxinfo reset)">Đặt lại bộ đếm</button>
+  <button id="toggleTable">Xem bảng số</button>
+</header>
+<div class="tiles">
+  <div class="tile"><div class="l">Khung hình mỗi giây</div><div><span class="v" id="fps">–</span><span class="u">khung/s</span></div></div>
+  <div class="tile"><div class="l">Khung trễ (từ lúc đặt lại)</div><div><span class="v" id="jank">–</span><span class="u">%</span></div></div>
+  <div class="tile"><div class="l">p90 thời gian khung</div><div><span class="v" id="p90">–</span><span class="u">ms</span></div></div>
+  <div class="tile"><div class="l">p50 / p95 / p99</div><div><span class="v" id="pmore" style="font-size:28px">–</span><span class="u">ms</span></div></div>
+  <div class="tile"><div class="l">RAM của app (PSS)</div><div><span class="v" id="pss">–</span><span class="u">MB</span></div></div>
+</div>
+<div class="charts">
+  <div class="chart"><h2>Khung trễ trong từng giây (%)</h2><p class="note">Khung trễ: vẽ quá thời gian một khung ở 60 fps (16 ms). Cột trống: app không vẽ gì trong giây đó.</p>
+    <div class="plot"><canvas id="cJank"></canvas><div class="tip" id="tJank"></div></div></div>
+  <div class="chart"><h2>RAM của app theo thời gian (PSS, MB)</h2><p class="note">Đo mỗi 2 giây. Danh sách lazy: RAM đi ngang dù cuộn qua rất nhiều sách.</p>
+    <div class="plot"><canvas id="cPss"></canvas><div class="tip" id="tPss"></div></div></div>
+</div>
+<div id="tableWrap"><table><thead><tr><th>Giây</th><th>Khung</th><th>Khung trễ</th><th>% trễ</th><th>PSS (MB)</th></tr></thead><tbody id="tbody"></tbody></table></div>
+<script>
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let rows = [];
+function fmt(v, d) { return v == null || isNaN(v) ? '–' : v.toLocaleString('vi-VN', { maximumFractionDigits: d, minimumFractionDigits: d }); }
+function intervals(samples) {
+  const out = []; let pss = null;
+  for (let i = 0; i < samples.length; i++) {
+    const s = samples[i]; if (s.pssKb) pss = s.pssKb / 1024;
+    if (i === 0) continue;
+    const p = samples[i - 1];
+    if (!s.running || !p.running || s.frames < p.frames) { out.push({ t: s.t, frames: 0, janky: 0, pct: null, pss }); continue; }
+    const df = s.frames - p.frames, dj = Math.max(0, s.janky - p.janky), dt = (s.t - p.t) / 1000;
+    out.push({ t: s.t, frames: df / dt, janky: dj, pct: df > 0 ? 100 * dj / df : null, pss });
+  }
+  return out;
+}
+function setupCanvas(c) {
+  const r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  c.width = r.width * dpr; c.height = r.height * dpr;
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { g, w: r.width, h: r.height };
+}
+const PAD = { l: 44, r: 12, t: 10, b: 24 };
+function axes(g, w, h, max, unit, t0, t1) {
+  g.font = '12px Segoe UI, Arial'; g.fillStyle = css('--muted'); g.strokeStyle = css('--grid'); g.lineWidth = 1;
+  for (let k = 0; k <= 4; k++) {
+    const v = max * k / 4, y = PAD.t + (h - PAD.t - PAD.b) * (1 - k / 4);
+    g.beginPath(); g.moveTo(PAD.l, y + 0.5); g.lineTo(w - PAD.r, y + 0.5); g.stroke();
+    g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(fmt(v, 0) + unit, PAD.l - 6, y);
+  }
+  g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText('-' + Math.round((t1 - t0) / 1000) + ' s', PAD.l, h - PAD.b + 6);
+  g.textAlign = 'right'; g.fillText('bây giờ', w - PAD.r, h - PAD.b + 6);
+}
+function drawJank(data) {
+  const c = document.getElementById('cJank'), { g, w, h } = setupCanvas(c); g.clearRect(0, 0, w, h);
+  const n = 60, d = data.slice(-n); if (!d.length) return [];
+  const t1 = d[d.length - 1].t, t0 = t1 - (n - 1) * 1000; axes(g, w, h, 100, '%', t0, t1);
+  const pw = w - PAD.l - PAD.r, ph = h - PAD.t - PAD.b, bw = pw / n, hits = [];
+  g.fillStyle = css('--s1');
+  d.forEach((r, i) => {
+    const x = PAD.l + (n - d.length + i) * bw;
+    hits.push({ x: x + bw / 2, r });
+    if (r.pct == null) return;
+    const bh = Math.max(1, ph * r.pct / 100), y = PAD.t + ph - bh, bx = x + 1, bwid = Math.max(1, bw - 2);
+    g.beginPath(); g.roundRect ? g.roundRect(bx, y, bwid, bh, [Math.min(4, bwid / 2), Math.min(4, bwid / 2), 0, 0]) : g.rect(bx, y, bwid, bh); g.fill();
+  });
+  return hits;
+}
+function drawPss(data) {
+  const c = document.getElementById('cPss'), { g, w, h } = setupCanvas(c); g.clearRect(0, 0, w, h);
+  const d = data.filter(r => r.pss != null).slice(-150); if (!d.length) return [];
+  const t1 = d[d.length - 1].t, t0 = Math.min(d[0].t, t1 - 60000);
+  const top = Math.max(40, Math.ceil(Math.max(...d.map(r => r.pss)) * 1.15 / 40) * 40);
+  axes(g, w, h, top, '', t0, t1);
+  const pw = w - PAD.l - PAD.r, ph = h - PAD.t - PAD.b, hits = [];
+  g.strokeStyle = css('--s1'); g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath();
+  d.forEach((r, i) => { const x = PAD.l + pw * (r.t - t0) / (t1 - t0 || 1), y = PAD.t + ph * (1 - r.pss / top); hits.push({ x, y, r }); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+  g.stroke();
+  const last = hits[hits.length - 1]; g.fillStyle = css('--s1'); g.beginPath(); g.arc(last.x, last.y, 4, 0, 7); g.fill();
+  g.strokeStyle = css('--surface'); g.lineWidth = 2; g.stroke();
+  return hits;
+}
+let hitJank = [], hitPss = [];
+function hover(canvasId, tipId, getHits, label) {
+  const c = document.getElementById(canvasId), tip = document.getElementById(tipId);
+  c.addEventListener('mousemove', e => {
+    const hits = getHits(); if (!hits.length) return;
+    const x = e.offsetX; let best = hits[0]; for (const h of hits) if (Math.abs(h.x - x) < Math.abs(best.x - x)) best = h;
+    tip.style.display = 'block'; tip.textContent = label(best.r);
+    tip.style.left = Math.min(best.x + 10, c.clientWidth - tip.offsetWidth) + 'px'; tip.style.top = '8px';
+  });
+  c.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+}
+const ago = t => Math.round((Date.now() - t) / 1000) + ' s trước';
+hover('cJank', 'tJank', () => hitJank, r => r.pct == null ? ago(r.t) + ': không vẽ' : ago(r.t) + ': ' + fmt(r.frames, 0) + ' khung, trễ ' + fmt(r.pct, 0) + '%');
+hover('cPss', 'tPss', () => hitPss, r => ago(r.t) + ': ' + fmt(r.pss, 1) + ' MB');
+async function tick() {
+  try {
+    const d = await (await fetch('/data', { cache: 'no-store' })).json();
+    const s = d.samples, last = s[s.length - 1];
+    rows = intervals(s);
+    document.getElementById('state').textContent = !last ? 'Chưa có số' : last.running ? (d.serial + ' · ' + d.pkg + ' · cập nhật ' + new Date(last.t).toLocaleTimeString('vi-VN')) : 'App chưa chạy trên ' + d.serial;
+    const r = rows[rows.length - 1];
+    document.getElementById('fps').textContent = r ? fmt(r.frames, 0) : '–';
+    document.getElementById('jank').textContent = last && last.frames ? fmt(100 * last.janky / last.frames, 1) : '–';
+    document.getElementById('p90').textContent = last && last.p90 != null ? last.p90 : '–';
+    document.getElementById('pmore').textContent = last && last.p50 != null ? last.p50 + ' / ' + last.p95 + ' / ' + last.p99 : '–';
+    const pss = rows.length ? rows[rows.length - 1].pss : null;
+    document.getElementById('pss').textContent = fmt(pss, 1);
+    hitJank = drawJank(rows); hitPss = drawPss(rows);
+    if (document.getElementById('tableWrap').style.display === 'block') renderTable();
+  } catch (e) { document.getElementById('state').textContent = 'Mất kết nối với script (đã dừng?)'; }
+}
+function renderTable() {
+  document.getElementById('tbody').innerHTML = rows.slice(-30).reverse().map(r =>
+    '<tr><td>' + ago(r.t) + '</td><td>' + fmt(r.frames, 0) + '</td><td>' + r.janky + '</td><td>' + fmt(r.pct, 0) + '</td><td>' + fmt(r.pss, 1) + '</td></tr>').join('');
+}
+document.getElementById('reset').onclick = async () => { await fetch('/reset', { method: 'POST' }); tick(); };
+document.getElementById('toggleTable').onclick = e => {
+  const w = document.getElementById('tableWrap'), on = w.style.display !== 'block';
+  w.style.display = on ? 'block' : 'none'; e.target.textContent = on ? 'Ẩn bảng số' : 'Xem bảng số'; if (on) renderTable();
+};
+window.addEventListener('resize', tick);
+tick(); setInterval(tick, 1000);
+</script></body></html>
+'@
+
+function Send-LiveResponse {
+    param($Ctx, [string]$Body, [string]$Type = 'application/json; charset=utf-8', [int]$Status = 200)
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($Body)
+    $Ctx.Response.StatusCode = $Status
+    $Ctx.Response.ContentType = $Type
+    $Ctx.Response.Headers['Cache-Control'] = 'no-store'
+    $Ctx.Response.ContentLength64 = $bytes.Length
+    $Ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length)
+    $Ctx.Response.Close()
+}
+
+function Start-LiveDashboard {
+    Write-Banner 'XEM TRUC TIEP: khung hinh va RAM cua app tren emulator'
+    $serial = Get-DemoEmulatorOrFail
+    if (-not $serial) { return }
+    $url = "http://localhost:$LivePort/"
+    $listener = New-Object System.Net.HttpListener
+    $listener.Prefixes.Add($url)
+    try { $listener.Start() } catch { Write-Fail "Khong mo duoc $url ($($_.Exception.Message)). Cong $LivePort dang bi dung?"; return }
+    Write-Ok "Trang theo doi: $url (cap nhat moi giay). Nhan Ctrl+C de dung."
+    Write-Info 'So lay tu dumpsys gfxinfo (khung hinh, khung tre, p50-p99) va dumpsys meminfo (PSS, moi 2 giay): cung nguon voi Chuong 3.'
+    Write-Info 'Nut "Dat lai bo dem" goi dumpsys gfxinfo reset: bam truoc moi thao tac can so rieng (vd. truoc khi cuon danh muc).'
+    & $AdbExe -s $serial shell dumpsys gfxinfo $LivePackage reset 2>$null | Out-Null
+    $samples = New-Object System.Collections.Generic.List[object]
+    $ctxTask = $listener.GetContextAsync()
+    $nextSample = [DateTime]::MinValue
+    $k = 0
+    if (-not $NoBrowser) { Open-PathOrUrl -Target $url -Label 'Trang theo doi truc tiep' }
+    try {
+        while ($listener.IsListening) {
+            if ([DateTime]::Now -ge $nextSample) {
+                $nextSample = [DateTime]::Now.AddSeconds(1)
+                $k++
+                $samples.Add((Get-LiveSample -Serial $serial -WithMemory:($k % 2 -eq 1)))
+                if ($samples.Count -gt 400) { $samples.RemoveAt(0) }
+            }
+            while ($ctxTask.IsCompleted) {
+                $ctx = $ctxTask.Result
+                $ctxTask = $listener.GetContextAsync()
+                try {
+                    switch ($ctx.Request.Url.AbsolutePath) {
+                        '/' { Send-LiveResponse $ctx $LiveHtml 'text/html; charset=utf-8' }
+                        '/data' { Send-LiveResponse $ctx (@{ serial = $serial; pkg = $LivePackage; samples = $samples.ToArray() } | ConvertTo-Json -Depth 4 -Compress) }
+                        '/reset' {
+                            & $AdbExe -s $serial shell dumpsys gfxinfo $LivePackage reset 2>$null | Out-Null
+                            $samples.Clear(); $nextSample = [DateTime]::MinValue
+                            Write-Info ('Da dat lai bo dem luc ' + (Get-Date -Format 'HH:mm:ss'))
+                            Send-LiveResponse $ctx '{"ok":true}'
+                        }
+                        default { Send-LiveResponse $ctx 'not found' 'text/plain' 404 }
+                    }
+                } catch { try { $ctx.Response.Abort() } catch {} }
+            }
+            Start-Sleep -Milliseconds 100
+        }
+    } finally {
+        $listener.Stop(); $listener.Close()
+        Write-Info 'Da dung trang theo doi.'
+    }
+}
+
+# Ban debug cho Layout Inspector: Android Studio chi ket noi duoc app debuggable. Ban demo-stream.apk khong phai debug.
+function Add-DebugDevCa {
+    param([string]$Tree)
+    $crt = Join-Path $RepoRoot 'server\dev-tls\shelftap-dev.crt'
+    if (-not (Test-Path $crt)) { Write-Warn 'Thieu server\dev-tls\shelftap-dev.crt: emulator phai tu cai CA cua server dev.'; return }
+    $dbg = Join-Path $Tree 'android\app\src\debug\res'
+    New-Item -ItemType Directory -Force -Path (Join-Path $dbg 'raw') | Out-Null
+    Copy-Item $crt (Join-Path $dbg 'raw\shelftap_dev_ca.crt') -Force
+    foreach ($dir in @('xml', 'xml-v36')) {
+        $main = Join-Path $Tree "android\app\src\main\res\$dir\network_security_config.xml"
+        if (-not (Test-Path $main)) { continue }
+        $text = Get-Content $main -Raw
+        if ($text -notmatch 'shelftap_dev_ca') {
+            $text = $text -replace '(<debug-overrides>\s*<trust-anchors>)', '$1<certificates src="@raw/shelftap_dev_ca" />'
+        }
+        New-Item -ItemType Directory -Force -Path (Join-Path $dbg $dir) | Out-Null
+        Set-Content -Path (Join-Path $dbg "$dir\network_security_config.xml") -Value $text -NoNewline -Encoding UTF8
+    }
+}
+
+function Invoke-PartInspector {
+    Write-Banner 'ANDROID STUDIO: LAYOUT INSPECTOR (DEM RECOMPOSITION) VA PROFILER'
+    $serial = Get-DemoEmulatorOrFail
+    if (-not $serial) { return }
+    $ref = if ($script:RefGiven) { $Ref } else { 'HEAD' }
+    if (-not (Test-GitCommitExists -Ref $ref)) { Write-Fail "Khong thay commit $ref."; return }
+    Write-Step "Build ban debug tu commit $ref trong worktree tam (bo FLAG_SECURE, tin chung chi server dev)..."
+    $tree = New-TempWorktree -Prefix 'shelftap-inspect' -Ref $ref
+    try {
+        Copy-Item (Join-Path $RepoRoot 'android\local.properties') (Join-Path $tree 'android\local.properties') -Force -ErrorAction SilentlyContinue
+        Remove-SecureFlagInTree -Tree $tree
+        Add-DebugDevCa -Tree $tree
+        $r = Invoke-AndroidGradle -Tree $tree -GradleArgs @(':app:assembleDebug', '-q')
+        if ($r.ExitCode -ne 0) { Write-Fail 'Build debug loi:'; $r.Output | Select-Object -Last 15 | ForEach-Object { Write-Host "    $_" }; return }
+        $apk = Join-Path $tree 'android\app\build\outputs\apk\debug\app-debug.apk'
+        if (-not (Install-Ch3Apk -Serial $serial -Apk $apk)) { return }
+        $script:Ch3ReplacedApp = $false
+        Write-Ok "Da cai ban debug ($ref) len $serial."
+    } finally {
+        Remove-TempWorktree -WorktreePath $tree
+    }
+    if ($ref -eq 'HEAD') { Start-DevBackendIfNeeded | Out-Null }
+    else { Write-Warn "Ban $ref co the khac API voi server dev HEAD: neu app bao loi mang, chi xem cac man khong can server." }
+    Restart-DemoApp -Serial $serial
+    $studio = Join-Path ${env:ProgramFiles} 'Android\Android Studio\bin\studio64.exe'
+    if (Test-Path $studio) {
+        Write-Step 'Mo Android Studio voi thu muc android/ cua repo...'
+        Start-Process $studio -ArgumentList ('"' + (Join-Path $RepoRoot 'android') + '"') | Out-Null
+    } else { Write-Warn 'Khong thay Android Studio o vi tri mac dinh: tu mo Android Studio.' }
+    Write-Info 'Trong Android Studio:'
+    Write-Info '  1. View > Tool Windows > Layout Inspector, chon tien trinh shelftap.android tren emulator.'
+    Write-Info '  2. Bam bieu tuong "Show Recomposition Counts" (hoac cot Recomposition): thao tac tren app, so lan ve lai cua tung composable nhay truc tiep.'
+    Write-Info '     A2: bo dem cua dong co hieu ung riseIn chi tang 1 lan (ban truoc khi sua tang moi khung, ~21 lan).'
+    Write-Info '  3. View > Tool Windows > Profiler: CPU, bo nho, khung hinh theo thoi gian thuc.'
+    Write-Info "Muon xem ban truoc khi sua A2: -Part inspector -Ref 744b9dd2. Xong demo: -Part restore de cai lai app ban demo."
+}
+
 # ------------------------------------------------------------- Main Menu
 
 function Start-DemoMenu {
@@ -2618,9 +2960,12 @@ function Start-DemoMenu {
         Write-Host '  [7] DOI CO MAN HINH (TEST TAY) - Chuyen 8 co man (Flip8/Fold8/TriFold) va dung lai cho thay xem' -ForegroundColor White
         Write-Host '  [8] DO LAI CHUONG 3 - Chon phep do theo muc bao cao (A2, B1/D2, APK, Baseline Profile, FTS, trigram, ETag, bao mat, unit test...)' -ForegroundColor Green
         Write-Host '  [9] CHAY TAT CA CHUONG 3 - Tu bat Docker/emulator/server, do het theo thu tu, ghi log, mo trang tong hop (1-1,5 gio)' -ForegroundColor Green
+        Write-Host '  [L] XEM TRUC TIEP - Trang web: khung hinh/giay, khung tre, p90, RAM cua app (cap nhat moi giay, Ctrl+C de dung)' -ForegroundColor Cyan
+        Write-Host '  [B] Bat/tat cot thoi gian khung hinh ve de len app   [O] Bat/tat to mau ve chong (overdraw)' -ForegroundColor Cyan
+        Write-Host '  [I] ANDROID STUDIO - Cai ban debug, mo Layout Inspector (dem recomposition) va Profiler' -ForegroundColor Cyan
         Write-Host '  [Q] Thoat' -ForegroundColor Gray
         Write-Host ''
-        $choiceRaw = Read-Host 'Chon muc demo [0-9, Q]'
+        $choiceRaw = Read-Host 'Chon muc demo [0-9, L, B, O, I, Q]'
         if ($null -eq $choiceRaw) { return }
         switch ($choiceRaw.Trim().ToUpperInvariant()) {
             '0' { Invoke-PartStatus }
@@ -2649,8 +2994,12 @@ function Start-DemoMenu {
                 $script:LiveLog = [switch]$false
                 $script:Before = [switch]$false
             }
+            'L' { Start-LiveDashboard }
+            'B' { Switch-HwuiOverlay -What bars }
+            'O' { Switch-HwuiOverlay -What overdraw }
+            'I' { Invoke-PartInspector }
             'Q' { return }
-            default { Write-Warn 'Lua chon khong hop le, vui long nhap 0-9 hoac Q.' }
+            default { Write-Warn 'Lua chon khong hop le, vui long nhap 0-9, L, B, O, I hoac Q.' }
         }
         Write-Host ''
         Read-Host 'Nhan Enter de quay lai menu...' | Out-Null
@@ -2672,6 +3021,10 @@ function Show-DemoHelp {
     Write-Host '    ch3             Do lai cac phep do cua Chuong 3: -Measure list | all | A2,B1D2,APK,STARTUP,FTS,TRIGRAM,ETAG,...' -ForegroundColor White
     Write-Host '    ch3all          Mot nut: tu bat Docker/emulator/server, do het Chuong 3, ghi log-day-du.txt, mo tong-hop.html' -ForegroundColor White
     Write-Host '    install-stream  Cai ban APK bo FLAG_SECURE (demo-stream.apk) len Emulator de share Teams' -ForegroundColor White
+    Write-Host '    live            Trang web theo doi truc tiep: khung hinh/giay, khung tre, p50-p99, RAM (http://localhost:8130)' -ForegroundColor White
+    Write-Host '    bars            Bat/tat cot thoi gian khung hinh ve de len app (Profile HWUI rendering)' -ForegroundColor White
+    Write-Host '    overdraw        Bat/tat to mau vung ve chong (Debug GPU overdraw)' -ForegroundColor White
+    Write-Host '    inspector       Cai ban debug (HEAD, hoac -Ref) va mo Android Studio: Layout Inspector dem recomposition, Profiler' -ForegroundColor White
     Write-Host '    restore         Sau khi do Chuong 3: bat lai server dev HEAD va cai lai app ban demo (het loi Can not reach the server)' -ForegroundColor White
     Write-Host '    resize          Chuyen 8 co man hinh (Flip8/Fold8/TriFold) va dung lai de test tay' -ForegroundColor White
     Write-Host '    fallback-all    Mo nhanh compare.html + tat ca video quay san (khong can Docker/Emulator)' -ForegroundColor White
@@ -2724,6 +3077,10 @@ try {
         'fallback-all'   { Invoke-FallbackAll }
         'install-stream' { Install-StreamSafeApk | Out-Null }
         'restore'        { Restore-AfterCh3 -Force }
+        'live'           { Start-LiveDashboard }
+        'bars'           { Switch-HwuiOverlay -What bars }
+        'overdraw'       { Switch-HwuiOverlay -What overdraw }
+        'inspector'      { Invoke-PartInspector }
         'resize'         { Invoke-PartResize }
         'menu'           { Start-DemoMenu }
     }
