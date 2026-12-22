@@ -29,5 +29,6 @@ Measured before and after every change on a low-cost device.
 | [study/](study/) | The study of AI-written Android code (E1 to E7, article, proof, live demo). Start at [study/README.md](study/README.md) |
 | [log/](log/) | One change log per branch. Rules are in [log/README.md](log/README.md) |
 | `TieuLuan-ToiUu-Android.docx` | An earlier version of the written report |
-| [presentation/](presentation/) | The optimization talk: slides and spoken script (`out/`), built by `build.py` from `KICH-BAN.md` and `ky-thuat.tsv`, the list of all 34 techniques with file, status and result |
+| [bao-cao/](bao-cao/) | The optimization talk in use: slides with speaker notes, the written report, and the guide to the live demo script `demo-shelftap.ps1` |
+| [presentation/fts_vs_scan.py](presentation/fts_vs_scan.py) | Laptop benchmark of FTS4 against `LIKE`, cited by the report and run by the demo script |
 | [archive/](archive/) | Earlier talks, not in use. The security talk is separate: [security/presentation/](../security/presentation/) |

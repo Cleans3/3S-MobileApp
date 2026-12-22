@@ -523,3 +523,11 @@
 - **AI:** Claude Opus 5.5 chạy; người dùng duyệt đưa lên main.
 - **Kiểm thử:** `./gradlew test`: card 23, server 377 (4 benchmark bỏ qua khi không bật `SHELFTAP_BENCH`), desktop 252 (1 bỏ qua), không lỗi. Android `assembleDebug testDebugUnitTest`: 300 test đạt, `compileDebugAndroidTestKotlin` đạt. Lần chạy đầu, `ForgotPasswordViewModelTest` quá thời gian chờ 5 s khi máy đang chạy song song test server, chạy lại thì đạt (test có sẵn của main, không liên quan đợt này).
 - **Ghi chú cho báo cáo:** các số "sau" của `riseIn`, `failedCovers`, cache ảnh, index tìm kiếm và chi phí bảo mật trong báo cáo nay khớp với mã trên main.
+
+## 2026-12-22 15:42 · Xóa bài thuyết trình tối ưu cũ, dùng bộ trong `bao-cao/`
+
+- **Vấn đề:** sau khi gộp nhánh `demo` có hai bài thuyết trình tối ưu: 27 slide trong `presentation/` và 40 slide trong `bao-cao/`.
+- **Thay đổi:** xóa slide, kịch bản, `build.py` và `ky-thuat.tsv` trong `optimization/presentation/` (còn trong lịch sử git, commit 1d9df6f). Giữ `fts_vs_scan.py` ở chỗ cũ vì báo cáo và `demo-shelftap.ps1` dùng đường dẫn này. Sửa liên kết trong `README.md` và `archive/README.md`.
+- **Đo trước → sau:** không áp dụng: chỉ xóa tài liệu.
+- **AI:** Claude Code (Opus 5.6), theo yêu cầu của người dùng.
+- **Kiểm thử:** không còn liên kết nào trỏ tới file đã xóa, ngoài các mục nhật ký cũ.
