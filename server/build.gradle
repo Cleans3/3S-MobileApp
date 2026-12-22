@@ -27,7 +27,7 @@ dependencies {
     runtimeOnly 'org.postgresql:postgresql'
     // OpenAPI JSON from the controllers for the staff web API docs view (GET /api/docs/openapi.json, ADMIN). Api-only: no swagger-ui.
     // 3.1.x is built for Boot 4.1; 3.2+ pulls Boot 4.2 / Spring 7.1 into this 4.1.2 app and breaks startup (two server observation conventions).
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.1.1'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
