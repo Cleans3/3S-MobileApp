@@ -531,3 +531,11 @@
 - **Đo trước → sau:** không áp dụng: chỉ xóa tài liệu.
 - **AI:** Claude Code (Opus 5.6), theo yêu cầu của người dùng.
 - **Kiểm thử:** không còn liên kết nào trỏ tới file đã xóa, ngoài các mục nhật ký cũ.
+
+## 2026-12-22 16:05 · Đưa script demo cũ vào `archive/demo/`
+
+- **Vấn đề:** nhóm không dùng script `demo-shelftap.ps1` để demo nữa, sẽ làm demo khác bám theo slide.
+- **Thay đổi:** chuyển `demo-shelftap.ps1`, `demo.env.example` và `HUONG-DAN-CHAY-DEMO.md` vào `optimization/archive/demo/`. Script cần nằm ở thư mục gốc repo nên không chạy được từ chỗ mới; muốn chạy lại thì lấy commit 1d9df6f. Giữ nguyên code đo trong `android/` và `fts_vs_scan.py` vì báo cáo dùng số từ đó. Sửa `README.md`, `archive/README.md` và chú thích trong `.gitignore`.
+- **Đo trước → sau:** không áp dụng: chỉ chuyển file.
+- **AI:** Claude Code (Opus 5.6), theo yêu cầu của người dùng.
+- **Kiểm thử:** không còn file nào ngoài `archive/` và nhật ký trỏ tới script.
