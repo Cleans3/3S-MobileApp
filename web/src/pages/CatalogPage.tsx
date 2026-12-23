@@ -387,7 +387,7 @@ export default function CatalogPage() {
           {selectedTitle ? `Bản sao của: ${selectedTitle.title}` : 'Bản sao'}
         </h2>
         <div className="hardware-note">
-          Đọc/ghi tag NFC bằng đầu đọc phần cứng chỉ có trên ứng dụng desktop (desktop app only). Trên web vẫn có thể nhập hoặc quét mã tag 16 ký tự hex.
+          Đọc/ghi tag NFC bằng đầu đọc phần cứng chỉ có trên ứng dụng desktop (desktop app only). Trên web vẫn có thể nhập hoặc quét mã tag 14 hoặc 16 ký tự hex.
         </div>
 
         <div className="row">
@@ -551,7 +551,7 @@ export default function CatalogPage() {
           </div>
           <div className="field">
             <label className="field-label" htmlFor="c-tag">
-              Tag NFC (16 hex, để trống nếu chưa gắn)
+              Tag NFC (14 hoặc 16 hex, để trống nếu chưa gắn)
             </label>
             <input
               id="c-tag"

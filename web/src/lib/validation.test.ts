@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isValidTagId,
   normalizeTagOrNull,
   parsePositiveRangeInt,
   splitSemicolonList,
+  validateCopyInput,
   validateCreateStaff,
   validateNewMember,
   validateTitleInput
@@ -40,8 +42,27 @@ describe('validation', () => {
 
   it('normalizes tags and splits semicolon lists', () => {
     expect(normalizeTagOrNull('  e004010012345678 ')).toBe('E004010012345678');
+    expect(normalizeTagOrNull('  1d0401501a2b3c ')).toBe('1D0401501A2B3C');
     expect(normalizeTagOrNull('   ')).toBeNull();
     expect(splitSemicolonList(' A ; B; ; C ')).toEqual(['A', 'B', 'C']);
+  });
+
+  it('accepts 14- and 16-hex book tagIds and rejects other lengths', () => {
+    expect(isValidTagId('E004010012345678')).toBe(true);
+    expect(isValidTagId('04A1B2C3D4E5F6')).toBe(true);
+    expect(isValidTagId('1d0401501a2b3c')).toBe(true);
+    expect(isValidTagId('1D0401501A2B3')).toBe(false);
+    expect(isValidTagId('1D0401501A2B3CD')).toBe(false);
+    expect(isValidTagId('1D0401501A2B3CDEF')).toBe(false);
+    expect(isValidTagId('04A1B2C3D4E5FG')).toBe(false);
+    expect(isValidTagId('')).toBe(false);
+
+    expect(validateCopyInput({ barcode: 'B-1', tagId: '1D0401501A2B3C', shelf: null }, false)).toEqual([]);
+    expect(validateCopyInput({ barcode: 'B-1', tagId: 'E004010012345678', shelf: null }, false)).toEqual([]);
+    expect(validateCopyInput({ barcode: 'B-1', tagId: null, shelf: null }, false)).toEqual([]);
+    const bad15 = validateCopyInput({ barcode: 'B-1', tagId: '1D0401501A2B3CD', shelf: null }, false);
+    expect(bad15).toHaveLength(1);
+    expect(bad15[0]).toContain('14 hoặc 16');
   });
 
   it('validates staff creation and report bounds', () => {

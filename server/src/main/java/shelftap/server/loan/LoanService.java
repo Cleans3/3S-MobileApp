@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  */
 @Service
 public class LoanService {
-    private static final Pattern TAG_ID = Pattern.compile("[0-9A-F]{16}");
+    private static final Pattern TAG_ID = Pattern.compile("[0-9A-F]{14}|[0-9A-F]{16}");
 
     private final MemberRepository members;
     private final CopyRepository copies;
@@ -74,7 +74,7 @@ public class LoanService {
     @Transactional(noRollbackFor = ApiException.class)
     public UUID checkout(UUID memberId, String tagId, String idempotencyKey) {
         if (!TAG_ID.matcher(tagId).matches()) {
-            throw new ApiException(ErrorCode.VALIDATION_FAILED, "tagId must be 16 uppercase hex characters");
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, "tagId must be 14 or 16 uppercase hex characters");
         }
         Member member = members.lockById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
         if (idempotencyKey != null) {
@@ -232,7 +232,7 @@ public class LoanService {
     @Transactional(noRollbackFor = ApiException.class)
     public ReturnedLoan returnByTag(String tagId, UUID onlyMemberIdOrNull) {
         if (tagId == null || !TAG_ID.matcher(tagId).matches()) {
-            throw new ApiException(ErrorCode.VALIDATION_FAILED, "tagId must be 16 uppercase hex characters");
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, "tagId must be 14 or 16 uppercase hex characters");
         }
         Copy copy = copies.lockByTagId(tagId)
                 .orElseThrow(() -> deny("LOAN_RETURN", tagId, ErrorCode.NOT_FOUND, "no open loan for this tag"));

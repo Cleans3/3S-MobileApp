@@ -5,6 +5,7 @@ import android.content.Context
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.nfc.tech.IsoDep
+import android.nfc.tech.NfcA
 import android.nfc.tech.NfcV
 import android.os.Bundle
 
@@ -16,7 +17,7 @@ enum class NfcAvailability { READY, DISABLED, MISSING }
  */
 object TagReader {
     const val CARD_FLAGS = NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B
-    const val BOOK_FLAGS = NfcAdapter.FLAG_READER_NFC_V
+    const val BOOK_FLAGS = NfcAdapter.FLAG_READER_NFC_V or NfcAdapter.FLAG_READER_NFC_A
 
     fun availability(context: Context): NfcAvailability {
         val adapter = NfcAdapter.getDefaultAdapter(context) ?: return NfcAvailability.MISSING
@@ -36,8 +37,22 @@ object TagReader {
     /** The tag as a card link: connected IsoDep. Caller closes it. */
     fun isoDep(tag: Tag): IsoDep? = IsoDep.get(tag)?.apply { timeout = ISO_DEP_TIMEOUT_MS }
 
-    /** The 16-hex ID of an NfcV (ISO 15693) book tag, or null for anything else. */
-    fun bookTagId(tag: Tag): String? = if (NfcV.get(tag) != null) TagId.format(tag.id) else null
+    /**
+     * The 16-hex ID of an NfcV (ISO 15693, 8-byte UID) book tag, or the 14-hex ID of an NfcA (ISO 14443-A, 7-byte UID)
+     * sticker without IsoDep (rejects member library cards). Null for anything else.
+     */
+    fun bookTagId(tag: Tag): String? = bookTagId(
+        hasNfcV = NfcV.get(tag) != null,
+        hasNfcA = NfcA.get(tag) != null,
+        hasIsoDep = IsoDep.get(tag) != null,
+        id = tag.id,
+    )
+
+    internal fun bookTagId(hasNfcV: Boolean, hasNfcA: Boolean, hasIsoDep: Boolean, id: ByteArray): String? = when {
+        hasNfcV && id.size == 8 -> TagId.format(id)
+        hasNfcA && !hasIsoDep && id.size == 7 -> TagId.format(id)
+        else -> null
+    }
 
     private const val PRESENCE_CHECK_MS = 250
     private const val ISO_DEP_TIMEOUT_MS = 5000

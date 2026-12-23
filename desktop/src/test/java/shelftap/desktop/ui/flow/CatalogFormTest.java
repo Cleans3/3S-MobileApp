@@ -60,10 +60,13 @@ class CatalogFormTest {
     void copyNeedsBarcodeAndAnOptionalWellFormedTag() {
         assertTrue(CatalogForm.copyProblems(new CopyInput("B-1", null, null, null), false).isEmpty());
         assertTrue(CatalogForm.copyProblems(new CopyInput("B-1", "00000000000104E0", "K1", "LOST"), true).isEmpty());
+        assertTrue(CatalogForm.copyProblems(new CopyInput("B-1", "1D0401501A2B3C", "K1", null), false).isEmpty());
         assertEquals(1, CatalogForm.copyProblems(new CopyInput("", null, null, null), false).size());
         assertEquals(1, CatalogForm.copyProblems(new CopyInput("B-1", "00000000000104e0", null, null), false).size());
+        assertEquals(1, CatalogForm.copyProblems(new CopyInput("B-1", "1D0401501A2B3CD", null, null), false).size());
         assertEquals(1, CatalogForm.copyProblems(new CopyInput("B-1", null, null, "BROKEN"), true).size());
         assertEquals("00000000000104E0", CatalogForm.tagOrNull(" 00000000000104e0 "));
+        assertEquals("1D0401501A2B3C", CatalogForm.tagOrNull(" 1d0401501a2b3c "));
         assertNull(CatalogForm.tagOrNull("  "));
     }
 

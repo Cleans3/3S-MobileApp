@@ -53,6 +53,7 @@ public final class HttpLibraryApi implements LibraryApi {
     public static final Duration REFRESH_MARGIN = Duration.ofSeconds(30);
 
     private static final Pattern HEX_16 = Pattern.compile("[0-9A-F]{16}");
+    private static final Pattern TAG_ID = Pattern.compile("[0-9A-F]{14}|[0-9A-F]{16}");
     private static final String JSON = "application/json";
 
     private final URI base;
@@ -786,7 +787,7 @@ public final class HttpLibraryApi implements LibraryApi {
 
     static String tagId(String tagId) {
         String id = tagId == null ? "" : tagId.strip().toUpperCase(Locale.ROOT);
-        if (!HEX_16.matcher(id).matches()) {
+        if (!TAG_ID.matcher(id).matches()) {
             throw new ApiException(400, "VALIDATION_FAILED");
         }
         return id;

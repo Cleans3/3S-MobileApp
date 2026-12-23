@@ -1,5 +1,6 @@
 import { ApiError, CLIENT_ERRORS, parseApiError } from './errors';
 import { isBlockedHeader } from '../lib/headers';
+import { isValidTagId } from '../lib/validation';
 import type { OpenApiDoc } from '../lib/openapi';
 import type {
   ActiveRow,
@@ -76,6 +77,14 @@ function assertUuid(id: string): string {
 function assertHex16(value: string): string {
   const clean = value.trim().toUpperCase();
   if (!HEX_16_RE.test(clean)) {
+    throw new ApiError(400, 'VALIDATION_FAILED');
+  }
+  return clean;
+}
+
+function assertTagId(value: string): string {
+  const clean = value.trim().toUpperCase();
+  if (!isValidTagId(clean)) {
     throw new ApiError(400, 'VALIDATION_FAILED');
   }
   return clean;
@@ -275,12 +284,12 @@ export class StaffApiClient {
   deskCheckout(memberId: string, tagId: string): Promise<Loan> {
     return this.requestJson('POST', '/api/desk/loans', {
       memberId: assertUuid(memberId),
-      tagId: assertHex16(tagId)
+      tagId: assertTagId(tagId)
     });
   }
 
   deskReturn(tagId: string): Promise<ReturnResult> {
-    return this.requestJson('POST', '/api/desk/returns', { tagId: assertHex16(tagId) });
+    return this.requestJson('POST', '/api/desk/returns', { tagId: assertTagId(tagId) });
   }
 
   deskHolds(): Promise<HoldRow[]> {
@@ -323,7 +332,7 @@ export class StaffApiClient {
 
   createCopy(titleId: string, input: NewCopyInput): Promise<CopyItem> {
     const body: Record<string, unknown> = { barcode: input.barcode.trim() };
-    if (input.tagId) body.tagId = assertHex16(input.tagId);
+    if (input.tagId) body.tagId = assertTagId(input.tagId);
     if (input.shelf) body.shelf = input.shelf.trim();
     return this.requestJson('POST', `/api/titles/${assertUuid(titleId)}/copies`, body);
   }
@@ -331,7 +340,7 @@ export class StaffApiClient {
   updateCopy(copyId: string, input: CopyEditInput): Promise<CopyItem> {
     return this.requestJson('PUT', `/api/copies/${assertUuid(copyId)}`, {
       barcode: input.barcode.trim(),
-      tagId: input.tagId ? assertHex16(input.tagId) : null,
+      tagId: input.tagId ? assertTagId(input.tagId) : null,
       shelf: input.shelf ? input.shelf.trim() : null,
       status: input.status
     });
