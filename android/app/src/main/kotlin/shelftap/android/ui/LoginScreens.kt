@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -19,7 +23,16 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Velocity
 import kotlinx.coroutines.launch
 import shelftap.android.data.TrustedAccount
+import android.os.Build
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.CoroutineStart
 import androidx.compose.ui.unit.Density
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -71,6 +84,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -168,38 +182,55 @@ internal fun SignInFrame(content: @Composable (split: Boolean) -> Unit) {
     }
 }
 
-private const val BLUR_PANEL_FILL = 0.78f // the board's 0.68 sits on a real blur; the soft shelves keep more colour
+private const val GLASS_FILL = 0.6f // the share of the panel's own colour over the shelves it blurs
+private const val GLASS_FILL_DARK = 0.8f // the books are bright against a dark panel: less than this and the grey text drops under 4.5:1
+private const val GLASS_EDGE = 0.9f
 private val PANEL_TOP = 96.dp // the shelves seen above the login panel, under the status bar
 private val PULL_THRESHOLD = 64.dp
+private val FLING_SPEED = 600.dp // a second: a flick this fast counts however short it was
+
+/** What letting go of the pulled-down login does: back up, show the arrow, or leave. */
+internal enum class Release { SETTLE, ARM, CLOSE }
 
 /**
- * How far a drag pulls the login down past its top: [onPull] when a drag that passed [threshold] pixels is let go. Scrolling back up
- * in the same drag takes it back.
+ * [pulled] pixels down, let go at [velocity] pixels a second (down is positive). A long enough pull or a flick down counts, a flick back up
+ * takes it back. The first one that counts arms the arrow, the next one closes.
  */
-internal class PullDownConnection(private val threshold: Float, private val onPull: () -> Unit) : NestedScrollConnection {
-    private var pulled = 0f
+internal fun releaseOf(pulled: Float, velocity: Float, threshold: Float, fling: Float, armed: Boolean): Release = when {
+    pulled <= 0f || velocity <= -fling || (pulled < threshold && velocity < fling) -> Release.SETTLE
+    armed -> Release.CLOSE
+    else -> Release.ARM
+}
 
+/**
+ * Moves the login panel with a drag that goes past the top of its content: [offset] pixels down now, [moveTo] moves it, and letting go
+ * hands [release] the finger's speed. Dragging back up brings the panel up first and then scrolls the content.
+ */
+internal class PullDownConnection(private val offset: () -> Float, private val moveTo: (Float) -> Unit, private val release: (Float) -> Unit) : NestedScrollConnection {
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-        if (available.y < 0) pulled = (pulled + available.y).coerceAtLeast(0f)
-        return Offset.Zero
+        if (source != NestedScrollSource.UserInput || available.y >= 0f || offset() <= 0f) return Offset.Zero
+        val used = available.y.coerceAtLeast(-offset())
+        moveTo(offset() + used)
+        return Offset(0f, used)
     }
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-        if (source == NestedScrollSource.UserInput && available.y > 0) pulled += available.y // what the list could not scroll
-        return Offset.Zero
+        if (source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
+        moveTo(offset() + available.y) // what the content could not scroll
+        return Offset(0f, available.y)
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {
-        if (pulled >= threshold) onPull()
-        pulled = 0f
-        return Velocity.Zero
+        if (offset() <= 0f) return Velocity.Zero
+        release(available.y)
+        return available
     }
 }
 
 /**
  * The login, built to the board `Login`: a panel that comes up over the shelves (email, password with the eye, the login button, "or",
- * the card button split between the library card and the CCCD, and the way to a new account). Pulling it down once shows an arrow at its
- * top, pulling again (or the arrow, or back) leaves it: [onDismiss]. While there is more below, a pulsing arrow at the foot says so.
+ * the card button split between the library card and the CCCD, and the way to a new account). The panel is frosted glass that follows a
+ * pull down: pulling once shows an arrow at its top, pulling again (or the arrow, or back) leaves it: [onDismiss]. While there is more below, a pulsing arrow at the foot says so.
  * [onCccd] is null when no account on this phone is trusted for the CCCD login. [reason] says why the member was signed out.
  * The password lives in memory only: it is not saved with the screen's state.
  */
@@ -218,23 +249,60 @@ fun LoginScreen(reason: LogoutReason?, onCard: () -> Unit, split: Boolean = fals
     val insets = LocalPageInsets.current
 
     var armed by rememberSaveable { mutableStateOf(false) } // pulled once: the next pull leaves
-    val scrolled = scroll.value > 0
+    val scrolled by remember { derivedStateOf { scroll.value > 0 } } // not scroll.value itself: that would recompose on every scrolled pixel
     LaunchedEffect(scrolled) { if (scrolled) armed = false }
-    val soft = LocalEffectTier.current != EffectTier.LIGHT
+    val tier = LocalEffectTier.current
     val dismiss by rememberUpdatedState(onDismiss)
-    val threshold = with(LocalDensity.current) { PULL_THRESHOLD.toPx() }
-    val pull = remember(threshold) { PullDownConnection(threshold) { if (armed) dismiss() else armed = true } }
+    val density = LocalDensity.current
+    val threshold = with(density) { PULL_THRESHOLD.toPx() }
+    val fling = with(density) { FLING_SPEED.toPx() }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val panelMin = (maxHeight - insets.top - PANEL_TOP).coerceAtLeast(0.dp)
         val panelShape = RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet)
-        // The panel's glass is a sheet of its own under the content, no bigger than the screen: it follows the scroll up to the top.
-        // Off the light tier it shows the shelves it covers out of focus ([SoftShelves]); on it, it stays readable over the real ones.
+        val height by rememberUpdatedState(constraints.maxHeight.toFloat())
+        // How far down the panel is, in pixels. Read only inside graphicsLayer: a frame of a drag or of the slide neither recomposes nor lays out.
+        var entered by rememberSaveable { mutableStateOf(false) }
+        val pullY = remember { Animatable(if (!entered && !split && tier != EffectTier.LIGHT) height else 0f) }
+        // The panel comes up by itself (the navigation does not slide this screen), after its first frame is composed, so none of the move is skipped.
+        LaunchedEffect(Unit) {
+            entered = true
+            if (pullY.value > 0f) {
+                withFrameNanos {}
+                pullY.animateTo(0f, Motion.spec(tier, Motion.SCREEN_MS))
+            }
+        }
+        val settle: AnimationSpec<Float> = if (tier == EffectTier.LIGHT) snap() else spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 0.5f)
+        fun close(velocity: Float = 0f) = scope.launch {
+            pullY.animateTo(height, settle, velocity)
+            dismiss()
+        }
+        val pull = remember(threshold, fling, tier) {
+            PullDownConnection(
+                offset = { pullY.value },
+                moveTo = { y -> scope.launch(start = CoroutineStart.UNDISPATCHED) { pullY.snapTo(y) } },
+                release = { velocity ->
+                    when (releaseOf(pullY.value, velocity, threshold, fling, armed)) {
+                        Release.CLOSE -> close(velocity)
+                        Release.ARM -> { armed = true; scope.launch { pullY.animateTo(0f, settle, velocity) } }
+                        Release.SETTLE -> scope.launch { pullY.animateTo(0f, settle, velocity) }
+                    }
+                },
+            )
+        }
+        val sheetTop: Density.() -> Int = { ((insets.top + PANEL_TOP).roundToPx() - scroll.value).coerceAtLeast(0) }
+        Box(Modifier.fillMaxSize().graphicsLayer { translationY = pullY.value }) {
+        // The panel's glass is a sheet of its own under the content, no bigger than the screen: it follows the scroll up to the top. In it are
+        // the shelves it covers, out of focus and counter-moved, so they stand where the sharp ones are while the panel moves over them.
         if (!split) {
-            val sheetTop: Density.() -> Int = { ((insets.top + PANEL_TOP).roundToPx() - scroll.value).coerceAtLeast(0) }
-            Box(Modifier.fillMaxSize().offset { IntOffset(0, sheetTop()) }.clip(panelShape)) {
-                if (soft) SoftShelves(Modifier.fillMaxSize().offset { IntOffset(0, -sheetTop()) })
-                Box(Modifier.fillMaxSize().background(c.glass.copy(alpha = if (soft) BLUR_PANEL_FILL else FORM_FILL)))
+            Box(
+                Modifier.fillMaxSize().graphicsLayer { translationY = sheetTop().toFloat(); shape = panelShape; clip = true }
+                    .border(BorderStroke(Radius.hairline, c.edge.copy(alpha = GLASS_EDGE)), panelShape),
+            ) {
+                val still = Modifier.fillMaxSize().graphicsLayer { translationY = -(sheetTop() + pullY.value) }
+                // A real blur needs Android 12; the light tier and older phones get the shelves drawn small and stretched.
+                if (tier != EffectTier.LIGHT && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) FrostedShelves(still) else SoftShelves(still)
+                Box(Modifier.fillMaxSize().background(c.glass.copy(alpha = if (c.glass.luminance() < 0.5f) GLASS_FILL_DARK else GLASS_FILL)))
             }
         }
         Column(
@@ -248,7 +316,6 @@ fun LoginScreen(reason: LogoutReason?, onCard: () -> Unit, split: Boolean = fals
                     .padding(start = Spacing.xl, end = Spacing.xl, top = Spacing.l, bottom = insets.bottom + Spacing.xl),
                 verticalArrangement = Arrangement.spacedBy(Spacing.l),
             ) {
-                if (armed) CloseArrow(onDismiss, Modifier.align(Alignment.CenterHorizontally))
                 if (reason != null) SignedOutNotice(reason)
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     Text(stringResource(if (reason != null) R.string.login_again else R.string.login_action), style = ShelfTapText.detailTitle)
@@ -269,7 +336,7 @@ fun LoginScreen(reason: LogoutReason?, onCard: () -> Unit, split: Boolean = fals
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m - Spacing.xs / 2)) {
                     Box(Modifier.weight(1f).height(Radius.hairline).background(c.ink.copy(alpha = OR_RULE_ALPHA)))
-                    Text(stringResource(R.string.login_or), style = MaterialTheme.typography.labelMedium, color = c.ink3)
+                    Text(stringResource(R.string.login_or), style = MaterialTheme.typography.labelMedium, color = c.ink2)
                     Box(Modifier.weight(1f).height(Radius.hairline).background(c.ink.copy(alpha = OR_RULE_ALPHA)))
                 }
                 CardSplitButton(onCard, onCccd, enabled = !state.busy)
@@ -286,6 +353,11 @@ fun LoginScreen(reason: LogoutReason?, onCard: () -> Unit, split: Boolean = fals
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = Spacing.s, bottom = insets.bottom + Spacing.s),
             )
         }
+        // Over the shelves just above the panel, so that showing it moves nothing. Drawn after the content, which would else take its taps.
+        if (armed && !split) {
+            CloseArrow({ close() }, Modifier.align(Alignment.TopCenter).offset { IntOffset(0, sheetTop() - (Spacing.touch + Spacing.xs).roundToPx()) })
+        }
+        }
     }
 }
 
@@ -295,7 +367,7 @@ private fun CloseArrow(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.shelfTap
     val label = stringResource(R.string.login_close)
     Box(
-        modifier.size(Spacing.touch).clip(CircleShape).background(c.ink.copy(alpha = OR_RULE_ALPHA))
+        modifier.size(Spacing.touch).clip(CircleShape).background(c.glass.copy(alpha = FORM_FILL))
             .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label; liveRegion = LiveRegionMode.Polite },
         contentAlignment = Alignment.Center,
     ) { LucideIcon(LucideIcons.ChevronDown, tint = c.ink, size = Spacing.xl) }
@@ -453,37 +525,66 @@ fun CccdLoginScreen(accounts: List<TrustedAccount>, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     var pickedId by rememberSaveable { mutableStateOf<String?>(null) }
     val picked = accounts.firstOrNull { it.memberId == pickedId } ?: accounts.firstOrNull() // the last one used comes first
+    var removingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val removing = accounts.firstOrNull { it.memberId == removingId }
+    if (removing != null) {
+        RemoveAccountDialog(removing.fullName, onDismiss = { removingId = null }, onConfirm = { vm.forgetTrusted(removing.memberId); removingId = null })
+    }
     NfcGate(leave = { PasswordLoginButton(onBack) }) {
-        NfcReaderEffect(TagReader.CARD_FLAGS) { tag -> picked?.let { vm.cccdTapped(tag, it) } }
+        // A card held to the phone while the question is up signs nobody in.
+        NfcReaderEffect(TagReader.CARD_FLAGS) { tag -> if (removingId == null) picked?.let { vm.cccdTapped(tag, it) } }
         CardTapContent(
             title = R.string.cccd_title, subtitle = if (accounts.isEmpty()) R.string.cccd_no_accounts else R.string.cccd_subtitle,
             busy = state.busy, error = state.error, onPassword = onBack, tilt = CARD_TILT, face = { CccdFace() },
         ) {
-            AccountPicker(accounts, picked?.memberId, enabled = !state.busy, onPick = { pickedId = it })
+            AccountPicker(accounts, picked?.memberId, enabled = !state.busy, onPick = { pickedId = it }, onRemove = { removingId = it })
         }
     }
 }
 
-/** The trusted accounts by name, one of them picked. */
+/** The trusted accounts by name, one of them picked; each can be taken off this phone. */
 @Composable
-private fun AccountPicker(accounts: List<TrustedAccount>, pickedId: String?, enabled: Boolean, onPick: (String) -> Unit) {
+internal fun AccountPicker(accounts: List<TrustedAccount>, pickedId: String?, enabled: Boolean, onPick: (String) -> Unit, onRemove: (String) -> Unit) {
     val c = MaterialTheme.shelfTap
     val shape = RoundedCornerShape(Radius.banner)
     Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         accounts.forEach { account ->
             val on = account.memberId == pickedId
             Row(
-                Modifier.fillMaxWidth().heightIn(min = Spacing.touch).clip(shape).background(c.glass.copy(alpha = FORM_FILL))
-                    .border(BorderStroke(Radius.hairline, if (on) c.primary else c.ink.copy(alpha = OR_RULE_ALPHA)), shape)
-                    .selectable(selected = on, enabled = enabled, role = Role.RadioButton) { onPick(account.memberId) }
-                    .padding(horizontal = Spacing.l, vertical = Spacing.s),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+                Modifier.fillMaxWidth().clip(shape).background(c.glass.copy(alpha = FORM_FILL))
+                    .border(BorderStroke(Radius.hairline, if (on) c.primary else c.ink.copy(alpha = OR_RULE_ALPHA)), shape),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                RadioButton(selected = on, onClick = null, enabled = enabled)
-                Text(account.fullName, style = MaterialTheme.typography.titleSmall, color = c.ink)
+                Row(
+                    Modifier.weight(1f).heightIn(min = Spacing.touch)
+                        .selectable(selected = on, enabled = enabled, role = Role.RadioButton) { onPick(account.memberId) }
+                        .padding(start = Spacing.l, top = Spacing.s, bottom = Spacing.s),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+                ) {
+                    RadioButton(selected = on, onClick = null, enabled = enabled)
+                    Text(account.fullName, style = MaterialTheme.typography.titleSmall, color = c.ink)
+                }
+                val label = stringResource(R.string.cccd_remove, account.fullName)
+                Box(
+                    Modifier.size(Spacing.touch).clip(CircleShape).clickable(enabled = enabled, role = Role.Button) { onRemove(account.memberId) }
+                        .semantics { contentDescription = label },
+                    contentAlignment = Alignment.Center,
+                ) { LucideIcon(LucideIcons.X, tint = c.ink2, size = Spacing.l + Spacing.xs) }
             }
         }
     }
+}
+
+@Composable
+private fun RemoveAccountDialog(name: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+        title = { Text(stringResource(R.string.cccd_remove_ask, name)) },
+        text = { Text(stringResource(R.string.cccd_remove_body)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.cccd_remove_confirm)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }
 
 /** What the card login shows, apart from reading the card (so it can be drawn where there is no NFC). */

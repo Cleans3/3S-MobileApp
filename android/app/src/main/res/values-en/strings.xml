@@ -515,4 +515,8 @@
     <string name="login_more">Scroll down for more</string>
     <string name="login_close">Close the login</string>
     <string name="cccd_no_accounts">No account on this phone can sign in with a CCCD. Log in with your email and password.</string>
+    <string name="cccd_remove">Remove %1$s from this phone</string>
+    <string name="cccd_remove_ask">Remove %1$s from this phone?</string>
+    <string name="cccd_remove_body">The phone deletes the CAN it keeps for this account. To use the ID card again, sign in with email and password once.</string>
+    <string name="cccd_remove_confirm">Remove</string>
 </resources>

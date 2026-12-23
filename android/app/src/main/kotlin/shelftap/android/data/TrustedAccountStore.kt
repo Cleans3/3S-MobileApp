@@ -72,13 +72,13 @@ class TrustedAccountStore(
         trust(known.memberId, known.fullName, known.email, can)
     }
 
-    /** A new session of [memberId] (null when it is not known): a later sign-out or password change deletes that account only. */
+    /** A new session of [memberId] (null when it is not known): a later password change or revoked session deletes that account only. */
     suspend fun signedIn(memberId: String?) {
         val now = clock()
         change { t -> Trusted(t.accounts.map { if (it.memberId == memberId) it.copy(lastUsedAt = now) else it }, memberId) }
     }
 
-    /** The trust of the current session's account ended: sign-out, password change, revoked session. */
+    /** The trust of the current session's account ended: password change, revoked session, account erased. */
     suspend fun forgetSession() {
         change { t -> Trusted(t.accounts.filterNot { it.memberId == t.session }, null) }
     }

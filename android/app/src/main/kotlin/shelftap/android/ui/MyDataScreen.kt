@@ -71,7 +71,7 @@ class MyDataViewModel(private val repo: Repository, private val session: Session
     /** Erases the account; on success this device is signed out too. */
     fun erase(password: String) = act {
         repo.eraseAccount(password)
-        session.logout()
+        session.accountErased()
     }
 
     fun stepUpDone() {

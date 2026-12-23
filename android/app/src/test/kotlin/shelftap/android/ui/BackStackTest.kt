@@ -67,18 +67,30 @@ class BackStackTest {
     }
 
     @Test
-    fun theLoginClosesOnlyWhenADragPastTheThresholdIsLetGo() = runBlocking {
-        var pulls = 0
-        val pull = PullDownConnection(threshold = 100f) { pulls++ }
-        fun drag(y: Float) {
-            pull.onPreScroll(Offset(0f, y), NestedScrollSource.UserInput)
-            pull.onPostScroll(Offset.Zero, Offset(0f, y), NestedScrollSource.UserInput)
-        }
-        drag(60f); pull.onPreFling(Velocity.Zero)
-        drag(60f); pull.onPreFling(Velocity.Zero) // two short drags do not add up
-        drag(120f); drag(-80f); pull.onPreFling(Velocity.Zero) // taken back in the same drag
-        assertEquals(0, pulls)
-        drag(60f); drag(60f); pull.onPreFling(Velocity.Zero)
-        assertEquals(1, pulls)
+    fun aPullCountsWhenLongEnoughOrFlickedAndTheSecondOneCloses() {
+        fun release(pulled: Float, velocity: Float, armed: Boolean = false) = releaseOf(pulled, velocity, threshold = 100f, fling = 1000f, armed)
+        assertEquals(Release.SETTLE, release(60f, 0f, armed = true))
+        assertEquals(Release.ARM, release(120f, 0f))
+        assertEquals(Release.CLOSE, release(120f, 0f, armed = true))
+        assertEquals(Release.CLOSE, release(20f, 1500f, armed = true)) // a flick
+        assertEquals(Release.SETTLE, release(300f, -1500f, armed = true)) // flicked back up
+        assertEquals(Release.SETTLE, release(0f, 1500f, armed = true)) // the content only flung, the panel never moved
+    }
+
+    @Test
+    fun thePanelTakesWhatTheContentCannotScrollAndGivesItBackFirst() = runBlocking {
+        var y = 0f
+        val speeds = mutableListOf<Float>()
+        val pull = PullDownConnection(offset = { y }, moveTo = { y = it }, release = { speeds += it })
+        val user = NestedScrollSource.UserInput
+        assertEquals(Offset.Zero, pull.onPreScroll(Offset(0f, -30f), user)) // panel at rest: the content scrolls
+        assertEquals(Offset(0f, 50f), pull.onPostScroll(Offset.Zero, Offset(0f, 50f), user))
+        assertEquals(Offset.Zero, pull.onPostScroll(Offset.Zero, Offset(0f, 50f), NestedScrollSource.SideEffect)) // a fling moves nothing
+        assertEquals(Offset(0f, -50f), pull.onPreScroll(Offset(0f, -80f), user)) // back up, the rest is the content's
+        assertEquals(0f, y)
+        assertEquals(Velocity.Zero, pull.onPreFling(Velocity(0f, 900f)))
+        pull.onPostScroll(Offset.Zero, Offset(0f, 40f), user)
+        assertEquals(Velocity(0f, 900f), pull.onPreFling(Velocity(0f, 900f)))
+        assertEquals(listOf(900f), speeds)
     }
 }

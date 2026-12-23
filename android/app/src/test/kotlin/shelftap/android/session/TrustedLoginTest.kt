@@ -47,10 +47,36 @@ class TrustedLoginTest {
     }
 
     @Test
-    fun signingOutForgetsTheAccount() = test { h, t ->
+    fun signingOutKeepsTheAccountAndItsCan() = test { h, t ->
         h.passwordLogin()
         h.enqueue(204)
         h.session.logout()
+        assertEquals(listOf("m1" to "123456"), t.store.list().map { it.memberId to it.can })
+    }
+
+    @Test
+    fun threeAccountsStayThroughSignOuts() = test { h, t ->
+        t.store.trust("m2", "Binh Tran", "binh@x.vn", "654321")
+        t.store.trust("m3", "Chi Le", "chi@x.vn", "111222")
+        h.passwordLogin()
+        h.enqueue(204)
+        h.session.logout()
+        assertEquals(setOf("m1", "m2", "m3"), t.ids().toSet())
+    }
+
+    @Test
+    fun removingAnAccountFromTheListForgetsThatOneOnly() = test { h, t ->
+        h.passwordLogin()
+        t.store.trust("m2", "Binh Tran", "binh@x.vn", "654321")
+        h.session.forgetTrusted("m1")
+        assertEquals(listOf("m2"), t.ids())
+    }
+
+    @Test
+    fun erasingTheAccountForgetsIt() = test { h, t ->
+        h.passwordLogin()
+        h.enqueue(204)
+        h.session.accountErased()
         assertEquals(emptyList(), t.ids())
     }
 

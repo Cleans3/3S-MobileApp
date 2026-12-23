@@ -66,6 +66,10 @@ class AuthViewModel(private val session: SessionManager) : ViewModel() {
 
     fun login(email: String, password: String) = launchOp { session.login(email.trim(), password) }
 
+    fun forgetTrusted(memberId: String) {
+        viewModelScope.launch { session.forgetTrusted(memberId) }
+    }
+
     /** Reader-mode callback: one card exchange at a time. */
     fun cardTapped(tag: Tag) {
         if (_state.value.busy) return

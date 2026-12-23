@@ -515,4 +515,8 @@
     <string name="cccd_art_country" translatable="false">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</string>
     <string name="cccd_art_motto" translatable="false">Độc lập - Tự do - Hạnh phúc</string>
     <string name="cccd_art_title" translatable="false">CĂN CƯỚC CÔNG DÂN</string>
+    <string name="cccd_remove">Gỡ %1$s khỏi máy này</string>
+    <string name="cccd_remove_ask">Gỡ %1$s khỏi máy này?</string>
+    <string name="cccd_remove_body">Máy sẽ xóa số CAN đã lưu của tài khoản này. Muốn dùng CCCD lại, hãy đăng nhập bằng email và mật khẩu một lần.</string>
+    <string name="cccd_remove_confirm">Gỡ</string>
 </resources>

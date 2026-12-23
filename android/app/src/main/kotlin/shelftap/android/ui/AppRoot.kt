@@ -29,7 +29,6 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
@@ -220,7 +219,7 @@ private fun isDeep(route: String?) = route?.startsWith("title/") == true || rout
  */
 private fun screenEnter(from: String?, to: String?, tier: EffectTier, back: Boolean, gesture: Int = NO_GESTURE): EnterTransition = when {
     tier == EffectTier.LIGHT -> if (isDeep(from) || isDeep(to)) fadeIn(tween(Motion.SHORT_FADE_MS)) else EnterTransition.None
-    to == LOGIN && !back -> slideInVertically(Motion.spec(tier, Motion.SCREEN_MS)) { it }
+    to == LOGIN && !back -> EnterTransition.None // the login brings its own panel up (LoginScreen), over shelves that stand still
     // A back gesture from the right edge moves the page left with the finger, so the screen under it comes in from the right.
     isDeep(from) || isDeep(to) -> slideInHorizontally(gestureSpec(tier, gesture)) { if (!back) it else if (gesture == EDGE_RIGHT) it / PARALLAX else -it / PARALLAX }
     else -> fadeIn(Motion.spec(tier, Motion.FADE_IN_MS, delayMs = Motion.FADE_OUT_MS)) // old screen out first, then the new one in

@@ -205,8 +205,7 @@ class SessionManager(
 
     /** Server-side revoke when the vault is readable (best effort), then wipe everything local. */
     suspend fun logout(reason: LogoutReason? = null) {
-        // Only the member's own sign-out ends the trust: an idle logout would otherwise empty the list minutes after every login.
-        if (reason == null) quietly { forgetSession() }
+        // Signing out keeps the account trusted (with its CAN): that is how the next CCCD login finds it. The member removes it from the list there.
         val token = try { vault.load() } catch (_: VaultLockedException) { null } catch (_: VaultKeyInvalidatedException) { null }
         if (token != null) {
             try {
@@ -216,6 +215,15 @@ class SessionManager(
             }
         }
         wipe(reason)
+    }
+
+    /** The member took this account off the CCCD login list: its stored CAN goes. */
+    suspend fun forgetTrusted(memberId: String) = quietly { forget(memberId) }
+
+    /** The member erased their account: nothing of it stays on the phone. */
+    suspend fun accountErased() {
+        quietly { forgetSession() }
+        logout()
     }
 
     /** Drops the access token and the unlock secret; with a biometric lock the next use needs the biometric. No-op without a lock. */
@@ -255,7 +263,7 @@ class SessionManager(
         quietly { if (me != null) trust(me.memberId, me.fullName, me.email, can) else renew(email, can) }
     }
 
-    /** A card or CCCD login: which account this session is, so that signing out deletes it. Asks the server only when there is one to delete. */
+    /** A card or CCCD login: which account this session is, so that a password change or a revoked session deletes it. Asks the server only when there is one to delete. */
     private suspend fun noteSignIn(pair: TokenPair, picked: String?) = quietly {
         val memberId = if (list().isEmpty()) null else whoIs(pair)?.memberId ?: picked
         signedIn(memberId)

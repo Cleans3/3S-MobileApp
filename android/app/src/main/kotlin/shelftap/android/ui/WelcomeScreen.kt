@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -195,12 +196,17 @@ private fun WelcomeShelves(modifier: Modifier = Modifier) {
     Canvas(modifier.clearAndSetSemantics {}) { drawShelves() }
 }
 
+private val FROST_BLUR = 24.dp
+
+/** The shelves of screen A out of focus, as frosted glass over them shows them. The blur does nothing before Android 12. */
+@Composable
+internal fun FrostedShelves(modifier: Modifier = Modifier) {
+    WelcomeShelves(modifier.blur(FROST_BLUR).background(MaterialTheme.shelfTap.bg2))
+}
+
 private const val SOFT_STEP = 32 // one pixel of the soft shelves covers this many of the screen's
 
-/**
- * The same shelves out of focus, for glass in front of them: drawn small once and stretched. Not a blur effect on purpose: a
- * RenderEffect under the sliding login panel crashed the emulator's GPU on the way to the card screens.
- */
+/** The shelves out of focus without a blur effect, for phones that do not get [FrostedShelves]: drawn small once and stretched. */
 @Composable
 internal fun SoftShelves(modifier: Modifier = Modifier) {
     val ground = MaterialTheme.shelfTap.bg2
