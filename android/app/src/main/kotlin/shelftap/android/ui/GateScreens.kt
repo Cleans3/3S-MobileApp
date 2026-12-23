@@ -421,19 +421,21 @@ fun LockScreen() {
     val scope = rememberCoroutineScope()
     val title = stringResource(R.string.lock_title)
     val cancelLabel = stringResource(R.string.action_cancel)
+    var error by remember { mutableStateOf<String?>(null) }
     val unlock: () -> Unit = {
+        error = null
         scope.launch {
             session.unlock { cipher ->
-                BiometricLock.authenticate(activity, cipher, title = title, cancelLabel = cancelLabel)
+                BiometricLock.authenticate(activity, cipher, title = title, cancelLabel = cancelLabel, onError = { error = it })
             }
         }
     }
     LaunchedEffect(Unit) { unlock() }
-    LockContent(onUnlock = unlock, onLogout = { scope.launch { session.logout() } })
+    LockContent(onUnlock = unlock, onLogout = { scope.launch { session.logout() } }, error = error)
 }
 
 @Composable
-internal fun LockContent(onUnlock: () -> Unit, onLogout: () -> Unit) {
+internal fun LockContent(onUnlock: () -> Unit, onLogout: () -> Unit, error: String? = null) {
     val c = MaterialTheme.shelfTap
     val glass = rememberGateGlass()
     val blocksBlurPx = with(androidx.compose.ui.platform.LocalDensity.current) { BLOCKS_BLUR.toPx() }
@@ -451,6 +453,9 @@ internal fun LockContent(onUnlock: () -> Unit, onLogout: () -> Unit) {
                 GateBadge(LucideIcons.Lock)
                 Text(stringResource(R.string.lock_locked_title), style = MaterialTheme.typography.headlineSmall)
                 Text(stringResource(R.string.lock_body), style = MaterialTheme.typography.bodyMedium, color = c.ink2)
+                if (error != null) {
+                    Text(error, style = MaterialTheme.typography.bodyMedium, color = c.danger, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
                 PillAction(stringResource(R.string.lock_unlock), onClick = onUnlock, container = c.primary, ink = c.onPrimary, height = LoginSize.button, icon = LucideIcons.Fingerprint)
                 TextAction(stringResource(R.string.action_logout), onClick = onLogout, modifier = Modifier.align(Alignment.CenterHorizontally), ink = c.ink2)
             }

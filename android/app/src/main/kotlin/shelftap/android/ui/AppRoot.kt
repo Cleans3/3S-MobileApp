@@ -29,9 +29,10 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -79,7 +80,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -147,27 +147,12 @@ fun AppRoot() {
     }
     when (val s = if (!startDone && state !is SessionState.Loading) SessionState.Loading else state) {
         SessionState.Loading -> StartupScreen()
-        is SessionState.LoggedOut -> {
-            // Signed out with no reason (first start, or a logout by the member): the welcome screen first; its choice says where the app opens.
-            // A forced logout (a reason) goes straight to the login with its notice. The choice is kept across a rotation, not across a new logout.
-            var welcomed by rememberSaveable { mutableStateOf(false) }
-            var entry by rememberSaveable { mutableStateOf(Entry.CATALOG) }
-            if (s.reason == null && !welcomed) {
-                WelcomeScreen(
-                    onStart = { entry = Entry.LOGIN; welcomed = true },
-                    onCard = { entry = Entry.CARD; welcomed = true },
-                    onGuest = { entry = Entry.CATALOG; welcomed = true },
-                    onRegister = { entry = Entry.REGISTER; welcomed = true },
-                )
-            } else {
-                MainNav(guest = true, reason = s.reason, entry = entry)
-            }
-        }
+        is SessionState.LoggedOut -> MainNav(guest = true, reason = s.reason)
         SessionState.Offline -> {
             // "Search books offline": the guest catalog, which falls back to the copy saved on the phone; back returns here.
             var browse by rememberSaveable { mutableStateOf(false) }
             BackHandler(enabled = browse) { browse = false }
-            if (browse) MainNav(guest = true, reason = null) else OfflineScreen(onBrowse = { browse = true })
+            if (browse) MainNav(guest = true, reason = null, offline = true) else OfflineScreen(onBrowse = { browse = true })
         }
         SessionState.Locked -> LockScreen()
         SessionState.PasswordChangeRequired -> ChangePasswordScreen(forced = true, onDone = {})
@@ -185,50 +170,8 @@ fun AppRoot() {
     )
 }
 
-@Composable
-private fun LoggedOutHost(reason: LogoutReason?, startWithCard: Boolean = false, startWithRegister: Boolean = false, onGuest: (() -> Unit)? = null) {
-    var forgot by rememberSaveable { mutableStateOf(false) }
-    var forgotEmail by rememberSaveable { mutableStateOf("") } // an email is not a secret; it carries over so the login is prefilled after a reset
-    var recovered by rememberSaveable { mutableStateOf(false) }
-    var card by rememberSaveable { mutableStateOf(startWithCard) }
-    var cccd by rememberSaveable { mutableStateOf(false) }
-    var register by rememberSaveable { mutableStateOf(startWithRegister) } // the register screen takes the back button itself and discards what was typed
-    BackHandler(enabled = card) { card = false } // back from the card login is the password login, not out of the app
-    BackHandler(enabled = cccd) { cccd = false }
-    // From 600 dp wide (a medium or wide window) the sign-in is two columns: shelves of books on the left, the screen on the right.
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val split = maxWidth >= AdaptiveSize.signInSplitMin
-        val screen: @Composable () -> Unit = {
-            when {
-                forgot -> ForgotPasswordScreen(
-                    initialEmail = forgotEmail, onBack = { forgot = false },
-                    onDone = { email -> forgotEmail = email; recovered = true; forgot = false },
-                )
-                register -> RegisterScreen(onBack = { register = false }, onLogin = { register = false; card = false })
-                card -> CardLoginScreen(onBack = { card = false })
-                cccd -> CccdLoginScreen(onBack = { cccd = false })
-                else -> LoginScreen(reason, onCard = { card = true }, split = split, onGuest = onGuest, onRegister = { register = true }, onCccd = { cccd = true },
-                    initialEmail = forgotEmail, notice = if (recovered) R.string.forgot_done else null,
-                    onForgot = { typed -> if (typed.isNotBlank()) forgotEmail = typed.trim(); recovered = false; forgot = true },
-                )
-            }
-        }
-        if (split) SignInSplitFrame(screen) else screen()
-    }
-}
-
-/** The glass circle behind the NFC glyph of the floating button. */
-
-private const val CATALOG = "catalog"
-private const val CHECKOUT = "checkout"
-private const val LOGIN = "login"
-private const val RECOMMEND = "recommend"
-
 /** The screens that show a list and the detail of its chosen item side by side in a wide window (they take the whole page, not 720 dp of it). */
 private val TWO_PANE_ROUTES = setOf("loans", "reservations", "account", RECOMMEND)
-
-/** Where a signed-out member goes from the welcome screen. */
-private enum class Entry { CATALOG, LOGIN, CARD, REGISTER }
 
 private val memberMenu = listOf(
     MenuItem(CATALOG, R.string.tab_catalog, LucideIcons.MockupCatalog), MenuItem(RECOMMEND, R.string.tab_recommend_menu, LucideIcons.MockupRecommend),
@@ -250,7 +193,8 @@ private fun titleOf(route: String?): Int? = when (route) {
     "wallet" -> R.string.tab_wallet
     "history" -> R.string.account_history
     "account" -> R.string.tab_account
-    LOGIN -> R.string.login_title // not "Đăng nhập": the button on this screen has that name, and two controls named alike confuse TalkBack
+    // Not "Đăng nhập": the button on the login has that name, and two controls named alike confuse TalkBack. Screen A and the login have no bar.
+    CARD_LOGIN, CCCD_LOGIN, REGISTER, FORGOT -> R.string.login_title
     else -> null
 }
 
@@ -276,6 +220,7 @@ private fun isDeep(route: String?) = route?.startsWith("title/") == true || rout
  */
 private fun screenEnter(from: String?, to: String?, tier: EffectTier, back: Boolean, gesture: Int = NO_GESTURE): EnterTransition = when {
     tier == EffectTier.LIGHT -> if (isDeep(from) || isDeep(to)) fadeIn(tween(Motion.SHORT_FADE_MS)) else EnterTransition.None
+    to == LOGIN && !back -> slideInVertically(Motion.spec(tier, Motion.SCREEN_MS)) { it }
     // A back gesture from the right edge moves the page left with the finger, so the screen under it comes in from the right.
     isDeep(from) || isDeep(to) -> slideInHorizontally(gestureSpec(tier, gesture)) { if (!back) it else if (gesture == EDGE_RIGHT) it / PARALLAX else -it / PARALLAX }
     else -> fadeIn(Motion.spec(tier, Motion.FADE_IN_MS, delayMs = Motion.FADE_OUT_MS)) // old screen out first, then the new one in
@@ -283,6 +228,7 @@ private fun screenEnter(from: String?, to: String?, tier: EffectTier, back: Bool
 
 private fun screenExit(from: String?, to: String?, tier: EffectTier, back: Boolean, gesture: Int = NO_GESTURE): ExitTransition = when {
     tier == EffectTier.LIGHT -> if (isDeep(from) || isDeep(to)) fadeOut(tween(Motion.SHORT_FADE_MS)) else ExitTransition.None
+    from == LOGIN && back -> slideOutVertically(gestureSpec(tier, gesture)) { it }
     isDeep(from) || isDeep(to) -> slideOutHorizontally(gestureSpec(tier, gesture)) { if (!back) -it / PARALLAX else if (gesture == EDGE_RIGHT) -it else it }
     else -> fadeOut(Motion.spec(tier, Motion.FADE_OUT_MS))
 }
@@ -320,28 +266,27 @@ private fun AnimatedContentScope.Screen(rounded: Boolean = false, content: @Comp
 }
 
 private fun NavHostController.goTo(route: String) {
-    if (currentDestination?.route == route) return
-    val start = graph.findStartDestination()
-    // When re-selecting an active non-start top-level tab that has child screens on top,
-    // pop back to its root so the child screens are discarded instead of saved and restored.
-    // Never popBackStack directly to the start destination, because it always stays at the
-    // bottom of the back stack and popping to it would drop the current tab without saveState.
-    if (route != start.route && popBackStack(route, inclusive = false)) return
-    navigate(route) {
-        popUpTo(start.id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
-    }
+    val nav = this
+    object : ScreenStack {
+        override val current get() = nav.currentDestination?.route
+        override fun popTo(route: String) = nav.popBackStack(route, inclusive = false)
+        override fun push(route: String) = nav.navigate(route) { launchSingleTop = true }
+    }.show(route)
 }
 
 @Composable
-private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.CATALOG) {
+private fun MainNav(guest: Boolean, reason: LogoutReason?, offline: Boolean = false) {
     val nav = rememberNavController()
+    val start = remember { startStack(guest, reason, offline) }
+    var seeded by rememberSaveable { mutableStateOf(false) } // the screens above the first one are put there once
+    var forgotEmail by rememberSaveable { mutableStateOf("") } // an email is not a secret; it carries over so the login is prefilled after a reset
+    var recovered by rememberSaveable { mutableStateOf(false) }
+    val trusted by LocalContainer.current.trusted.accounts.collectAsStateWithLifecycle(emptyList())
     var navFolded by rememberSaveable { mutableStateOf(false) } // the wide menu folded into the rail by the member
     val listPage = remember { mutableStateOf<ListPage?>(null) } // set by the catalog while its list is on screen: the bar then shows ← and its name
     val reserveBar = remember { mutableStateOf<ReserveAction?>(null) } // what the book page's reserve button says, drawn by the dock
     val subjectSearch = LocalContainer.current.subjectSearch
-    val route = nav.currentBackStackEntryAsState().value?.destination?.route
+    val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: start.first()
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     val layout = rememberNavLayout()
     val compact = layout == NavLayout.COMPACT
@@ -366,7 +311,8 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
     }
     val items = if (guest) guestMenu else memberMenu
     // The sign-in of a window that is not compact is a screen of its own: no menu beside it, no bar over it (the boards `Mid*` and `Wide*` sign-in).
-    val signIn = route == LOGIN && layout != NavLayout.COMPACT
+    val signIn = route in AUTH_ROUTES && layout != NavLayout.COMPACT
+    val gate = route in GATE_ROUTES // screen A and the login: the shelves to the edges, nothing over them
     val title = if (signIn) null else titleOf(route)
     val tier = LocalEffectTier.current
     val glass = tier != EffectTier.LIGHT
@@ -374,7 +320,7 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
     val backdrop = rememberBackdrop()
     // On the full tier the bands under the bars are glass (Haze): the page is their source while a screen with bands is shown (not on a book's page).
     val haze = rememberHazeState()
-    val bands = glassBands() && !signIn && !(route?.startsWith("title/") == true)
+    val bands = glassBands() && !signIn && !gate && !route.startsWith("title/")
     val overlayOpen = menuOpen && compact // a window that grew past the compact size has no ☰ menu to keep open
     // The whole page blurs and clears with the menu, all at once and by one value (the panel has no blur of its own).
     val pageBlur by animateFloatAsState(if (glass && overlayOpen) 1f else 0f, Motion.spec(tier, Motion.MENU_MS), label = "page blur")
@@ -383,7 +329,7 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
     // A guest has the pill that asks for a login, on the catalog of a compact window.
     val guestPill = guest && compact && route == CATALOG && listPage.value == null
     // A book is open: its page (a route), or on a wide window its pane (the page has published its reserve button).
-    val bookOpen = route?.startsWith("title/") == true || (layout == NavLayout.SIDE && reserveBar.value != null)
+    val bookOpen = route.startsWith("title/") || (layout == NavLayout.SIDE && reserveBar.value != null)
     val dockOnBar = !guest && bookOpen
     val showDock = !guest && (pillHere || dockOnBar) && !overlayOpen
     // A compact window wider than a phone (a Fold8 open, a phone on its side) keeps the phone's page, held to a readable width in the
@@ -409,7 +355,7 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
         Box(Modifier.weight(1f).fillMaxHeight()) {
             Scaffold(
                 topBar = {
-                    val onBookPage = route?.startsWith("title/") == true
+                    val onBookPage = route.startsWith("title/")
                     val subTitle = subTitleOf(route)
                     if (subTitle != null) {
                         // A page under the account: the bar is there like on every page, so the page starts below it, and its ← goes back.
@@ -442,14 +388,14 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
                 floatingActionButton = {
                     // On a book's page the same button stays, folded to its icon, in the place of the reserve bar's round "borrow" button.
                     if (compact && showDock) ActionDock(onBar = dockOnBar, reserve = reserveBar.value, onCheckout = { nav.goTo(CHECKOUT) }, maxBarWidth = AdaptiveSize.contentMax)
-                    else if (guestPill && !overlayOpen) GuestLoginPill(onClick = { nav.navigate(LOGIN) })
+                    else if (guestPill && !overlayOpen) GuestLoginPill(onClick = { nav.goTo(LOGIN) })
                 },
                 floatingActionButtonPosition = FabPosition.Center,
             ) { padding ->
                 // With the menu open the page behind it is out of reach: TalkBack reads the menu, not the screen under it.
                 // The page is drawn edge to edge: it scrolls under the status bar, the top bar and the floating button, and each screen
                 // keeps its first and last item clear of them with [pagePadding]. A book's page paints its colour field up to the top edge itself.
-                val titleRoute = route?.startsWith("title/") == true
+                val titleRoute = route.startsWith("title/")
                 val insets = if (titleRoute) PageInsets() else PageInsets(
                     top = padding.calculateTopPadding(),
                     bottom = padding.calculateBottomPadding() + (if (pillHere || guestPill) Spacing.pillClearance else Spacing.none),
@@ -467,12 +413,14 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
                         .then(if (overlayOpen) Modifier.clearAndSetSemantics {} else Modifier),
                     contentAlignment = Alignment.TopCenter,
                 ) {
+                    // Behind the screens, not in them, so it stays put while the login panel slides over it.
+                    if (guest && gate) GateBackdrop(Modifier.matchParentSize())
                     CompositionLocalProvider(LocalPageInsets provides insets, LocalReserveBar provides reserveBar, LocalListPage provides listPage) {
                     // The page content is the source of the glass bands. The bands themselves are drawn beside it (further down), not inside it:
                     // a band inside its own source blurs nothing.
                     Box(Modifier.fillMaxHeight().widthIn(max = contentMax).fillMaxWidth().then(if (bands) Modifier.hazeSource(haze) else Modifier)) {
                         NavHost(
-                            nav, startDestination = if (guest && (reason != null || entry != Entry.CATALOG)) LOGIN else CATALOG,
+                            nav, startDestination = start.first(),
                             enterTransition = { screenEnter(initialState.destination.route, targetState.destination.route, tier, back = false) },
                             exitTransition = { screenExit(initialState.destination.route, targetState.destination.route, tier, back = false) },
                             popEnterTransition = { screenEnter(initialState.destination.route, targetState.destination.route, tier, back = true) },
@@ -483,7 +431,7 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
                         ) {
                             composable(CATALOG) {
                                 Screen {
-                                    val onLogin = if (guest) ({ nav.navigate(LOGIN) }) else null
+                                    val onLogin = if (guest) ({ nav.goTo(LOGIN) }) else null
                                     // One catalog for every width, so its scroll and the words being typed survive a fold: a wide window only adds
                                     // the book's pane beside it.
                                     CatalogTwoPane(
@@ -496,7 +444,7 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
                             composable("title/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) {
                                 Screen(rounded = true) {
                                     TitleDetailScreen(
-                                        it.arguments?.getString("id").orEmpty(), onLogin = if (guest) ({ nav.navigate(LOGIN) }) else null,
+                                        it.arguments?.getString("id").orEmpty(), onLogin = if (guest) ({ nav.goTo(LOGIN) }) else null,
                                         onCheckout = if (guest) null else ({ nav.goTo(CHECKOUT) }),
                                         // On a compact window the top bar's own button is the back button; the page draws one only without that bar.
                                         onBack = if (compact) null else ({ nav.popBackStack() }), barInDock = !guest,
@@ -508,7 +456,33 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
                                     )
                                 }
                             }
-                            composable(LOGIN) { Screen { LoggedOutHost(reason, startWithCard = entry == Entry.CARD, startWithRegister = entry == Entry.REGISTER, onGuest = { nav.goTo(CATALOG) }) } }
+                            composable(WELCOME) {
+                                WelcomeScreen(onStart = { nav.goTo(LOGIN) }, onCard = { nav.goTo(CARD_LOGIN) }, onGuest = { nav.goTo(CATALOG) })
+                            }
+                            composable(LOGIN) {
+                                SignInFrame { split ->
+                                    LoginScreen(
+                                        reason, onCard = { nav.goTo(CARD_LOGIN) }, split = split, onGuest = { nav.goTo(CATALOG) },
+                                        onRegister = { nav.goTo(REGISTER) }, onCccd = if (trusted.isEmpty()) null else ({ nav.goTo(CCCD_LOGIN) }),
+                                        initialEmail = forgotEmail, notice = if (recovered) R.string.forgot_done else null,
+                                        onForgot = { typed -> if (typed.isNotBlank()) forgotEmail = typed.trim(); recovered = false; nav.goTo(FORGOT) },
+                                        onDismiss = { nav.popBackStack() },
+                                    )
+                                }
+                            }
+                            composable(CARD_LOGIN) { Screen { SignInFrame { CardLoginScreen(onBack = { nav.goTo(LOGIN) }) } } }
+                            composable(CCCD_LOGIN) { Screen { SignInFrame { CccdLoginScreen(trusted, onBack = { nav.goTo(LOGIN) }) } } }
+                            composable(REGISTER) { Screen { SignInFrame { RegisterScreen(onBack = { nav.popBackStack() }, onLogin = { nav.goTo(LOGIN) }) } } }
+                            composable(FORGOT) {
+                                Screen {
+                                    SignInFrame {
+                                        ForgotPasswordScreen(
+                                            initialEmail = forgotEmail, onBack = { nav.popBackStack() },
+                                            onDone = { email -> forgotEmail = email; recovered = true; nav.popBackStack() },
+                                        )
+                                    }
+                                }
+                            }
                             composable(RECOMMEND) { Screen { RecommendScreen(onOpen = { nav.navigate("title/$it") }, onCatalog = { nav.goTo(CATALOG) }, onAccount = { nav.goTo("account") }) } }
             composable("loans") { Screen { LoansScreen() } }
                             composable(CHECKOUT) { Screen { CheckoutScreen(onLoans = { nav.goTo("loans") }) } }
@@ -519,6 +493,11 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
                             composable("mydata") { Screen(rounded = true) { MyDataScreen() } }
                             composable("sessions") { Screen(rounded = true) { SessionsScreen() } }
                             composable("password") { Screen(rounded = true) { ChangePasswordScreen(forced = false, onDone = { nav.popBackStack() }) } }
+                        }
+                        // After the NavHost, which gives the controller its graph.
+                        if (start.size > 1) LaunchedEffect(Unit) {
+                            if (!seeded) start.drop(1).forEach { nav.goTo(it) }
+                            seeded = true
                         }
                         // On a wide window the dock is a round icon in the page's lower right corner and grows into the reserve bar when a book
                         // is open. It lives in this box, which is as wide as the page, so the bar never runs past the page's edge.
@@ -535,7 +514,7 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, entry: Entry = Entry.
                     }
                     // Soft fades of the page colour where the page runs under the bars, so a title or the floating button always sits on
                     // something calm. (Where the tier allows, the blur of the mockup goes here too.)
-                    if (!titleRoute && !signIn) {
+                    if (!titleRoute && !signIn && !gate) {
                         if (bands) {
                             GlassBand(haze, insets.top + Spacing.l, fromTop = true, modifier = Modifier.align(Alignment.TopCenter))
                             // The foot: glass behind the floating button too (a member's pill, or the guest's login pill).

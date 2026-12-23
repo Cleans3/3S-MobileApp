@@ -26,6 +26,9 @@ interface TokenSource {
 object Net {
     const val INTEGRITY_HEADER = "X-Device-Integrity"
 
+    /** This install's id, on every request to the API (its request log; the client's own claim, API.md). */
+    const val DEVICE_HEADER = "X-Device-Id"
+
     val json = Json {
         ignoreUnknownKeys = true
         coerceInputValues = true
@@ -40,6 +43,7 @@ object Net {
         baseUrl: HttpUrl,
         pins: List<String>,
         connectionSpecs: List<ConnectionSpec> = listOf(ConnectionSpec.RESTRICTED_TLS),
+        deviceId: (() -> String)? = null,
     ): OkHttpClient = OkHttpClient.Builder()
         .connectionSpecs(connectionSpecs)
         .followRedirects(false)
@@ -48,6 +52,14 @@ object Net {
         .readTimeout(15, TimeUnit.SECONDS)
         .callTimeout(30, TimeUnit.SECONDS)
         .apply {
+            // A network interceptor runs for every hop, so a redirect to another host (a cover) cannot carry the id along.
+            if (deviceId != null) addNetworkInterceptor { chain ->
+                val request = chain.request()
+                val ours = request.url.host == baseUrl.host && request.url.port == baseUrl.port
+                chain.proceed(
+                    request.newBuilder().apply { if (ours) header(DEVICE_HEADER, deviceId()) else removeHeader(DEVICE_HEADER) }.build(),
+                )
+            }
             if (pins.isNotEmpty()) {
                 certificatePinner(CertificatePinner.Builder().apply { pins.forEach { add(baseUrl.host, it) } }.build())
             }

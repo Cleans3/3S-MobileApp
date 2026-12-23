@@ -203,7 +203,7 @@ class UiAuditTest {
             waitFor(str(R.string.catalog_theme)) // the banner: always on screen, unlike the strips below it at a large font
             audit("guest", activity)
             openMenu(); loginEntry()
-            waitFor(str(R.string.login_with_card))
+            waitFor(str(R.string.login_split_card))
             audit("login", activity)
 
             runBlocking { session.login(AuditData.EMAIL, "audit-only") }

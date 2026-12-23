@@ -102,17 +102,14 @@
     <string name="login_subtitle">Dùng tài khoản thư viện đã cấp cho bạn.</string>
     <string name="login_with_password">Đăng nhập bằng email và mật khẩu</string>
     <string name="login_or">hoặc</string>
-    <string name="login_footer">Chưa có tài khoản? Tự đăng ký bằng email. Để mượn sách, hãy đến quầy thủ thư mang theo CCCD để xác minh danh tính.</string>
     <string name="card_title">Đăng nhập bằng thẻ</string>
     <string name="card_subtitle">Áp thẻ thư viện vào mặt sau điện thoại và giữ yên vài giây.</string>
     <string name="card_step_read">Đọc thẻ</string>
     <string name="card_step_verify">Thư viện xác thực thẻ</string>
     <string name="card_step_done">Đã đăng nhập</string>
-    <string name="card_footnote">Không cần PIN: thẻ chỉ chứng minh bạn đang giữ thẻ. Muốn xem lịch sử đọc, bạn sẽ cần nhập mật khẩu.</string>
     <string name="card_illustration_name">Thẻ thư viện</string>
     <string name="card_hold">Hãy áp thẻ thư viện vào mặt sau điện thoại.</string>
     <string name="card_explain">Thẻ chứng minh là của bạn bằng chữ ký. Bạn không nhập mã PIN, và không có gì trên thẻ bị đọc ra.</string>
-    <string name="card_use_password">Dùng email và mật khẩu</string>
     <string name="offline_message">Không kết nối được máy chủ.</string>
     <string name="lock_title">Mở khóa ShelfTap</string>
     <string name="lock_locked">ShelfTap đang khóa.</string>
@@ -453,8 +450,6 @@
     <string name="update_err_install">Không cài đặt được bản cập nhật.</string>
 
     <!-- Self-registration, password change by email code, identity check -->
-    <string name="welcome_register">Tạo tài khoản mới</string>
-    <string name="login_register">Đăng ký bằng email</string>
     <string name="register_title">Tạo tài khoản</string>
     <string name="register_step">Bước %1$d / 3</string>
     <string name="register_email_body">Nhập email của bạn. Chúng tôi sẽ gửi một mã xác minh gồm 6 chữ số.</string>
@@ -501,17 +496,23 @@
     <string name="forgot_done">Đã đổi mật khẩu, hãy đăng nhập.</string>
     <string name="login_with_cccd">Đăng nhập bằng CCCD gắn chip</string>
     <string name="cccd_title">Đăng nhập bằng CCCD</string>
-    <string name="cccd_subtitle">Nhập 6 số cuối của số CCCD, rồi áp CCCD vào mặt sau điện thoại và giữ yên vài giây.</string>
-    <string name="cccd_can">6 số cuối số CCCD</string>
-    <string name="cccd_need_can">Nhập đủ 6 số để mở chip</string>
-    <string name="cccd_hold">Áp CCCD vào mặt sau điện thoại</string>
-    <string name="cccd_reading">Đang đọc chip… giữ yên thẻ</string>
-    <string name="cccd_footnote">Ứng dụng chỉ đọc số CCCD và chữ ký của chip, không đọc ảnh hay thông tin cá nhân khác, và không lưu gì. CCCD phải được thủ thư xác minh trước, và điện thoại này phải từng đăng nhập bằng mật khẩu.</string>
+    <string name="cccd_subtitle">Chọn tài khoản, rồi áp CCCD vào mặt sau điện thoại và giữ yên vài giây.</string>
     <string name="err_not_cccd">Đây không phải CCCD gắn chip.</string>
     <string name="err_cccd_no_pace">Chip này không mở được bằng 6 số CCCD.</string>
-    <string name="err_cccd_wrong_can">Không mở được chip. Hãy kiểm tra lại 6 số cuối của số CCCD.</string>
+    <string name="err_cccd_wrong_can">Không mở được chip CCCD cho tài khoản đã chọn (có thể bạn đã đổi CCCD). Hãy đăng nhập bằng email và mật khẩu.</string>
     <string name="err_cccd_no_aa">Chip này không ký xác thực được, nên không dùng để đăng nhập được.</string>
     <string name="err_cccd_auth_failed">Không xác minh được CCCD.</string>
     <string name="err_cccd_not_registered">CCCD này chưa gắn với thành viên nào đã được xác minh. Hãy đến quầy thủ thư mang theo CCCD.</string>
     <string name="sessions_method_cccd">CCCD gắn chip</string>
+    <string name="login_split_card">Thẻ thư viện</string>
+    <string name="login_split_cccd">CCCD</string>
+    <string name="login_no_account">Chưa có tài khoản?</string>
+    <string name="login_register_now">Đăng ký ngay!</string>
+    <string name="login_more">Cuộn xuống để xem thêm</string>
+    <string name="login_close">Đóng trang đăng nhập</string>
+    <string name="cccd_no_accounts">Máy này chưa có tài khoản nào đăng nhập được bằng CCCD. Hãy đăng nhập bằng email và mật khẩu.</string>
+    <!-- Lettering of the CCCD drawing, as on the card itself in either language. -->
+    <string name="cccd_art_country" translatable="false">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</string>
+    <string name="cccd_art_motto" translatable="false">Độc lập - Tự do - Hạnh phúc</string>
+    <string name="cccd_art_title" translatable="false">CĂN CƯỚC CÔNG DÂN</string>
 </resources>

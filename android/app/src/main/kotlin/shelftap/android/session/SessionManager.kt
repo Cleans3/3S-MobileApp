@@ -1,5 +1,8 @@
 package shelftap.android.session
 
+import java.io.IOException
+import java.security.GeneralSecurityException
+import java.security.ProviderException
 import java.util.Base64
 import javax.crypto.Cipher
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +20,7 @@ import shelftap.android.api.CccdAuthRequest
 import shelftap.android.api.ErrorCode
 import shelftap.android.api.LoginRequest
 import shelftap.android.api.LogoutRequest
+import shelftap.android.api.Me
 import shelftap.android.api.ForgotPasswordCompleteRequest
 import shelftap.android.api.ForgotPasswordRequest
 import shelftap.android.api.CodeSent
@@ -27,6 +31,7 @@ import shelftap.android.api.RefreshRequest
 import shelftap.android.api.TokenPair
 import shelftap.android.api.TokenSource
 import shelftap.android.api.apiCall
+import shelftap.android.data.TrustedAccountStore
 import shelftap.android.nfc.CardClient
 import shelftap.android.nfc.CardLink
 import shelftap.android.nfc.CccdLink
@@ -54,6 +59,8 @@ class SessionManager(
     private val onSignedIn: () -> Unit = {},
     /** What this phone is called in the member's list of devices (the model). A label only. */
     private val deviceName: () -> String? = { null },
+    /** The accounts the CCCD login offers; null keeps none (tests, the UI audit). */
+    private val trusted: TrustedAccountStore? = null,
 ) : TokenSource {
     private val _state = MutableStateFlow<SessionState>(SessionState.Loading)
     val state: StateFlow<SessionState> = _state.asStateFlow()
@@ -102,6 +109,7 @@ class SessionManager(
 
     suspend fun login(email: String, password: String) {
         val pair = apiCall { authApi.login(LoginRequest(email, password, deviceIds.get(), deviceName()), integrity.header()) }
+        trustAfterPassword(email, pair) // before [adopt]: the new state takes the sign-in screen, and this call's scope, away
         adopt(pair)
         onSignedIn()
     }
@@ -110,8 +118,10 @@ class SessionManager(
     suspend fun requestRecoveryCode(email: String): CodeSent = apiCall { authApi.forgotPassword(ForgotPasswordRequest(email)) }
 
     /** Step 2: sets the new password. Signs nobody in: the member logs in with it afterwards. */
-    suspend fun completeRecovery(email: String, code: String, newPassword: String) =
+    suspend fun completeRecovery(email: String, code: String, newPassword: String) {
         apiCall { authApi.forgotPasswordComplete(ForgotPasswordCompleteRequest(email, code, newPassword)) }
+        quietly { forgetEmail(email) } // a password change ends the trust
+    }
 
     /** Self-registration step 1: mails a code to [email]. Always accepted for a well-formed email (the server does not say whether it is a member). */
     suspend fun requestRegistrationCode(email: String): CodeSent = apiCall { authApi.registerEmail(RegisterEmailRequest(email)) }
@@ -123,7 +133,9 @@ class SessionManager(
     /** Step 3: the account is created only now; the member is signed in on this phone exactly as after a password login (trusted device). */
     suspend fun completeRegistration(registrationToken: String, fullName: String, password: String) {
         val request = RegisterCompleteRequest(registrationToken, fullName, password, deviceIds.get(), deviceName())
-        adopt(apiCall { authApi.registerComplete(request, integrity.header()) })
+        val pair = apiCall { authApi.registerComplete(request, integrity.header()) }
+        quietly { signedIn(null) } // a new account has no CCCD on file, so nothing to trust yet
+        adopt(pair)
         onSignedIn()
     }
 
@@ -155,7 +167,9 @@ class SessionManager(
             deviceId = deviceIds.get(),
             deviceName = deviceName(),
         )
-        adopt(apiCall { authApi.cardAuth(cardId, request, integrity.header()) })
+        val pair = apiCall { authApi.cardAuth(cardId, request, integrity.header()) }
+        noteSignIn(pair, picked = null)
+        adopt(pair)
         onSignedIn()
     }
 
@@ -163,7 +177,7 @@ class SessionManager(
      * CCCD login (API.md "CCCD login"): read EF.SOD, DG1 and DG15, get the server's nonce, have the chip sign it, send all four.
      * The server checks the government signature and the chip's signature; the phone decides nothing. The card stays in the field.
      */
-    suspend fun cccdLogin(chip: CccdLink) {
+    suspend fun cccdLogin(chip: CccdLink, memberId: String? = null) {
         val files = withContext(Dispatchers.IO) { chip.readFiles() }
         val nonce = Base64.getDecoder().decode(apiCall { authApi.cccdChallenge() }.nonce)
         val signature = withContext(Dispatchers.IO) { chip.sign(nonce) }
@@ -177,12 +191,22 @@ class SessionManager(
             deviceId = deviceIds.get(),
             deviceName = deviceName(),
         )
-        adopt(apiCall { authApi.cccdAuth(request, integrity.header()) })
+        val pair = try {
+            apiCall { authApi.cccdAuth(request, integrity.header()) }
+        } catch (e: ApiException.Http) {
+            // The server no longer trusts this phone for the member the list offered.
+            if (e.code == ErrorCode.DEVICE_NOT_TRUSTED && memberId != null) quietly { forget(memberId) }
+            throw e
+        }
+        noteSignIn(pair, picked = memberId)
+        adopt(pair)
         onSignedIn()
     }
 
     /** Server-side revoke when the vault is readable (best effort), then wipe everything local. */
     suspend fun logout(reason: LogoutReason? = null) {
+        // Only the member's own sign-out ends the trust: an idle logout would otherwise empty the list minutes after every login.
+        if (reason == null) quietly { forgetSession() }
         val token = try { vault.load() } catch (_: VaultLockedException) { null } catch (_: VaultKeyInvalidatedException) { null }
         if (token != null) {
             try {
@@ -208,7 +232,8 @@ class SessionManager(
         if (_state.value is SessionState.Active) _state.value = SessionState.PasswordChangeRequired
     }
 
-    fun passwordChanged() {
+    suspend fun passwordChanged() {
+        quietly { forgetSession() }
         if (_state.value is SessionState.PasswordChangeRequired) _state.value = SessionState.Active
     }
 
@@ -217,6 +242,38 @@ class SessionManager(
         refreshLock.withLock {
             val current = access
             if (current != null && current != failedToken) current else if (doRefresh()) access else null
+        }
+    }
+
+    private suspend fun trustAfterPassword(email: String, pair: TokenPair) {
+        if (trusted == null) return
+        quietly { signedIn(null) }
+        val can = pair.cccdCan
+        // No CCCD on file: nothing to keep. A forced change means the password was just reset, which ends the trust.
+        if (can == null || pair.mustChangePassword) return quietly { forgetEmail(email) }
+        val me = whoIs(pair)
+        quietly { if (me != null) trust(me.memberId, me.fullName, me.email, can) else renew(email, can) }
+    }
+
+    /** A card or CCCD login: which account this session is, so that signing out deletes it. Asks the server only when there is one to delete. */
+    private suspend fun noteSignIn(pair: TokenPair, picked: String?) = quietly {
+        val memberId = if (list().isEmpty()) null else whoIs(pair)?.memberId ?: picked
+        signedIn(memberId)
+    }
+
+    private suspend fun whoIs(pair: TokenPair): Me? = try {
+        apiCall { authApi.me("Bearer ${pair.accessToken}") }
+    } catch (_: ApiException) {
+        null
+    }
+
+    /** The trusted list is a convenience: a phone that cannot write it still signs in and out. */
+    private suspend inline fun quietly(block: TrustedAccountStore.() -> Unit) {
+        try {
+            trusted?.block()
+        } catch (_: IOException) {
+        } catch (_: GeneralSecurityException) {
+        } catch (_: ProviderException) {
         }
     }
 
@@ -248,6 +305,8 @@ class SessionManager(
             adopt(apiCall { authApi.refresh(RefreshRequest(token, deviceIds.get()), integrity.header()) })
             return true
         } catch (e: ApiException.Http) {
+            // Refused: the session was revoked (ended from another device, password change) or ran out.
+            if (e.code == ErrorCode.TOKEN_REUSED || e.code == ErrorCode.TOKEN_INVALID) quietly { forgetSession() }
             when (e.code) {
                 ErrorCode.TOKEN_REUSED -> wipe(LogoutReason.TOKEN_REUSED)
                 ErrorCode.TOKEN_INVALID -> wipe(LogoutReason.SESSION_EXPIRED)

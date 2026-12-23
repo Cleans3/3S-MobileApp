@@ -4,15 +4,18 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.ConnectionSpec
 import shelftap.android.data.Repository
+import shelftap.android.data.TrustedAccountStore
 import shelftap.android.session.FakeVault
 import shelftap.android.session.SessionManager
 
 /** The real client stack (Retrofit, OkHttp, authenticator, session) against a MockWebServer over plain HTTP. */
-class ApiHarness(val vault: FakeVault = FakeVault(), onSignedIn: () -> Unit = {}, deviceName: () -> String? = { null }) : AutoCloseable {
+class ApiHarness(
+    val vault: FakeVault = FakeVault(), onSignedIn: () -> Unit = {}, deviceName: () -> String? = { null }, trusted: TrustedAccountStore? = null,
+) : AutoCloseable {
     val server = MockWebServer().apply { start() }
     private val baseUrl = server.url("/")
     private val base = Net.baseClient(baseUrl, emptyList(), listOf(ConnectionSpec.CLEARTEXT))
-    val session = SessionManager(Net.retrofit(base, baseUrl).create(AuthApi::class.java), vault, { "device-1" }, { "ok" }, onSignedIn, deviceName)
+    val session = SessionManager(Net.retrofit(base, baseUrl).create(AuthApi::class.java), vault, { "device-1" }, { "ok" }, onSignedIn, deviceName, trusted)
     val repo = Repository(Net.retrofit(Net.authedClient(base, session), baseUrl).create(ShelfTapApi::class.java), session)
 
     fun enqueue(status: Int, body: String = "", vararg headers: Pair<String, String>) {

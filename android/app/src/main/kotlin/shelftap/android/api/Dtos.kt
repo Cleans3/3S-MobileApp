@@ -54,6 +54,8 @@ data class TokenPair(
     val accessExpiresIn: Long,
     val refreshToken: String,
     val mustChangePassword: Boolean,
+    /** The last 6 digits of the member's desk-verified CCCD (password login only), for the trusted-account list. */
+    val cccdCan: String? = null,
 ) {
     override fun toString() = "TokenPair(***)"
 }

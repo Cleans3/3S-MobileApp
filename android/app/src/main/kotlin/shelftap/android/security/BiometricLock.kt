@@ -15,8 +15,11 @@ object BiometricLock {
         BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
             BiometricManager.BIOMETRIC_SUCCESS
 
-    /** The authenticated [cipher], or null when the user cancelled or the prompt failed. */
-    suspend fun authenticate(activity: FragmentActivity, cipher: Cipher, title: String, cancelLabel: String): Cipher? =
+    /**
+     * The authenticated [cipher], or null when the user cancelled or the prompt failed. A failure other than the member's own cancel
+     * (too many tries, no sensor) is given to [onError] in the system's words.
+     */
+    suspend fun authenticate(activity: FragmentActivity, cipher: Cipher, title: String, cancelLabel: String, onError: (String) -> Unit = {}): Cipher? =
         suspendCancellableCoroutine { cont ->
             val callback = object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
@@ -24,6 +27,9 @@ object BiometricLock {
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    if (errorCode != BiometricPrompt.ERROR_USER_CANCELED && errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON &&
+                        errorCode != BiometricPrompt.ERROR_CANCELED
+                    ) onError(errString.toString())
                     cont.resume(null)
                 }
             }

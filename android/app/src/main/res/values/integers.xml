@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- How many accounts the phone keeps trusted for the CCCD login; one more drops the least recently used. -->
+    <integer name="max_trusted_accounts">3</integer>
+</resources>

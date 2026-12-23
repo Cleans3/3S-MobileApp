@@ -64,25 +64,20 @@ private val BUTTON_HEIGHT = 56.dp
 private val CONTENT_MAX = 520.dp // a wide window keeps the text and buttons in a column; only the shelves fill it
 
 /**
- * The welcome screen, built to the board `Main` and shown to someone who is not signed in: shelves of books fill the screen and darken
- * towards the bottom, where the headline, one line about the app and the ways in sit: a round button for the library card, "Get started"
- * (the login) and a link to look at the books without logging in. The board's progressive blur under the text is drawn as the darkening
- * alone (a screen-sized blur on every start is not worth it; real backdrop blur is a separate step, plan §7).
+ * The welcome screen (screen A), built to the board `Main` and shown to someone who is not signed in: shelves of books fill the screen and
+ * darken towards the bottom, where the headline, one line about the app and the ways in sit: a round button for the library card, "Get
+ * started" (the login, where an account is also made) and a link to look at the books without logging in. In a narrow window the shelves
+ * are [GateBackdrop], drawn behind the screen so they stay while the login slides over it.
  */
 @Composable
-fun WelcomeScreen(onStart: () -> Unit, onCard: () -> Unit, onGuest: () -> Unit, onRegister: () -> Unit = {}) {
+fun WelcomeScreen(onStart: () -> Unit, onCard: () -> Unit, onGuest: () -> Unit) {
     val c = MaterialTheme.shelfTap
-    BoxWithConstraints(Modifier.fillMaxSize().background(c.bg2)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth >= AdaptiveSize.signInSplitMin) {
             // A wide window: the shelves are a column on the left and the welcome is on the page beside them (the boards `Mid*` and `Wide*` sign-in, step "Chào").
-            SignInSplitFrame { WideWelcome(onStart, onCard, onGuest, onRegister) }
+            Box(Modifier.background(c.bg2)) { SignInSplitFrame { WideWelcome(onStart, onCard, onGuest) } }
             return@BoxWithConstraints
         }
-        WelcomeShelves(Modifier.fillMaxSize())
-        Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(DARKEN_HEIGHT).clearAndSetSemantics {}
-                .background(Brush.verticalGradient(0f to DARKEN.copy(alpha = 0f), 0.25f to DARKEN.copy(alpha = DARKEN_MID), 1f to DARKEN.copy(alpha = DARKEN_END))),
-        )
         Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = Spacing.l + Spacing.xs, start = GUTTER, end = GUTTER).widthIn(max = CONTENT_MAX).fillMaxWidth()) { NamePill() }
         // The text and buttons sit at the foot of the screen and scroll when a big font makes them taller than the room under the name pill; the shelves stay.
         Column(
@@ -109,15 +104,14 @@ fun WelcomeScreen(onStart: () -> Unit, onCard: () -> Unit, onGuest: () -> Unit, 
                     }
                 }
             }
-            WelcomeLink(stringResource(R.string.welcome_register), onRegister)
             WelcomeLink(stringResource(R.string.welcome_guest), onGuest)
         }
     }
 }
 
-/** The welcome on the page beside the shelves of a wide window: the name, the headline, the line about the app and the three ways in, in the page's own colours. */
+/** The welcome on the page beside the shelves of a wide window: the name, the headline, the line about the app and the ways in, in the page's own colours. */
 @Composable
-private fun WideWelcome(onStart: () -> Unit, onCard: () -> Unit, onGuest: () -> Unit, onRegister: () -> Unit) {
+private fun WideWelcome(onStart: () -> Unit, onCard: () -> Unit, onGuest: () -> Unit) {
     val c = MaterialTheme.shelfTap
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l),
@@ -134,7 +128,6 @@ private fun WideWelcome(onStart: () -> Unit, onCard: () -> Unit, onGuest: () -> 
             stringResource(R.string.login_with_card), onClick = onCard, container = c.glass.copy(alpha = 0.85f), ink = c.ink, height = LoginSize.button,
             icon = LucideIcons.CreditCard,
         )
-        TextAction(stringResource(R.string.welcome_register), onClick = onRegister, modifier = Modifier.align(Alignment.CenterHorizontally))
         TextAction(stringResource(R.string.welcome_guest), onClick = onGuest, modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 }
@@ -175,6 +168,18 @@ private fun GlassButton(modifier: Modifier, onClick: () -> Unit, padding: androi
             .border(BorderStroke(Radius.hairline, Color.White.copy(alpha = GLASS_BUTTON_EDGE)), CircleShape).padding(padding),
         contentAlignment = Alignment.Center,
     ) { content() }
+}
+
+/** The background of screen A and the login: the shelves, darkening towards the foot. Decorative. */
+@Composable
+internal fun GateBackdrop(modifier: Modifier = Modifier) {
+    Box(modifier.background(MaterialTheme.shelfTap.bg2).clearAndSetSemantics {}) {
+        WelcomeShelves(Modifier.fillMaxSize())
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(DARKEN_HEIGHT)
+                .background(Brush.verticalGradient(0f to DARKEN.copy(alpha = 0f), 0.25f to DARKEN.copy(alpha = DARKEN_MID), 1f to DARKEN.copy(alpha = DARKEN_END))),
+        )
+    }
 }
 
 /** Shelves of books from the top to the bottom of the screen (the palette and sizes of the login's shelves, so every run draws the same ones). Decorative. */

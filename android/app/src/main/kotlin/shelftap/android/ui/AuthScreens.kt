@@ -48,6 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import shelftap.android.R
 import shelftap.android.api.ApiException
+import shelftap.android.data.TrustedAccount
 import shelftap.android.data.Repository
 import shelftap.android.nfc.CardException
 import shelftap.android.nfc.IsoDepCccd
@@ -81,14 +82,14 @@ class AuthViewModel(private val session: SessionManager) : ViewModel() {
         }
     }
 
-    /** Reader-mode callback on the CCCD screen: one chip exchange at a time, opened with the [can] the member typed. */
-    fun cccdTapped(tag: Tag, can: String) {
+    /** Reader-mode callback on the CCCD screen: one chip exchange at a time, opened with the stored CAN of the picked [account]. */
+    fun cccdTapped(tag: Tag, account: TrustedAccount) {
         if (_state.value.busy) return
         val iso = TagReader.isoDep(tag) ?: return fail(uiText(R.string.err_not_cccd))
         launchOp {
-            val chip = IsoDepCccd(iso, can)
+            val chip = IsoDepCccd(iso, account.can)
             try {
-                session.cccdLogin(chip)
+                session.cccdLogin(chip, account.memberId)
             } finally {
                 withContext(Dispatchers.IO) { runCatching { chip.close() } }
             }

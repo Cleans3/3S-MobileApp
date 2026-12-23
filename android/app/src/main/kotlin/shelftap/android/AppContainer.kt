@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import shelftap.android.api.AuthApi
 import shelftap.android.api.CatalogApi
@@ -21,8 +22,10 @@ import shelftap.android.data.RecommendPrefs
 import shelftap.android.data.Repository
 import shelftap.android.data.RepositoryRecommendSource
 import shelftap.android.data.ThemeStore
+import shelftap.android.data.TrustedAccountStore
 import shelftap.android.security.IntegrityChecker
 import shelftap.android.security.KeystoreRefreshTokenVault
+import shelftap.android.security.keystoreAesKey
 import shelftap.android.recommend.RecommendationService
 import shelftap.android.reminder.AndroidReminderAlarms
 import shelftap.android.reminder.AndroidReservationReadyScheduler
@@ -55,14 +58,21 @@ class AppContainer(private val context: Context) {
     val reminderPrefs = ReminderPrefs(dataStore)
     val activity = ActivityStore(dataStore)
 
-    val baseClient = Net.baseClient(baseUrl, BuildConfig.API_PINS.split(',').filter { it.isNotBlank() })
+    private val deviceIds = DeviceIdStore(dataStore)
+    private val deviceId by lazy { runBlocking { deviceIds.get() } } // read once, on an OkHttp thread
+
+    /** The accounts the CCCD login offers (their CAN, sealed by a Keystore key). */
+    val trusted = TrustedAccountStore(dataStore, { keystoreAesKey("shelftap.trusted.v1") }, context.resources.getInteger(R.integer.max_trusted_accounts))
+
+    val baseClient = Net.baseClient(baseUrl, BuildConfig.API_PINS.split(',').filter { it.isNotBlank() }, deviceId = { deviceId })
     val session = SessionManager(
         authApi = Net.retrofit(baseClient, baseUrl).create(AuthApi::class.java),
         vault = vault,
-        deviceIds = DeviceIdStore(dataStore),
+        deviceIds = deviceIds,
         integrity = integrity,
         onSignedIn = inactivity::touch,
         deviceName = { android.os.Build.MODEL },
+        trusted = trusted,
     )
     val repository = Repository(
         Net.retrofit(Net.authedClient(baseClient, session), baseUrl).create(ShelfTapApi::class.java),

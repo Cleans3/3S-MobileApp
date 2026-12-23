@@ -9,7 +9,7 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-/** Public endpoints: no bearer token, never retried through the token authenticator. */
+/** Sign-in endpoints: no token from the session is attached, never retried through the token authenticator. */
 interface AuthApi {
     @POST("api/auth/login")
     suspend fun login(@Body body: LoginRequest, @Header(Net.INTEGRITY_HEADER) integrity: String): TokenPair
@@ -52,6 +52,10 @@ interface AuthApi {
 
     @POST("api/auth/cccd")
     suspend fun cccdAuth(@Body body: CccdAuthRequest, @Header(Net.INTEGRITY_HEADER) integrity: String): TokenPair
+
+    /** Who has just signed in, asked with the new token before the session takes it (the trusted accounts of the CCCD login). */
+    @GET("api/me")
+    suspend fun me(@Header("Authorization") bearer: String): Me
 }
 
 /** The catalog copy for offline search. Public, sent without a token, so the download is not tied to who is signed in. */
