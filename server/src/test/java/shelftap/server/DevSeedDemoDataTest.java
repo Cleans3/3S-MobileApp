@@ -9,6 +9,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import shelftap.server.config.LibraryCalendar;
 import shelftap.server.dev.DevDemoData;
 
 import java.security.SecureRandom;
@@ -58,6 +59,8 @@ class DevSeedDemoDataTest {
     JdbcClient jdbc;
     @Autowired
     DevDemoData demo;
+    @Autowired
+    LibraryCalendar calendar;
 
     long count(String sql) {
         return jdbc.sql(sql).query(Long.class).single();
@@ -84,8 +87,9 @@ class DevSeedDemoDataTest {
 
     @Test
     void oneMemberLooksSelfRegistered() {
-        assertEquals(1, count("select count(*) from member where email = 'moi.dangky@shelftap.test' and identity_verified = false and member_type = 'PUBLIC'"
-                + " and date_of_birth is null and cccd_enc is null and phone is null and fee_paid_until <= current_date"));
+        assertEquals(1, jdbc.sql("select count(*) from member where email = 'moi.dangky@shelftap.test' and identity_verified = false and member_type = 'PUBLIC'"
+                + " and date_of_birth is null and cccd_enc is null and phone is null and fee_paid_until <= :today")
+                .param("today", calendar.today()).query(Long.class).single());
         assertEquals(1, count("select count(*) from member where identity_verified = false"), "the others were verified at the desk");
     }
 
