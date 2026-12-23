@@ -40,7 +40,8 @@ sealed class CccdException(message: String, cause: Throwable? = null) : Exceptio
 
 /**
  * A chip CCCD over IsoDep, opened with PACE and the CAN (the last 6 digits of the CCCD number). Reads only EF.SOD, DG1 and DG15:
- * never DG2 (photo) or DG13 (personal data). The CAN lives in memory only. Close it when done.
+ * never DG2 (photo) or DG13 (personal data). The [can] of a
+ * login comes from the trusted-account store. Close it when done.
  */
 class IsoDepCccd(private val isoDep: IsoDep, private val can: String) : CccdLink, Closeable {
     private val service = PassportService(

@@ -31,7 +31,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import shelftap.android.ui.theme.AdaptiveSize
@@ -50,7 +49,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -67,7 +65,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -96,7 +93,6 @@ import shelftap.android.ui.theme.Radius
 import shelftap.android.ui.theme.ShelfTapText
 import shelftap.android.ui.theme.Spacing
 import shelftap.android.ui.theme.okFill
-import shelftap.android.ui.theme.pressScale
 import shelftap.android.ui.theme.shelfTap
 
 private const val FORM_FILL = 0.92f // cards and chips over the page or the shelves
@@ -272,7 +268,8 @@ fun LoginScreen(reason: LogoutReason?, onCard: () -> Unit, split: Boolean = fals
         if (scroll.canScrollForward) {
             MoreBelow(
                 onClick = { scope.launch { scroll.animateScrollTo(scroll.maxValue) } },
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = insets.bottom + Spacing.s),
+                // In the corner, so it does not cover the line it points at.
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = Spacing.s, bottom = insets.bottom + Spacing.s),
             )
         }
     }
