@@ -177,7 +177,7 @@ private val memberMenu = listOf(
     MenuItem(CATALOG, R.string.tab_catalog, LucideIcons.MockupCatalog), MenuItem(RECOMMEND, R.string.tab_recommend_menu, LucideIcons.MockupRecommend),
     MenuItem("loans", R.string.tab_loans, LucideIcons.MockupLoans),
     MenuItem("reservations", R.string.tab_reservations, LucideIcons.MockupReservations),
-    MenuItem("wallet", R.string.tab_wallet, LucideIcons.CreditCard),
+    MenuItem("wallet", R.string.tab_wallet, LucideIcons.Wallet),
     MenuItem("history", R.string.account_history, LucideIcons.MockupHistory), MenuItem("account", R.string.tab_account, LucideIcons.MockupAccount),
 )
 private val guestMenu = listOf(MenuItem(CATALOG, R.string.tab_catalog, LucideIcons.MockupCatalog), MenuItem(LOGIN, R.string.login_action, LucideIcons.LogIn))
