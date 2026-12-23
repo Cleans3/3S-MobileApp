@@ -85,7 +85,7 @@ By hand, with a biometric enrolled: turn on Biometric lock in Account, send the 
 
 ## CCCD login
 
-`nfc/Cccd.kt` reads a chip CCCD (ICAO 9303) for the CCCD login (`server/API.md` "CCCD login", `smart-card/cccd-login.md`): PACE with the CAN (the last 6 digits of the CCCD number, typed for every login, memory only), then only EF.SOD, DG1 and DG15, then Active Authentication over the server's 8-byte nonce. It never reads DG2 (photo) or DG13 (personal data) and stores nothing. The phone verifies nothing itself: the server checks the government signature and the chip's signature. JMRTD and BouncyCastle do the chip protocol; R8 keeps them whole because they load classes by name.
+`nfc/Cccd.kt` reads a chip CCCD (ICAO 9303) for the CCCD login (`server/API.md` "CCCD login", `smart-card/cccd-login.md`): PACE with the CAN (the last 6 digits of the CCCD number; the member does not type it, it is the one `data/TrustedAccountStore.kt` keeps encrypted for the picked trusted account), then only EF.SOD, DG1 and DG15, then Active Authentication over the server's 8-byte nonce. It never reads DG2 (photo) or DG13 (personal data) and stores nothing from the chip. The phone verifies nothing itself: the server checks the government signature and the chip's signature. JMRTD and BouncyCastle do the chip protocol; R8 keeps them whole because they load classes by name.
 
 ## Limits
 
