@@ -1,6 +1,7 @@
 package shelftap.android.ui
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -36,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,6 +75,20 @@ import shelftap.android.ui.theme.Radius
 import shelftap.android.ui.theme.Spacing
 import shelftap.android.ui.theme.shelfTap
 
+/** What the scanner notes ([refused], kept across openings) and shows after the camera permission dialog closes. */
+internal data class CameraRefusal(val refused: Boolean, val showSettings: Boolean)
+
+/**
+ * Android shows the rationale only between a real refusal and "don't ask again". So "no rationale" means the dialog will not come back
+ * only if the member has refused before; otherwise the first dialog was just dismissed, and asking again works.
+ */
+internal fun cameraRefusal(granted: Boolean, rationale: Boolean, refusedBefore: Boolean): CameraRefusal =
+    if (granted) CameraRefusal(refused = false, showSettings = false)
+    else CameraRefusal(refused = rationale || refusedBefore, showSettings = !rationale && refusedBefore)
+
+private const val PREFS = "scanner"
+private const val REFUSED = "camera_refused"
+
 private sealed interface ScannerState {
     data object Scanning : ScannerState
     data class LookingUp(val code: String) : ScannerState
@@ -104,27 +120,25 @@ fun BarcodeScannerDialog(
     var granted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
-    var requestedOnce by remember { mutableStateOf(false) }
-    var permanentlyDenied by remember { mutableStateOf(false) }
+    var refusal by remember { mutableStateOf<CameraRefusal?>(null) }
+    var cameraAttempt by remember { mutableStateOf(0) }
+    val prefs = remember(context) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    fun rationale() = activity?.let { ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.CAMERA) } ?: false
     var state by remember { mutableStateOf<ScannerState>(ScannerState.Scanning) }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
         granted = isGranted
-        requestedOnce = true
-        if (!isGranted) {
-            permanentlyDenied = activity?.let {
-                !ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.CAMERA)
-            } ?: false
-        } else {
-            permanentlyDenied = false
-        }
+        val outcome = cameraRefusal(isGranted, rationale(), prefs.getBoolean(REFUSED, false))
+        prefs.edit().putBoolean(REFUSED, outcome.refused).apply()
+        refusal = outcome
     }
 
     LifecycleResumeEffect(Unit) {
         val nowGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         if (nowGranted) {
             granted = true
-            permanentlyDenied = false
+            refusal = null
+            prefs.edit().remove(REFUSED).apply()
         }
         onPauseOrDispose { }
     }
@@ -151,10 +165,15 @@ fun BarcodeScannerDialog(
         Box(Modifier.fillMaxSize().background(if (granted) Color.Black else MaterialTheme.colorScheme.background)) {
             when {
                 !granted -> {
-                    val denied = requestedOnce && permanentlyDenied
                     PermissionContent(
-                        denied = denied,
-                        onAllow = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                        denied = refusal?.showSettings == true,
+                        // Also offered after any unanswered ask: a phone that had already stopped asking (before anything was noted here)
+                        // shows no dialog, and the button above would otherwise do nothing.
+                        offerSettings = refusal != null,
+                        onAllow = {
+                            if (rationale()) prefs.edit().putBoolean(REFUSED, true).apply()
+                            permissionLauncher.launch(Manifest.permission.CAMERA)
+                        },
                         onOpenSettings = {
                             context.startActivity(
                                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
@@ -166,12 +185,22 @@ fun BarcodeScannerDialog(
                     )
                 }
                 else -> {
-                    CameraBarcodePreview(
-                        active = state is ScannerState.Scanning,
-                        onBarcode = { code -> if (state is ScannerState.Scanning) startLookup(code) },
-                        onCameraError = { state = ScannerState.CameraError },
+                    // A new key builds the preview, the analyzer and the camera binding again.
+                    key(cameraAttempt) {
+                        CameraBarcodePreview(
+                            active = state is ScannerState.Scanning,
+                            onBarcode = { code -> if (state is ScannerState.Scanning) startLookup(code) },
+                            onCameraError = { state = ScannerState.CameraError },
+                        )
+                    }
+                    ScannerFrameOverlay(
+                        state = state,
+                        onRetryLookup = ::startLookup,
+                        onScanAgain = {
+                            if (state == ScannerState.CameraError) cameraAttempt++
+                            state = ScannerState.Scanning
+                        },
                     )
-                    ScannerFrameOverlay(state = state, onRetryLookup = ::startLookup, onScanAgain = { state = ScannerState.Scanning })
                 }
             }
 
@@ -199,6 +228,7 @@ fun BarcodeScannerDialog(
 @Composable
 private fun PermissionContent(
     denied: Boolean,
+    offerSettings: Boolean,
     onAllow: () -> Unit,
     onOpenSettings: () -> Unit,
     onClose: () -> Unit,
@@ -228,6 +258,11 @@ private fun PermissionContent(
         } else {
             PrimaryButton(onClick = onAllow, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.scanner_perm_allow))
+            }
+            if (offerSettings) {
+                SecondaryButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.scanner_perm_settings))
+                }
             }
         }
         SecondaryButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
