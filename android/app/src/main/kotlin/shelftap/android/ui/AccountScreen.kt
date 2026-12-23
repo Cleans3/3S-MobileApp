@@ -107,6 +107,7 @@ class AccountViewModel(
         val keyProtection: String = "",
         val busy: Boolean = false,
         val error: UiText? = null,
+        val errorOffline: Boolean = false,
         /** The history setting the member asked for while on a card session; applied after the password login. */
         val stepUpFor: Boolean? = null,
     )
@@ -161,7 +162,7 @@ class AccountViewModel(
 
     private fun op(block: suspend () -> Unit) {
         if (_state.value.busy) return
-        _state.update { it.copy(busy = true, error = null) }
+        _state.update { it.copy(busy = true, error = null, errorOffline = false) }
         viewModelScope.launch {
             try {
                 block()
@@ -169,7 +170,13 @@ class AccountViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(busy = false, error = if (e is ApiException) e.userMessage() else uiText(R.string.err_op_failed)) }
+                _state.update {
+                    it.copy(
+                        busy = false,
+                        error = if (e is ApiException) e.userMessage() else uiText(R.string.err_op_failed),
+                        errorOffline = e is ApiException.Network,
+                    )
+                }
                 refreshSecurity()
             }
         }
@@ -340,7 +347,7 @@ fun AccountScreen(onHistory: () -> Unit, onChangePassword: () -> Unit, onSession
             ProfileCard(me.fullName, me.email)
             if (!me.identityVerified) IdentityBanner()
             IntegrityBanner()
-            ErrorText(state.error)
+            state.error?.let { ErrorBanner(it, offline = state.errorOffline, onRetry = vm::load) }
         }
         val appInfo: @Composable () -> Unit = {
             GlassGroup {

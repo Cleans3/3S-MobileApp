@@ -49,7 +49,12 @@ import shelftap.android.ui.theme.shelfTap
 
 class HistoryViewModel(private val repo: Repository) : ViewModel() {
     /** [error]: a later ask failed; the list stays and this is said above it, as on the loans. */
-    data class UiState(val items: Load<List<HistoryItem>> = Load.Loading, val needsPassword: Boolean = false, val error: UiText? = null)
+    data class UiState(
+        val items: Load<List<HistoryItem>> = Load.Loading,
+        val needsPassword: Boolean = false,
+        val error: UiText? = null,
+        val offline: Boolean = false,
+    )
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -80,7 +85,7 @@ class HistoryViewModel(private val repo: Repository) : ViewModel() {
             if (!fetches.running) load()
             return
         }
-        fetches.again(pulled) { _state.value = fetch(failed = { _state.value.copy(error = it.userMessage()) }) }
+        fetches.again(pulled) { _state.value = fetch(failed = { _state.value.copy(error = it.userMessage(), offline = it is ApiException.Network) }) }
     }
 
     private suspend fun fetch(failed: (ApiException) -> UiState): UiState = try {
@@ -124,7 +129,7 @@ fun HistoryScreen(onAccount: () -> Unit = {}) {
                     Modifier.fillMaxSize(), state = rememberPreparedListState(), contentPadding = pagePadding(GlassSize.page, Spacing.s, top = BelowBand),
                     verticalArrangement = Arrangement.spacedBy(Spacing.m - Spacing.xs / 2),
                 ) {
-                    state.error?.let { item { ErrorText(it) } }
+                    state.error?.let { item { ErrorBanner(it, offline = state.offline, onRetry = { vm.refresh(pulled = true) }) } }
                     // Empty, it is still a list, so the pull reaches it.
                     if (items.isEmpty()) item { EmptyState(R.string.history_empty, modifier = Modifier.fillParentMaxSize()) }
                     itemsIndexed(items) { index, h -> HistoryEntry(h, Modifier.then(itemMotion()).riseIn(index, rise)) }

@@ -110,6 +110,41 @@ fun ErrorState(message: UiText, offline: Boolean, onRetry: () -> Unit, modifier:
     }
 }
 
+/**
+ * Compact inline error banner shown above existing content when a refresh or secondary call fails,
+ * keeping cached data visible while giving the member a clear message and a retry control.
+ */
+@Composable
+fun ErrorBanner(
+    message: UiText,
+    offline: Boolean = false,
+    onRetry: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val c = MaterialTheme.shelfTap
+    val shape = RoundedCornerShape(Radius.card)
+    Row(
+        modifier.fillMaxWidth().clip(shape).background(c.dangerBg)
+            .padding(horizontal = Spacing.l, vertical = Spacing.m)
+            .semantics(mergeDescendants = false) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+    ) {
+        LucideIcon(
+            if (offline) shelftap.android.ui.icons.LucideIcons.WifiOff else shelftap.android.ui.icons.LucideIcons.CircleAlert,
+            tint = c.danger,
+            size = Spacing.l + Spacing.xs,
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs / 2)) {
+            if (offline) Text(stringResource(R.string.state_offline_title), style = MaterialTheme.typography.labelLarge, color = c.danger)
+            Text(message.asString(), style = MaterialTheme.typography.bodySmall, color = c.danger)
+        }
+        if (onRetry != null) {
+            TextAction(stringResource(R.string.action_retry), onClick = onRetry, ink = c.danger)
+        }
+    }
+}
+
 /** The dimmest point of the skeleton pulse. */
 private const val SKELETON_LOW_ALPHA = 0.55f
 

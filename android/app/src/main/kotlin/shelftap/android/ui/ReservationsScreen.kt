@@ -64,9 +64,17 @@ import shelftap.android.ui.theme.rememberRiseIn
 import shelftap.android.ui.theme.riseIn
 import shelftap.android.ui.theme.shelfTap
 
-class ReservationsViewModel(private val repo: Repository) : ViewModel() {
+class ReservationsViewModel(
+    private val repo: Repository,
+    private val offlineCovers: suspend (Collection<String>) -> Map<String, String> = { emptyMap() },
+) : ViewModel() {
     private val _state = MutableStateFlow(ListState<Reservation>())
     val state: StateFlow<ListState<Reservation>> = _state.asStateFlow()
+
+    private val _covers = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** Resolved cover URLs by titleId, reusing seen catalog titles, offline catalog, and bounded title lookups. */
+    val covers: StateFlow<Map<String, String>> = _covers.asStateFlow()
+    private val attemptedCoverIds = HashSet<String>()
 
     internal val fetches = Fetches(viewModelScope)
     /** True while a pull-to-refresh runs (the indicator). */
@@ -81,6 +89,7 @@ class ReservationsViewModel(private val repo: Repository) : ViewModel() {
         fetches.restart {
             val list = try { Load.Ready(repo.reservations()) } catch (e: ApiException) { e.toFailed() }
             _state.update { it.copy(list = list) }
+            if (list is Load.Ready) resolveCovers(list.value)
         }
     }
 
@@ -97,16 +106,48 @@ class ReservationsViewModel(private val repo: Repository) : ViewModel() {
         fetches.again(pulled) {
             try {
                 val list = repo.reservations()
-                _state.update { it.copy(list = Load.Ready(list), error = null) }
+                _state.update { it.copy(list = Load.Ready(list), error = null, errorOffline = false) }
+                resolveCovers(list)
             } catch (e: ApiException) {
-                _state.update { it.copy(error = e.userMessage()) }
+                _state.update { it.copy(error = e.userMessage(), errorOffline = e is ApiException.Network) }
             }
         }
     }
 
+    private suspend fun resolveCovers(reservations: List<Reservation>) {
+        val ids = reservations.map { it.titleId }.distinct()
+        if (ids.isEmpty()) return
+        val known = _covers.value.toMutableMap()
+        val missing = ArrayList<String>()
+        for (id in ids) {
+            if (known.containsKey(id)) continue
+            val seen = repo.seenTitle(id)?.coverUrl
+            if (seen != null) known[id] = seen else missing += id
+        }
+        if (missing.isNotEmpty()) {
+            val cached = runCatching { offlineCovers(missing) }.getOrDefault(emptyMap())
+            known.putAll(cached)
+        }
+        _covers.value = known.toMap()
+
+        // Fetch details for a bounded set of still-missing titles so covers show even on a cold start without visiting Catalog.
+        val toFetch = missing.filter { !known.containsKey(it) && it !in attemptedCoverIds }.take(MAX_COVER_FETCHES)
+        if (toFetch.isEmpty()) return
+        toFetch.forEach { attemptedCoverIds += it }
+        var changed = false
+        for (id in toFetch) {
+            val url = try { repo.title(id).coverUrl } catch (_: ApiException) { null }
+            if (url != null) {
+                known[id] = url
+                changed = true
+            }
+        }
+        if (changed) _covers.value = known.toMap()
+    }
+
     /** Cancels after the member agreed in the card; the id goes to `confirmed` only once the server answered. */
     fun cancel(reservation: Reservation) {
-        _state.update { it.copy(busyId = reservation.reservationId, error = null) }
+        _state.update { it.copy(busyId = reservation.reservationId, error = null, errorOffline = false) }
         viewModelScope.launch {
             try {
                 repo.cancelReservation(reservation.reservationId)
@@ -117,9 +158,13 @@ class ReservationsViewModel(private val repo: Repository) : ViewModel() {
                     s.copy(list = list?.let { Load.Ready(it) } ?: s.list, busyId = null, confirmed = s.confirmed + reservation.reservationId)
                 }
             } catch (e: ApiException) {
-                _state.update { it.copy(busyId = null, error = e.userMessage()) }
+                _state.update { it.copy(busyId = null, error = e.userMessage(), errorOffline = e is ApiException.Network) }
             }
         }
+    }
+
+    companion object {
+        private const val MAX_COVER_FETCHES = 10
     }
 }
 
@@ -138,8 +183,9 @@ private const val OUTLINE_ALPHA = 0.2f
  */
 @Composable
 fun ReservationsScreen() {
-    val vm = appViewModel { ReservationsViewModel(it.repository) }
+    val vm = appViewModel { ReservationsViewModel(it.repository, offlineCovers = it.offlineCatalog::findCoverUrls) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val covers by vm.covers.collectAsStateWithLifecycle()
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
@@ -154,7 +200,8 @@ fun ReservationsScreen() {
                 ?: reservations.firstOrNull { it.reservationId !in state.confirmed }
             val card: @Composable (Reservation, Modifier) -> Unit = { r, mod ->
                 ReservationCard(
-                    r, asking = asking == r.reservationId, busy = state.busyId == r.reservationId, canTap = state.busyId == null,
+                    r, coverUrl = covers[r.titleId],
+                    asking = asking == r.reservationId, busy = state.busyId == r.reservationId, canTap = state.busyId == null,
                     onAsk = { asking = r.reservationId }, onKeep = { asking = null },
                     onCancel = { vm.cancel(r); asking = null },
                     modifier = mod,
@@ -165,14 +212,14 @@ fun ReservationsScreen() {
                     Modifier.fillMaxSize(), state = rememberPreparedListState(), contentPadding = pagePadding(GlassSize.page, Spacing.s),
                     verticalArrangement = Arrangement.spacedBy(Spacing.m + Spacing.xs),
                 ) {
-                    item { ErrorText(state.error) }
+                    state.error?.let { err -> item { ErrorBanner(err, offline = state.errorOffline, onRetry = { vm.refresh(pulled = true) }) } }
                     if (reservations.isEmpty()) item { EmptyState(R.string.reservations_empty, R.string.reservations_empty_hint, Modifier.fillParentMaxSize()) }
                     itemsIndexed(reservations, key = { _, it -> it.reservationId }) { index, r ->
                         val mod = Modifier.then(itemMotion()).riseIn(index, rise)
                         when {
                             r.reservationId in state.confirmed -> CancelledNotice(r.title, mod)
                             // Beside a detail pane the list holds short rows; the card with its buttons is the pane.
-                            twoPane -> ReservationRow(r, selected = r.reservationId == selected?.reservationId, onClick = { selectedId = r.reservationId }, modifier = mod)
+                            twoPane -> ReservationRow(r, coverUrl = covers[r.titleId], selected = r.reservationId == selected?.reservationId, onClick = { selectedId = r.reservationId }, modifier = mod)
                             else -> card(r, mod)
                         }
                     }
@@ -192,7 +239,7 @@ fun ReservationsScreen() {
 
 /** One reservation as a short row of the list beside a detail pane: its cover, its title and where it stands. */
 @Composable
-private fun ReservationRow(r: Reservation, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ReservationRow(r: Reservation, coverUrl: String?, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.shelfTap
     val ready = r.status == ReservationStatus.READY
     val shape = RoundedCornerShape(Radius.card)
@@ -211,7 +258,7 @@ private fun ReservationRow(r: Reservation, selected: Boolean, onClick: () -> Uni
             .padding(Spacing.m),
         horizontalArrangement = Arrangement.spacedBy(Spacing.m + Spacing.xs / 2), verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextCover(r.title, Modifier.size(CoverSize.rowWidth, CoverSize.rowHeight), RoundedCornerShape(Spacing.s))
+        Cover(coverUrl, r.title, Modifier.size(CoverSize.rowWidth, CoverSize.rowHeight), RoundedCornerShape(Spacing.s))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text(r.title, style = MaterialTheme.typography.titleMedium, color = if (ready) Color.White else c.ink, maxLines = 2)
             Text(status, style = MaterialTheme.typography.bodyMedium, color = if (ready) Color.White.copy(alpha = 0.9f) else c.ink2)
@@ -231,7 +278,7 @@ private fun CancelledNotice(title: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun ReservationCard(
-    r: Reservation, asking: Boolean, busy: Boolean, canTap: Boolean, onAsk: () -> Unit, onKeep: () -> Unit, onCancel: () -> Unit,
+    r: Reservation, coverUrl: String?, asking: Boolean, busy: Boolean, canTap: Boolean, onAsk: () -> Unit, onKeep: () -> Unit, onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.shelfTap
@@ -244,7 +291,7 @@ private fun ReservationCard(
         verticalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m + Spacing.xs / 2)) {
-            TextCover(r.title, Modifier.size(GlassSize.loanCoverWidth, GlassSize.loanCoverHeight), RoundedCornerShape(Spacing.m))
+            Cover(coverUrl, r.title, Modifier.size(GlassSize.loanCoverWidth, GlassSize.loanCoverHeight), RoundedCornerShape(Spacing.m))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs + Spacing.xs / 2)) {
                 StatusChip(
                     stringResource(

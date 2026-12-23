@@ -62,6 +62,9 @@ interface CatalogApi {
         @Query("size") size: Int,
         @Header("If-None-Match") version: String?,
     ): retrofit2.Response<CatalogChunk>
+
+    @GET("api/catalog/lookup")
+    suspend fun lookup(@Query("code") code: String): LookupResponse
 }
 
 interface ShelfTapApi {

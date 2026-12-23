@@ -23,7 +23,9 @@
     "history",
     "log-in",
     "chevron-right",
-    "arrow-left"
+    "arrow-left",
+    "wallet",
+    "scan-barcode"
   ],
   "pairs": [
     {

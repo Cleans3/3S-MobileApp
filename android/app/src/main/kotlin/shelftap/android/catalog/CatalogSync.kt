@@ -10,6 +10,7 @@ import retrofit2.HttpException
 import shelftap.android.api.CatalogApi
 import shelftap.android.api.CatalogChunk
 import shelftap.android.api.CatalogEntry
+import shelftap.android.api.LookupResponse
 import shelftap.android.api.apiCall
 
 /** Where a sync writes: [OfflineCatalog] in the app. Nothing staged is visible until [commit]. */
@@ -32,6 +33,9 @@ class CatalogSync(private val api: CatalogApi, private val store: CatalogStore, 
         }
         false // the catalog kept changing under the download; the next run tries again
     }
+
+    /** Public barcode/ISBN lookup (Contract C3). */
+    suspend fun lookup(code: String): LookupResponse = apiCall { api.lookup(code) }
 
     private suspend fun download(first: CatalogChunk): Boolean {
         withContext(io) { store.beginStaging() }

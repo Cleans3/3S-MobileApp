@@ -106,6 +106,39 @@ class OfflineCatalog(context: Context, name: String = "catalog.db") : SQLiteOpen
     /** [search] on the IO dispatcher. */
     suspend fun find(query: String): List<TitleSummary> = withContext(Dispatchers.IO) { search(query) }
 
+    /** Exact ISBN lookup (digits + X, ignoring hyphens/spaces). Blocking: call off the main thread. */
+    fun findTitleIdByIsbn(isbn: String): String? {
+        val clean = isbn.filter { it.isDigit() || it == 'X' || it == 'x' }.uppercase()
+        if (clean.isEmpty()) return null
+        return readableDatabase.rawQuery(
+            "SELECT title_id FROM book WHERE replace(replace(upper(isbn), '-', ''), ' ', '') = ? LIMIT 1",
+            arrayOf(clean),
+        ).use { if (it.moveToFirst()) it.getString(0) else null }
+    }
+
+    /** [findTitleIdByIsbn] on the IO dispatcher. */
+    suspend fun lookupIsbn(isbn: String): String? = withContext(Dispatchers.IO) { findTitleIdByIsbn(isbn) }
+
+    /** Cached cover URLs by titleId for lists (such as reservations) whose API rows omit coverUrl. */
+    fun coverUrls(titleIds: Collection<String>): Map<String, String> {
+        if (titleIds.isEmpty()) return emptyMap()
+        val db = readableDatabase
+        val out = HashMap<String, String>()
+        for (chunk in titleIds.distinct().chunked(500)) {
+            val placeholders = chunk.joinToString(",") { "?" }
+            db.rawQuery(
+                "SELECT title_id, cover_url FROM book WHERE title_id IN ($placeholders) AND cover_url IS NOT NULL",
+                chunk.toTypedArray(),
+            ).use { c ->
+                while (c.moveToNext()) out[c.getString(0)] = c.getString(1)
+            }
+        }
+        return out
+    }
+
+    /** [coverUrls] on the IO dispatcher. */
+    suspend fun findCoverUrls(titleIds: Collection<String>): Map<String, String> = withContext(Dispatchers.IO) { coverUrls(titleIds) }
+
     private fun createTables(db: SQLiteDatabase, suffix: String) {
         db.execSQL("CREATE TABLE book$suffix (id INTEGER PRIMARY KEY, title_id TEXT NOT NULL, isbn TEXT NOT NULL, title TEXT NOT NULL, authors TEXT NOT NULL, subjects TEXT NOT NULL, cover_url TEXT)")
         // prefix: index 2- and 3-letter word starts too, so a short word being typed does not merge every term that starts with it.
