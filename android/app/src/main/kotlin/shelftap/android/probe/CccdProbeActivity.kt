@@ -54,12 +54,14 @@ private fun ProbeScreen() {
         docNo.isNotBlank() && dob.length == 6 && exp.length == 6 -> ChipAccess.Mrz(docNo, dob, exp)
         else -> null
     }
-    if (access != null && !busy) {
-        NfcReaderEffect(TagReader.CARD_FLAGS) { tag ->
+    // Reader mode stays on for the whole screen: turning it off while busy would drop the card mid-read ("Not connected").
+    NfcReaderEffect(TagReader.CARD_FLAGS) { tag ->
+        val chosen = access
+        if (chosen != null && !busy) {
             val isoDep = TagReader.isoDep(tag) ?: return@NfcReaderEffect
             busy = true
             scope.launch {
-                lines = withContext(Dispatchers.IO) { CccdProbe.run(isoDep, access) }
+                lines = withContext(Dispatchers.IO) { CccdProbe.run(isoDep, chosen) }
                 busy = false
             }
         }

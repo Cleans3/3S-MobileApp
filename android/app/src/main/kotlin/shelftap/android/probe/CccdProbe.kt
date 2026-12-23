@@ -97,10 +97,12 @@ object CccdProbe {
     }
 
     private fun openChip(service: PassportService, access: ChipAccess, out: MutableList<ProbeLine>) {
-        val paceInfo = runCatching {
+        val cardAccess = runCatching {
             CardAccessFile(service.getInputStream(PassportService.EF_CARD_ACCESS)).securityInfos.filterIsInstance<PACEInfo>().firstOrNull()
-        }.getOrNull()
-        out += ProbeLine("EF.CardAccess PACE", paceInfo?.let { "${it.protocolOIDString}, params ${PACEInfo.toStandardizedParamIdString(it.parameterId)}" } ?: "none")
+        }
+        val paceInfo = cardAccess.getOrNull()
+        out += ProbeLine("EF.CardAccess PACE", paceInfo?.let { "${it.protocolOIDString}, params ${PACEInfo.toStandardizedParamIdString(it.parameterId)}" }
+            ?: cardAccess.exceptionOrNull()?.let { "not read: ${it.javaClass.simpleName}: ${it.message}" } ?: "none")
         when (access) {
             is ChipAccess.Can -> {
                 val info = paceInfo ?: error("CAN needs PACE, but the chip lists no PACEInfo; use the MRZ fields (BAC)")
