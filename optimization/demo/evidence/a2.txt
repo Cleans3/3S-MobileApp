@@ -1,0 +1,193 @@
+====================================================================================================
+A2. Đọc state ở bước vẽ cho hiệu ứng khi cuộn   (slide 15)
+====================================================================================================
+Lệnh: python3 lab.py a2   Lúc: 2026-12-23 11:50:34
+Máy: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz · Linux 7.0.0-44-generic · Python 3.12.3
+
+1. BÀI TOÁN
+----------------------------------------------------------------------------------------------------
+Ảnh đầu trang mờ dần khi cuộn, tức là độ mờ (alpha) đổi ở mỗi khung hình. Compose dựng một khung qua
+ba bước: composition (chạy hàm @Composable), layout (đo và đặt vị trí), draw (vẽ). Cùng một hiệu
+ứng, demo đọc vị trí cuộn ở ba chỗ khác nhau và đếm mỗi bước chạy lại bao nhiêu lần trong 50 khung
+hình cuộn.
+
+page_body và header_body là số lần hàm @Composable chạy. measure, place, draw là số lần ảnh được đo,
+đặt vị trí, ghi lại lệnh vẽ. lambda_read là số lần lambda chứa phép đọc chạy.
+
+2. MÃ ĐÃ ĐỔI
+----------------------------------------------------------------------------------------------------
+TRƯỚC  android/app/src/main/kotlin/optdemo/ui/A2ReadPhase.kt:32
+   32 | @Composable
+   33 | private fun PageBefore(scroll: ScrollState) {
+   34 |     val y = scroll.value // đọc trong thân hàm
+   35 |     hit(BODY)
+   36 |     Page(scroll) { HeaderImage(Modifier.alpha(1f - y / 600f)) }
+   37 | }
+
+SAU  android/app/src/main/kotlin/optdemo/ui/A2ReadPhase.kt:56
+   56 | @Composable
+   57 | private fun PageAfter(scroll: ScrollState) {
+   58 |     hit(BODY)
+   59 |     Page(scroll) {
+   60 |         HeaderImage(Modifier.graphicsLayer {
+   61 |             hit(READ)
+   62 |             alpha = 1f - scroll.value / 600f // đọc trong lambda của lớp vẽ
+   63 |         })
+   64 |     }
+   65 | }
+
+KHÁC NHAU (dấu - là dòng bỏ đi, dấu + là dòng thêm vào)
+  @@ -1,6 +1,10 @@
+   @Composable
+  -private fun PageBefore(scroll: ScrollState) {
+  -    val y = scroll.value // đọc trong thân hàm
+  +private fun PageAfter(scroll: ScrollState) {
+       hit(BODY)
+  -    Page(scroll) { HeaderImage(Modifier.alpha(1f - y / 600f)) }
+  +    Page(scroll) {
+  +        HeaderImage(Modifier.graphicsLayer {
+  +            hit(READ)
+  +            alpha = 1f - scroll.value / 600f // đọc trong lambda của lớp vẽ
+  +        })
+  +    }
+   }
+TRƯỚC  android/app/src/main/kotlin/optdemo/ui/A2ReadPhase.kt:32
+   32 | @Composable
+   33 | private fun PageBefore(scroll: ScrollState) {
+   34 |     val y = scroll.value // đọc trong thân hàm
+   35 |     hit(BODY)
+   36 |     Page(scroll) { HeaderImage(Modifier.alpha(1f - y / 600f)) }
+   37 | }
+
+SAU  android/app/src/main/kotlin/optdemo/ui/A2ReadPhase.kt:41
+   41 | @Composable
+   42 | private fun PageLayout(scroll: ScrollState) {
+   43 |     hit(BODY)
+   44 |     Page(scroll) {
+   45 |         HeaderImage(Modifier.layout { measurable, constraints ->
+   46 |             val a = 1f - scroll.value / 600f // đọc trong bước đo
+   47 |             hit(READ)
+   48 |             val placeable = measurable.measure(constraints)
+   49 |             layout(placeable.width, placeable.height) { placeable.placeWithLayer(0, 0) { alpha = a } }
+   50 |         })
+   51 |     }
+   52 | }
+
+KHÁC NHAU (dấu - là dòng bỏ đi, dấu + là dòng thêm vào)
+  @@ -1,6 +1,12 @@
+   @Composable
+  -private fun PageBefore(scroll: ScrollState) {
+  -    val y = scroll.value // đọc trong thân hàm
+  +private fun PageLayout(scroll: ScrollState) {
+       hit(BODY)
+  -    Page(scroll) { HeaderImage(Modifier.alpha(1f - y / 600f)) }
+  +    Page(scroll) {
+  +        HeaderImage(Modifier.layout { measurable, constraints ->
+  +            val a = 1f - scroll.value / 600f // đọc trong bước đo
+  +            hit(READ)
+  +            val placeable = measurable.measure(constraints)
+  +            layout(placeable.width, placeable.height) { placeable.placeWithLayer(0, 0) { alpha = a } }
+  +        })
+  +    }
+   }
+
+Phương án ở giữa: đọc trong bước layout.
+
+3. BẰNG CHỨNG
+----------------------------------------------------------------------------------------------------
+
+Đọc trong thân hàm (TRƯỚC) và trong lambda graphicsLayer (SAU)
+$ adb shell am start -W -S -n optdemo.app/optdemo.MainActivity --es demo A2 --es variant before|after; adb logcat -s OPTDEMO:I
+  TRƯỚC:
+    [T1] frame=0 scroll=10 page_body=1 header_body=1 measure=1 place=1 draw=1 lambda_read=0
+    [T2] frame=24 scroll=250 page_body=1 header_body=1 measure=0 place=0 draw=0 lambda_read=0
+    [T3] frame=25 scroll=260 page_body=1 header_body=1 measure=0 place=0 draw=0 lambda_read=0
+    [T4] total frames=50 scroll=500 page_body=50 header_body=50 measure=1 place=1 draw=1 lambda_read=0
+  SAU:
+    [S1] frame=0 scroll=10 page_body=0 header_body=0 measure=0 place=0 draw=0 lambda_read=1
+    [S2] frame=24 scroll=250 page_body=0 header_body=0 measure=0 place=0 draw=0 lambda_read=1
+    [S3] frame=25 scroll=260 page_body=0 header_body=0 measure=0 place=0 draw=0 lambda_read=1
+    [S4] total frames=50 scroll=500 page_body=0 header_body=0 measure=0 place=0 draw=0 lambda_read=50
+
+Phương án giữa: đọc trong bước layout
+$ adb shell am start -W -S -n optdemo.app/optdemo.MainActivity --es demo A2 --es variant layout; adb logcat -s OPTDEMO:I
+  SAU:
+    [S5] frame=0 scroll=10 page_body=0 header_body=0 measure=1 place=1 draw=0 lambda_read=1
+    [S6] frame=24 scroll=250 page_body=0 header_body=0 measure=1 place=1 draw=0 lambda_read=1
+    [S7] frame=25 scroll=260 page_body=0 header_body=0 measure=1 place=1 draw=0 lambda_read=1
+    [S8] total frames=50 scroll=500 page_body=0 header_body=0 measure=50 place=50 draw=0 lambda_read=50
+
+Ai chạy đoạn mã đọc state ở khung 25? Hàm gần nhất ở trên (bản noR8 để đọc được tên)
+$ adb shell am start -W -S -n optdemo.app.nor8/optdemo.MainActivity --es demo A2 --es variant before|after|layout --es stack 1; adb logcat -s OPTDEMO:I | grep -E 'PageBefore|PageLayout|PageAfter|RecomposeScopeImpl.compose|performRecompose|observeReads|updateLayerParameters|onCommitAffectingLayerParams|sendApplyNotifications|LayoutNode.remeasure|MeasureAndLayoutDelegate.measureAndLayout|Choreographer.doFrame' | grep -vE '\$default|access\$|updateLayerParameters\$lambda'
+  TRƯỚC:
+    [T5] stack=before #5 optdemo.ui.A2ReadPhaseKt.PageBefore
+    [T6] stack=before #6 optdemo.ui.A2ReadPhaseKt.PageBefore$lambda$1
+    [T7] stack=before #8 androidx.compose.runtime.RecomposeScopeImpl.compose
+    [T8] stack=before #14 androidx.compose.runtime.Recomposer.performRecompose
+    [T9] stack=before #25 android.view.Choreographer.doFrame
+  SAU:
+    [S9] stack=after #5 optdemo.ui.A2ReadPhaseKt.PageAfter$lambda$0$0$0
+   [S10] stack=after #10 androidx.compose.runtime.snapshots.SnapshotStateObserver.observeReads
+   [S11] stack=after #11 androidx.compose.ui.node.NodeCoordinator.updateLayerParameters
+   [S12] stack=after #13 androidx.compose.ui.node.NodeCoordinator.onCommitAffectingLayerParams$lambda$0
+   [S13] stack=after #26 androidx.compose.runtime.snapshots.Snapshot$Companion.sendApplyNotifications
+
+Như trên, phương án layout
+$ adb shell am start -W -S -n optdemo.app.nor8/optdemo.MainActivity --es demo A2 --es variant before|after|layout --es stack 1; adb logcat -s OPTDEMO:I | grep -E 'PageBefore|PageLayout|PageAfter|RecomposeScopeImpl.compose|performRecompose|observeReads|updateLayerParameters|onCommitAffectingLayerParams|sendApplyNotifications|LayoutNode.remeasure|MeasureAndLayoutDelegate.measureAndLayout|Choreographer.doFrame' | grep -vE '\$default|access\$|updateLayerParameters\$lambda'
+  SAU:
+   [S14] stack=layout #5 optdemo.ui.A2ReadPhaseKt.PageLayout$lambda$0$0$0
+   [S15] stack=layout #12 androidx.compose.runtime.snapshots.SnapshotStateObserver.observeReads
+   [S16] stack=layout #14 androidx.compose.ui.node.LayoutNode.remeasure-_Sx5XlM$ui
+   [S17] stack=layout #19 androidx.compose.ui.node.MeasureAndLayoutDelegate.measureAndLayout
+   [S18] stack=layout #48 android.view.Choreographer.doFrame
+
+  đọc state ở           page_body  header_body  measure  place  draw  lambda_read  µs/khung (trung vị)    min-max
+  --------------------  ---------  -----------  -------  -----  ----  -----------  -------------------  ---------
+  thân hàm                     50           50        1      1     1            0                 1172  1141-1514
+  bước layout                   0            0       50     50     0           50                  828    770-908
+  lambda graphicsLayer          0            0        0      0     0           50                  675    583-776
+  µs/khung: thời gian luồng giao diện theo FrameMetrics, 5 lượt xen kẽ, máy ảo trên 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz · Linux 7.0.0-44-generic · Python 3.12.3.
+
+4. BÊN TRONG
+----------------------------------------------------------------------------------------------------
+1. Khi một đoạn mã đọc state, Compose ghi lại đoạn nào đã đọc. State đổi thì chỉ đoạn đó bị đánh dấu
+   phải chạy lại. Vì vậy chỗ đọc quyết định việc phải làm, không phải bản thân hiệu ứng.
+   <- https://developer.android.com/develop/ui/compose/phases [S10]
+2. Đọc trong thân hàm: người đọc là hàm PageBefore, nên Recomposer chạy lại hàm này ở mỗi khung hình
+   (50 lần), tạo Modifier mới, và HeaderImage nhận tham số khác nên cũng chạy lại (50 lần).
+   <- [T6] [T8] [T4]
+3. Nhưng bước đo và bước vẽ không chạy theo: chỉ 1 lần đo trong 50 khung, ở khung đầu tiên. Lúc đó
+   alpha rời khỏi 1. Modifier.alpha(1f) trả về chính Modifier cũ, còn alpha dưới 1 mới thêm một lớp
+   vẽ (Alpha.kt), nên cấu trúc đổi đúng một lần. Từ đó Compose thấy chỉ alpha khác nên chỉ cập nhật
+   lớp vẽ (GraphicsLayerModifier.kt).
+   <- [T1] [T3] https://dl.google.com/android/maven2/androidx/compose/ui/ui-android/1.12.1/ui-android-1.12.1-sources.jar
+4. Đọc trong graphicsLayer: người đọc là lớp vẽ. Có thay đổi thì Compose gọi thẳng
+   updateLayerParameters để chạy lại đúng lambda đó (50 lần). Chuỗi gọi không có Recomposer, không
+   có đo.
+   <- [S12] [S13] [S4]
+5. draw=0 nghĩa là lệnh vẽ của ảnh cũng không ghi lại. Lớp vẽ là một RenderNode: danh sách lệnh vẽ
+   đã ghi sẵn kèm vài thuộc tính như alpha. Đổi alpha chỉ là đổi thuộc tính, luồng vẽ của hệ thống
+   dùng lại danh sách lệnh cũ.
+   <- [S4] https://developer.android.com/reference/android/graphics/RenderNode
+6. Đọc trong bước layout: bỏ được composition nhưng ảnh bị đo và đặt lại ở mỗi khung (50 lần đo).
+   <- [S16] [S8]
+
+5. KIỂM TRA
+----------------------------------------------------------------------------------------------------
+ĐẠT   TRƯỚC: hàm @Composable chạy lại ở mọi khung hình
+ĐẠT   SAU: không composition, không đo, không đặt vị trí
+ĐẠT   SAU: lambda đọc state vẫn chạy ở mọi khung, hiệu ứng không mất
+ĐẠT   Đọc ở layout: không composition nhưng đo lại mọi khung
+ĐẠT   Chuỗi gọi: TRƯỚC qua Recomposer, SAU thì không
+
+6. ĐÁNH ĐỔI VÀ GIỚI HẠN
+----------------------------------------------------------------------------------------------------
+Khác với slide 15: slide nói đọc trong thân hàm làm chạy lại cả ba bước. Số đo ở đây cho thấy với
+alpha chỉ có composition chạy lại, còn đo và ghi lệnh vẽ thì không. Đọc trong graphicsLayer cũng nhẹ
+hơn slide nói: không ghi lại lệnh vẽ, chỉ đổi một thuộc tính. Hiệu ứng làm đổi kích thước (chiều
+cao, cỡ chữ) thì vẫn phải đo lại dù đọc ở đâu.
+
+graphicsLayer chỉ hợp với alpha, dịch chuyển, xoay, phóng to. Trang demo nhỏ nên chênh lệch thời
+gian nhỏ; trang càng nhiều thành phần trong hàm bị chạy lại thì chênh lệch càng lớn.
+
+KẾT QUẢ A2: 5/5 kiểm tra đạt

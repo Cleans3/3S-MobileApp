@@ -1,0 +1,234 @@
+====================================================================================================
+E1. Giữ khóa trong Keystore, mã hóa token và certificate pinning   (slide 23, 35)
+====================================================================================================
+Lệnh: python3 lab.py e1   Lúc: 2026-12-23 12:04:58
+Máy: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz · Linux 7.0.0-44-generic · Python 3.12.3
+
+1. BÀI TOÁN
+----------------------------------------------------------------------------------------------------
+App lưu refresh token. Máy đã root (ở đây là máy ảo, adb root), bản sao lưu hay công cụ gỡ lỗi đọc
+thẳng được thư mục dữ liệu /data/data/optdemo.app. Phần 2: Wi-Fi giả đưa ra một chứng chỉ khác, hợp
+lệ, cho cùng tên miền. Bản release không debuggable, nên demo đọc tệp bằng quyền root chứ không qua
+run-as.
+
+2. MÃ ĐÃ ĐỔI
+----------------------------------------------------------------------------------------------------
+TRƯỚC  android/app/src/main/kotlin/optdemo/data/KeystorePinning.kt:28
+   28 | private class PlainTokenStore(context: Context) {
+   29 |     private val prefs = context.getSharedPreferences("session_before", Context.MODE_PRIVATE)
+   30 | 
+   31 |     fun save(token: String) { prefs.edit().putString("refresh_token", token).commit() }
+   32 |     fun load(): String? = prefs.getString("refresh_token", null)
+   33 | }
+
+SAU  android/app/src/main/kotlin/optdemo/data/KeystorePinning.kt:37
+   37 | private class EncryptedTokenStore(context: Context) {
+   38 |     private val prefs = context.getSharedPreferences("session_after", Context.MODE_PRIVATE)
+   39 | 
+   40 |     fun key(): SecretKey {
+   41 |         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+   42 |         (store.getKey("session", null) as SecretKey?)?.let { return it }
+   43 |         val spec = KeyGenParameterSpec.Builder("session", KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+   44 |             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+   45 |             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+   46 |             .setKeySize(256)
+   47 |             .build()
+   48 |         return KeyGenerator.getInstance("AES", "AndroidKeyStore").apply { init(spec) }.generateKey()
+   49 |     }
+   50 | 
+   51 |     fun save(token: String) {
+   52 |         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
+   53 |         write(cipher.iv + cipher.doFinal(token.toByteArray())) // 12 byte iv, rồi bản mã, rồi 16 byte nhãn xác thực
+   54 |     }
+   55 | 
+   56 |     fun load(): String {
+   57 |         val sealed = read()
+   58 |         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+   59 |         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, sealed, 0, 12))
+   60 |         return cipher.doFinal(sealed, 12, sealed.size - 12).decodeToString()
+   61 |     }
+   62 | 
+   63 |     fun read(): ByteArray = Base64.decode(prefs.getString("refresh_token", null), Base64.NO_WRAP)
+   64 |     fun write(sealed: ByteArray) {
+   65 |         prefs.edit().putString("refresh_token", Base64.encodeToString(sealed, Base64.NO_WRAP)).commit()
+   66 |     }
+   67 | }
+
+KHÁC NHAU (dấu - là dòng bỏ đi, dấu + là dòng thêm vào)
+  @@ -1,6 +1,31 @@
+  -private class PlainTokenStore(context: Context) {
+  -    private val prefs = context.getSharedPreferences("session_before", Context.MODE_PRIVATE)
+  +private class EncryptedTokenStore(context: Context) {
+  +    private val prefs = context.getSharedPreferences("session_after", Context.MODE_PRIVATE)
+   
+  -    fun save(token: String) { prefs.edit().putString("refresh_token", token).commit() }
+  -    fun load(): String? = prefs.getString("refresh_token", null)
+  +    fun key(): SecretKey {
+  +        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+  +        (store.getKey("session", null) as SecretKey?)?.let { return it }
+  +        val spec = KeyGenParameterSpec.Builder("session", KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+  +            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+  +            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+  +            .setKeySize(256)
+  +            .build()
+  +        return KeyGenerator.getInstance("AES", "AndroidKeyStore").apply { init(spec) }.generateKey()
+  +    }
+  +
+  +    fun save(token: String) {
+  +        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
+  +        write(cipher.iv + cipher.doFinal(token.toByteArray())) // 12 byte iv, rồi bản mã, rồi 16 byte nhãn xác thực
+  +    }
+  +
+  +    fun load(): String {
+  +        val sealed = read()
+  +        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+  +        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, sealed, 0, 12))
+  +        return cipher.doFinal(sealed, 12, sealed.size - 12).decodeToString()
+  +    }
+  +
+  +    fun read(): ByteArray = Base64.decode(prefs.getString("refresh_token", null), Base64.NO_WRAP)
+  +    fun write(sealed: ByteArray) {
+  +        prefs.edit().putString("refresh_token", Base64.encodeToString(sealed, Base64.NO_WRAP)).commit()
+  +    }
+   }
+
+3. BẰNG CHỨNG
+----------------------------------------------------------------------------------------------------
+
+Đọc tệp token bằng quyền root sau khi app lưu
+$ adb shell cat /data/data/optdemo.app/shared_prefs/session_before.xml | session_after.xml
+  TRƯỚC:
+    [T1] saved token=demo-refresh-token-1 loaded=demo-refresh-token-1
+    [T2] root
+    [T3] <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+    [T4] <map>
+    [T5]     <string name="refresh_token">demo-refresh-token-1</string>
+    [T6] </map>
+  SAU:
+    [S1] saved token=demo-refresh-token-1 token_bytes=20 loaded=demo-refresh-token-1
+    [S2] write=1 iv=506e33b2e7992fd16ee3e0db ciphertext_and_tag=f245e5d3d38243219b6661d3e3b8d4416fd4d370beb9a2c1807b011bd9b635f8b3dd3bf3 total_bytes=48
+    [S3] write=2 iv=95c584c97091a207a39c96b4 ciphertext_and_tag=13c4cc3f86f8e6ea9360c4bdc82376ac7058e136ecf787340427e64fd17c47cf4d7c9401 total_bytes=48
+    [S4] key_class=android.security.keystore2.AndroidKeyStoreSecretKey key.encoded=null security_level=0(SOFTWARE)
+    [S5] in_process_key.encoded=000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+    [S6] encrypt key=in_process runs=50 median_ms=0.019 p90_ms=0.029
+    [S7] encrypt key=keystore runs=50 median_ms=1.231 p90_ms=2.670
+    [S8] flip byte=15 old=3f new=3e result=javax.crypto.AEADBadTagException
+    [S9] <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+   [S10] <map>
+   [S11]     <string name="refresh_token">lcWEyXCRogejnJa0E8TMP4b45uqTYMS9yCN2rHBY4Tbs94c0BCfmT9F8R89NfJQB</string>
+   [S12] </map>
+   [S13] base64 giải ra 48 byte: iv=95c584c97091a207a39c96b4 | bản mã=13c4cc3f86f8e6ea9360c4bdc82376ac7058e136 | nhãn=ecf787340427e64fd17c47cf4d7c9401
+   [S14] có chứa 'demo-refresh-token-1': False
+
+Khóa không nằm trong thư mục của app (uid của app = 10201)
+$ adb shell ls; ps; sqlite3 /data/misc/keystore/persistent.sqlite 'SELECT alias, namespace FROM keyentry'
+  SAU:
+   [S15] total 32
+   [S16] drwxrws--x 3 u0_a201 u0_a201_cache 4096 2026-12-23 11:49 cache
+   [S17] drwxrws--x 2 u0_a201 u0_a201_cache 4096 2026-12-23 11:49 code_cache
+   [S18] drwxrwx--x 2 u0_a201 u0_a201       4096 2026-12-23 11:58 files
+   [S19] drwxrwx--x 2 u0_a201 u0_a201       4096 2026-12-23 12:04 shared_prefs
+   [S20] -rw------- 1 keystore keystore u:object_r:keystore_data_file:s0  86016 2026-12-23 11:54 /data/misc/keystore/persistent.sqlite
+   [S21] keystore       197 keystore2
+   [S22] nobody         202 android.hardware.security.keymint-service
+   [S23] session|10201
+
+2. MÃ ĐÃ ĐỔI
+----------------------------------------------------------------------------------------------------
+TRƯỚC  android/app/src/main/kotlin/optdemo/data/KeystorePinning.kt:71
+   71 | private fun clientBefore(trusted: HandshakeCertificates) = OkHttpClient.Builder()
+   72 |     .sslSocketFactory(trusted.sslSocketFactory(), trusted.trustManager)
+   73 |     .build()
+
+SAU  android/app/src/main/kotlin/optdemo/data/KeystorePinning.kt:77
+   77 | private fun clientAfter(trusted: HandshakeCertificates, serverPin: String, backupPin: String) = OkHttpClient.Builder()
+   78 |     .sslSocketFactory(trusted.sslSocketFactory(), trusted.trustManager)
+   79 |     .certificatePinner(CertificatePinner.Builder().add("localhost", serverPin, backupPin).build())
+   80 |     .build()
+
+KHÁC NHAU (dấu - là dòng bỏ đi, dấu + là dòng thêm vào)
+  @@ -1,3 +1,4 @@
+  -private fun clientBefore(trusted: HandshakeCertificates) = OkHttpClient.Builder()
+  +private fun clientAfter(trusted: HandshakeCertificates, serverPin: String, backupPin: String) = OkHttpClient.Builder()
+       .sslSocketFactory(trusted.sslSocketFactory(), trusted.trustManager)
+  +    .certificatePinner(CertificatePinner.Builder().add("localhost", serverPin, backupPin).build())
+       .build()
+
+3. BẰNG CHỨNG
+----------------------------------------------------------------------------------------------------
+
+Hai server cùng tên localhost, chứng chỉ do hai CA khác nhau cấp, máy tin cả hai CA
+$ adb shell am start ... --es demo E1 --es variant pin-before|pin-after
+  TRƯỚC:
+    [T7] server=real issuer='CN=CA that' spki=sha256/dSF2rgQU7a5g1Cy3etKKrty/m26coxuwrjy14pa+dHQ=
+    [T8] server=real http=200
+    [T9] server=real requests_received=1 authorization_seen=Bearer demo-access-token-1
+   [T10] server=fake issuer='CN=CA khac' spki=sha256/opcCw8paFpTpMyZ5yhrtB0ZazRRwMxXPsSFC5fnZx3w=
+   [T11] server=fake http=200
+   [T12] server=fake requests_received=1 authorization_seen=Bearer demo-access-token-1
+  SAU:
+   [S24] server=real issuer='CN=CA that' spki=sha256/92vN0qh4t9iZmRDeLDBlhKIel4y5wXojbL886LnE5+8=
+   [S25] server=real http=200
+   [S26] server=real requests_received=1 authorization_seen=Bearer demo-access-token-1
+   [S27] server=fake issuer='CN=CA khac' spki=sha256/yHBSS9YHto+LpRpz+TdhlFtM5/A0OrtdiBbWqaZccZw=
+   [S28] server=fake exception=javax.net.ssl.SSLPeerUnverifiedException
+   [S29]   Certificate pinning failure!
+   [S30]     Peer certificate chain:
+   [S31]       sha256/yHBSS9YHto+LpRpz+TdhlFtM5/A0OrtdiBbWqaZccZw=: CN=server gia
+   [S32]       sha256//Po0AtXRHvg1ubCqjXUckCqx1NCsWVUV706cJqwIrLU=: CN=CA khac
+   [S33]     Pinned certificates for localhost:
+   [S34]       sha256/92vN0qh4t9iZmRDeLDBlhKIel4y5wXojbL886LnE5+8=
+   [S35]       sha256/2Iw9sfiuM6bPf7CpCmQEOJfFt4I+QcKtKPgrAYuJCnI=
+   [S36] server=fake requests_received=0 authorization_seen=null
+
+4. BÊN TRONG
+----------------------------------------------------------------------------------------------------
+1. Trước: SharedPreferences là một tệp XML thường. Quyền tệp chỉ chặn app khác; root đọc được nguyên
+   văn token.
+   <- [T5]
+2. Sau: tệp chỉ còn 12 byte iv (số dùng một lần), bản mã dài đúng bằng token và 16 byte nhãn xác
+   thực của AES-GCM, tổng 48 byte. Hai lần lưu cùng token cho hai iv và hai bản mã khác nhau.
+   <- [S13] [S2] [S3] https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf
+3. Khóa AES sinh trong Android Keystore: app chỉ cầm một tham chiếu, getEncoded() luôn trả về null
+   vì mã nguồn của lớp đó viết cứng như vậy. Mã hóa chạy ở tiến trình hệ thống keystore2 qua binder,
+   nên mỗi lần gọi chậm hơn khóa trong tiến trình (1.231 so với 0.019 ms, trung vị 50 lần).
+   <- [S4] [S5] [S6] [S7] https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/keystore/java/android/security/keystore2/AndroidKeyStoreKey.java#101 https://developer.android.com/privacy-and-security/keystore
+4. Khóa được ghi trong cơ sở dữ liệu của keystore2 ở /data/misc/keystore, thuộc người dùng keystore,
+   đánh dấu bằng uid của app. Thư mục của app không có tệp khóa nào.
+   <- [S20] [S23] [S21] https://android.googlesource.com/platform/system/security/+/refs/tags/android-14.0.0_r1/keystore2/src/database.rs#865
+5. securityLevel = 0(SOFTWARE): máy ảo chạy KeyMint bằng phần mềm, không có TEE (vùng thực thi tách
+   biệt của chip) hay StrongBox. Khóa được tách khỏi tiến trình app nhưng không được phần cứng bảo
+   vệ. Trên điện thoại có TEE, cùng mã này cho TRUSTED_ENVIRONMENT.
+   <- [S4] https://developer.android.com/reference/android/security/keystore/KeyInfo#getSecurityLevel() https://developer.android.com/privacy-and-security/keystore
+6. KeyMint chạy ở tiến trình riêng (android.hardware.security.keymint-service), tách khỏi keystore2
+   và app. Tên tiến trình không cho biết khóa được bảo vệ bằng gì; căn cứ để nói phần mềm là
+   securityLevel ở trên.
+   <- [S22] [S21] [S4]
+7. Đổi 1 bit ở bản mã thì nhãn GCM không khớp, doFinal() ném AEADBadTagException thay vì trả về dữ
+   liệu sai.
+   <- [S8] https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf
+8. Pinning: sau bắt tay TLS, OkHttp lấy chuỗi chứng chỉ đã làm sạch, băm khóa công khai (SPKI) bằng
+   SHA-256 và so với từng pin. Không khớp cái nào thì ném SSLPeerUnverifiedException trước khi gửi
+   request, nên header Authorization không ra khỏi máy.
+   <- [T11] [S28] [S33] [S36] https://github.com/square/okhttp/blob/parent-5.5.1/okhttp/src/commonJvmAndroid/kotlin/okhttp3/CertificatePinner.kt#L157 https://github.com/square/okhttp/blob/parent-5.5.1/okhttp/src/commonJvmAndroid/kotlin/okhttp3/internal/connection/ConnectPlan.kt#L410
+
+5. KIỂM TRA
+----------------------------------------------------------------------------------------------------
+ĐẠT   Trước: root đọc được token nguyên văn
+ĐẠT   Sau: tệp không chứa token, đúng 12 + len(token) + 16 byte  (48 byte)
+ĐẠT   Sau: app vẫn đọc lại được token
+ĐẠT   key.encoded của khóa Keystore là null
+ĐẠT   Sửa 1 byte bị phát hiện
+ĐẠT   Mức bảo mật được in đúng sự thật  (0(SOFTWARE))
+ĐẠT   Không pin: chứng chỉ lạ được chấp nhận và nhận được token
+ĐẠT   Có pin: chứng chỉ thật qua, chứng chỉ lạ bị chặn trước khi gửi
+
+6. ĐÁNH ĐỔI VÀ GIỚI HẠN
+----------------------------------------------------------------------------------------------------
+Cấu hình pin sai hoặc không có khóa dự phòng thì mọi bản đã cài mất kết nối khi server đổi chứng
+chỉ; vì vậy demo pin cả khóa thật lẫn một khóa dự phòng. Gọi Keystore phải qua tiến trình hệ thống,
+nên đặt ngoài luồng giao diện. Trên máy ảo khóa chỉ ở mức SOFTWARE: con số và kết luận về phần cứng
+chỉ đúng trên điện thoại có TEE. Mã hóa không cứu được token khi kẻ gian đã chạy được mã trong chính
+app: nó vẫn gọi Keystore giải mã hộ được.
+
+KẾT QUẢ E1: 8/8 kiểm tra đạt

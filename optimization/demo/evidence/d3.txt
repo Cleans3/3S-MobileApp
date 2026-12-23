@@ -1,0 +1,237 @@
+====================================================================================================
+D3. HTTP cache kèm ETag và nén dữ liệu   (slide 22, 33)
+====================================================================================================
+Lệnh: python3 lab.py d3   Lúc: 2026-12-23 12:04:34
+Máy: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz · Linux 7.0.0-44-generic · Python 3.12.3
+
+1. BÀI TOÁN
+----------------------------------------------------------------------------------------------------
+Mỗi lần mở app, trang chủ tải lại danh sách sản phẩm dù phần lớn thời gian dữ liệu không đổi. Demo
+dựng một server HTTP thật ở 127.0.0.1 và in đúng những byte đi qua socket. ETag là nhãn phiên bản do
+server gắn cho dữ liệu. gzip là cách nén không mất dữ liệu.
+
+2. MÃ ĐÃ ĐỔI
+----------------------------------------------------------------------------------------------------
+TRƯỚC  demos/d3.py:20
+   20 | def home_before(db, request):
+   21 |     body = to_json(db.execute(PRODUCTS).fetchall())
+   22 |     return 200, {"Content-Type": "application/json; charset=utf-8"}, body
+
+SAU  demos/d3.py:27
+   27 | def home_after(db, request):
+   28 |     version, = db.execute("SELECT version FROM catalog_version").fetchone()
+   29 |     etag = f'W/"catalog-{version}"'
+   30 |     headers = {"ETag": etag, "Cache-Control": "no-cache", "Vary": "Accept-Encoding"}
+   31 |     if etag in [t.strip() for t in request.get("If-None-Match", "").split(",")]:
+   32 |         return 304, headers, b""
+   33 |     body = to_json(db.execute(PRODUCTS).fetchall())
+   34 |     headers["Content-Type"] = "application/json; charset=utf-8"
+   35 |     if "gzip" in request.get("Accept-Encoding", ""):
+   36 |         body = gzip.compress(body, mtime=0)
+   37 |         headers["Content-Encoding"] = "gzip"
+   38 |     return 200, headers, body
+
+KHÁC NHAU (dấu - là dòng bỏ đi, dấu + là dòng thêm vào)
+  @@ -1,3 +1,12 @@
+  -def home_before(db, request):
+  +def home_after(db, request):
+  +    version, = db.execute("SELECT version FROM catalog_version").fetchone()
+  +    etag = f'W/"catalog-{version}"'
+  +    headers = {"ETag": etag, "Cache-Control": "no-cache", "Vary": "Accept-Encoding"}
+  +    if etag in [t.strip() for t in request.get("If-None-Match", "").split(",")]:
+  +        return 304, headers, b""
+       body = to_json(db.execute(PRODUCTS).fetchall())
+  -    return 200, {"Content-Type": "application/json; charset=utf-8"}, body
+  +    headers["Content-Type"] = "application/json; charset=utf-8"
+  +    if "gzip" in request.get("Accept-Encoding", ""):
+  +        body = gzip.compress(body, mtime=0)
+  +        headers["Content-Encoding"] = "gzip"
+  +    return 200, headers, body
+
+Số phiên bản không do hàm này tăng mà do trigger trong database, xem phần bằng chứng. Trigger là
+đoạn SQL database tự chạy mỗi khi bảng bị thêm, sửa hoặc xóa dòng.
+
+3. BẰNG CHỨNG
+----------------------------------------------------------------------------------------------------
+
+Request (dấu >) và response (dấu <) đọc thẳng từ socket
+$ GET http://127.0.0.1:45057/home
+  TRƯỚC:
+    [T1] --- mở app lần 1
+    [T2] > GET /home HTTP/1.1
+    [T3] > Host: shop.example
+    [T4] < HTTP/1.1 200 OK
+    [T5] < Server: BaseHTTP/0.6 Python/3.12.3
+    [T6] < Date: Wed, 23 Dec 2026 05:04:34 GMT
+    [T7] < Content-Type: application/json; charset=utf-8
+    [T8] < Content-Length: 33294
+    [T9] < Connection: close
+   [T10] nội dung bắt đầu bằng: [{"id": 1, "name": "Sạc dự phòng trắng mẫu 366", "c
+   [T11] byte trên đường truyền: gửi 42, nhận 33475 = 181 phần đầu + 33294 nội dung
+   [T12] server: 1 câu SQL, đọc 300 dòng
+   [T13] server SQL: SELECT id, name, category, price, stock FROM products ORDER BY id
+   [T14] --- mở app lần 2, dữ liệu chưa đổi
+   [T15] > GET /home HTTP/1.1
+   [T16] > Host: shop.example
+   [T17] < HTTP/1.1 200 OK
+   [T18] < Server: BaseHTTP/0.6 Python/3.12.3
+   [T19] < Date: Wed, 23 Dec 2026 05:04:34 GMT
+   [T20] < Content-Type: application/json; charset=utf-8
+   [T21] < Content-Length: 33294
+   [T22] < Connection: close
+   [T23] nội dung bắt đầu bằng: [{"id": 1, "name": "Sạc dự phòng trắng mẫu 366", "c
+   [T24] byte trên đường truyền: gửi 42, nhận 33475 = 181 phần đầu + 33294 nội dung
+   [T25] server: 1 câu SQL, đọc 300 dòng
+   [T26] server SQL: SELECT id, name, category, price, stock FROM products ORDER BY id
+  SAU:
+    [S1] --- client không khai báo gzip
+    [S2] > GET /home HTTP/1.1
+    [S3] > Host: shop.example
+    [S4] < HTTP/1.1 200 OK
+    [S5] < Server: BaseHTTP/0.6 Python/3.12.3
+    [S6] < Date: Wed, 23 Dec 2026 05:04:34 GMT
+    [S7] < ETag: W/"catalog-1"
+    [S8] < Cache-Control: no-cache
+    [S9] < Vary: Accept-Encoding
+   [S10] < Content-Type: application/json; charset=utf-8
+   [S11] < Content-Length: 33294
+   [S12] < Connection: close
+   [S13] nội dung bắt đầu bằng: [{"id": 1, "name": "Sạc dự phòng trắng mẫu 366", "c
+   [S14] byte trên đường truyền: gửi 42, nhận 33544 = 250 phần đầu + 33294 nội dung
+   [S15] server: 2 câu SQL, đọc 301 dòng
+   [S16] server SQL: SELECT version FROM catalog_version
+   [S17] server SQL: SELECT id, name, category, price, stock FROM products ORDER BY id
+   [S18] --- mở app lần 1
+   [S19] > GET /home HTTP/1.1
+   [S20] > Host: shop.example
+   [S21] > Accept-Encoding: gzip
+   [S22] < HTTP/1.1 200 OK
+   [S23] < Server: BaseHTTP/0.6 Python/3.12.3
+   [S24] < Date: Wed, 23 Dec 2026 05:04:34 GMT
+   [S25] < ETag: W/"catalog-1"
+   [S26] < Cache-Control: no-cache
+   [S27] < Vary: Accept-Encoding
+   [S28] < Content-Type: application/json; charset=utf-8
+   [S29] < Content-Encoding: gzip
+   [S30] < Content-Length: 3957
+   [S31] < Connection: close
+   [S32] nội dung bắt đầu bằng: 1f 8b 08 00 00 00 00 00 02 03 9d 5d cd ae 9e 37
+   [S33] byte trên đường truyền: gửi 65, nhận 4230 = 273 phần đầu + 3957 nội dung
+   [S34] server: 2 câu SQL, đọc 301 dòng
+   [S35] server SQL: SELECT version FROM catalog_version
+   [S36] server SQL: SELECT id, name, category, price, stock FROM products ORDER BY id
+   [S37] --- mở app lần 2, dữ liệu chưa đổi
+   [S38] > GET /home HTTP/1.1
+   [S39] > Host: shop.example
+   [S40] > Accept-Encoding: gzip
+   [S41] > If-None-Match: W/"catalog-1"
+   [S42] < HTTP/1.1 304 Not Modified
+   [S43] < Server: BaseHTTP/0.6 Python/3.12.3
+   [S44] < Date: Wed, 23 Dec 2026 05:04:34 GMT
+   [S45] < ETag: W/"catalog-1"
+   [S46] < Cache-Control: no-cache
+   [S47] < Vary: Accept-Encoding
+   [S48] < Connection: close
+   [S49] (không có nội dung)
+   [S50] byte trên đường truyền: gửi 95, nhận 190 = 190 phần đầu + 0 nội dung
+   [S51] server: 1 câu SQL, đọc 1 dòng
+   [S52] server SQL: SELECT version FROM catalog_version
+   [S53] (server chạy: UPDATE products SET price = price - 10000 WHERE id = 1)
+   [S54] --- mở app lần 3, giá vừa đổi
+   [S55] > GET /home HTTP/1.1
+   [S56] > Host: shop.example
+   [S57] > Accept-Encoding: gzip
+   [S58] > If-None-Match: W/"catalog-1"
+   [S59] < HTTP/1.1 200 OK
+   [S60] < Server: BaseHTTP/0.6 Python/3.12.3
+   [S61] < Date: Wed, 23 Dec 2026 05:04:34 GMT
+   [S62] < ETag: W/"catalog-2"
+   [S63] < Cache-Control: no-cache
+   [S64] < Vary: Accept-Encoding
+   [S65] < Content-Type: application/json; charset=utf-8
+   [S66] < Content-Encoding: gzip
+   [S67] < Content-Length: 3956
+   [S68] < Connection: close
+   [S69] nội dung bắt đầu bằng: 1f 8b 08 00 00 00 00 00 02 03 9d 5d cd ae 9e 37
+   [S70] byte trên đường truyền: gửi 95, nhận 4229 = 273 phần đầu + 3956 nội dung
+   [S71] server: 2 câu SQL, đọc 301 dòng
+   [S72] server SQL: SELECT version FROM catalog_version
+   [S73] server SQL: SELECT id, name, category, price, stock FROM products ORDER BY id
+
+Trigger đang nằm trong database
+$ SELECT sql FROM sqlite_master WHERE type = 'trigger'
+  SAU:
+   [S74] CREATE TRIGGER products_insert AFTER insert ON products BEGIN UPDATE catalog_version SET version = version + 1; END
+   [S75] CREATE TRIGGER products_update AFTER update ON products BEGIN UPDATE catalog_version SET version = version + 1; END
+   [S76] CREATE TRIGGER products_delete AFTER delete ON products BEGIN UPDATE catalog_version SET version = version + 1; END
+
+Vì sao gzip nén được
+  SAU:
+   [S77] JSON gốc: 33294 byte; chuỗi "category":  lặp 300 lần, riêng nó chiếm 3600 byte
+   [S78] sau gzip: 3957 byte = 11.9% bản gốc
+   [S79] cùng số byte nhưng ngẫu nhiên: gzip ra 33327 byte
+   [S80] nén bản đã nén thêm lần nữa: 3980 byte
+   [S81] SHA-256 bản không nén:      3aabbf1f7013e3f8c739d925c458cd5e
+   [S82] SHA-256 sau khi giải nén:   3aabbf1f7013e3f8c739d925c458cd5e
+
+  kiểu trả lời                      byte gửi  byte nhận  byte nội dung  CPU server ms (trung vị)  nhỏ nhất-lớn nhất
+  --------------------------------  --------  ---------  -------------  ------------------------  -----------------
+  200 đầy đủ (trước)                      42      33475          33294                      1.07          0.75-2.19
+  200 gzip (sau), lần đầu, giá mới        65       4229           3956                      3.13          2.22-3.85
+  304 (sau)                               95        190              0                      0.09          0.07-0.52
+  21 lượt xen kẽ trên 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz · Linux 7.0.0-44-generic · Python 3.12.3. CPU gồm truy vấn, đóng gói JSON và nén.
+  Bảng đo sau khi đổi giá, nên số byte nén có thể lệch vài byte so với lần 1 ở trên.
+
+4. BÊN TRONG
+----------------------------------------------------------------------------------------------------
+1. Bản cũ không có nhãn, server không có cách nào biết app đã giữ dữ liệu, nên lần 2 vẫn đọc 300
+   dòng và gửi lại đủ 33294 byte.
+   <- [T25] [T24]
+2. Lần 1 server đọc số phiên bản và gửi kèm ETag W/"catalog-1". Cache-Control: no-cache không có
+   nghĩa là cấm lưu, mà là được lưu nhưng phải hỏi lại server trước khi dùng.
+   <- [S25] [S26] https://www.rfc-editor.org/rfc/rfc9111#section-5.2.2.4
+3. Lần 2 app gửi lại nhãn trong If-None-Match. Server so hai nhãn, thấy khớp thì trả 304 và dừng.
+   304 theo chuẩn không có nội dung, app dùng bản đã lưu.
+   <- [S41] [S42] [S49] https://www.rfc-editor.org/rfc/rfc9110#section-15.4.5
+4. 304 rẻ vì server chỉ đọc 1 dòng để lấy số phiên bản, không đọc bảng products và không tạo JSON.
+   Nếu tính ETag bằng cách băm toàn bộ nội dung thì chỉ tiết kiệm được đường truyền, server vẫn làm
+   đủ việc.
+   <- [S51] [S52]
+5. Giá đổi thì trigger tăng số phiên bản, nhãn thành W/"catalog-2". Nhãn cũ không còn khớp nên app
+   nhận 200 với dữ liệu mới.
+   <- [S53] [S75] [S62] [S59]
+6. gzip dùng thuật toán DEFLATE: chuỗi đã gặp trong 32 KB gần nhất được thay bằng cặp (lùi lại bao
+   xa, dài bao nhiêu), sau đó ký hiệu hay gặp được mã hóa bằng ít bit hơn (mã Huffman). JSON lặp tên
+   trường ở mọi sản phẩm nên nén tốt, dữ liệu ngẫu nhiên thì không.
+   <- [S77] [S78] [S79] https://www.rfc-editor.org/rfc/rfc1951
+7. Hai byte đầu 1f 8b là dấu nhận biết của gzip. App chỉ nhận bản nén khi tự khai Accept-Encoding:
+   gzip, và giải nén ra đúng từng byte như bản gốc. Nén một dữ liệu đã nén (ảnh JPEG chẳng hạn) thì
+   không lợi gì.
+   <- [S32] [S82] [S80] https://www.rfc-editor.org/rfc/rfc1952
+8. W/ ở đầu nhãn nghĩa là nhãn yếu: hai bản cùng nội dung dù khác từng byte (nén và không nén) vẫn
+   dùng chung nhãn. Vary báo cho cache trung gian giữ riêng bản nén và bản không nén.
+   <- [S7] [S25] [S27] [S82] https://www.rfc-editor.org/rfc/rfc9110#section-8.8.1
+
+5. KIỂM TRA
+----------------------------------------------------------------------------------------------------
+ĐẠT   TRƯỚC: hai lần mở app nhận nội dung giống hệt nhau, tải lại toàn bộ  (33294 byte mỗi lần)
+ĐẠT   SAU: dữ liệu chưa đổi thì 304 và 0 byte nội dung  (nhận 190 byte phần đầu)
+ĐẠT   304 không đọc bảng products  (1 dòng)
+ĐẠT   Giải nén gzip ra đúng bản gốc
+ĐẠT   gzip nhỏ hơn bản gốc  (33294 còn 3957 byte)
+ĐẠT   Giá đổi thì nhãn đổi, app nhận dữ liệu mới  (W/"catalog-1" thành W/"catalog-2")
+
+6. ĐÁNH ĐỔI VÀ GIỚI HẠN
+----------------------------------------------------------------------------------------------------
+Nhãn không đổi khi dữ liệu đổi thì app giữ mãi giá cũ. Vì vậy số phiên bản do trigger trong database
+tăng, không trông vào việc lập trình viên nhớ tăng. Server đọc số phiên bản trước rồi mới đọc sản
+phẩm: nếu giá đổi đúng lúc ở giữa, app chỉ tải thừa một lần chứ không giữ dữ liệu cũ dưới nhãn mới.
+
+304 vẫn tốn một lượt đi về, nên mạng chậm thì vẫn phải chờ. gzip đổi CPU lấy đường truyền, xem cột
+CPU trong bảng. Đo trên 127.0.0.1 nên chỉ số byte và việc server làm là có ý nghĩa, không suy ra
+thời gian trên mạng 4G.
+
+Mỗi thay đổi nhỏ làm cả danh sách phải tải lại. Danh sách rất lớn thì nên chia trang, mỗi trang một
+nhãn.
+
+KẾT QUẢ D3: 6/6 kiểm tra đạt

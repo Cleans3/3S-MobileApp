@@ -1,0 +1,299 @@
+====================================================================================================
+E3. Khóa bản ghi và mã chống xử lý trùng (idempotency key)   (slide 25)
+====================================================================================================
+Lệnh: python3 lab.py e3   Lúc: 2026-12-23 12:04:35
+Máy: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz · Linux 7.0.0-44-generic · Python 3.12.3
+
+1. BÀI TOÁN
+----------------------------------------------------------------------------------------------------
+Kho còn đúng 1 món. Hai khách bấm mua cùng lúc, mỗi request chạy trên một kết nối PostgreSQL riêng.
+Sau đó là lỗi thứ hai: mạng chập chờn, app không nhận được trả lời nên gửi lại đúng yêu cầu đặt hàng
+đó.
+
+Transaction là một nhóm câu lệnh cùng thành công hoặc cùng bị hủy. Chỉ bọc các câu lệnh trong BEGIN
+và COMMIT thì chưa đủ để hai transaction không giẫm lên nhau.
+
+2. MÃ ĐÃ ĐỔI
+----------------------------------------------------------------------------------------------------
+TRƯỚC  demos/e3.py:20
+   20 | def place_order_before(db, buyer, key):
+   21 |     db.run("BEGIN")
+   22 |     stock = int(db.value("SELECT stock FROM items WHERE id = 1"))
+   23 |     result = "hết hàng"
+   24 |     if stock > 0:
+   25 |         db.run("UPDATE items SET stock = stock - 1 WHERE id = 1")
+   26 |         order = db.value("INSERT INTO orders(buyer) VALUES ($1) RETURNING id", buyer)
+   27 |         result = f"đơn số {order}"
+   28 |     db.run("COMMIT")
+   29 |     return result
+
+SAU  demos/e3.py:34
+   34 | def place_order_after(db, buyer, key):
+   35 |     db.run("BEGIN")
+   36 |     if not db.value("INSERT INTO idempotency_keys(key) VALUES ($1) ON CONFLICT DO NOTHING RETURNING key", key):
+   37 |         saved = db.value("SELECT result FROM idempotency_keys WHERE key = $1", key)
+   38 |         db.run("COMMIT")
+   39 |         return saved
+   40 |     stock = int(db.value("SELECT stock FROM items WHERE id = 1 FOR UPDATE"))
+   41 |     result = "hết hàng"
+   42 |     if stock > 0:
+   43 |         db.run("UPDATE items SET stock = stock - 1 WHERE id = 1")
+   44 |         order = db.value("INSERT INTO orders(buyer) VALUES ($1) RETURNING id", buyer)
+   45 |         result = f"đơn số {order}"
+   46 |     db.run("UPDATE idempotency_keys SET result = $1 WHERE key = $2", result, key)
+   47 |     db.run("COMMIT")
+   48 |     return result
+
+KHÁC NHAU (dấu - là dòng bỏ đi, dấu + là dòng thêm vào)
+  @@ -1,5 +1,9 @@
+  -def place_order_before(db, buyer, key):
+  +def place_order_after(db, buyer, key):
+       db.run("BEGIN")
+  -    stock = int(db.value("SELECT stock FROM items WHERE id = 1"))
+  +    if not db.value("INSERT INTO idempotency_keys(key) VALUES ($1) ON CONFLICT DO NOTHING RETURNING key", key):
+  +        saved = db.value("SELECT result FROM idempotency_keys WHERE key = $1", key)
+  +        db.run("COMMIT")
+  +        return saved
+  +    stock = int(db.value("SELECT stock FROM items WHERE id = 1 FOR UPDATE"))
+       result = "hết hàng"
+       if stock > 0:
+  @@ -7,4 +11,5 @@
+           order = db.value("INSERT INTO orders(buyer) VALUES ($1) RETURNING id", buyer)
+           result = f"đơn số {order}"
+  +    db.run("UPDATE idempotency_keys SET result = $1 WHERE key = $2", result, key)
+       db.run("COMMIT")
+       return result
+
+Hàm chạy thật ở dưới chính là mã này. db.run và db.value gửi câu SQL qua một tiến trình psql giữ mở
+sẵn.
+
+3. BẰNG CHỨNG
+----------------------------------------------------------------------------------------------------
+
+Hai khách mua món cuối cùng. PostgreSQL 17.12, mức cô lập mặc định: read committed. A là backend pid 116, B là 122, * là chương trình điều phối.
+$ docker exec -i optdemo-pg psql -U postgres   (hai tiến trình, mỗi tiến trình một kết nối)
+  TRƯỚC:
+    [T1]     0.5 ms  A  gửi   BEGIN
+    [T2]     0.7 ms  A  nhận  xong
+    [T3]     0.7 ms  A  gửi   SELECT stock FROM items WHERE id = 1
+    [T4]     1.3 ms  A  nhận  1
+    [T5]     1.8 ms  B  gửi   BEGIN
+    [T6]     2.0 ms  B  nhận  xong
+    [T7]     2.0 ms  B  gửi   SELECT stock FROM items WHERE id = 1
+    [T8]     2.5 ms  B  nhận  1
+    [T9]     2.5 ms  *  cả hai đã đọc xong, cho A chạy tiếp
+   [T10]     2.6 ms  A  gửi   UPDATE items SET stock = stock - 1 WHERE id = 1
+   [T11]     2.9 ms  A  nhận  xong
+   [T12]     2.9 ms  A  gửi   INSERT INTO orders(buyer) VALUES ($1) RETURNING id   ['khách A']
+   [T13]     3.4 ms  A  nhận  1
+   [T14]     3.4 ms  A  gửi   COMMIT
+   [T15]     4.5 ms  A  nhận  xong
+   [T16]     4.5 ms  A  trả lời khách: đơn số 1
+   [T17]     4.6 ms  B  gửi   UPDATE items SET stock = stock - 1 WHERE id = 1
+   [T18]     4.8 ms  B  nhận  xong
+   [T19]     4.8 ms  B  gửi   INSERT INTO orders(buyer) VALUES ($1) RETURNING id   ['khách B']
+   [T20]     5.3 ms  B  nhận  2
+   [T21]     5.3 ms  B  gửi   COMMIT
+   [T22]     6.4 ms  B  nhận  xong
+   [T23]     6.4 ms  B  trả lời khách: đơn số 2
+   [T24] tồn kho = -1
+   [T25] số đơn  = 2
+   [T26] đơn 1 | khách A
+   [T27] đơn 2 | khách B
+  SAU:
+    [S1]     0.3 ms  A  gửi   BEGIN
+    [S2]     0.5 ms  A  nhận  xong
+    [S3]     0.5 ms  A  gửi   INSERT INTO idempotency_keys(key) VALUES ($1) ON CONFLICT DO NOTHING RETURNING key   [UUID('b9b69176-4f50-489b-9469-72b9943e371c')]
+    [S4]     1.0 ms  A  nhận  b9b69176-4f50-489b-9469-72b9943e371c
+    [S5]     1.0 ms  A  gửi   SELECT stock FROM items WHERE id = 1 FOR UPDATE
+    [S6]     1.2 ms  A  nhận  1
+    [S7]     1.5 ms  B  gửi   BEGIN
+    [S8]     1.6 ms  B  nhận  xong
+    [S9]     1.6 ms  B  gửi   INSERT INTO idempotency_keys(key) VALUES ($1) ON CONFLICT DO NOTHING RETURNING key   [UUID('a693b3d0-69c9-484a-8e3d-121ef67a4c67')]
+   [S10]     2.0 ms  B  nhận  a693b3d0-69c9-484a-8e3d-121ef67a4c67
+   [S11]     2.0 ms  B  gửi   SELECT stock FROM items WHERE id = 1 FOR UPDATE
+   [S12]     4.2 ms  *  PostgreSQL báo B đang chờ khóa, cho A chạy tiếp
+   [S13]     4.2 ms  A  gửi   UPDATE items SET stock = stock - 1 WHERE id = 1
+   [S14]     4.4 ms  A  nhận  xong
+   [S15]     4.4 ms  A  gửi   INSERT INTO orders(buyer) VALUES ($1) RETURNING id   ['khách A']
+   [S16]     4.7 ms  A  nhận  1
+   [S17]     4.7 ms  A  gửi   UPDATE idempotency_keys SET result = $1 WHERE key = $2   ['đơn số 1', UUID('b9b69176-4f50-489b-9469-72b9943e371c')]
+   [S18]     5.0 ms  A  nhận  xong
+   [S19]     5.0 ms  A  gửi   COMMIT
+   [S20]     6.1 ms  A  nhận  xong
+   [S21]     6.1 ms  A  trả lời khách: đơn số 1
+   [S22]     6.1 ms  B  nhận  0
+   [S23]     6.1 ms  B  gửi   UPDATE idempotency_keys SET result = $1 WHERE key = $2   ['hết hàng', UUID('a693b3d0-69c9-484a-8e3d-121ef67a4c67')]
+   [S24]     6.5 ms  B  nhận  xong
+   [S25]     6.5 ms  B  gửi   COMMIT
+   [S26]     7.7 ms  B  nhận  xong
+   [S27]     7.7 ms  B  trả lời khách: hết hàng
+   [S28] tồn kho = 0
+   [S29] số đơn  = 1
+   [S30] đơn 1 | khách A
+
+PostgreSQL nhìn thấy gì trong lúc B đang chờ (hỏi từ kết nối thứ ba)
+$ SELECT ... FROM pg_stat_activity;  SELECT ... FROM pg_locks;
+  SAU:
+   [S31] --- pid | state | wait_event_type | wait_event | blocked_by | query
+   [S32] 122 | active | Lock | transactionid | {116} | SELECT stock FROM items WHERE id = 1 FOR UPDATE
+   [S33] --- pid | locktype | mode | granted | transactionid
+   [S34] 116 | transactionid | ExclusiveLock | t | 751
+   [S35] 122 | transactionid | ExclusiveLock | t | 752
+   [S36] 122 | transactionid | ShareLock | f | 751
+   [S37] 122 | tuple | AccessExclusiveLock | t |
+
+Các phiên bản của bản ghi. ctid là vị trí vật lý, xmin là transaction tạo ra phiên bản này, xmax là transaction đã khóa hoặc đã thay thế nó.
+$ SELECT ctid, xmin, xmax, stock FROM items WHERE id = 1
+  TRƯỚC:
+   [T28] --- ctid | xmin | xmax | stock
+   [T29] (0,1) | 744 | 0 | 1   ban đầu
+   [T30] (0,1) | 744 | 0 | 1   A vừa SELECT
+  SAU:
+   [S38] --- ctid | xmin | xmax | stock
+   [S39] (0,1) | 749 | 0 | 1   ban đầu
+   [S40] (0,1) | 749 | 751 | 1   A vừa SELECT ... FOR UPDATE
+
+Bản ghi đó sau khi cả hai transaction kết thúc
+$ SELECT ctid, xmin, xmax, stock FROM items WHERE id = 1
+  TRƯỚC:
+   [T31] --- ctid | xmin | xmax | stock
+   [T32] (0,3) | 747 | 0 | -1   sau khi A và B xong
+  SAU:
+   [S41] --- ctid | xmin | xmax | stock
+   [S42] (0,2) | 751 | 752 | 0   sau khi A và B xong
+
+App gửi lại cùng một yêu cầu (kho có 5 món, khách chỉ muốn mua 1)
+  TRƯỚC:
+   [T33]     0.1 ms  A  gửi   BEGIN
+   [T34]     0.2 ms  A  nhận  xong
+   [T35]     0.2 ms  A  gửi   SELECT stock FROM items WHERE id = 1
+   [T36]     0.5 ms  A  nhận  5
+   [T37]     0.5 ms  A  gửi   UPDATE items SET stock = stock - 1 WHERE id = 1
+   [T38]     0.7 ms  A  nhận  xong
+   [T39]     0.7 ms  A  gửi   INSERT INTO orders(buyer) VALUES ($1) RETURNING id   ['khách A']
+   [T40]     1.1 ms  A  nhận  1
+   [T41]     1.1 ms  A  gửi   COMMIT
+   [T42]     2.3 ms  A  nhận  xong
+   [T43]     2.3 ms  A  trả lời khách: đơn số 1
+   [T44]     2.4 ms  B  gửi   BEGIN
+   [T45]     2.6 ms  B  nhận  xong
+   [T46]     2.6 ms  B  gửi   SELECT stock FROM items WHERE id = 1
+   [T47]     2.8 ms  B  nhận  4
+   [T48]     2.8 ms  B  gửi   UPDATE items SET stock = stock - 1 WHERE id = 1
+   [T49]     2.9 ms  B  nhận  xong
+   [T50]     2.9 ms  B  gửi   INSERT INTO orders(buyer) VALUES ($1) RETURNING id   ['khách A']
+   [T51]     3.2 ms  B  nhận  2
+   [T52]     3.2 ms  B  gửi   COMMIT
+   [T53]     4.4 ms  B  nhận  xong
+   [T54]     4.4 ms  B  trả lời khách: đơn số 2
+   [T55] tồn kho = 3
+   [T56] số đơn  = 2
+   [T57] đơn 1 | khách A
+   [T58] đơn 2 | khách A
+  SAU:
+   [S43]     0.1 ms  A  gửi   BEGIN
+   [S44]     0.3 ms  A  nhận  xong
+   [S45]     0.3 ms  A  gửi   INSERT INTO idempotency_keys(key) VALUES ($1) ON CONFLICT DO NOTHING RETURNING key   [UUID('d82cd04f-d348-4b5a-ad97-07bad0e47bac')]
+   [S46]     0.8 ms  A  nhận  d82cd04f-d348-4b5a-ad97-07bad0e47bac
+   [S47]     0.8 ms  B  gửi   BEGIN
+   [S48]     1.1 ms  B  nhận  xong
+   [S49]     1.1 ms  B  gửi   INSERT INTO idempotency_keys(key) VALUES ($1) ON CONFLICT DO NOTHING RETURNING key   [UUID('d82cd04f-d348-4b5a-ad97-07bad0e47bac')]
+   [S50]     1.6 ms  *  bản gửi lại đang chờ bản đầu, cho bản đầu chạy tiếp
+   [S51]     1.6 ms  A  gửi   SELECT stock FROM items WHERE id = 1 FOR UPDATE
+   [S52]     1.9 ms  A  nhận  5
+   [S53]     2.0 ms  A  gửi   UPDATE items SET stock = stock - 1 WHERE id = 1
+   [S54]     2.1 ms  A  nhận  xong
+   [S55]     2.1 ms  A  gửi   INSERT INTO orders(buyer) VALUES ($1) RETURNING id   ['khách A']
+   [S56]     2.5 ms  A  nhận  1
+   [S57]     2.5 ms  A  gửi   UPDATE idempotency_keys SET result = $1 WHERE key = $2   ['đơn số 1', UUID('d82cd04f-d348-4b5a-ad97-07bad0e47bac')]
+   [S58]     2.7 ms  A  nhận  xong
+   [S59]     2.7 ms  A  gửi   COMMIT
+   [S60]     3.9 ms  A  nhận  xong
+   [S61]     3.9 ms  A  trả lời khách: đơn số 1
+   [S62]     4.0 ms  B  nhận  xong
+   [S63]     4.0 ms  B  gửi   SELECT result FROM idempotency_keys WHERE key = $1   [UUID('d82cd04f-d348-4b5a-ad97-07bad0e47bac')]
+   [S64]     4.2 ms  B  nhận  đơn số 1
+   [S65]     4.2 ms  B  gửi   COMMIT
+   [S66]     4.3 ms  B  nhận  xong
+   [S67]     4.3 ms  B  trả lời khách: đơn số 1
+   [S68]     4.4 ms  B  gửi   BEGIN
+   [S69]     4.6 ms  B  nhận  xong
+   [S70]     4.6 ms  B  gửi   INSERT INTO idempotency_keys(key) VALUES ($1) ON CONFLICT DO NOTHING RETURNING key   [UUID('d82cd04f-d348-4b5a-ad97-07bad0e47bac')]
+   [S71]     4.7 ms  B  nhận  xong
+   [S72]     4.7 ms  B  gửi   SELECT result FROM idempotency_keys WHERE key = $1   [UUID('d82cd04f-d348-4b5a-ad97-07bad0e47bac')]
+   [S73]     4.9 ms  B  nhận  đơn số 1
+   [S74]     4.9 ms  B  gửi   COMMIT
+   [S75]     4.9 ms  B  nhận  xong
+   [S76]     4.9 ms  B  trả lời khách: đơn số 1
+   [S77] tồn kho = 4
+   [S78] số đơn  = 1
+   [S79] đơn 1 | khách A
+   [S80] d82cd04f-d348-4b5a-ad97-07bad0e47bac | đơn số 1   (dòng trong bảng idempotency_keys)
+
+Bản gửi lại chờ bản đầu ngay ở chỉ mục duy nhất của cột key
+$ SELECT ... FROM pg_stat_activity
+  SAU:
+   [S81] 122 | active | Lock | transactionid | {116} | INSERT INTO idempotency_keys(key) VALUES ($1) ON CONFLICT DO
+
+4. BÊN TRONG
+----------------------------------------------------------------------------------------------------
+1. Ở mức cô lập read committed, SELECT thường chỉ đọc phiên bản đã COMMIT gần nhất và không khóa bản
+   ghi nào. A và B đều đọc được 1, đều quyết định bán.
+   <- [T3] [T4] [T8] https://www.postgresql.org/docs/17/transaction-iso.html
+2. UPDATE của B có khóa bản ghi, nhưng quá muộn vì quyết định đã xong. UPDATE đọc lại phiên bản A
+   vừa ghi (0) rồi trừ tiếp, nên tồn kho = -1. Phép trừ không bị mất, cái sai là bán món không còn.
+   <- [T17] [T24]
+3. FOR UPDATE ghi số transaction của A (751) vào ô xmax trong phần đầu của chính bản ghi. Chỉ bản
+   ghi này bị khóa, món khác vẫn bán được. Vì khóa ghi ngay trên bản ghi chứ không giữ trong bộ nhớ,
+   PostgreSQL không giới hạn số bản ghi bị khóa cùng lúc.
+   <- [T30] [S40] https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-ROWS
+4. B đọc tới bản ghi, thấy xmax = 751 chưa kết thúc. B xin khóa ShareLock trên transactionid 751 và
+   chưa được cấp (granted = f). Đây là cách chờ một transaction kết thúc: transaction nào cũng tự
+   giữ ExclusiveLock trên số của mình. Khóa tuple mà B đang giữ là chỗ đứng đầu hàng: khách thứ ba
+   tới sẽ xếp sau B.
+   <- [S11] [S32] [S36] [S37] https://www.postgresql.org/docs/17/view-pg-locks.html https://github.com/postgres/postgres/blob/REL_17_STABLE/src/backend/access/heap/README.tuplock
+5. A COMMIT thì khóa trên số transaction của A được nhả, B được đánh thức, đi theo bản ghi tới phiên
+   bản mới, kiểm tra lại điều kiện WHERE trên đó và nhận 0. B trả lời hết hàng.
+   <- [S19] [S22] https://www.postgresql.org/docs/17/transaction-iso.html
+6. UPDATE không sửa tại chỗ mà ghi một phiên bản mới ở ctid khác. xmin của phiên bản mới là số
+   transaction của A. xmax = 752 là dấu khóa FOR UPDATE của B, B đã xong nên dấu này không còn chặn
+   ai.
+   <- [S42] https://www.postgresql.org/docs/17/ddl-system-columns.html
+7. Khóa bản ghi không chặn được yêu cầu gửi lại, vì khi đó hai request chạy lần lượt và kho vẫn còn
+   hàng. Bản cũ tạo 2 đơn cho một lần bấm.
+   <- [T56]
+8. Cột key là khóa chính nên có chỉ mục duy nhất. INSERT thứ hai gặp key do transaction đầu ghi mà
+   chưa COMMIT, nên phải chờ xem transaction đó thành công hay bị hủy.
+   <- [S49] [S81] https://www.postgresql.org/docs/17/index-unique-checks.html
+9. Bản đầu COMMIT, ON CONFLICT DO NOTHING không thêm dòng nào, và server đọc lại kết quả đã lưu để
+   trả cho app. Key, đơn hàng và tồn kho nằm trong cùng một transaction nên không thể có đơn mà
+   thiếu key.
+   <- [S63] [S80] [S78] https://www.postgresql.org/docs/17/sql-insert.html
+
+5. KIỂM TRA
+----------------------------------------------------------------------------------------------------
+ĐẠT   TRƯỚC: cả hai khách đều đặt được món cuối cùng, kho âm  (tồn kho = -1, số đơn  = 2)
+ĐẠT   SAU: đúng một đơn, người còn lại được báo hết hàng  (tồn kho = 0, số đơn  = 1, B: hết hàng)
+ĐẠT   B chờ đúng transaction ghi trong xmax của bản ghi  (751 = 751)
+ĐẠT   PostgreSQL báo B bị A chặn  (blocked_by = {116})
+ĐẠT   TRƯỚC: gửi lại tạo hai đơn  (['đơn số 1', 'đơn số 2'])
+ĐẠT   SAU: gửi 3 lần cùng key vẫn một đơn và cùng một câu trả lời  (['đơn số 1', 'đơn số 1', 'đơn số 1'])
+
+6. ĐÁNH ĐỔI VÀ GIỚI HẠN
+----------------------------------------------------------------------------------------------------
+Các request mua cùng một món phải xếp hàng, transaction giữ khóa càng lâu thì hàng chờ càng dài, nên
+không gọi mạng khi đang giữ khóa. Khóa nhiều món theo thứ tự khác nhau có thể gây deadlock (hai
+transaction chờ nhau mãi); cách tránh là luôn khóa theo thứ tự id.
+
+Với riêng việc trừ kho, câu UPDATE ... SET stock = stock - 1 WHERE id = 1 AND stock > 0 cũng đủ đúng
+mà không cần SELECT trước. FOR UPDATE hợp khi còn phải kiểm tra thêm ở giữa.
+
+Bảng key lớn dần nên phải xóa key cũ, ví dụ sau 48 giờ. App phải tạo key một lần cho mỗi lần bấm mua
+và giữ nguyên khi gửi lại. Bản demo chưa kiểm tra trường hợp cùng key mà nội dung yêu cầu khác nhau,
+server thật nên từ chối.
+
+Thứ tự xen kẽ ở đây do chương trình sắp đặt để lần nào cũng thấy lỗi. Ngoài thực tế lỗi chỉ xảy ra
+khi trùng thời điểm.
+
+KẾT QUẢ E3: 6/6 kiểm tra đạt

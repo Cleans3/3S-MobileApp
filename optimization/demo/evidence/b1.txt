@@ -1,0 +1,143 @@
+====================================================================================================
+B1. Decode ảnh theo đúng cỡ hiển thị   (slide 17, 31, 37)
+====================================================================================================
+Lệnh: python3 lab.py b1   Lúc: 2026-12-23 12:04:53
+Máy: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz · Linux 7.0.0-44-generic · Python 3.12.3
+
+1. BÀI TOÁN
+----------------------------------------------------------------------------------------------------
+Ảnh sản phẩm thật 4288 x 2848 điểm ảnh, tệp JPEG khoảng 3,5 MB, nhưng ô trên màn hình chỉ cỡ 512 x
+384. Decode (giải nén JPEG thành từng điểm ảnh) nguyên cỡ thì RAM tính theo số điểm ảnh, không theo
+dung lượng tệp. App giữ 3 ảnh cùng lúc, đo kích thước ảnh, số byte Bitmap chiếm và mức tăng của
+native heap (vùng nhớ C/C++ của tiến trình, ngoài heap Java) sau mỗi lần decode.
+
+2. MÃ ĐÃ ĐỔI
+----------------------------------------------------------------------------------------------------
+TRƯỚC  android/app/src/main/kotlin/optdemo/data/DecodeSize.kt:15
+   15 | private fun decodeBefore(jpeg: ByteArray): Bitmap =
+   16 |     BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
+
+SAU  android/app/src/main/kotlin/optdemo/data/DecodeSize.kt:20
+   20 | private fun decodeAfter(jpeg: ByteArray): Bitmap {
+   21 |     // Lượt 1: chỉ đọc phần đầu tệp để biết kích thước, chưa cấp phát điểm ảnh
+   22 |     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+   23 |     BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, options)
+   24 | 
+   25 |     // Lượt 2: giải nén ở cỡ nhỏ nhất vẫn phủ kín ô hiển thị
+   26 |     options.inSampleSize = sampleSizeFor(options.outWidth, options.outHeight, CELL_W, CELL_H)
+   27 |     options.inJustDecodeBounds = false
+   28 |     return BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, options)
+   29 | }
+   30 | 
+   31 | private fun sampleSizeFor(width: Int, height: Int, cellW: Int, cellH: Int): Int {
+   32 |     var sample = 1
+   33 |     while (width / (sample * 2) >= cellW && height / (sample * 2) >= cellH) sample *= 2
+   34 |     return sample
+   35 | }
+
+KHÁC NHAU (dấu - là dòng bỏ đi, dấu + là dòng thêm vào)
+  @@ -1,2 +1,16 @@
+  -private fun decodeBefore(jpeg: ByteArray): Bitmap =
+  -    BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
+  +private fun decodeAfter(jpeg: ByteArray): Bitmap {
+  +    // Lượt 1: chỉ đọc phần đầu tệp để biết kích thước, chưa cấp phát điểm ảnh
+  +    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+  +    BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, options)
+  +
+  +    // Lượt 2: giải nén ở cỡ nhỏ nhất vẫn phủ kín ô hiển thị
+  +    options.inSampleSize = sampleSizeFor(options.outWidth, options.outHeight, CELL_W, CELL_H)
+  +    options.inJustDecodeBounds = false
+  +    return BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, options)
+  +}
+  +
+  +private fun sampleSizeFor(width: Int, height: Int, cellW: Int, cellH: Int): Int {
+  +    var sample = 1
+  +    while (width / (sample * 2) >= cellW && height / (sample * 2) >= cellH) sample *= 2
+  +    return sample
+  +}
+
+inJustDecodeBounds = true chỉ đọc phần đầu tệp để lấy kích thước. inSampleSize = n lấy 1 điểm ảnh
+cho mỗi n điểm theo mỗi chiều.
+
+3. BẰNG CHỨNG
+----------------------------------------------------------------------------------------------------
+
+Decode 3 ảnh, giữ cả 3 trong RAM, rồi recycle()
+$ adb shell am start ... --es demo B1 --es variant before|after   (log OPTDEMO)
+  TRƯỚC:
+    [T1] file=onitsuka-4288.jpg file_bytes=3507188 cell=512x384
+    [T2] image=1 size=4288x2848 config=ARGB_8888 row_bytes=17152 allocation_bytes=48848896 native_delta=48899120 java_delta=535960 decode_ms=205.3
+    [T3] image=2 size=4288x2848 config=ARGB_8888 row_bytes=17152 allocation_bytes=48848896 native_delta=48850480 java_delta=-33312 decode_ms=137.6
+    [T4] image=3 size=4288x2848 config=ARGB_8888 row_bytes=17152 allocation_bytes=48848896 native_delta=48853376 java_delta=-16232 decode_ms=135.0
+    [T5] recycle images=3 native_delta=-146559552
+  SAU:
+    [S1] file=onitsuka-4288.jpg file_bytes=3507188 cell=512x384
+    [S2] image=1 size=1072x712 config=ARGB_8888 row_bytes=4288 allocation_bytes=3053056 native_delta=3048640 java_delta=-22216 decode_ms=68.4
+    [S3] image=2 size=1072x712 config=ARGB_8888 row_bytes=4288 allocation_bytes=3053056 native_delta=3055888 java_delta=152 decode_ms=79.4
+    [S4] image=3 size=1072x712 config=ARGB_8888 row_bytes=4288 allocation_bytes=3053056 native_delta=3100048 java_delta=495104 decode_ms=66.5
+    [S5] recycle images=3 native_delta=-9167424
+
+Hỏi thẳng bộ giải nén: chỉ đọc kích thước, rồi từng inSampleSize (5 lần mỗi mức, trung vị)
+$ adb shell am start ... --es demo B1 --es variant probe
+  SAU:
+    [S6] bounds_only size=4288x2848 mime=image/jpeg bitmap=null native_delta=160
+    [S7] sample=1 size=4288x2848 allocation_bytes=48848896 decode_ms_median=100.3 min=79.3 max=192.5
+    [S8] sample=2 size=2144x1424 allocation_bytes=12212224 decode_ms_median=57.7 min=53.6 max=66.0
+    [S9] sample=3 size=1429x949 allocation_bytes=5424484 decode_ms_median=70.4 min=57.6 max=75.7
+   [S10] sample=4 size=1072x712 allocation_bytes=3053056 decode_ms_median=44.9 min=39.1 max=53.8
+   [S11] sample=8 size=536x356 allocation_bytes=763264 decode_ms_median=36.4 min=32.9 max=40.4
+   [S12] sample=16 size=268x178 allocation_bytes=190816 decode_ms_median=32.0 min=30.9 max=34.3
+
+                            kích thước        byte  1 MB = 1.000.000 byte
+  ------------------------  ----------  ----------  ---------------------
+  tệp JPEG                               3.507.188                 3,5 MB
+  decode nguyên cỡ           4288x2848  48.848.896                48,8 MB
+  inSampleSize = 4            1072x712   3.053.056                 3,1 MB
+  tính tay 4288 x 2848 x 4              48.848.896                48,8 MB
+
+  giữ 3 ảnh     native heap tăng (byte)  heap Java tăng (byte)  recycle() trả lại (byte)
+  ------------  -----------------------  ---------------------  ------------------------
+  4288x2848 x3              146.602.976                486.416               146.559.552
+  1072x712 x3                 9.204.576                473.040                 9.167.424
+
+4. BÊN TRONG
+----------------------------------------------------------------------------------------------------
+1. Bitmap ARGB_8888 tốn 4 byte cho mỗi điểm ảnh: 4288 x 2848 x 4 = 48.848.896 byte, đúng bằng
+   allocationByteCount, dù tệp JPEG chỉ 3.507.188 byte. RAM phụ thuộc số điểm ảnh, không phụ thuộc
+   mức nén.
+   <- [T1] [T2] https://developer.android.com/topic/performance/graphics/manage-memory
+2. Từ Android 8, điểm ảnh nằm ở native heap, heap Java chỉ giữ một đối tượng nhỏ bọc ngoài. Mỗi ảnh
+   làm native heap tăng khoảng 48,9 MB, heap Java gần như không đổi (535.960 byte, là nhiễu của GC).
+   Vì vậy phải đo bằng Debug.getNativeHeapAllocatedSize(), con số mallinfo().uordblks của malloc.
+   <- [T2] https://developer.android.com/topic/performance/graphics/manage-memory https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/core/jni/android_os_Debug.cpp#169
+3. Bitmap thường được cấp bằng calloc(size) trong hwui, nên recycle() trả đúng chừng ấy byte cho
+   malloc ngay, không chờ GC.
+   <- [T5] [S5] https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/libs/hwui/hwui/Bitmap.cpp#171
+4. inJustDecodeBounds chỉ đọc phần đầu tệp: trả về null, đã biết 4288x2848 mà native heap chỉ tăng
+   160 byte.
+   <- [S6]
+5. Với JPEG, mẫu 2, 4, 8 được libjpeg-turbo làm ngay trong lúc giải nén (bỏ bớt hệ số DCT, scale
+   1/2, 1/4, 1/8), nên giải nén cũng nhanh hơn: nguyên cỡ 100,3 ms, mẫu 4 còn 44,9 ms.
+   <- [S7] [S10] https://android.googlesource.com/platform/external/skia/+/refs/tags/android-14.0.0_r1/src/codec/SkSampledCodec.cpp#24 https://android.googlesource.com/platform/external/skia/+/refs/tags/android-14.0.0_r1/src/codec/SkJpegCodec.cpp#519 https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/libs/hwui/jni/BitmapFactory.cpp#392
+6. Tài liệu ghi inSampleSize được làm tròn xuống lũy thừa của 2, nhưng trên Android 14 inSampleSize
+   = 3 cho ra 1429x949, tức 4288 / 3. Skia không tìm được hệ số libjpeg chia hết nên tự lấy mẫu từng
+   hàng, từng cột sau khi giải nén. Nên dùng lũy thừa của 2 như hàm của Android Developers.
+   <- [S9] https://developer.android.com/reference/android/graphics/BitmapFactory.Options#inSampleSize https://android.googlesource.com/platform/external/skia/+/refs/tags/android-14.0.0_r1/src/codec/SkSampledCodec.cpp#24 https://developer.android.com/topic/performance/graphics/load-bitmap
+
+5. KIỂM TRA
+----------------------------------------------------------------------------------------------------
+ĐẠT   allocationByteCount = rộng x cao x 4
+ĐẠT   Điểm ảnh nằm ở native heap (lệch dưới 5% so với allocationByteCount)  ([48899120, 48850480, 48853376])
+ĐẠT   Heap Java tăng chưa tới 2% số byte điểm ảnh
+ĐẠT   Ảnh sau vẫn phủ kín ô 512 x 384  (1072x712)
+ĐẠT   Ảnh sau nhỏ hơn ít nhất 16 lần  (16 lần)
+ĐẠT   inJustDecodeBounds không cấp phát điểm ảnh
+
+6. ĐÁNH ĐỔI VÀ GIỚI HẠN
+----------------------------------------------------------------------------------------------------
+Ảnh đã thu nhỏ không phóng to lại cho nét được: màn xem chi tiết phải decode lại ở cỡ lớn hơn. Lũy
+thừa của 2 có thể cho ảnh lớn hơn ô tới gần 4 lần số điểm ảnh; muốn sát hơn thì dùng
+inDensity/inTargetDensity hoặc để thư viện như Coil tự làm. Thời gian decode đo trên máy ảo, CPU của
+máy tính, không phải điện thoại.
+
+KẾT QUẢ B1: 6/6 kiểm tra đạt

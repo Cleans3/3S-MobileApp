@@ -1,0 +1,214 @@
+====================================================================================================
+D2. Debounce và luồng nền khi gõ tìm kiếm   (slide 21, 33)
+====================================================================================================
+Lệnh: python3 lab.py d2   Lúc: 2026-12-23 12:04:37
+Máy: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz · Linux 7.0.0-44-generic · Python 3.12.3
+
+1. BÀI TOÁN
+----------------------------------------------------------------------------------------------------
+Người dùng gõ "ao thun" (7 phím, mỗi phím cách 120 ms). Kho giả có độ trễ nhân tạo, được in ở mỗi
+dòng start: từ khóa ngắn khớp nhiều dòng nên trả về chậm hơn. Biến thể "-pause" cho người dùng dừng
+500 ms sau chữ "ao", lâu hơn mức chờ 300 ms của debounce.
+
+2. MÃ ĐÃ ĐỔI
+----------------------------------------------------------------------------------------------------
+TRƯỚC  android/app/src/main/kotlin/optdemo/data/DebounceSearch.kt:26
+   26 | private class SearchOnEveryKey(
+   27 |     private val scope: CoroutineScope,
+   28 |     private val repo: ProductRepo,
+   29 |     private val show: (query: String, hits: Int) -> Unit,
+   30 | ) : SearchBox {
+   31 |     override fun onKey(text: String) {
+   32 |         scope.launch { show(text, repo.search(text)) }
+   33 |     }
+   34 | }
+
+SAU  android/app/src/main/kotlin/optdemo/data/DebounceSearch.kt:38
+   38 | @OptIn(FlowPreview::class)
+   39 | private class DebouncedSearch(
+   40 |     scope: CoroutineScope,
+   41 |     private val repo: ProductRepo,
+   42 |     private val show: (query: String, hits: Int) -> Unit,
+   43 | ) : SearchBox {
+   44 |     private val query = MutableStateFlow("")
+   45 | 
+   46 |     init {
+   47 |         scope.launch {
+   48 |             query.filter { it.isNotEmpty() }
+   49 |                 .debounce(300)
+   50 |                 .collectLatest { q ->
+   51 |                     show(q, withContext(Dispatchers.IO) { repo.search(q) })
+   52 |                 }
+   53 |         }
+   54 |     }
+   55 | 
+   56 |     override fun onKey(text: String) { query.value = text }
+   57 | }
+
+KHÁC NHAU (dấu - là dòng bỏ đi, dấu + là dòng thêm vào)
+  @@ -1,9 +1,20 @@
+  -private class SearchOnEveryKey(
+  -    private val scope: CoroutineScope,
+  +@OptIn(FlowPreview::class)
+  +private class DebouncedSearch(
+  +    scope: CoroutineScope,
+       private val repo: ProductRepo,
+       private val show: (query: String, hits: Int) -> Unit,
+   ) : SearchBox {
+  -    override fun onKey(text: String) {
+  -        scope.launch { show(text, repo.search(text)) }
+  +    private val query = MutableStateFlow("")
+  +
+  +    init {
+  +        scope.launch {
+  +            query.filter { it.isNotEmpty() }
+  +                .debounce(300)
+  +                .collectLatest { q ->
+  +                    show(q, withContext(Dispatchers.IO) { repo.search(q) })
+  +                }
+  +        }
+       }
+  +
+  +    override fun onKey(text: String) { query.value = text }
+   }
+
+3. BẰNG CHỨNG
+----------------------------------------------------------------------------------------------------
+
+Gõ liền 7 phím
+$ adb shell am start ... --es demo D2 --es variant before|after
+  TRƯỚC:
+    [T1] t=15 key text='a'
+    [T2] t=16 start query='a' latency_ms=900 thread=main
+    [T3] t=136 key text='ao'
+    [T4] t=136 start query='ao' latency_ms=1200 thread=main
+    [T5] t=256 key text='ao '
+    [T6] t=256 start query='ao ' latency_ms=150 thread=main
+    [T7] t=378 key text='ao t'
+    [T8] t=378 start query='ao t' latency_ms=150 thread=main
+    [T9] t=408 result query='ao ' hits=15000
+   [T10] t=408 show query='ao ' hits=15000 thread=main
+   [T11] t=499 key text='ao th'
+   [T12] t=499 start query='ao th' latency_ms=150 thread=main
+   [T13] t=530 result query='ao t' hits=5000
+   [T14] t=530 show query='ao t' hits=5000 thread=main
+   [T15] t=619 key text='ao thu'
+   [T16] t=619 start query='ao thu' latency_ms=150 thread=main
+   [T17] t=650 result query='ao th' hits=5000
+   [T18] t=650 show query='ao th' hits=5000 thread=main
+   [T19] t=740 key text='ao thun'
+   [T20] t=740 start query='ao thun' latency_ms=150 thread=main
+   [T21] t=771 result query='ao thu' hits=5000
+   [T22] t=771 show query='ao thu' hits=5000 thread=main
+   [T23] t=891 result query='ao thun' hits=5000
+   [T24] t=891 show query='ao thun' hits=5000 thread=main
+   [T25] t=918 result query='a' hits=20000
+   [T26] t=918 show query='a' hits=20000 thread=main
+   [T27] t=1337 result query='ao' hits=15000
+   [T28] t=1337 show query='ao' hits=15000 thread=main
+   [T29] final typed='ao thun' screen='ao'
+  SAU:
+    [S1] t=19 key text='a'
+    [S2] t=140 key text='ao'
+    [S3] t=261 key text='ao '
+    [S4] t=381 key text='ao t'
+    [S5] t=501 key text='ao th'
+    [S6] t=622 key text='ao thu'
+    [S7] t=742 key text='ao thun'
+    [S8] t=1044 start query='ao thun' latency_ms=150 thread=DefaultDispatcher-worker-1
+    [S9] t=1196 result query='ao thun' hits=5000
+   [S10] t=1196 show query='ao thun' hits=5000 thread=main
+   [S11] final typed='ao thun' screen='ao thun'
+
+Dừng 500 ms sau 'ao'
+$ adb shell am start ... --es demo D2 --es variant before-pause|after-pause
+  TRƯỚC:
+   [T30] t=23 key text='a'
+   [T31] t=25 start query='a' latency_ms=900 thread=main
+   [T32] t=144 key text='ao'
+   [T33] t=144 start query='ao' latency_ms=1200 thread=main
+   [T34] t=644 key text='ao '
+   [T35] t=645 start query='ao ' latency_ms=150 thread=main
+   [T36] t=765 key text='ao t'
+   [T37] t=765 start query='ao t' latency_ms=150 thread=main
+   [T38] t=797 result query='ao ' hits=15000
+   [T39] t=798 show query='ao ' hits=15000 thread=main
+   [T40] t=885 key text='ao th'
+   [T41] t=886 start query='ao th' latency_ms=150 thread=main
+   [T42] t=917 result query='ao t' hits=5000
+   [T43] t=917 show query='ao t' hits=5000 thread=main
+   [T44] t=928 result query='a' hits=20000
+   [T45] t=928 show query='a' hits=20000 thread=main
+   [T46] t=1006 key text='ao thu'
+   [T47] t=1006 start query='ao thu' latency_ms=150 thread=main
+   [T48] t=1037 result query='ao th' hits=5000
+   [T49] t=1037 show query='ao th' hits=5000 thread=main
+   [T50] t=1126 key text='ao thun'
+   [T51] t=1126 start query='ao thun' latency_ms=150 thread=main
+   [T52] t=1157 result query='ao thu' hits=5000
+   [T53] t=1157 show query='ao thu' hits=5000 thread=main
+   [T54] t=1278 result query='ao thun' hits=5000
+   [T55] t=1278 show query='ao thun' hits=5000 thread=main
+   [T56] t=1347 result query='ao' hits=15000
+   [T57] t=1347 show query='ao' hits=15000 thread=main
+   [T58] final typed='ao thun' screen='ao'
+  SAU:
+   [S12] t=18 key text='a'
+   [S13] t=144 key text='ao'
+   [S14] t=446 start query='ao' latency_ms=1200 thread=DefaultDispatcher-worker-1
+   [S15] t=644 key text='ao '
+   [S16] t=765 key text='ao t'
+   [S17] t=885 key text='ao th'
+   [S18] t=1006 key text='ao thu'
+   [S19] t=1126 key text='ao thun'
+   [S20] t=1427 cancel query='ao' cause=ld: Child of the scoped flow was cancelled
+   [S21] t=1428 start query='ao thun' latency_ms=150 thread=DefaultDispatcher-worker-1
+   [S22] t=1581 result query='ao thun' hits=5000
+   [S23] t=1581 show query='ao thun' hits=5000 thread=main
+   [S24] final typed='ao thun' screen='ao thun'
+
+  biến thể      truy vấn chạy  bị hủy  màn hình cuối cùng
+  ------------  -------------  ------  ------------------
+  before                    7       0                  ao
+  after                     1       0             ao thun
+  before-pause              7       0                  ao
+  after-pause               2       1             ao thun
+
+4. BÊN TRONG
+----------------------------------------------------------------------------------------------------
+1. Trước: mỗi phím launch một coroutine riêng, 7 truy vấn chạy chồng thời gian lên nhau trên cùng
+   luồng main (đồng thời, không phải song song) và không ai hủy ai. Kết quả nào về sau cùng thì
+   thắng, không phải kết quả của từ khóa mới nhất: 'ao' bắt đầu sớm, chạy lâu, về cuối và đè lên 'ao
+   thun'.
+   <- [T4] [T28] [T29]
+2. debounce(300) gom các giá trị trong một vòng select: có giá trị mới trước khi hết 300 ms thì bỏ
+   giá trị cũ và đặt lại đồng hồ, chỉ phát đi giá trị đứng yên đủ 300 ms.
+   <- [S8] https://github.com/Kotlin/kotlinx.coroutines/blob/1.11.0/kotlinx-coroutines-core/common/src/flow/operators/Delay.kt#L56
+3. collectLatest chạy khối xử lý trong một coroutine con. Có giá trị mới thì nó cancel() coroutine
+   cũ và join() chờ dừng hẳn rồi mới chạy khối mới, nên 'ao' bị hủy ngay ở delay() đang treo, kết
+   quả cũ không bao giờ hiện.
+   <- [S14] [S20] https://github.com/Kotlin/kotlinx.coroutines/blob/1.11.0/kotlinx-coroutines-core/common/src/flow/internal/Merge.kt
+4. withContext(Dispatchers.IO) đưa truy vấn sang luồng nền (tên DefaultDispatcher-worker-n), show()
+   quay về luồng main. Trong demo này việc đổi luồng không tạo ra khác biệt: kho giả treo ở delay(),
+   tức là nhường luồng chứ không chặn, nên bản trước cũng vẫn nhận phím đều. Nó cần thiết khi truy
+   vấn thật chặn luồng (SQLite, đọc tệp, gọi mạng kiểu chờ): chặn luồng main quá 5 s thì Android báo
+   ANR.
+   <- [T4] [S8] [S23] https://kotlinlang.org/docs/coroutine-context-and-dispatchers.html https://developer.android.com/topic/performance/vitals/anr
+
+5. KIỂM TRA
+----------------------------------------------------------------------------------------------------
+ĐẠT   Trước: kết quả cũ đè lên từ khóa cuối  (final typed='ao thun' screen='ao')
+ĐẠT   Sau: gõ liền chỉ chạy 1 truy vấn
+ĐẠT   Sau: màn hình là kết quả của từ khóa cuối
+ĐẠT   Sau: truy vấn cũ bị hủy khi có từ khóa mới
+ĐẠT   Sau: truy vấn chạy ngoài luồng main
+
+6. ĐÁNH ĐỔI VÀ GIỚI HẠN
+----------------------------------------------------------------------------------------------------
+Kết quả hiện chậm thêm 300 ms sau phím cuối. Người gõ chậm hơn 300 ms mỗi phím thì vẫn ra nhiều truy
+vấn, như biến thể "-pause". Hủy chỉ có tác dụng khi truy vấn chịu hủy: delay(), truy vấn suspend của
+Room và hàm suspend của Retrofit thì chịu hủy. Gọi thẳng execute() của OkHttp thì không, phải tự gọi
+call.cancel(); vòng lặp CPU thuần thì phải tự gọi ensureActive(). Độ trễ của kho là nhân tạo, để lỗi
+xảy ra mỗi lần chạy.
+
+KẾT QUẢ D2: 5/5 kiểm tra đạt

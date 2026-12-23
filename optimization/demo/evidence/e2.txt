@@ -1,0 +1,214 @@
+====================================================================================================
+E2. Token ngắn hạn, xoay vòng refresh token và gộp refresh   (slide 24, 35)
+====================================================================================================
+Lệnh: python3 lab.py e2   Lúc: 2026-12-23 11:54:20
+Máy: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz · Linux 7.0.0-44-generic · Python 3.12.3
+
+1. BÀI TOÁN
+----------------------------------------------------------------------------------------------------
+Mở lại app sau khi access token (mã ngắn hạn gửi kèm mỗi request) hết hạn, trang chủ gửi cùng lúc 4
+request và cả 4 nhận 401. Refresh token (mã dài hạn dùng để xin access token mới) được xoay vòng:
+mỗi mã chỉ dùng một lần. Server xác thực giả chạy ngay trong app, mỗi lượt gọi trễ đúng số ms in ở
+dòng latency_ms. Nhật ký của server là bằng chứng. Mọi token đều là chuỗi giả.
+
+2. MÃ ĐÃ ĐỔI
+----------------------------------------------------------------------------------------------------
+TRƯỚC  android/app/src/main/kotlin/optdemo/data/RefreshRotation.kt:80
+   80 | private class RefreshOnEvery401(private val server: AuthServer, @Volatile private var tokens: Tokens) : Api {
+   81 |     override suspend fun get(path: String): Int {
+   82 |         val status = server.api(path, tokens.access)
+   83 |         if (status != 401) return status
+   84 | 
+   85 |         val fresh = server.refresh(tokens.refresh, path) ?: return 401
+   86 |         tokens = fresh
+   87 |         return server.api(path, fresh.access)
+   88 |     }
+   89 | }
+
+SAU  android/app/src/main/kotlin/optdemo/data/RefreshRotation.kt:93
+   93 | private class SingleFlightRefresh(private val server: AuthServer, @Volatile private var tokens: Tokens) : Api {
+   94 |     private val mutex = Mutex()
+   95 | 
+   96 |     override suspend fun get(path: String): Int {
+   97 |         val sent = tokens
+   98 |         val status = server.api(path, sent.access)
+   99 |         if (status != 401) return status
+  100 | 
+  101 |         val fresh = mutex.withLock {
+  102 |             // Đã có request khác đổi token trong lúc mình chờ khóa: dùng luôn, không refresh nữa
+  103 |             if (tokens !== sent) tokens
+  104 |             else server.refresh(sent.refresh, path)?.also { tokens = it }
+  105 |         } ?: return 401
+  106 |         return server.api(path, fresh.access)
+  107 |     }
+  108 | }
+
+KHÁC NHAU (dấu - là dòng bỏ đi, dấu + là dòng thêm vào)
+  @@ -1,9 +1,15 @@
+  -private class RefreshOnEvery401(private val server: AuthServer, @Volatile private var tokens: Tokens) : Api {
+  +private class SingleFlightRefresh(private val server: AuthServer, @Volatile private var tokens: Tokens) : Api {
+  +    private val mutex = Mutex()
+  +
+       override suspend fun get(path: String): Int {
+  -        val status = server.api(path, tokens.access)
+  +        val sent = tokens
+  +        val status = server.api(path, sent.access)
+           if (status != 401) return status
+   
+  -        val fresh = server.refresh(tokens.refresh, path) ?: return 401
+  -        tokens = fresh
+  +        val fresh = mutex.withLock {
+  +            // Đã có request khác đổi token trong lúc mình chờ khóa: dùng luôn, không refresh nữa
+  +            if (tokens !== sent) tokens
+  +            else server.refresh(sent.refresh, path)?.also { tokens = it }
+  +        } ?: return 401
+           return server.api(path, fresh.access)
+       }
+
+SERVER GIẢ, DÙNG CHUNG CHO CẢ HAI BÊN  android/app/src/main/kotlin/optdemo/data/RefreshRotation.kt:53
+   53 | /** Mỗi refresh token chỉ dùng được một lần. Thấy lại mã cũ thì coi là bị đánh cắp và thu hồi cả phiên. */
+   54 | suspend fun refresh(token: String, caller: String): Tokens? {
+   55 |     delay(LATENCY_MS)
+   56 |     return synchronized(this) {
+   57 |         refreshCalls++
+   58 |         if (revoked && token !in used) {
+   59 |             event("server POST /refresh from=$caller token=$token status=400 reason=session_revoked")
+   60 |             return@synchronized null
+   61 |         }
+   62 |         if (!used.add(token)) {
+   63 |             revoked = true
+   64 |             event("server POST /refresh from=$caller token=$token status=400 reason=reuse_detected session=revoked")
+   65 |             return@synchronized null
+   66 |         }
+   67 |         generation++
+   68 |         event("server POST /refresh from=$caller token=$token status=200 issued=demo-access-$generation,demo-refresh-$generation")
+   69 |         Tokens("demo-access-$generation", "demo-refresh-$generation")
+   70 |     }
+   71 | }
+TRƯỚC  android/app/src/main/kotlin/optdemo/data/RefreshRotation.kt:31
+   31 | /** Chỉ xem hạn dùng ghi trong token, không hỏi phiên còn sống không. */
+   32 | private fun rejectByExpiry(access: String): String? =
+   33 |     if (access in expired) "token_expired" else null
+
+SAU  android/app/src/main/kotlin/optdemo/data/RefreshRotation.kt:37
+   37 | /** Mỗi request đều tra trạng thái phiên trước, rồi mới xem hạn dùng. */
+   38 | private fun rejectBySession(access: String): String? =
+   39 |     if (revoked) "session_revoked" else if (access in expired) "token_expired" else null
+
+KHÁC NHAU (dấu - là dòng bỏ đi, dấu + là dòng thêm vào)
+  @@ -1,3 +1,3 @@
+  -/** Chỉ xem hạn dùng ghi trong token, không hỏi phiên còn sống không. */
+  -private fun rejectByExpiry(access: String): String? =
+  -    if (access in expired) "token_expired" else null
+  +/** Mỗi request đều tra trạng thái phiên trước, rồi mới xem hạn dùng. */
+  +private fun rejectBySession(access: String): String? =
+  +    if (revoked) "session_revoked" else if (access in expired) "token_expired" else null
+
+3. BẰNG CHỨNG
+----------------------------------------------------------------------------------------------------
+
+4 request cùng gặp 401
+$ adb shell am start ... --es demo E2 --es variant before|after
+  TRƯỚC:
+    [T1] latency_ms=80
+    [T2] t=89 server GET /suggest access=demo-access-1 status=401 reason=token_expired
+    [T3] t=89 server GET /account access=demo-access-1 status=401 reason=token_expired
+    [T4] t=89 server GET /cart access=demo-access-1 status=401 reason=token_expired
+    [T5] t=90 server GET /notices access=demo-access-1 status=401 reason=token_expired
+    [T6] t=172 server POST /refresh from=/account token=demo-refresh-1 status=200 issued=demo-access-2,demo-refresh-2
+    [T7] t=173 server POST /refresh from=/suggest token=demo-refresh-1 status=400 reason=reuse_detected session=revoked
+    [T8] t=173 server POST /refresh from=/cart token=demo-refresh-1 status=400 reason=reuse_detected session=revoked
+    [T9] t=173 server POST /refresh from=/notices token=demo-refresh-1 status=400 reason=reuse_detected session=revoked
+   [T10] t=253 server GET /account access=demo-access-2 status=401 reason=session_revoked
+   [T11] client /account final_status=401
+   [T12] client /notices final_status=401
+   [T13] client /cart final_status=401
+   [T14] client /suggest final_status=401
+   [T15] summary refresh_calls=4 ok=0 of=4
+   [T16] t=334 server GET /account access=demo-access-2 status=401 reason=session_revoked
+   [T17] t=414 server POST /refresh from=/account token=demo-refresh-2 status=400 reason=session_revoked
+   [T18] next_request final_status=401
+  SAU:
+    [S1] latency_ms=80
+    [S2] t=86 server GET /account access=demo-access-1 status=401 reason=token_expired
+    [S3] t=86 server GET /cart access=demo-access-1 status=401 reason=token_expired
+    [S4] t=87 server GET /suggest access=demo-access-1 status=401 reason=token_expired
+    [S5] t=87 server GET /notices access=demo-access-1 status=401 reason=token_expired
+    [S6] t=167 server POST /refresh from=/account token=demo-refresh-1 status=200 issued=demo-access-2,demo-refresh-2
+    [S7] t=249 server GET /account access=demo-access-2 status=200
+    [S8] t=250 server GET /cart access=demo-access-2 status=200
+    [S9] t=251 server GET /suggest access=demo-access-2 status=200
+   [S10] t=251 server GET /notices access=demo-access-2 status=200
+   [S11] client /account final_status=200
+   [S12] client /notices final_status=200
+   [S13] client /cart final_status=200
+   [S14] client /suggest final_status=200
+   [S15] summary refresh_calls=1 ok=4 of=4
+   [S16] t=333 server GET /account access=demo-access-2 status=200
+   [S17] next_request final_status=200
+
+Đăng xuất từ xa rồi dùng lại access token cũ
+$ adb shell am start ... --es demo E2 --es variant revoke-before|revoke-after
+  TRƯỚC:
+   [T19] latency_ms=80
+   [T20] t=81 server GET /account access=demo-access-1 status=200
+   [T21] t=82 server remote_sign_out session=revoked
+   [T22] t=163 server GET /account access=demo-access-1 status=200
+  SAU:
+   [S18] latency_ms=80
+   [S19] t=81 server GET /account access=demo-access-1 status=200
+   [S20] t=81 server remote_sign_out session=revoked
+   [S21] t=162 server GET /account access=demo-access-1 status=401 reason=session_revoked
+
+Kẻ gian dùng lại refresh token cũ sau khi chủ đã refresh
+$ adb shell am start ... --es demo E2 --es variant theft
+  SAU:
+   [S22] latency_ms=80
+   [S23] t=81 server POST /refresh from=owner token=demo-refresh-1 status=200 issued=demo-access-2,demo-refresh-2
+   [S24] t=163 server GET /account access=demo-access-2 status=200
+   [S25] t=244 server POST /refresh from=thief token=demo-refresh-1 status=400 reason=reuse_detected session=revoked
+   [S26] t=325 server GET /account access=demo-access-2 status=401 reason=session_revoked
+
+                          lượt refresh  request thành công / 4  request kế tiếp
+  ----------------------  ------------  ----------------------  ---------------
+  mỗi request tự refresh             4                       0              401
+  single flight                      1                       4              200
+
+4. BÊN TRONG
+----------------------------------------------------------------------------------------------------
+1. Xoay vòng: refresh thành công thì cấp cặp mã mới và đánh dấu mã cũ đã dùng. Thấy lại một mã đã
+   dùng, server không biết ai là chủ thật nên thu hồi cả phiên, đúng như RFC 9700 mô tả.
+   <- [T6] [T9] https://www.rfc-editor.org/rfc/rfc9700#section-4.14.2
+2. Trước: 4 request cùng gửi demo-refresh-1. Request tới trước được cấp mã mới, 3 request sau bị coi
+   là dùng lại và cả phiên bị thu hồi, nên ngay cả mã vừa cấp cũng hết dùng được. App tự kích hoạt
+   cơ chế chống trộm của chính mình.
+   <- [T17] [T9] [T15] [T18]
+3. Sau: Mutex cho một coroutine vào refresh, các coroutine khác treo ở lock() mà không chặn luồng.
+   Ra khỏi khóa, request sau so token hiện tại với token nó đã gửi: khác nhau tức là đã có người
+   refresh, dùng luôn mã mới. Thiếu bước so lại này thì 4 request vẫn refresh 4 lần, chỉ là lần
+   lượt.
+   <- [S6] [S15] https://github.com/Kotlin/kotlinx.coroutines/blob/1.11.0/kotlinx-coroutines-core/common/src/sync/Mutex.kt
+4. Access token cũ chỉ bị từ chối ngay sau đăng xuất khi server tra trạng thái phiên ở mỗi request.
+   Chỉ xem hạn dùng thì mã còn dùng được tới lúc hết hạn.
+   <- [T21] [T22] [S20] [S21]
+5. Kẻ gian dùng mã cũ thì chính chủ cũng bị đá ra: đó là cái giá RFC 9700 chấp nhận để chặn mã bị
+   đánh cắp.
+   <- [S25] [S26] https://www.rfc-editor.org/rfc/rfc9700#section-4.14.2
+
+5. KIỂM TRA
+----------------------------------------------------------------------------------------------------
+ĐẠT   Trước: 4 lượt refresh, phiên bị thu hồi
+ĐẠT   Trước: phiên đã chết, request kế tiếp vẫn 401
+ĐẠT   Sau: đúng 1 lượt refresh, 4/4 thành công
+ĐẠT   Sau: không có dòng reuse_detected
+ĐẠT   Đăng xuất từ xa: mã cũ bị từ chối ngay
+ĐẠT   Mã cũ bị dùng lại: thu hồi cả phiên
+
+6. ĐÁNH ĐỔI VÀ GIỚI HẠN
+----------------------------------------------------------------------------------------------------
+Server thêm một lần tra trạng thái phiên ở mỗi request (một truy vấn có chỉ mục hoặc một bộ nhớ
+đệm). Mutex chỉ gộp refresh trong một tiến trình: hai tiến trình, hoặc app và widget, vẫn có thể
+refresh cùng lúc. Độ trễ mạng là giả lập; server giả chỉ giữ đúng phần logic cần cho demo, không
+phải một máy chủ OAuth thật.
+
+KẾT QUẢ E2: 6/6 kiểm tra đạt

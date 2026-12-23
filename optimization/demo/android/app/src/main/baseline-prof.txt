@@ -1,0 +1,4 @@
+# H = hay chạy, S = dùng khi khởi động, P = dùng ngay sau khởi động.
+# Thư viện Compose tự kèm profile riêng, Gradle gộp tất cả thành một tệp trong APK.
+HSPLoptdemo/**->**(**)**
+Loptdemo/**;

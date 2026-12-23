@@ -1,0 +1,170 @@
+====================================================================================================
+C1. R8 và Baseline Profile   (slide 19)
+====================================================================================================
+Lệnh: python3 lab.py c1   Lúc: 2026-12-23 11:52:02
+Máy: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz · Linux 7.0.0-44-generic · Python 3.12.3
+
+1. BÀI TOÁN
+----------------------------------------------------------------------------------------------------
+R8 là công cụ chạy lúc build: xóa mã không dùng, đổi tên lớp và hàm thành tên ngắn, gộp mã. Tệp .dex
+trong APK chứa mã máy ảo của Android.
+
+Khi vừa cài, phần lớn mã .dex được chạy bằng cách thông dịch hoặc biên dịch dần trong lúc chạy
+(JIT). Baseline Profile là danh sách hàm đi kèm APK để máy biên dịch sẵn chúng thành mã máy (AOT).
+Demo so hai trạng thái của cùng một APK.
+
+2. MÃ ĐÃ ĐỔI
+----------------------------------------------------------------------------------------------------
+TRƯỚC  android/app/build.gradle.kts:29
+   29 | create("noR8") {
+   30 |     initWith(getByName("release"))
+   31 |     isMinifyEnabled = false
+   32 |     isShrinkResources = false
+   33 |     applicationIdSuffix = ".nor8"
+   34 |     matchingFallbacks += "release"
+   35 | }
+
+SAU  android/app/build.gradle.kts:20
+   20 | release {
+   21 |     isMinifyEnabled = true
+   22 |     isShrinkResources = true
+   23 |     proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+   24 |     signingConfig = signingConfigs.getByName("debug")
+   25 | }
+
+KHÁC NHAU (dấu - là dòng bỏ đi, dấu + là dòng thêm vào)
+  @@ -1,7 +1,6 @@
+  -create("noR8") {
+  -    initWith(getByName("release"))
+  -    isMinifyEnabled = false
+  -    isShrinkResources = false
+  -    applicationIdSuffix = ".nor8"
+  -    matchingFallbacks += "release"
+  +release {
+  +    isMinifyEnabled = true
+  +    isShrinkResources = true
+  +    proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+  +    signingConfig = signingConfigs.getByName("debug")
+   }
+
+Hai bản build từ cùng mã nguồn. Baseline Profile không cần cờ: tệp app/src/main/baseline-prof.txt có
+mặt là Gradle tự gộp vào APK.
+
+3. BẰNG CHỨNG
+----------------------------------------------------------------------------------------------------
+
+Kích thước APK và số đếm đọc từ phần đầu tệp .dex
+$ đọc class_defs_size và method_ids_size bằng struct, xem read_dex() trong demos/c1.py
+  TRƯỚC:
+    [T1] app-noR8.apk: 27893394 byte
+    [T2] classes*.dex: 23721916 byte, 15940 lớp, 119943 hàm (method_ids)
+    [T3] ảnh của demo B1 nằm trong APK: 3507188 byte
+  SAU:
+    [S1] app-release.apk: 5469955 byte
+    [S2] classes*.dex: 1721108 byte, 2040 lớp, 11580 hàm (method_ids)
+    [S3] ảnh của demo B1 nằm trong APK: 3507188 byte
+
+Theo một lớp qua R8: optdemo.ui.A1LazyList
+$ grep -n '^optdemo.ui.A1LazyList ->' app/build/outputs/mapping/release/mapping.txt
+  TRƯỚC:
+    [T4] trong app-noR8.apk có lớp optdemo.ui.A1LazyList: True
+  SAU:
+    [S4] mapping.txt:167751: optdemo.ui.A1LazyList -> e:
+    [S5] trong app-release.apk có lớp optdemo.ui.A1LazyList: False
+    [S6] trong app-release.apk có lớp e: True
+
+Lớp bị xóa và lớp được giữ
+$ xem usage.txt, seeds.txt trong app/build/outputs/mapping/release
+  TRƯỚC:
+    [T5] trong app-noR8.apk có lớp androidx.compose.material3.AlertDialogDefaults: True
+  SAU:
+    [S7] usage.txt:5900: androidx.compose.material3.AlertDialogDefaults
+    [S8] trong app-release.apk có lớp androidx.compose.material3.AlertDialogDefaults: False
+    [S9] usage.txt liệt kê 9596 lớp bị xóa trọn vẹn
+   [S10] aapt_rules.txt (Gradle sinh từ AndroidManifest.xml): -keep class optdemo.MainActivity { <init>(); }
+   [S11] seeds.txt:23: optdemo.MainActivity
+
+Trạng thái biên dịch của cùng một APK
+$ adb shell cmd package compile -m verify|speed-profile -f optdemo.app; adb shell dumpsys package optdemo.app
+  TRƯỚC:
+    [T6] x86_64: [status=verify] [reason=cmdline] [primary-abi]
+    [T7] base.odex: 33632 byte
+    [T8] base.vdex: 34312 byte
+  SAU:
+   [S12] x86_64: [status=speed-profile] [reason=cmdline] [primary-abi]
+   [S13] base.odex: 4773784 byte
+   [S14] base.vdex: 34312 byte
+   [S15] base.art: 401408 byte
+
+Nội dung profile
+$ adb shell profman --profile-file=/data/misc/profiles/ref/optdemo.app/primary.prof --apk=base.apk --dump-classes-and-methods
+  SAU:
+   [S16] baseline-prof.txt: HSPLoptdemo/**->**(**)**
+   [S17] baseline-prof.txt: Loptdemo/**;
+   [S18] sau khi Gradle gộp với profile của các thư viện: 3035 dòng, trong đó 2 dòng của app
+   [S19] assets/dexopt/baseline.prof trong APK: 4885 byte
+   [S20] profman đọc trên máy: 5263 hàm, 1362 lớp
+   [S21] HSPLbf;-><init>(Loptdemo/MainActivity;B)V
+   [S22] HSPLeg;-><init>(Loptdemo/MainActivity;)V
+   [S23] HSPLff;-><init>(Loptdemo/MainActivity;)V
+   [S24] HSPLoptdemo/MainActivity;-><init>()V
+
+TotalTime của 12 lần mở app nguội, xen kẽ hai trạng thái (ms)
+$ adb shell am start -W -S -n optdemo.app/optdemo.MainActivity --es demo A2 --es variant after
+  TRƯỚC:
+    [T9] 349 352 417 352 355 364 417 353 379 341 354 373
+  SAU:
+   [S25] 343 359 406 401 353 380 362 378 368 320 390 336
+
+  trạng thái     trung vị ms  nửa giữa  min-max
+  -------------  -----------  --------  -------
+  verify                 354   352-378  341-417
+  speed-profile          365   346-388  320-406
+  Máy ảo Android 14 trên 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz · Linux 7.0.0-44-generic · Python 3.12.3.
+  Chênh lệch trung vị -10 ms nằm trong độ dao động của phép đo (hai khoảng nửa giữa chồng nhau), nên chưa kết luận được là nhanh hơn.
+
+4. BÊN TRONG
+----------------------------------------------------------------------------------------------------
+1. R8 bắt đầu từ những chỗ chắc chắn được dùng. MainActivity do Android tạo theo tên ghi trong
+   manifest, R8 không thấy ai gọi, nên Gradle sinh sẵn luật -keep cho nó.
+   <- [S10] [S11]
+2. Từ đó R8 đi theo mọi lời gọi. Thứ không ai gọi tới thì bị xóa: thư viện Material có
+   AlertDialogDefaults nhưng app không dùng.
+   <- [S7] [S8] [T5]
+3. Lớp còn lại được đổi tên ngắn, optdemo.ui.A1LazyList thành e. mapping.txt là bảng tra ngược, phải
+   giữ lại để đọc được báo cáo lỗi của bản release.
+   <- [S4] [S6] https://developer.android.com/topic/performance/app-optimization/enable-app-optimization
+4. Kết quả: APK còn 19.6% so với bản không R8, từ 15940 lớp còn 2040 lớp. Riêng .dex còn 7.3%. R8
+   không thu nhỏ ảnh, nên tệp ảnh nằm nguyên trong cả hai bản. App demo rất nhỏ mà thư viện lớn, nên
+   mức giảm ở đây nhiều hơn ở app thật.
+   <- [T1] [T2] [S1] [S2] [S3]
+5. Trạng thái verify: mã chỉ được kiểm tra hợp lệ, chưa có mã máy, khi chạy phải thông dịch rồi JIT.
+   speed-profile: các hàm có trong profile được biên dịch sẵn, nên tệp .odex lớn hẳn lên.
+   <- [T6] [S12] [T7] [S13] https://source.android.com/docs/core/runtime/configure
+6. Dòng trong profile là mẫu tên hàm: H là hay chạy, S là dùng lúc khởi động, P là ngay sau khởi
+   động. Ta viết theo tên gốc, Gradle viết lại theo tên R8 đã đổi. Phần lớn nội dung đến từ profile
+   mà các thư viện (Compose, Activity) tự kèm.
+   <- [S16] [S18] [S20] https://developer.android.com/topic/performance/baselineprofiles/overview
+7. Chênh lệch trung vị -10 ms nằm trong độ dao động của phép đo (hai khoảng nửa giữa chồng nhau),
+   nên chưa kết luận được là nhanh hơn.
+   <- [T9] [S25]
+
+5. KIỂM TRA
+----------------------------------------------------------------------------------------------------
+ĐẠT   R8 làm APK nhỏ hơn, ít lớp và ít hàm hơn  (APK còn 19.6%)
+ĐẠT   Lớp theo dõi đã đổi tên đúng như mapping.txt
+ĐẠT   Lớp trong usage.txt không còn trong APK
+ĐẠT   MainActivity giữ nguyên tên
+ĐẠT   Trạng thái chuyển từ verify sang speed-profile
+ĐẠT   Profile có chứa mã của app  (6 dòng)
+
+6. ĐÁNH ĐỔI VÀ GIỚI HẠN
+----------------------------------------------------------------------------------------------------
+Lớp gọi theo tên lúc chạy (reflection) mà thiếu luật -keep thì bị xóa hoặc đổi tên, lỗi chỉ lộ ở bản
+release. Vì vậy phải kiểm thử bản release.
+
+Baseline Profile chỉ giúp những lần chạy đầu. Dùng lâu thì ART tự ghi profile từ thói quen dùng và
+biên dịch lúc máy rảnh, nên lợi thế giảm dần. Thời gian đo trên máy ảo x86, không thay cho điện
+thoại. Hãy tin trạng thái biên dịch và số đếm, coi thời gian là tham khảo.
+
+KẾT QUẢ C1: 6/6 kiểm tra đạt

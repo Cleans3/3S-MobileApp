@@ -1,0 +1,166 @@
+====================================================================================================
+B2. Giới hạn dung lượng và vòng đời của cache   (slide 18, 31, 35)
+====================================================================================================
+Lệnh: python3 lab.py b2   Lúc: 2026-12-23 11:51:59
+Máy: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz · Linux 7.0.0-44-generic · Python 3.12.3
+
+1. BÀI TOÁN
+----------------------------------------------------------------------------------------------------
+Bảng tin cuộn vô hạn giữ mọi ảnh đã xem trong RAM. Mỗi mục ở đây là 256 KB. App thêm 300 mục, đo số
+mục và heap Java. Sau đó người dùng A đăng xuất, người dùng B đăng nhập trên cùng máy và tra lại
+khóa "history". LRU (least recently used) là quy tắc bỏ mục lâu chưa dùng nhất. TTL là thời gian
+sống của một mục.
+
+2. MÃ ĐÃ ĐỔI
+----------------------------------------------------------------------------------------------------
+TRƯỚC  android/app/src/main/kotlin/optdemo/data/BoundedCache.kt:18
+   18 | private class UnboundedCache : Cache {
+   19 |     private val map = HashMap<String, ByteArray>()
+   20 |     override val entries get() = map.size
+   21 | 
+   22 |     override fun get(key: String) = map[key]
+   23 |     override fun put(key: String, value: ByteArray) { map[key] = value }
+   24 |     override fun onSignOut() {} // chỉ xóa phiên đăng nhập, không ai nhớ tới cache
+   25 | }
+
+SAU  android/app/src/main/kotlin/optdemo/data/BoundedCache.kt:29
+   29 | private class BoundedCache(maxBytes: Int, private val ttlMs: Long, onEvict: (String) -> Unit = {}) : Cache {
+   30 |     private class Entry(val value: ByteArray, val storedAt: Long)
+   31 | 
+   32 |     private val lru = object : LruCache<String, Entry>(maxBytes) {
+   33 |         override fun sizeOf(key: String, entry: Entry) = entry.value.size
+   34 |         override fun entryRemoved(evicted: Boolean, key: String, old: Entry, new: Entry?) {
+   35 |             if (evicted) onEvict(key)
+   36 |         }
+   37 |     }
+   38 |     override val entries get() = lru.snapshot().size
+   39 | 
+   40 |     override fun get(key: String): ByteArray? {
+   41 |         val entry = lru.get(key) ?: return null
+   42 |         if (SystemClock.elapsedRealtime() - entry.storedAt <= ttlMs) return entry.value
+   43 |         lru.remove(key) // hết hạn: coi như không có, nơi gọi sẽ tải lại
+   44 |         return null
+   45 |     }
+   46 |     override fun put(key: String, value: ByteArray) {
+   47 |         lru.put(key, Entry(value, SystemClock.elapsedRealtime()))
+   48 |     }
+   49 |     override fun onSignOut() = lru.evictAll()
+   50 | 
+   51 |     fun bytes() = lru.size()
+   52 |     fun keysOldestFirst() = lru.snapshot().keys.toList()
+   53 | }
+
+KHÁC NHAU (dấu - là dòng bỏ đi, dấu + là dòng thêm vào)
+  @@ -1,8 +1,25 @@
+  -private class UnboundedCache : Cache {
+  -    private val map = HashMap<String, ByteArray>()
+  -    override val entries get() = map.size
+  +private class BoundedCache(maxBytes: Int, private val ttlMs: Long, onEvict: (String) -> Unit = {}) : Cache {
+  +    private class Entry(val value: ByteArray, val storedAt: Long)
+   
+  -    override fun get(key: String) = map[key]
+  -    override fun put(key: String, value: ByteArray) { map[key] = value }
+  -    override fun onSignOut() {} // chỉ xóa phiên đăng nhập, không ai nhớ tới cache
+  +    private val lru = object : LruCache<String, Entry>(maxBytes) {
+  +        override fun sizeOf(key: String, entry: Entry) = entry.value.size
+  +        override fun entryRemoved(evicted: Boolean, key: String, old: Entry, new: Entry?) {
+  +            if (evicted) onEvict(key)
+  +        }
+  +    }
+  +    override val entries get() = lru.snapshot().size
+  +
+  +    override fun get(key: String): ByteArray? {
+  +        val entry = lru.get(key) ?: return null
+  +        if (SystemClock.elapsedRealtime() - entry.storedAt <= ttlMs) return entry.value
+  +        lru.remove(key) // hết hạn: coi như không có, nơi gọi sẽ tải lại
+  +        return null
+  +    }
+  +    override fun put(key: String, value: ByteArray) {
+  +        lru.put(key, Entry(value, SystemClock.elapsedRealtime()))
+  +    }
+  +    override fun onSignOut() = lru.evictAll()
+  +
+  +    fun bytes() = lru.size()
+  +    fun keysOldestFirst() = lru.snapshot().keys.toList()
+   }
+
+3. BẰNG CHỨNG
+----------------------------------------------------------------------------------------------------
+
+300 lần put, rồi đăng xuất và tra lại
+$ adb shell am start ... --es demo B2 --es variant before|after
+  TRƯỚC:
+    [T1] item_bytes=262144 limit_bytes=none heap_max=201326592
+    [T2] inserts=50 entries=50 heap_delta=13295040
+    [T3] inserts=100 entries=100 heap_delta=26609616
+    [T4] inserts=150 entries=150 heap_delta=39924016
+    [T5] inserts=200 entries=200 heap_delta=53239440
+    [T6] inserts=250 entries=250 heap_delta=66553840
+    [T7] inserts=300 entries=300 heap_delta=79868240
+    [T8] user=A get(history)=đơn hàng của khách A
+    [T9] sign_out entries=301 heap_delta=79868704
+   [T10] user=B get(history)=đơn hàng của khách A
+  SAU:
+    [S1] item_bytes=262144 limit_bytes=8388608 heap_max=201326592
+    [S2] inserts=50 entries=32 heap_delta=8534800
+    [S3] inserts=100 entries=32 heap_delta=8502440
+    [S4] inserts=150 entries=32 heap_delta=8502440
+    [S5] inserts=200 entries=32 heap_delta=8502440
+    [S6] inserts=250 entries=32 heap_delta=8518824
+    [S7] inserts=300 entries=32 heap_delta=8502440
+    [S8] user=A get(history)=đơn hàng của khách A
+    [S9] sign_out entries=0 heap_delta=-19400
+   [S10] user=B get(history)=null
+
+Cache chỉ chứa 4 byte, mỗi mục 1 byte: thứ tự từ cũ nhất tới mới nhất sau mỗi bước
+$ adb shell am start ... --es demo B2 --es variant lru
+  SAU:
+   [S11] step=put(A,B,C,D) oldest_first=[A, B, C, D] bytes=4 evicted=[]
+   [S12] step=get(A) oldest_first=[B, C, D, A] bytes=4 evicted=[]
+   [S13] step=put(E) oldest_first=[C, D, A, E] bytes=4 evicted=[B]
+   [S14] step=put(F,2_bytes) oldest_first=[A, E, F] bytes=4 evicted=[C, D]
+   [S15] ttl_ms=300 age_ms=0 get(F)=hit
+   [S16] ttl_ms=300 age_ms>=350 get(F)=miss oldest_first=[A, E]
+
+  sau 300 mục     số mục  heap Java tăng (byte)
+  --------------  ------  ---------------------
+  không giới hạn     300             79.868.240
+  LruCache 8 MB       32              8.502.440
+
+4. BÊN TRONG
+----------------------------------------------------------------------------------------------------
+1. Không giới hạn thì heap tăng đều theo số mục: 79.868.240 byte sau 300 mục, tức là rò rỉ có chủ
+   đích. Đăng xuất không động tới cache nên B đọc được dữ liệu của A.
+   <- [T7] [T9] [T10]
+2. LruCache bọc một LinkedHashMap tạo với accessOrder = true: mỗi get() chuyển mục đó xuống cuối
+   danh sách, nên đầu danh sách luôn là mục lâu chưa dùng nhất.
+   <- [S12] https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/core/java/android/util/LruCache.java#88 https://android.googlesource.com/platform/libcore/+/refs/tags/android-14.0.0_r1/ojluni/src/main/java/java/util/LinkedHashMap.java#329
+3. LruCache giữ một biến đếm size: put() cộng sizeOf() của mục mới và trừ sizeOf() của mục bị thay,
+   không cộng lại cả cache. Sau đó trimToSize() lặp khi size còn lớn hơn giới hạn: lấy mục đầu danh
+   sách (eldest), xóa nó và trừ cỡ của nó. Với giới hạn 8.388.608 byte và mục 262.144 byte thì giữ
+   được 32 mục.
+   <- [S7] [S13] https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/core/java/android/util/LruCache.java#167 https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/core/java/android/util/LruCache.java#197
+4. Một mục 2 byte đẩy ra 2 mục cũ: giới hạn tính theo byte do sizeOf() báo, không theo số mục.
+   <- [S14]
+5. TTL không có sẵn trong LruCache: mỗi mục lưu thời điểm ghi, get() thấy quá hạn thì xóa và trả về
+   null như chưa từng có.
+   <- [S15] [S16]
+6. evictAll() khi đăng xuất xóa hết mục, heap trở về gần mức ban đầu và B không thấy gì.
+   <- [S9] [S10] https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/core/java/android/util/LruCache.java
+
+5. KIỂM TRA
+----------------------------------------------------------------------------------------------------
+ĐẠT   Không giới hạn: số mục tăng theo số lần put  (300 mục sau 300 lần put)
+ĐẠT   LRU: số mục dừng ở giới hạn / cỡ mục  (32)
+ĐẠT   LRU: heap không tăng theo số lần put
+ĐẠT   get(A) cứu A, B bị xóa thay
+ĐẠT   Hết TTL thì get() trả về miss
+ĐẠT   Sau đăng xuất người B không đọc được dữ liệu của A
+
+6. ĐÁNH ĐỔI VÀ GIỚI HẠN
+----------------------------------------------------------------------------------------------------
+Giới hạn quá thấp thì cache ít trúng, TTL ngắn thì phải tải lại nhiều. evictAll() chỉ xóa cache
+trong RAM: cache trên đĩa phải xóa riêng. Ở đây mục là mảng byte trên heap Java; với Bitmap thì
+sizeOf() nên trả về allocationByteCount, vì điểm ảnh nằm ở native heap (xem B1).
+
+KẾT QUẢ B2: 6/6 kiểm tra đạt

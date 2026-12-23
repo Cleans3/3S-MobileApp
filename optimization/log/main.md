@@ -539,3 +539,18 @@
 - **Đo trước → sau:** không áp dụng: chỉ chuyển file.
 - **AI:** Claude Code (Opus 5.6), theo yêu cầu của người dùng.
 - **Kiểm thử:** không còn file nào ngoài `archive/` và nhật ký trỏ tới script.
+
+## 2026-12-23 11:55 · Thêm 12 demo chạy trên cửa sổ lệnh cho bài thuyết trình
+
+- **Vấn đề:** demo cũ đã chuyển vào `archive/`, bài thuyết trình chưa có demo nào bám theo 12 kỹ thuật trong slide và cho thấy bên trong hệ thống làm gì.
+- **Thay đổi:** thêm `optimization/demo/`: `lab.py` để chạy, `labkit.py` dùng chung, `demos/` gồm A1–A3, B1–B2, C1, D1–D3, E1–E3, một app Android riêng trong `android/`, và `evidence/` là bản ghi đầy đủ của từng demo. Demo không dùng mã hay dữ liệu của ShelfTap. Không sửa mã của app và server.
+- **Đo trước → sau:** lấy từ `evidence/`, máy ảo Android 14 và máy tính i7-11800H, Linux:
+  - A2: 50 khung hình cuộn, hàm @Composable chạy lại 50 → 0 lần.
+  - B1: ảnh 4288 × 2848, mỗi Bitmap 48.848.896 → 3.053.056 byte. B2: sau 300 lần thêm, 300 → 32 mục.
+  - C1: .dex 23.721.916 → 1.721.108 byte. Baseline Profile: 12 lần mở mỗi trạng thái, trung vị 354 và 365 ms, nằm trong độ dao động nên chưa kết luận được là nhanh hơn.
+  - D1: SQLite, 100.000 sản phẩm, trung vị LIKE → FTS4: "áo đen" 19,869 → 4,827 ms, từ hiếm 8,867 → 0,073 ms.
+  - D2: gõ 7 phím, 7 → 1 truy vấn. D3: 33.475 byte khi gửi đủ, 4.229 khi nén, 190 khi trả 304.
+  - E2: 4 request cùng gặp 401, 4 → 1 lần refresh, 0/4 → 4/4 thành công. E3: tồn kho -1 và 2 đơn → 0 và 1 đơn.
+- **AI:** Claude Code (Opus 5.6 và Opus 5.5; Opus 5.5 viết B1, B2, D2, E1, E2), theo yêu cầu của người dùng.
+- **Kiểm thử:** gỡ app khỏi máy ảo rồi chạy `python3 lab.py all --save`: 12/12 demo đạt. Bản `--short` của cả 12 demo cũng thoát với mã 0.
+- **Ghi chú cho báo cáo:** chưa thử trên Windows và điện thoại thật. Thời gian là của máy ảo hoặc máy tính, không so trực tiếp với số đo của ShelfTap. Keystore trên máy ảo chỉ ở mức phần mềm. Các chỗ demo khác với slide được liệt kê trong `optimization/demo/README.md`.

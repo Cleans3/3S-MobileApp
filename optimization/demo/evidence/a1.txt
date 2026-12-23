@@ -1,0 +1,260 @@
+====================================================================================================
+A1. Lazy list và key cho danh sách dài   (slide 14)
+====================================================================================================
+Lệnh: python3 lab.py a1   Lúc: 2026-12-23 12:05:43
+Máy: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz · Linux 7.0.0-44-generic · Python 3.12.3
+
+1. BÀI TOÁN
+----------------------------------------------------------------------------------------------------
+Danh mục rất dài nhưng màn hình chỉ hiện khoảng 10 hàng. Column tạo đủ mọi hàng ngay khi mở.
+LazyColumn chỉ tạo hàng cần hiện. Demo dùng cùng một hàng (ProductRow) cho mọi biến thể và ghi lại
+từng lần hàng được tạo, được bỏ, được dùng lại.
+
+Composition là bước chạy hàm @Composable để biết màn hình gồm những gì. "compose row=5" trong log
+nghĩa là hàm vẽ hàng số 5 vừa chạy. "node" là phần tử giao diện mà Compose giữ lại sau khi hàm chạy
+xong.
+
+2. MÃ ĐÃ ĐỔI
+----------------------------------------------------------------------------------------------------
+TRƯỚC  android/app/src/main/kotlin/optdemo/ui/A1LazyList.kt:43
+   43 | @Composable
+   44 | private fun ProductsBefore(products: List<Product>, scroll: ScrollState) {
+   45 |     Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+   46 |         for (p in products) ProductRow(p)
+   47 |     }
+   48 | }
+
+SAU  android/app/src/main/kotlin/optdemo/ui/A1LazyList.kt:52
+   52 | @Composable
+   53 | private fun ProductsAfter(products: List<Product>, list: LazyListState) {
+   54 |     LazyColumn(Modifier.fillMaxSize(), state = list) {
+   55 |         items(products, key = { it.id }) { ProductRow(it) }
+   56 |     }
+   57 | }
+
+KHÁC NHAU (dấu - là dòng bỏ đi, dấu + là dòng thêm vào)
+  @@ -1,6 +1,6 @@
+   @Composable
+  -private fun ProductsBefore(products: List<Product>, scroll: ScrollState) {
+  -    Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+  -        for (p in products) ProductRow(p)
+  +private fun ProductsAfter(products: List<Product>, list: LazyListState) {
+  +    LazyColumn(Modifier.fillMaxSize(), state = list) {
+  +        items(products, key = { it.id }) { ProductRow(it) }
+       }
+   }
+TRƯỚC  android/app/src/main/kotlin/optdemo/ui/A1LazyList.kt:61
+   61 | @Composable
+   62 | private fun ProductsNoKey(products: List<Product>, list: LazyListState) {
+   63 |     LazyColumn(Modifier.fillMaxSize(), state = list) {
+   64 |         items(products) { ProductRow(it) }
+   65 |     }
+   66 | }
+
+SAU  android/app/src/main/kotlin/optdemo/ui/A1LazyList.kt:52
+   52 | @Composable
+   53 | private fun ProductsAfter(products: List<Product>, list: LazyListState) {
+   54 |     LazyColumn(Modifier.fillMaxSize(), state = list) {
+   55 |         items(products, key = { it.id }) { ProductRow(it) }
+   56 |     }
+   57 | }
+
+KHÁC NHAU (dấu - là dòng bỏ đi, dấu + là dòng thêm vào)
+  @@ -1,6 +1,6 @@
+   @Composable
+  -private fun ProductsNoKey(products: List<Product>, list: LazyListState) {
+  +private fun ProductsAfter(products: List<Product>, list: LazyListState) {
+       LazyColumn(Modifier.fillMaxSize(), state = list) {
+  -        items(products) { ProductRow(it) }
+  +        items(products, key = { it.id }) { ProductRow(it) }
+       }
+   }
+
+So riêng tác dụng của key: cùng là LazyColumn, chỉ khác tham số key.
+
+3. BẰNG CHỨNG
+----------------------------------------------------------------------------------------------------
+
+Mở màn hình với 1000 sản phẩm
+$ adb shell am start -W -S -n optdemo.app/optdemo.MainActivity --es demo A1 --es variant before|after --es n 1000; adb logcat -s OPTDEMO:I
+  TRƯỚC:
+    [T1] open rows=1000 composed=1000 first=0 last=999 nodes=1000
+    [T2] cost first_frame_ms=544 heap_kb=17765 native_kb=13451
+    [T3] getprop dalvik.vm.heapgrowthlimit: 192m
+  SAU:
+    [S1] open rows=1000 composed=10 first=0 last=9 nodes=10
+    [S2] cost first_frame_ms=293 heap_kb=312 native_kb=11093
+    [S3] visible [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+Mở màn hình với 100000 sản phẩm (chờ tối đa 25 s)
+$ adb shell am start -W -S -n optdemo.app/optdemo.MainActivity --es demo A1 --es variant before|after --es n 100000; adb logcat -s OPTDEMO:I
+  TRƯỚC:
+    [T4] Status: timeout
+    [T5] WaitTime: 10066
+    [T6] A1/before: hết giờ mà chưa thấy DONE. Đã nhận 0 dòng
+  SAU:
+    [S4] open rows=100000 composed=10 first=0 last=9 nodes=10
+    [S5] cost first_frame_ms=290 heap_kb=332 native_kb=11079
+    [S6] visible [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+Cuộn 30 khung hình, mỗi khung 40 px. Bỏ các dòng frame=0 là lúc mở màn hình
+$ adb shell am start -W -S -n optdemo.app/optdemo.MainActivity --es demo A1 --es variant before|after --es n 1000 --es step scroll; adb logcat -s OPTDEMO:I | grep -v 'frame=0 '
+  TRƯỚC:
+    [T7] scrolled px=1200 composed_total=1000 nodes_total=1000
+  SAU:
+    [S7] frame=1 compose row=10
+    [S8] frame=1 node=11 new row=10
+    [S9] frame=2 compose row=11
+   [S10] frame=2 node=12 new row=11
+   [S11] frame=5 dispose row=0
+   [S12] frame=5 compose row=12
+   [S13] frame=5 node=1 reuse row=0->12
+   [S14] frame=8 dispose row=1
+   [S15] frame=8 compose row=13
+   [S16] frame=8 node=2 reuse row=1->13
+   [S17] frame=11 dispose row=2
+   [S18] frame=11 compose row=14
+   [S19] frame=11 node=3 reuse row=2->14
+   [S20] frame=14 dispose row=3
+   [S21] frame=15 compose row=15
+   [S22] frame=15 node=4 reuse row=3->15
+   [S23] frame=17 dispose row=4
+   [S24] frame=18 compose row=16
+   [S25] frame=18 node=5 reuse row=4->16
+   [S26] frame=21 dispose row=5
+   [S27] frame=21 compose row=17
+   [S28] frame=21 node=6 reuse row=5->17
+   [S29] frame=24 dispose row=6
+   [S30] frame=24 compose row=18
+   [S31] frame=24 node=7 reuse row=6->18
+   [S32] frame=27 dispose row=7
+   [S33] frame=27 compose row=19
+   [S34] frame=27 node=8 reuse row=7->19
+   [S35] frame=30 dispose row=8
+   [S36] scrolled px=1200 composed_total=20 nodes_total=12
+
+Chèn một sản phẩm (mã -1) lên đầu. TRƯỚC là LazyColumn không key, SAU là có key
+$ adb shell am start -W -S -n optdemo.app/optdemo.MainActivity --es demo A1 --es variant nokey|after --es step insert; adb logcat -s OPTDEMO:I
+  TRƯỚC:
+    [T8] frame=0 compose row=-1
+    [T9] frame=0 compose row=0
+   [T10] frame=0 compose row=1
+   [T11] frame=0 compose row=2
+   [T12] frame=0 compose row=3
+   [T13] frame=0 compose row=4
+   [T14] frame=0 compose row=5
+   [T15] frame=0 compose row=6
+   [T16] frame=0 compose row=7
+   [T17] frame=0 compose row=8
+   [T18] frame=0 node=1 reuse row=0->-1
+   [T19] frame=0 node=2 reuse row=1->0
+   [T20] frame=0 node=3 reuse row=2->1
+   [T21] frame=0 node=4 reuse row=3->2
+   [T22] frame=0 node=5 reuse row=4->3
+   [T23] frame=0 node=6 reuse row=5->4
+   [T24] frame=0 node=7 reuse row=6->5
+   [T25] frame=0 node=8 reuse row=7->6
+   [T26] frame=0 node=9 reuse row=8->7
+   [T27] frame=0 node=10 reuse row=9->8
+   [T28] inserted rerun=10 ids=[-1, 0, 1, 2, 3, 4, 5, 6, 7, 8] first_visible_index=0
+   [T29] scrolled_to_top rerun=10 ids=[-1, 0, 1, 2, 3, 4, 5, 6, 7, 8]
+   [T30] position=0 product=-1 state_born_with=0
+   [T31] position=1 product=0 state_born_with=1
+   [T32] position=2 product=1 state_born_with=2
+   [T33] position=3 product=2 state_born_with=3
+  SAU:
+   [S37] inserted rerun=0 ids=[] first_visible_index=1
+   [S38] frame=0 compose row=-1
+   [S39] frame=0 node=11 new row=-1
+   [S40] frame=0 dispose row=9
+   [S41] scrolled_to_top rerun=1 ids=[-1]
+   [S42] position=0 product=-1 state_born_with=-1
+   [S43] position=1 product=0 state_born_with=0
+   [S44] position=2 product=1 state_born_with=1
+   [S45] position=3 product=2 state_born_with=2
+
+Ai gọi hàm vẽ hàng lúc mở màn hình? Chuỗi gọi hàm, hàm gần nhất ở trên (bản noR8 để đọc được tên)
+$ adb shell am start -W -S -n optdemo.app.nor8/optdemo.MainActivity --es demo A1 --es variant after --es step scroll --es stack 1; adb logcat -s OPTDEMO:I | grep -E 'ProductRow|CompositionImpl.setContent|SubcompositionsState.subcompose|LazyListMeasuredItemProvider.getAndMeasure|measureLazyList|AndroidComposeView.onMeasure|ViewRootImpl.performMeasure|PausedCompositionImpl.resume|HandleAndRequestImpl.executeRequest|AndroidPrefetchScheduler.runRequest|Handler.handleCallback|Choreographer.doFrame' | grep -v 'default'
+  SAU:
+   [S46] stack=measure #2 optdemo.ui.A1LazyListKt.ProductRow
+   [S47] stack=measure #34 androidx.compose.runtime.CompositionImpl.setContent
+   [S48] stack=measure #35 androidx.compose.ui.layout.LayoutNodeSubcompositionsState.subcompose
+   [S49] stack=measure #36 androidx.compose.ui.layout.LayoutNodeSubcompositionsState.subcompose
+   [S50] stack=measure #37 androidx.compose.ui.layout.LayoutNodeSubcompositionsState.subcompose
+   [S51] stack=measure #41 androidx.compose.foundation.lazy.LazyListMeasuredItemProvider.getAndMeasure-0kLqBqw
+   [S52] stack=measure #43 androidx.compose.foundation.lazy.LazyListMeasureKt.measureLazyList-pIk1_oM
+   [S53] stack=measure #84 androidx.compose.ui.platform.AndroidComposeView.onMeasure
+   [S54] stack=measure #101 android.view.ViewRootImpl.performMeasure
+   [S55] stack=measure #109 android.view.Choreographer.doFrame
+   [S56] stack=measure #111 android.os.Handler.handleCallback
+
+Ai gọi hàm vẽ hàng lúc cuộn?
+$ adb shell am start -W -S -n optdemo.app.nor8/optdemo.MainActivity --es demo A1 --es variant after --es step scroll --es stack 1; adb logcat -s OPTDEMO:I | grep -E 'ProductRow|CompositionImpl.setContent|SubcompositionsState.subcompose|LazyListMeasuredItemProvider.getAndMeasure|measureLazyList|AndroidComposeView.onMeasure|ViewRootImpl.performMeasure|PausedCompositionImpl.resume|HandleAndRequestImpl.executeRequest|AndroidPrefetchScheduler.runRequest|Handler.handleCallback|Choreographer.doFrame' | grep -v 'default'
+  SAU:
+   [S57] frame=1 compose row=10 via=prefetch
+   [S58] stack=prefetch #2 optdemo.ui.A1LazyListKt.ProductRow
+   [S59] stack=prefetch #34 androidx.compose.runtime.PausedCompositionImpl.resume
+   [S60] stack=prefetch #37 androidx.compose.foundation.lazy.layout.PrefetchHandleProvider$HandleAndRequestImpl.executeRequest
+   [S61] stack=prefetch #39 androidx.compose.foundation.lazy.layout.AndroidPrefetchScheduler.runRequest
+   [S62] stack=prefetch #41 android.os.Handler.handleCallback
+
+  biến thể    sản phẩm  hàng được tạo  khung đầu ms (trung vị)  min-max  heap KB (trung vị)      min-max
+  ----------  --------  -------------  -----------------------  -------  ------------------  -----------
+  Column          1000           1000                      534  493-544               17745  17726-17766
+  LazyColumn      1000             10                      277  266-293                 314      312-316
+  LazyColumn    100000             10                      290    1 lần                 332        1 lần
+  5 lượt xen kẽ, máy ảo Android 14 trên 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz · Linux 7.0.0-44-generic · Python 3.12.3. Không suy ra thời gian trên điện thoại.
+
+4. BÊN TRONG
+----------------------------------------------------------------------------------------------------
+1. Column chạy vòng lặp trong composition, trước khi biết màn hình cao bao nhiêu, nên hàm vẽ hàng
+   chạy đủ 1000 lần. Mỗi hàng giữ khoảng 18 KB heap. Suy theo tỉ lệ thì 100000 hàng cần khoảng 1735
+   MB, trong khi máy ảo này giới hạn heap thường của mỗi app ở 192m. Chạy thật với 100000 hàng:
+   A1/before: hết giờ mà chưa thấy DONE. Đã nhận 0 dòng. Log chỉ cho thấy app chưa vẽ xong khi hết
+   giờ chờ, không cho biết là do hết bộ nhớ hay vẫn đang tạo hàng.
+   <- [T4] [T6] [T1] [T2] [T3]
+2. LazyColumn đảo thứ tự: hàm vẽ hàng được gọi từ bên trong bước đo (measure). Đọc từ dưới lên: hệ
+   thống yêu cầu đo, measureLazyList lấy từng hàng, subcompose mới chạy hàm ProductRow.
+   SubcomposeLayout là loại layout cho phép tạo nội dung ngay trong lúc đo.
+   <- [S54] [S52] [S48] [S46] https://dl.google.com/android/maven2/androidx/compose/ui/ui-android/1.12.1/ui-android-1.12.1-sources.jar
+3. Đo tới khi các hàng lấp đầy chiều cao màn hình thì dừng, nên số hàng tạo ra là 10 dù danh sách có
+   1000 hay 100000 sản phẩm.
+   <- [S1] [S4] [S3]
+4. Khi cuộn, hàng sắp hiện được chuẩn bị trước (prefetch) lúc luồng giao diện rảnh giữa hai khung
+   hình: chuỗi gọi bắt đầu từ Handler, không đi qua bước đo. Chiến lược mặc định chỉ chuẩn bị hàng
+   kế tiếp theo hướng cuộn (LazyListPrefetchStrategy.kt trong mã nguồn).
+   <- [S57] [S60] [S62] https://dl.google.com/android/maven2/androidx/compose/foundation/foundation-android/1.12.1/foundation-android-1.12.1-sources.jar
+5. Hàng ra khỏi màn hình bị bỏ (dispose), nhưng node của nó được giữ lại để dùng cho hàng khác: node
+   của hàng 0 chuyển thành hàng 12. Nhờ vậy 20 lần tạo hàng chỉ cần 12 node. Compose giữ tối đa 7
+   node chờ cho mỗi loại hàng (MaxItemsToRetainForReuse trong LazyLayout.kt).
+   <- [S11] [S13] [S36] https://dl.google.com/android/maven2/androidx/compose/foundation/foundation-android/1.12.1/foundation-android-1.12.1-sources.jar
+6. Không khai báo key thì key là vị trí. Chèn lên đầu làm mọi vị trí chứa sản phẩm khác, nên mọi
+   hàng đang hiện chạy lại. Node không bị tạo mới mà được cập nhật. State nằm theo vị trí nên bị gán
+   nhầm: sản phẩm mới nhận state của sản phẩm 0.
+   <- [T28] [T18] [T30] https://developer.android.com/develop/ui/compose/lists
+7. Có key theo mã sản phẩm thì hàng cũ được nhận ra, không hàng nào chạy lại và state đi theo sản
+   phẩm. Danh sách còn giữ nguyên chỗ đang xem: sau khi chèn, hàng trên cùng có vị trí 1, phải cuộn
+   lên mới thấy hàng mới và lúc đó mới tạo nó.
+   <- [S37] [S38] [S42] [S43]
+
+5. KIỂM TRA
+----------------------------------------------------------------------------------------------------
+ĐẠT   Column tạo đủ mọi hàng  (1000/1000)
+ĐẠT   LazyColumn tạo số hàng như nhau với hai cỡ danh sách  (10 và 10 hàng)
+ĐẠT   Hàng được tạo bên trong bước đo
+ĐẠT   Có hàng được chuẩn bị trước, ngoài bước đo
+ĐẠT   Node được dùng lại khi cuộn  (12 node cho 20 hàng)
+ĐẠT   Không key: mọi hàng đang hiện chạy lại, state sai chỗ  (10 hàng chạy lại)
+ĐẠT   Có key: không hàng nào chạy lại, state đúng chỗ
+
+6. ĐÁNH ĐỔI VÀ GIỚI HẠN
+----------------------------------------------------------------------------------------------------
+Khác với cách nói trên slide 14: thiếu key không làm hàng bị tạo lại từ đầu. Node vẫn được dùng lại,
+cái giá thật là mọi hàng đang hiện phải chạy lại và state bị gán nhầm hàng. Gán nhầm state là lỗi
+hiển thị, nặng hơn chuyện chậm.
+
+Key phải là duy nhất và lưu được vào Bundle; hai sản phẩm trùng key làm app dừng. Danh sách ngắn và
+cố định thì Column đơn giản hơn. LazyColumn phải tạo hàng trong lúc cuộn, nên hàng quá nặng vẫn gây
+giật.
+
+KẾT QUẢ A1: 7/7 kiểm tra đạt

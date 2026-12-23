@@ -30,5 +30,6 @@ Measured before and after every change on a low-cost device.
 | [log/](log/) | One change log per branch. Rules are in [log/README.md](log/README.md) |
 | `TieuLuan-ToiUu-Android.docx` | An earlier version of the written report |
 | [bao-cao/](bao-cao/) | The optimization talk in use: slides with speaker notes and the written report |
+| [demo/](demo/) | Terminal demos for the techniques in the talk, one per technique: changed code, raw before/after evidence, how it works inside. Independent of ShelfTap. Start at [demo/README.md](demo/README.md) |
 | [presentation/fts_vs_scan.py](presentation/fts_vs_scan.py) | Laptop benchmark of FTS4 against `LIKE`, cited by the report |
 | [archive/](archive/) | Earlier talks and the first live demo script, not in use. The security talk is separate: [security/presentation/](../security/presentation/) |
