@@ -24,6 +24,7 @@ import type {
   Policy,
   PopularRow,
   ReauthResult,
+  RequestLogPage,
   ReturnResult,
   HoldRow,
   SessionItem,
@@ -378,6 +379,12 @@ export class StaffApiClient {
   }
 
   // ---- Admin ----
+
+  requestLog(query: URLSearchParams, before: number | null = null): Promise<RequestLogPage> {
+    const params = new URLSearchParams(query);
+    if (before !== null) params.set('before', String(before));
+    return this.requestJson('GET', `/api/admin/request-log?${params.toString()}`);
+  }
 
   policy(): Promise<Policy> {
     return this.requestJson('GET', '/api/policy');

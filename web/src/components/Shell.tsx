@@ -21,7 +21,7 @@ const BASE_NAV: Array<{ route: StaffRoute; label: string }> = [
 
 export function Shell({ me, route, onLogout, children }: ShellProps) {
   const navItems = me.role === 'ADMIN'
-    ? [...BASE_NAV, { route: 'admin' as const, label: 'Quản trị' }, { route: 'api' as const, label: 'API' }]
+    ? [...BASE_NAV, { route: 'admin' as const, label: 'Quản trị' }, { route: 'log' as const, label: 'Nhật ký' }, { route: 'api' as const, label: 'API' }]
     : BASE_NAV;
 
   return (

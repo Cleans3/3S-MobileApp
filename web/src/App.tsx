@@ -15,6 +15,7 @@ const FinesPage = lazy(() => import('./pages/FinesPage'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 const ApiDocsPage = lazy(() => import('./pages/ApiDocsPage'));
+const LogPage = lazy(() => import('./pages/LogPage'));
 
 export function App() {
   const [booting, setBooting] = useState(true);
@@ -86,7 +87,7 @@ export function App() {
   useEffect(() => {
     if (me && !me.mustChangePassword) {
       document.title = routeTitle(route);
-      if (route === 'admin' && me.role !== 'ADMIN') {
+      if ((route === 'admin' || route === 'log') && me.role !== 'ADMIN') {
         navigateTo('members');
       }
     } else if (me?.mustChangePassword) {
@@ -145,6 +146,7 @@ export function App() {
           {route === 'catalog' ? <CatalogPage /> : null}
           {route === 'fines' ? <FinesPage /> : null}
           {route === 'reports' ? <ReportsPage /> : null}
+          {route === 'log' && me.role === 'ADMIN' ? <LogPage /> : null}
           {route === 'admin' && me.role === 'ADMIN' ? (
             <AdminPage
               me={me}

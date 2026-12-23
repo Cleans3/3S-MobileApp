@@ -5,6 +5,7 @@ export type StaffRoute =
   | 'fines'
   | 'reports'
   | 'admin'
+  | 'log'
   | 'api'
   | 'password';
 
@@ -17,6 +18,7 @@ const ROUTE_TITLES: Record<StaffRoute, string> = {
   fines: 'Tiền phạt',
   reports: 'Báo cáo',
   admin: 'Quản trị',
+  log: 'Nhật ký',
   api: 'API',
   password: 'Đổi mật khẩu'
 };
@@ -49,6 +51,8 @@ export function parseRoute(pathname: string): StaffRoute {
       return 'reports';
     case 'admin':
       return 'admin';
+    case 'log':
+      return 'log';
     case 'api':
       return 'api';
     case 'password':

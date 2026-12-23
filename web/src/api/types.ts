@@ -169,6 +169,28 @@ export interface HoldRow {
   fromShelf: boolean;
 }
 
+/** One request of the server's request log (`GET /api/admin/request-log`). */
+export interface RequestLogRow {
+  id: number;
+  at: string;
+  method: string;
+  route: string;
+  status: number;
+  errorCode: string | null;
+  durationMs: number;
+  actorType: 'MEMBER' | 'STAFF' | null;
+  actorId: string | null;
+  actorName: string | null;
+  deviceId: string | null;
+  deviceName: string | null;
+  ip: string | null;
+}
+
+export interface RequestLogPage {
+  items: RequestLogRow[];
+  nextBefore: number | null;
+}
+
 export interface WalletTx {
   txId: string;
   amountVnd: number;
