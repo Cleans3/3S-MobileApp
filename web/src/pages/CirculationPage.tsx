@@ -112,7 +112,7 @@ export default function CirculationPage({ selectedMember, onSelectMember }: Circ
     }
     const cleanTag = checkoutTag.trim().toUpperCase();
     if (!isValidTagId(cleanTag)) {
-      setCheckoutStatus({ kind: 'error', text: 'Mã tag NFC phải gồm đúng 16 ký tự hex (0-9, A-F).' });
+      setCheckoutStatus({ kind: 'error', text: 'Mã tag NFC phải gồm đúng 14 hoặc 16 ký tự hex (0-9, A-F).' });
       checkoutInputRef.current?.focus();
       return;
     }
@@ -137,7 +137,7 @@ export default function CirculationPage({ selectedMember, onSelectMember }: Circ
     e.preventDefault();
     const cleanTag = returnTag.trim().toUpperCase();
     if (!isValidTagId(cleanTag)) {
-      setReturnStatus({ kind: 'error', text: 'Mã tag NFC phải gồm đúng 16 ký tự hex (0-9, A-F).' });
+      setReturnStatus({ kind: 'error', text: 'Mã tag NFC phải gồm đúng 14 hoặc 16 ký tự hex (0-9, A-F).' });
       returnInputRef.current?.focus();
       return;
     }
@@ -209,7 +209,7 @@ export default function CirculationPage({ selectedMember, onSelectMember }: Circ
       <section className="panel stack-md">
         <h1 className="page-title">Mượn sách tại quầy</h1>
         <div className="hardware-note">
-          Đọc thẻ / tag NFC bằng đầu đọc PC/SC chỉ có trên ứng dụng desktop (desktop app only). Trên web, nhập mã tag 16 ký tự hex hoặc quét bằng đầu đọc USB giả lập bàn phím (Enter tự động gửi).
+          Đọc thẻ / tag NFC bằng đầu đọc PC/SC chỉ có trên ứng dụng desktop (desktop app only). Trên web, nhập mã tag 14 hoặc 16 ký tự hex hoặc quét bằng đầu đọc USB giả lập bàn phím (Enter tự động gửi).
         </div>
 
         <form className="row" onSubmit={handleSearch}>
@@ -278,7 +278,7 @@ export default function CirculationPage({ selectedMember, onSelectMember }: Circ
 
         <form className="row" onSubmit={handleCheckout}>
           <label className="field-label" htmlFor="checkout-tag">
-            Tag NFC (16 hex)
+            Tag NFC (14 hoặc 16 hex)
           </label>
           <input
             ref={checkoutInputRef}
@@ -355,12 +355,12 @@ export default function CirculationPage({ selectedMember, onSelectMember }: Circ
       <section className="panel stack-md">
         <h2 className="page-title">Trả sách</h2>
         <p className="muted">
-          Nhập hoặc quét tag NFC (16 ký tự hex) của bản sách cần trả. Hệ thống tự kiểm tra quá hạn, tính tiền phạt (nếu có) và chuyển bản sách cho người đặt trước kế tiếp.
+          Nhập hoặc quét tag NFC (14 hoặc 16 ký tự hex) của bản sách cần trả. Hệ thống tự kiểm tra quá hạn, tính tiền phạt (nếu có) và chuyển bản sách cho người đặt trước kế tiếp.
         </p>
 
         <form className="row" onSubmit={handleReturn}>
           <label className="field-label" htmlFor="return-tag">
-            Tag NFC (16 hex)
+            Tag NFC (14 hoặc 16 hex)
           </label>
           <input
             ref={returnInputRef}

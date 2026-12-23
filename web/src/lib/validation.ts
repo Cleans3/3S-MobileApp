@@ -3,7 +3,7 @@ import type { CopyEditInput, MemberEditInput, NewCopyInput, NewMemberInput, Staf
 const CCCD_RE = /^\d{12}$/;
 const PHONE_RE = /^\+?\d{8,15}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const TAG_RE = /^[0-9A-F]{16}$/;
+const TAG_RE = /^([0-9A-F]{14}|[0-9A-F]{16})$/;
 const ISBN_RE = /^[0-9Xx-]{10,17}$/;
 const USERNAME_RE = /^[A-Za-z0-9._-]{3,50}$/;
 const HTTPS_URL_RE = /^https:\/\/\S+$/i;
@@ -126,7 +126,7 @@ export function validateCopyInput(input: NewCopyInput | CopyEditInput, editing: 
   }
 
   if (input.tagId !== null && !TAG_RE.test(input.tagId)) {
-    errors.push('Tag NFC phải gồm đúng 16 ký tự hex (0-9, A-F) hoặc để trống.');
+    errors.push('Tag NFC phải gồm đúng 14 hoặc 16 ký tự hex (0-9, A-F) hoặc để trống.');
   }
 
   if (input.shelf !== null && input.shelf.length > 30) {
