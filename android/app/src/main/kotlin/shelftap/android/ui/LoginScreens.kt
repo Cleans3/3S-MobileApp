@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.Velocity
 import kotlinx.coroutines.launch
 import shelftap.android.data.TrustedAccount
 import androidx.annotation.StringRes
+import androidx.compose.ui.unit.Density
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -42,6 +43,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -165,6 +168,7 @@ internal fun SignInFrame(content: @Composable (split: Boolean) -> Unit) {
     }
 }
 
+private const val BLUR_PANEL_FILL = 0.78f // the board's 0.68 sits on a real blur; the soft shelves keep more colour
 private val PANEL_TOP = 96.dp // the shelves seen above the login panel, under the status bar
 private val PULL_THRESHOLD = 64.dp
 
@@ -216,6 +220,7 @@ fun LoginScreen(reason: LogoutReason?, onCard: () -> Unit, split: Boolean = fals
     var armed by rememberSaveable { mutableStateOf(false) } // pulled once: the next pull leaves
     val scrolled = scroll.value > 0
     LaunchedEffect(scrolled) { if (scrolled) armed = false }
+    val soft = LocalEffectTier.current != EffectTier.LIGHT
     val dismiss by rememberUpdatedState(onDismiss)
     val threshold = with(LocalDensity.current) { PULL_THRESHOLD.toPx() }
     val pull = remember(threshold) { PullDownConnection(threshold) { if (armed) dismiss() else armed = true } }
@@ -223,6 +228,15 @@ fun LoginScreen(reason: LogoutReason?, onCard: () -> Unit, split: Boolean = fals
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val panelMin = (maxHeight - insets.top - PANEL_TOP).coerceAtLeast(0.dp)
         val panelShape = RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet)
+        // The panel's glass is a sheet of its own under the content, no bigger than the screen: it follows the scroll up to the top.
+        // Off the light tier it shows the shelves it covers out of focus ([SoftShelves]); on it, it stays readable over the real ones.
+        if (!split) {
+            val sheetTop: Density.() -> Int = { ((insets.top + PANEL_TOP).roundToPx() - scroll.value).coerceAtLeast(0) }
+            Box(Modifier.fillMaxSize().offset { IntOffset(0, sheetTop()) }.clip(panelShape)) {
+                if (soft) SoftShelves(Modifier.fillMaxSize().offset { IntOffset(0, -sheetTop()) })
+                Box(Modifier.fillMaxSize().background(c.glass.copy(alpha = if (soft) BLUR_PANEL_FILL else FORM_FILL)))
+            }
+        }
         Column(
             Modifier.fillMaxSize().then(if (split) Modifier else Modifier.nestedScroll(pull)).verticalScroll(scroll).padding(top = insets.top),
             verticalArrangement = if (split) Arrangement.Center else Arrangement.Top,
@@ -230,7 +244,7 @@ fun LoginScreen(reason: LogoutReason?, onCard: () -> Unit, split: Boolean = fals
             if (!split) Spacer(Modifier.height(PANEL_TOP))
             Column(
                 Modifier.fillMaxWidth()
-                    .then(if (split) Modifier else Modifier.heightIn(min = panelMin).clip(panelShape).background(MaterialTheme.colorScheme.background))
+                    .then(if (split) Modifier else Modifier.heightIn(min = panelMin))
                     .padding(start = Spacing.xl, end = Spacing.xl, top = Spacing.l, bottom = insets.bottom + Spacing.xl),
                 verticalArrangement = Arrangement.spacedBy(Spacing.l),
             ) {
@@ -485,10 +499,9 @@ private fun CardTapContent(
     face: @Composable () -> Unit, extra: @Composable () -> Unit = {},
 ) {
     val c = MaterialTheme.shelfTap
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding(top = BelowBand)).padding(horizontal = Spacing.xl),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    // The content scrolls; the way to the password login (the only way to trust an account) and the error stay on screen.
+    Column(Modifier.fillMaxSize().padding(pagePadding(top = BelowBand)).padding(horizontal = Spacing.xl), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs + Spacing.xs / 2)) {
             Text(stringResource(title), style = ShelfTapText.detailTitle)
             Text(stringResource(subtitle), style = MaterialTheme.typography.bodyMedium, color = c.ink2)
@@ -509,8 +522,9 @@ private fun CardTapContent(
         ) {
             steps.forEachIndexed { i, label -> StepRow(stringResource(label), done = i < current, current = i == current && i < steps.lastIndex) }
         }
-        ErrorText(error, Modifier.padding(top = Spacing.m).semantics { liveRegion = LiveRegionMode.Polite })
-        Spacer(Modifier.height(Spacing.l))
+    }
+        ErrorText(error, Modifier.padding(top = Spacing.s).semantics { liveRegion = LiveRegionMode.Polite })
+        Spacer(Modifier.height(Spacing.s))
         PasswordLoginButton(onPassword)
         Spacer(Modifier.height(Spacing.m))
     }

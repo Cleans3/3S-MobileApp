@@ -81,6 +81,19 @@ class TrustedLoginTest {
     }
 
     @Test
+    fun aLockKeyInvalidatedByANewFingerprintForgetsEveryAccount() = test { h, t ->
+        h.passwordLogin()
+        t.store.trust("m2", "Binh Tran", "binh@x.vn", "654321")
+        h.vault.lockEnabled = true
+        h.vault.unlocked = false
+        h.session.restore() // -> Locked
+        h.vault.invalidated = true
+        h.session.unlock { it }
+        assertEquals(emptyList(), t.ids())
+        assertEquals(SessionState.LoggedOut(LogoutReason.LOCK_KEY_INVALIDATED), h.session.state.value)
+    }
+
+    @Test
     fun changingThePasswordForgetsIt() = test { h, t ->
         h.passwordLogin()
         h.session.passwordChanged()

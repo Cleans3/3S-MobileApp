@@ -339,6 +339,8 @@ class SessionManager(
     private suspend fun wipe(reason: LogoutReason?) {
         access = null
         vault.clear()
+        // A new fingerprint on the phone may be someone else's: no account stays trusted. Before the state changes, so the login offers none.
+        if (reason == LogoutReason.LOCK_KEY_INVALIDATED) quietly { clear() }
         _state.value = SessionState.LoggedOut(reason)
     }
 }

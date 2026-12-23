@@ -91,6 +91,11 @@ class TrustedAccountStore(
         change { t -> t.copy(accounts = t.accounts.filterNot { it.email.equals(email, ignoreCase = true) }) }
     }
 
+    /** Deletes every account: the phone's biometric set changed. */
+    suspend fun clear() {
+        store.edit { it.remove(BLOB) }
+    }
+
     /** Applies [edit] to the unexpired accounts, atomically, and writes only when something changed. */
     private suspend fun change(edit: (Trusted) -> Trusted): Trusted {
         var result = Trusted()

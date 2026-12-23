@@ -1,5 +1,12 @@
 package shelftap.android.ui
 
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -185,25 +192,49 @@ internal fun GateBackdrop(modifier: Modifier = Modifier) {
 /** Shelves of books from the top to the bottom of the screen (the palette and sizes of the login's shelves, so every run draws the same ones). Decorative. */
 @Composable
 private fun WelcomeShelves(modifier: Modifier = Modifier) {
-    Canvas(modifier.clearAndSetSemantics {}) {
-        val dp = density
-        val rowHeight = 168f * dp
-        val plank = 10f * dp
-        var top = 24f * dp
-        var shelf = 0
-        while (top < size.height) {
-            var x = 14f * dp
-            var i = 0
-            while (x < size.width) {
-                val w = BOOK_WIDTHS[(i + shelf * 3) % BOOK_WIDTHS.size] * dp
-                val h = BOOK_HEIGHTS[(i * 5 + shelf) % BOOK_HEIGHTS.size] * dp
-                drawRoundRect(BOOK_COLORS[(i * 3 + shelf * 7) % BOOK_COLORS.size], Offset(x, top + rowHeight - h), Size(w, h), CornerRadius(2f * dp))
-                x += w + 4f * dp
-                i++
+    Canvas(modifier.clearAndSetSemantics {}) { drawShelves() }
+}
+
+private const val SOFT_STEP = 32 // one pixel of the soft shelves covers this many of the screen's
+
+/**
+ * The same shelves out of focus, for glass in front of them: drawn small once and stretched. Not a blur effect on purpose: a
+ * RenderEffect under the sliding login panel crashed the emulator's GPU on the way to the card screens.
+ */
+@Composable
+internal fun SoftShelves(modifier: Modifier = Modifier) {
+    val ground = MaterialTheme.shelfTap.bg2
+    Spacer(
+        modifier.clearAndSetSemantics {}.drawWithCache {
+            val full = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
+            val small = ImageBitmap((full.width / SOFT_STEP).coerceAtLeast(1), (full.height / SOFT_STEP).coerceAtLeast(1))
+            CanvasDrawScope().draw(Density(density / SOFT_STEP), layoutDirection, androidx.compose.ui.graphics.Canvas(small), Size(small.width.toFloat(), small.height.toFloat())) {
+                drawRect(ground)
+                drawShelves()
             }
-            drawRect(PLANK, Offset(0f, top + rowHeight), Size(size.width, plank))
-            top += rowHeight + plank
-            shelf++
+            onDrawBehind { drawImage(small, dstSize = full, filterQuality = FilterQuality.Medium) }
+        },
+    )
+}
+
+private fun DrawScope.drawShelves() {
+    val dp = density
+    val rowHeight = 168f * dp
+    val plank = 10f * dp
+    var top = 24f * dp
+    var shelf = 0
+    while (top < size.height) {
+        var x = 14f * dp
+        var i = 0
+        while (x < size.width) {
+            val w = BOOK_WIDTHS[(i + shelf * 3) % BOOK_WIDTHS.size] * dp
+            val h = BOOK_HEIGHTS[(i * 5 + shelf) % BOOK_HEIGHTS.size] * dp
+            drawRoundRect(BOOK_COLORS[(i * 3 + shelf * 7) % BOOK_COLORS.size], Offset(x, top + rowHeight - h), Size(w, h), CornerRadius(2f * dp))
+            x += w + 4f * dp
+            i++
         }
+        drawRect(PLANK, Offset(0f, top + rowHeight), Size(size.width, plank))
+        top += rowHeight + plank
+        shelf++
     }
 }
