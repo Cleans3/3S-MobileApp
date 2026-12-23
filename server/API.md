@@ -6,7 +6,7 @@ This is the wire contract between `server/` and its clients (`android/` now, `de
 
 - HTTPS only. Dev: `https://localhost:8443`, from the Android emulator `https://10.0.2.2:8443`. No plain HTTP listener.
 - JSON in and out, UTF-8. Field names are camelCase, exactly as written here.
-- IDs are UUID strings (`titleId`, `loanId`, ...). Exceptions: `cardId` is 16 uppercase hex chars (8 bytes, `smart-card/card-spec.md`), and `tagId` is 16 uppercase hex chars, the bytes of Android `Tag.getId()` for an `NfcV` tag in the order Android returns them, without reversing them.
+- IDs are UUID strings (`titleId`, `loanId`, ...). Exceptions: `cardId` is 16 uppercase hex chars (8 bytes, `smart-card/card-spec.md`), and `tagId` is the bytes of Android `Tag.getId()` for a book tag in the order Android returns them, without reversing them, as uppercase hex: 16 chars for an ISO 15693 (`NfcV`) tag (8-byte UID) or 14 chars for an ISO 14443-A tag such as NTAG213 (7-byte UID). A PC/SC reader's `GET DATA` (`FF CA 00 00 00`) returns the same bytes in the same order.
 - Binary fields (`nonce`, `signature`, `modulus`, `exponent`, `adminKey`) are standard Base64 with padding.
 - Time: an instant is ISO-8601 UTC (`2026-11-16T10:00:00Z`), a date is `yyyy-MM-dd`. Money is `amountVnd`, an integer.
 - Auth: `Authorization: Bearer <accessToken>`. Access tokens are JWTs (header `typ: at+jwt`, claim `aud: "shelftap-api"`, RFC 9068) that live 15 minutes. A token with another `typ` or `aud` is refused as `TOKEN_INVALID`. An authenticated caller may send 120 requests a minute (`shelftap.rate-limit.user-max-requests`); beyond that the answer is 429 `RATE_LIMITED` with `Retry-After`. Refresh tokens are opaque, single use and rotated on every refresh. A refresh token lives 30 days from its issue, and a session (the chain of rotated tokens from one login) ends at most 90 days after that login (`shelftap.jwt.refresh-absolute-ttl`): after that `POST /api/auth/refresh` answers 401 `TOKEN_INVALID` and the user signs in again.
@@ -33,6 +33,8 @@ This is the wire contract between `server/` and its clients (`android/` now, `de
 | `NOT_FOUND` | 404 | unknown id (also for resources owned by someone else) |
 | `CARD_NOT_ACTIVE` | 403 | card is blocked, lost or revoked |
 | `CARD_AUTH_FAILED` | 401 | signature does not verify |
+| `CCCD_AUTH_FAILED` | 401 | a CCCD login whose chip data does not verify: SOD signature, CSCA chain, data group hashes or the chip's active-authentication signature |
+| `CCCD_NOT_REGISTERED` | 403 | a CCCD that verified, but no member with that number whose identity the desk verified |
 | `DEVICE_NOT_TRUSTED` | 403 | a plain card tap (`mode: CARD`) from a phone where the card's member has not signed in with the password within `shelftap.auth.trusted-device-age` (default 90 days) |
 | `CHALLENGE_EXPIRED` | 401 | nonce unknown, used or older than 60 s |
 | `COPY_NOT_AVAILABLE` | 409 | copy on loan to someone else, or not lendable |
@@ -77,7 +79,7 @@ HoldRow         { reservationId, titleId, title, copyId, barcode, shelf (string|
 HistoryItem     { titleId, title, outAt, returnedAt }
 Reservation     { reservationId, titleId, title, placedAt, readyAt (null), status: WAITING | READY | FULFILLED | CANCELLED | EXPIRED, fromShelf (bool: a shelf hold), holdUntil (null unless READY: pick up before this) }
 Fine            { fineId, loanId, amountVnd, paidAt (null while unpaid) }
-SessionItem     { sessionId, deviceName (string|null), method: PWD | CARD (a card session with or without PIN), createdAt (the login), lastUsedAt (the last token refresh), current (bool: the session of this access token) }
+SessionItem     { sessionId, deviceName (string|null), method: PWD | CARD (a card session with or without PIN) | CCCD, createdAt (the login), lastUsedAt (the last token refresh), current (bool: the session of this access token) }
 WalletTx        { txId, amountVnd (positive = credit, negative = debit), kind: TOPUP_QR | TOPUP_CASH | ANNUAL_FEE | FINE_PAYMENT, refId (UUID|null), balanceAfter, at }
 Wallet          { balanceVnd, feePaidUntil (date), annualFeeVnd, transactions [WalletTx] }   (transactions: 20 most recent)
 Topup           { topupId, amountVnd, qrPayload, status: PENDING | PAID | EXPIRED, expiresAt, paidAt (null) }
@@ -142,6 +144,29 @@ CSRF: on these three routes in cookie mode the request must carry the header and
 A member has at most 5 signed-in sessions (`shelftap.auth.max-sessions`). A login that would make a sixth ends the one that was used least recently, so a forgotten device cannot pile up; that device's next request answers 401 `TOKEN_INVALID`.
 
 Every authenticated request is checked against the session of its access token: once a session is revoked (logout, session list, password change, card block, reuse of a rotated token) its access token answers 401 `TOKEN_INVALID` immediately, not after the 15 minutes the token would otherwise live.
+
+### CCCD login (public, chip ID card, ICAO 9303; `smart-card/cccd-login.md`)
+
+A member whose identity the desk has verified can sign in on the phone with their chip CCCD instead of a library card. The phone opens the chip (PACE with the CAN, the last 6 digits of the CCCD number, or BAC with the MRZ), reads EF.SOD, EF.DG1 and EF.DG15, and has the chip sign the server's nonce (Active Authentication, ICAO 9303 part 11). It never reads DG2 (photo) or DG13 (Vietnamese personal data).
+
+| Method, path | Body | 2xx |
+|---|---|---|
+| `POST /api/auth/cccd/challenge` | – | 200 `{ nonce }` (8 random bytes, single use, 60 s) |
+| `POST /api/auth/cccd` | `{ nonce, sod, dg1, dg15, signature, deviceId, deviceName? }` | 200 `TokenPair` for the member whose verified `cccd` is the chip's number |
+
+`sod`, `dg1` and `dg15` are the whole files EF.SOD, EF.DG1 and EF.DG15 exactly as read from the chip (outer tag included); `signature` is the chip's INTERNAL AUTHENTICATE response to `nonce`. All Base64. Limits after decoding: `sod` 8192 bytes, `dg1` 256, `dg15` 1024, `signature` 512; over a limit or not Base64 is 400 `VALIDATION_FAILED`.
+
+The server spends the nonce first (unknown, used or older than 60 s: 401 `CHALLENGE_EXPIRED`), then checks, before it looks at any account:
+
+1. Passive authentication: the CMS signature of EF.SOD verifies with the Document Signer certificate inside it, that certificate's signature verifies with a trusted CSCA certificate (`shelftap.cccd.csca`, the certificates under classpath `cccd/csca/`), and both certificates are valid now.
+2. The SOD's hashes of DG1 and DG15 (with the SOD's digest algorithm) equal the hashes of `dg1` and `dg15`.
+3. Active authentication: the DG15 public key verifies `signature` over `nonce`. RSA keys only: ISO/IEC 9796-2 signature scheme 1 with message recovery, SHA-1 and the implicit trailer `BC` (a two-byte trailer names its hash, which is used instead). An EC key is refused.
+
+A failure of 1–3 is 401 `CCCD_AUTH_FAILED`. Then the CCCD number is the 12-digit run in the DG1 MRZ optional data (document code `I…`, issuing state `VNM`). No member with that `cccd` and `identityVerified` true: 403 `CCCD_NOT_REGISTERED`, answered only after the chip proved itself, so only the card's holder learns it. A `SUSPENDED` member gets the answer a password login of a suspended member gets.
+
+A CCCD login proves that someone holds the chip, like a card tap without PIN, so it follows the same rules: it logs in only from a `deviceId` where the member signed in with the password within `shelftap.auth.trusted-device-age` (else 403 `DEVICE_NOT_TRUSTED`, after the checks above, SEC-119); the access token carries `amr: ["cccd"]`, so money routes and personal-data routes answer 403 `STEP_UP_REQUIRED`; it never collects the annual fee. The session's `method` in the session list is `CCCD`.
+
+Audited as `CCCD_CHALLENGE` and `CCCD_AUTH` (`OK`, `CHALLENGE_EXPIRED`, `BAD_SOD`, `UNTRUSTED_CSCA`, `HASH_MISMATCH`, `BAD_AA`, `NOT_REGISTERED`, `DENIED_UNTRUSTED_DEVICE`, `SUSPENDED`) with the masked number (`********1234`) as target. The server stores nothing read from the chip. Both routes are rate limited in the card bucket.
 
 ### Self-registration (public; per-address bucket `register`, 20 a minute)
 
