@@ -171,14 +171,7 @@ object CccdProbe {
         val challenge = ByteArray(8).also { SecureRandom().nextBytes(it) }
         val ok = runCatching {
             when (key) {
-                is RSAPublicKey -> {
-                    val response = service.doAA(key, "SHA-1", "SHA1WithRSA/ISO9796-2", challenge).response
-                    val signer = ISO9796d2Signer(RSAEngine(), SHA1Digest())
-                    signer.init(false, RSAKeyParameters(false, key.modulus, key.publicExponent))
-                    signer.updateWithRecoveredMessage(response)
-                    signer.update(challenge, 0, challenge.size)
-                    signer.verifySignature(response)
-                }
+                is RSAPublicKey -> verifyRsaAA(key, challenge, service.doAA(key, "SHA-1", "SHA1WithRSA/ISO9796-2", challenge).response)
                 is ECPublicKey -> {
                     val (digest, algorithm) = ecAlgorithm(aaOid)
                     val response = service.doAA(key, digest, algorithm, challenge).response
@@ -188,6 +181,19 @@ object CccdProbe {
             }
         }
         out += ProbeLine("AA: chip signed a fresh challenge", ok.exceptionOrNull()?.let { "${it.javaClass.simpleName}: ${it.message}" } ?: "verified with DG15 key", ok.getOrDefault(false))
+    }
+
+    /**
+     * ICAO 9303 RSA active authentication: ISO/IEC 9796-2 scheme 1 with SHA-1, message recovery of M1, M2 = our challenge.
+     * implicit = true sizes the recovered-message buffer for the one-byte BC trailer the chip uses; BouncyCastle's two-argument
+     * constructor assumes a two-byte trailer and overflows by one byte (ArrayIndexOutOfBoundsException on a real CCCD).
+     */
+    internal fun verifyRsaAA(key: RSAPublicKey, challenge: ByteArray, response: ByteArray): Boolean {
+        val signer = ISO9796d2Signer(RSAEngine(), SHA1Digest(), true)
+        signer.init(false, RSAKeyParameters(false, key.modulus, key.publicExponent))
+        signer.updateWithRecoveredMessage(response)
+        signer.update(challenge, 0, challenge.size)
+        return signer.verifySignature(response)
     }
 
     private fun ecAlgorithm(oid: String?): Pair<String, String> = when (oid) {
