@@ -101,6 +101,7 @@ import java.time.Instant
 /** A list screen's state: the loaded list plus the outcome of the last row action. */
 data class ListState<T>(
     val list: Load<List<T>> = Load.Loading, val busyId: String? = null, val error: UiText? = null,
+    val errorOffline: Boolean = false,
     /** Ids whose action the server confirmed (a loan renewed): shown with the confirmed icon. */
     val confirmed: Set<String> = emptySet(),
 )

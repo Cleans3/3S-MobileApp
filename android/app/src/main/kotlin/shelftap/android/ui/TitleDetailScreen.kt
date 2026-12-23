@@ -26,9 +26,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -100,7 +104,18 @@ fun TitleDetailScreen(
             Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     Hero(t)
-                    Info(t, state.message?.asString(), state.error, partial = state.partial, onSubject = onSubject)
+                    Info(
+                        t,
+                        message = state.message?.asString(),
+                        error = state.error,
+                        errorOffline = state.errorOffline,
+                        retryableError = state.errorIsRetryableRefresh,
+                        offerQueue = state.offerQueue,
+                        partial = state.partial,
+                        onSubject = onSubject,
+                        onRetry = { vm.refresh(pulled = true) },
+                        onJoinQueue = vm::joinQueue,
+                    )
                     Spacer(Modifier.height(HeroSize.barClearance))
                 }
                 if (onClose != null) {
@@ -116,7 +131,7 @@ fun TitleDetailScreen(
                 val owner = remember { Any() }
                 val reserve = reserveActionOf(
                     owner, state.busy, state.reserved, state.message != null, guest = onLogin != null, shelfCopies = t.copiesAvailable,
-                    heldHere = state.heldHere, holdUntil = state.holdUntil, onReserve = onLogin ?: vm::reserve,
+                    heldHere = state.heldHere, holdUntil = state.holdUntil, onReserve = onLogin ?: vm::requestReserve,
                 )
                 val dock = LocalReserveBar.current.takeIf { barInDock }
                 if (dock != null) {
@@ -126,6 +141,14 @@ fun TitleDetailScreen(
                 } else {
                     ActionBar(reserve, guest = onLogin != null, onCheckout = onCheckout, modifier = Modifier.align(Alignment.BottomCenter))
                 }
+            }
+            state.pendingReserve?.let { pending ->
+                ReserveConfirmDialog(
+                    title = t.title,
+                    shelfCopies = pending.shelfCopies,
+                    onConfirm = vm::confirmReserve,
+                    onDismiss = vm::dismissReserve,
+                )
             }
         }
     }
@@ -187,7 +210,18 @@ private fun Jacket(t: TitleDetail, cover: Color, ink: Color, modifier: Modifier)
 /** Subjects, title, author, availability and ISBN. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Info(t: TitleDetail, message: String?, error: UiText?, partial: Boolean, onSubject: ((String) -> Unit)?) {
+private fun Info(
+    t: TitleDetail,
+    message: String?,
+    error: UiText?,
+    errorOffline: Boolean,
+    retryableError: Boolean,
+    offerQueue: Boolean,
+    partial: Boolean,
+    onSubject: ((String) -> Unit)?,
+    onRetry: () -> Unit,
+    onJoinQueue: () -> Unit,
+) {
     val c = MaterialTheme.shelfTap
     Column(
         Modifier.fillMaxWidth().padding(horizontal = HeroSize.contentInset).offset(y = -HeroSize.overlap),
@@ -222,7 +256,15 @@ private fun Info(t: TitleDetail, message: String?, error: UiText?, partial: Bool
             InfoTile("ISBN", t.isbn, valueColor = c.ink, modifier = Modifier.weight(1f))
         }
         message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = c.ok) }
-        ErrorText(error)
+        if (error != null) {
+            if (retryableError) ErrorBanner(error, offline = errorOffline, onRetry = onRetry)
+            else ErrorText(error)
+        }
+        if (offerQueue) {
+            SecondaryButton(onClick = onJoinQueue, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.title_join_queue))
+            }
+        }
     }
 }
 
@@ -235,11 +277,49 @@ private fun InfoTile(label: String, value: String, valueColor: Color, modifier: 
     }
 }
 
+@Composable
+private fun ReserveConfirmDialog(title: String, shelfCopies: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val fromShelf = shelfCopies >= 1
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+        title = {
+            Text(stringResource(if (fromShelf) R.string.reserve_confirm_title else R.string.reserve_confirm_queue_title))
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                when {
+                    shelfCopies >= 1 -> {
+                        Text(stringResource(R.string.reserve_confirm_available, shelfCopies), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.reserve_confirm_pickup), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.shelfTap.ink2)
+                    }
+                    shelfCopies == 0 -> {
+                        Text(stringResource(R.string.reserve_confirm_queue), style = MaterialTheme.typography.bodyMedium)
+                    }
+                    else -> {
+                        Text(stringResource(R.string.reserve_confirm_unknown), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(if (fromShelf) R.string.reserve_confirm_action else R.string.reserve_confirm_queue_action))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+}
+
 /**
- * What the reserve button says and does for the page's current state (SPEC.md §6.3), by the copies on the shelf ([shelfCopies]): with
- * none it reserves (queues); with one it is off and says to borrow that copy, which the tap button beside it does (the last copy stays
- * for whoever comes in, the server refuses with COPY_AVAILABLE); with two or more it holds one to collect at the desk, and a second
- * copy of the same title once more ([heldHere] < 2). Sending, then done only after the server confirmed; its colour changes with the state.
+ * What the reserve button says and does for the page's current state (Contract C2), by the copies on the shelf ([shelfCopies]):
+ * with 1 or more copies free it holds one to collect at the desk; with 0 (or unknown offline) it queues. One reservation per
+ * member per title; the confirmation dialog shows the free count and pickup window before sending.
  */
 @Composable
 internal fun reserveActionOf(
@@ -249,27 +329,24 @@ internal fun reserveActionOf(
     val c = MaterialTheme.shelfTap
     val mode = reserveModeOf(busy, reserved, guest, shelfCopies, heldHere)
     val (fill, ink) = when (mode) {
-        ReserveMode.LOGIN, ReserveMode.RESERVE, ReserveMode.HOLD, ReserveMode.HOLD_MORE -> c.primary to c.onPrimary
+        ReserveMode.LOGIN, ReserveMode.RESERVE, ReserveMode.HOLD -> c.primary to c.onPrimary
         ReserveMode.SENDING -> busyFill to Color.White
         ReserveMode.RESERVED, ReserveMode.HELD -> okFill to Color.White
-        ReserveMode.LAST_COPY -> c.surface to c.ink2
     }
     val label = when (mode) {
         ReserveMode.LOGIN -> stringResource(R.string.title_reserve_login)
         ReserveMode.SENDING -> stringResource(R.string.title_reserving)
         ReserveMode.RESERVED -> stringResource(if (confirmed) R.string.title_reserve_confirmed else R.string.title_reserve_done)
         ReserveMode.HELD -> stringResource(R.string.title_held, holdUntil.orEmpty())
-        ReserveMode.HOLD_MORE -> stringResource(R.string.title_hold_more)
-        ReserveMode.LAST_COPY -> stringResource(R.string.title_reserve_on_shelf)
         ReserveMode.HOLD -> stringResource(R.string.title_hold)
         ReserveMode.RESERVE -> stringResource(R.string.title_reserve)
     }
     return ReserveAction(owner, label, fill, ink, enabled = mode.enabled, reserved = !guest && (reserved || heldHere > 0), onClick = onReserve)
 }
 
-/** The reserve button's states; [enabled] says whether a tap sends anything. */
+/** The reserve button's states; [enabled] says whether a tap opens the confirmation dialog (or login for guests). */
 internal enum class ReserveMode(val enabled: Boolean) {
-    LOGIN(true), SENDING(false), RESERVED(false), HELD(false), HOLD_MORE(true), LAST_COPY(false), HOLD(true), RESERVE(true),
+    LOGIN(true), SENDING(false), RESERVED(false), HELD(false), HOLD(true), RESERVE(true),
 }
 
 /** The rule behind [reserveActionOf], kept apart so a unit test can check it. An unknown count (offline) leaves it to the server. */
@@ -277,15 +354,10 @@ internal fun reserveModeOf(busy: Boolean, reserved: Boolean, guest: Boolean, she
     guest -> ReserveMode.LOGIN
     busy -> ReserveMode.SENDING
     reserved -> ReserveMode.RESERVED
-    heldHere > 0 && heldHere < MAX_HOLDS_PER_TITLE && shelfCopies >= 2 -> ReserveMode.HOLD_MORE
     heldHere > 0 -> ReserveMode.HELD
-    shelfCopies == 1 -> ReserveMode.LAST_COPY
-    shelfCopies >= 2 -> ReserveMode.HOLD
+    shelfCopies >= 1 -> ReserveMode.HOLD
     else -> ReserveMode.RESERVE
 }
-
-/** `shelftap.loan.max-shelf-holds-per-title` on the server; the server is what enforces it (HOLD_LIMIT_REACHED). */
-private const val MAX_HOLDS_PER_TITLE = 2
 
 /**
  * The glass bar at the foot of the page, for a guest and for a window with no dock: a round button to borrow by tapping the book

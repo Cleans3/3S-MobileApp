@@ -121,6 +121,10 @@ class LoansViewModel(private val repo: Repository) : ViewModel() {
     private val _fines = MutableStateFlow<List<Fine>?>(null)
     val fines: StateFlow<List<Fine>?> = _fines.asStateFlow()
 
+    private val _finesError = MutableStateFlow<Pair<UiText, Boolean>?>(null)
+    /** Non-null when loading fines failed (shown as a retryable banner without hiding loans). */
+    val finesError: StateFlow<Pair<UiText, Boolean>?> = _finesError.asStateFlow()
+
     private val _wallet = MutableStateFlow<Wallet?>(null)
     val wallet: StateFlow<Wallet?> = _wallet.asStateFlow()
 
@@ -149,6 +153,7 @@ class LoansViewModel(private val repo: Repository) : ViewModel() {
     fun load() {
         _state.value = ListState()
         _fines.value = null
+        _finesError.value = null
         _wallet.value = null
         _pendingFine.value = null
         _paidAmount.value = null
@@ -158,10 +163,19 @@ class LoansViewModel(private val repo: Repository) : ViewModel() {
                 _state.update { it.copy(list = list) }
             }
             launch {
-                _fines.value = try { repo.fines() } catch (_: ApiException) { null }
+                try {
+                    _fines.value = repo.fines()
+                    _finesError.value = null
+                } catch (e: ApiException) {
+                    _fines.value = null
+                    _finesError.value = e.userMessage() to (e is ApiException.Network)
+                }
             }
             launch {
-                _wallet.value = try { repo.wallet() } catch (_: ApiException) { null }
+                _wallet.value = try { repo.wallet() } catch (e: ApiException) {
+                    _state.update { if (it.error == null) it.copy(error = e.userMessage(), errorOffline = e is ApiException.Network) else it }
+                    null
+                }
             }
         }
     }
@@ -180,18 +194,31 @@ class LoansViewModel(private val repo: Repository) : ViewModel() {
             launch {
                 try {
                     val loans = repo.loans()
-                    _state.update { it.copy(list = Load.Ready(loans), error = null) }
+                    _state.update { it.copy(list = Load.Ready(loans), error = null, errorOffline = false) }
                 } catch (e: ApiException) {
-                    _state.update { it.copy(error = e.userMessage()) }
+                    _state.update { it.copy(error = e.userMessage(), errorOffline = e is ApiException.Network) }
                 }
             }
-            launch { _fines.value = try { repo.fines() } catch (_: ApiException) { _fines.value } }
-            launch { _wallet.value = try { repo.wallet() } catch (_: ApiException) { _wallet.value } }
+            launch {
+                try {
+                    _fines.value = repo.fines()
+                    _finesError.value = null
+                } catch (e: ApiException) {
+                    _finesError.value = e.userMessage() to (e is ApiException.Network)
+                }
+            }
+            launch {
+                try {
+                    _wallet.value = repo.wallet()
+                } catch (e: ApiException) {
+                    _state.update { if (it.error == null) it.copy(error = e.userMessage(), errorOffline = e is ApiException.Network) else it }
+                }
+            }
         }
     }
 
     fun renew(loan: Loan) {
-        _state.update { it.copy(busyId = loan.loanId, error = null) }
+        _state.update { it.copy(busyId = loan.loanId, error = null, errorOffline = false) }
         viewModelScope.launch {
             try {
                 val renewed = repo.renew(loan.loanId)
@@ -200,7 +227,7 @@ class LoansViewModel(private val repo: Repository) : ViewModel() {
                     s.copy(list = list?.let { Load.Ready(it) } ?: s.list, busyId = null, confirmed = s.confirmed + renewed.loanId)
                 }
             } catch (e: ApiException) {
-                _state.update { it.copy(busyId = null, error = e.userMessage()) }
+                _state.update { it.copy(busyId = null, error = e.userMessage(), errorOffline = e is ApiException.Network) }
             }
         }
     }
@@ -292,6 +319,7 @@ fun LoansScreen() {
     val vm = appViewModel { LoansViewModel(it.repository) }
     val state by vm.state.collectAsStateWithLifecycle()
     val fines by vm.fines.collectAsStateWithLifecycle()
+    val finesError by vm.finesError.collectAsStateWithLifecycle()
     val pendingFine by vm.pendingFine.collectAsStateWithLifecycle()
     val payingFineId by vm.payingFineId.collectAsStateWithLifecycle()
     val paidAmount by vm.paidAmount.collectAsStateWithLifecycle()
@@ -316,7 +344,8 @@ fun LoansScreen() {
                     Modifier.fillMaxSize(), state = rememberPreparedListState(), contentPadding = pagePadding(GlassSize.page, Spacing.s),
                     verticalArrangement = Arrangement.spacedBy(Spacing.m),
                 ) {
-                    item { ErrorText(state.error) }
+                    state.error?.let { err -> item { ErrorBanner(err, offline = state.errorOffline, onRetry = { vm.refresh(pulled = true) }) } }
+                    finesError?.let { (err, offline) -> item { ErrorBanner(err, offline = offline, onRetry = { vm.refresh(pulled = true) }) } }
                     paidAmount?.let { amount ->
                         item {
                             Text(
@@ -579,7 +608,7 @@ private fun PayFineButton(fine: Fine, title: String?, paying: Boolean, enabled: 
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LucideIcon(LucideIcons.CreditCard, tint = ink, size = GlassSize.menuIcon)
+        LucideIcon(LucideIcons.Wallet, tint = ink, size = GlassSize.menuIcon)
         Text(label, style = MaterialTheme.typography.titleSmall, color = ink)
     }
 }

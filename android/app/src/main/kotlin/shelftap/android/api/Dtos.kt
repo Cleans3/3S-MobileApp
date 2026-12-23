@@ -108,7 +108,7 @@ data class ErasureRequest(val password: String) {
 data class LoanRequest(val tagId: String)
 
 @Serializable
-data class ReservationRequest(val titleId: String)
+data class ReservationRequest(val titleId: String, val expect: String? = null)
 
 @Serializable
 data class Me(
@@ -165,6 +165,9 @@ data class CatalogEntry(
 
 @Serializable
 data class CatalogChunk(val version: String, val items: List<CatalogEntry>, val next: String? = null)
+
+@Serializable
+data class LookupResponse(val titleId: String)
 
 @Serializable
 data class Page<T>(val items: List<T>, val page: Int, val size: Int, val total: Long)

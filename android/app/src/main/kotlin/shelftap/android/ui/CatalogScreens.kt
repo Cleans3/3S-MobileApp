@@ -206,6 +206,10 @@ class CatalogViewModel(
     }
 
     fun retry() {
+        if (_state.value.items.isNotEmpty() && _state.value.page == 0) {
+            reloadFirstPage(pulled = true)
+            return
+        }
         _state.update { it.copy(error = null, offline = false, loading = true) }
         loadPage(_state.value.page + 1)
     }
@@ -294,6 +298,7 @@ fun CatalogScreen(onOpen: (String) -> Unit, guest: Boolean = false, onRecommend:
     val recommendations = (recState?.value as? RecommendationService.State.Ready)?.items.orEmpty().take(RECOMMEND_STRIP)
     var input by rememberSaveable { mutableStateOf("") }
     var listAll by rememberSaveable { mutableStateOf(false) }
+    var scannerOpen by rememberSaveable { mutableStateOf(false) }
     // A subject tapped on a book's page arrives here as a search (and is used once).
     val subjectSearch = LocalContainer.current.subjectSearch
     val requested by subjectSearch.collectAsStateWithLifecycle()
@@ -329,10 +334,23 @@ fun CatalogScreen(onOpen: (String) -> Unit, guest: Boolean = false, onRecommend:
     val rise = rememberRiseIn()
     val searchLabel = stringResource(R.string.catalog_search_label)
     val search: @Composable () -> Unit = {
-        SearchPill(
-            value = input, onValueChange = { input = it }, label = searchLabel, placeholder = stringResource(R.string.catalog_search_placeholder), onSearch = { vm.search(input) },
-            modifier = Modifier.padding(vertical = Spacing.s),
-        )
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = Spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) {
+            SearchPill(
+                value = input, onValueChange = { input = it }, label = searchLabel,
+                placeholder = stringResource(R.string.catalog_search_placeholder), onSearch = { vm.search(input) },
+                modifier = Modifier.weight(1f),
+            )
+            GlassCircleButton(
+                onClick = { scannerOpen = true },
+                description = stringResource(R.string.scanner_open),
+            ) {
+                LucideIcon(LucideIcons.ScanBarcode, tint = MaterialTheme.shelfTap.ink, size = GlassSize.menuIcon)
+            }
+        }
     }
     if (showList) {
         // The results: the search field stays on top (below the bar) over the rows, which run under it and under the bottom button.
@@ -368,7 +386,7 @@ fun CatalogScreen(onOpen: (String) -> Unit, guest: Boolean = false, onRecommend:
         }
         Box(Modifier.fillMaxSize().nestedScroll(follow)) {
             RefreshBox(refreshing, onRefresh = vm::refresh, indicatorTop = searchBlock) {
-                CatalogList(state, onOpen, rise, onLoadMore = vm::loadMore, onRetry = vm::retry, topExtra = searchBlock)
+                CatalogList(state, onOpen, rise, onLoadMore = vm::loadMore, onRetry = vm::retry, onRefresh = vm::refresh, topExtra = searchBlock)
             }
             if (onScreen) {
                 Box(Modifier.align(Alignment.TopCenter).graphicsLayer { alpha = open.value }) {
@@ -417,8 +435,17 @@ fun CatalogScreen(onOpen: (String) -> Unit, guest: Boolean = false, onRecommend:
             vm.refresh()
             if (recommender != null) scope.launch { recommender.refresh(quiet = true) }
         }) {
-            CatalogHome(state, onOpen, onSubject = { input = it }, onAll = { listAll = true }, onRetry = vm::retry, header = header, recommendations = recommendations, onRecommend = onRecommend)
+            CatalogHome(state, onOpen, onSubject = { input = it }, onAll = { listAll = true }, onRetry = vm::retry, onRefresh = vm::refresh, header = header, recommendations = recommendations, onRecommend = onRecommend)
         }
+    }
+    if (scannerOpen) {
+        BarcodeScannerDialog(
+            onDismiss = { scannerOpen = false },
+            onOpenTitle = { titleId ->
+                scannerOpen = false
+                onOpen(titleId)
+            },
+        )
     }
 }
 
@@ -426,7 +453,7 @@ fun CatalogScreen(onOpen: (String) -> Unit, guest: Boolean = false, onRecommend:
 @Composable
 private fun CatalogHome(
     state: CatalogViewModel.UiState, onOpen: (String) -> Unit, onSubject: (String) -> Unit, onAll: () -> Unit, onRetry: () -> Unit,
-    header: @Composable () -> Unit, recommendations: List<Recommendation> = emptyList(), onRecommend: (() -> Unit)? = null,
+    onRefresh: () -> Unit, header: @Composable () -> Unit, recommendations: List<Recommendation> = emptyList(), onRecommend: (() -> Unit)? = null,
 ) {
     val top = LocalPageInsets.current.top
     when {
@@ -437,6 +464,7 @@ private fun CatalogHome(
             val strips = remember(state.items) { stripsOf(state.items) }
             LazyColumn(Modifier.fillMaxSize(), state = rememberPreparedListState(), contentPadding = pagePadding(GlassSize.page, Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.l)) {
                 item { Column { header() } }
+                state.error?.let { err -> item(key = "refreshError") { ErrorBanner(err, state.offline, onRetry = onRefresh) } }
                 if (state.fromDevice) item(key = "fromDevice") { FromDeviceNote() }
                 item {
                     val first = strips.first()
@@ -527,9 +555,10 @@ private fun Banner(subject: String?, books: List<TitleSummary>, onClick: () -> U
 /** Every book of the search, one row each, with paging. Rows are solid and carry no blur (plan section 7). */
 @Composable
 private fun CatalogList(
-    state: CatalogViewModel.UiState, onOpen: (String) -> Unit, rise: Boolean, onLoadMore: () -> Unit, onRetry: () -> Unit, topExtra: Dp,
+    state: CatalogViewModel.UiState, onOpen: (String) -> Unit, rise: Boolean, onLoadMore: () -> Unit, onRetry: () -> Unit, onRefresh: () -> Unit, topExtra: Dp,
 ) {
     val insets = LocalPageInsets.current
+    val refreshFailed = state.error != null && state.items.isNotEmpty() && state.page == 0
     // Where the pane is wide enough (a medium window, a phone on its side) the rows run in two columns, as the board's list does.
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val columns = if (maxWidth >= AdaptiveSize.twoColumnMin) 2 else 1
@@ -539,6 +568,9 @@ private fun CatalogList(
         contentPadding = PaddingValues(start = GlassSize.page, end = GlassSize.page, top = insets.top + topExtra, bottom = insets.bottom),
         verticalArrangement = Arrangement.spacedBy(gap),
     ) {
+        if (refreshFailed) {
+            item(key = "refreshError") { ErrorBanner(state.error!!, state.offline, onRetry = onRefresh) }
+        }
         if (state.fromDevice) {
             item(key = "fromDevice") { FromDeviceNote() }
         } else if (state.total > 0) {
@@ -568,7 +600,7 @@ private fun CatalogList(
         item {
             when {
                 state.loading -> SkeletonList(rows = if (state.items.isEmpty()) 6 else 1, padded = false) // first page: full skeleton; later pages: one row
-                state.error != null -> ErrorState(state.error!!, state.offline, onRetry, Modifier.fillMaxWidth())
+                state.error != null && !refreshFailed -> ErrorState(state.error!!, state.offline, onRetry, Modifier.fillMaxWidth())
                 state.items.isEmpty() -> EmptyState(R.string.catalog_empty, R.string.catalog_empty_hint, Modifier.fillMaxWidth())
             }
         }
@@ -661,15 +693,23 @@ class TitleViewModel(
     private val titleId: String,
     private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
 ) : ViewModel() {
+    data class PendingReserve(val shelfCopies: Int)
+
     data class UiState(
         val title: Load<TitleDetail> = Load.Loading, val busy: Boolean = false, val message: UiText? = null, val error: UiText? = null,
+        val errorOffline: Boolean = false,
+        val errorIsRetryableRefresh: Boolean = false,
         /** The page is drawn from what the list knew, and the server's answer (the total number of copies) has not arrived yet. */
         val partial: Boolean = false,
         /** Reserved now (queued), or the server said ALREADY_RESERVED: the button stays off and says why. */
         val reserved: Boolean = false,
-        /** Copies of this title held from the shelf for the member on this page (SPEC.md §6.3: at most 2), and when the last one ends. */
+        /** Held from the shelf for the member on this page (one reservation per member per title), and when it ends. */
         val heldHere: Int = 0,
         val holdUntil: String? = null,
+        /** Non-null while the reserve confirmation dialog is open. */
+        val pendingReserve: PendingReserve? = null,
+        /** True after a COPY_TAKEN race when reload found 0 free copies, offering to join the queue. */
+        val offerQueue: Boolean = false,
     )
 
     // A book the list showed opens at once from what the list knew (everything but the total number of copies); the server's answer replaces it.
@@ -690,7 +730,7 @@ class TitleViewModel(
     }
 
     fun load() {
-        _state.update { it.copy(title = Load.Loading, partial = false, error = null) }
+        _state.update { it.copy(title = Load.Loading, partial = false, error = null, errorOffline = false, errorIsRetryableRefresh = false) }
         fetches.restart { fetch() }
     }
 
@@ -713,26 +753,40 @@ class TitleViewModel(
         try {
             val detail = repo.title(titleId)
             answeredAt = nowMs()
-            _state.update { it.copy(title = Load.Ready(detail), partial = false, error = null) }
+            _state.update {
+                it.copy(
+                    title = Load.Ready(detail),
+                    partial = false,
+                    error = null,
+                    errorOffline = false,
+                    errorIsRetryableRefresh = false,
+                    offerQueue = if (detail.copiesAvailable > 0) false else it.offerQueue,
+                )
+            }
             mine()
         } catch (e: ApiException) {
             // With the page already on screen (from the list, or an earlier answer), a failed answer is said under the title, not
             // instead of the page.
-            _state.update { if (it.title is Load.Ready) it.copy(error = e.userMessage()) else it.copy(title = e.toFailed()) }
+            _state.update {
+                if (it.title is Load.Ready) it.copy(error = e.userMessage(), errorOffline = e is ApiException.Network, errorIsRetryableRefresh = true)
+                else it.copy(title = e.toFailed())
+            }
         }
     }
 
     /**
-     * The member's own reservations of this book, from the server: the copies held from the shelf (and when the last one ends) and a
-     * queued reservation. The page is built again when it reopens, so what it knew after a tap is gone; without this the button
-     * offered "hold" again with two copies already held. A guest asks nothing; a failure leaves the button as it was (the server
-     * still refuses what is not allowed).
+     * The member's own reservations of this book, from the server: the copy held from the shelf (and when it ends) and a
+     * queued reservation. A guest asks nothing; a failure is surfaced under the title with retry.
      */
     private suspend fun mine() {
         if (!repo.signedIn) return
         val open = try {
             repo.reservations().filter { it.titleId == titleId }
-        } catch (_: ApiException) {
+        } catch (e: ApiException) {
+            _state.update {
+                if (it.busy || it.error != null) it
+                else it.copy(error = e.userMessage(), errorOffline = e is ApiException.Network, errorIsRetryableRefresh = true)
+            }
             return
         }
         val holds = open.filter { it.fromShelf && it.status == ReservationStatus.READY }
@@ -746,16 +800,60 @@ class TitleViewModel(
         const val FRESH_MS = 15_000L
     }
 
-    fun reserve() {
+    /** Opens the confirmation dialog showing free copy count and pickup window (or queue note when 0 free). */
+    fun requestReserve() {
+        val current = _state.value
+        val detail = (current.title as? Load.Ready)?.value ?: return
+        if (current.busy || current.reserved || current.heldHere > 0) return
+        _state.update {
+            it.copy(
+                pendingReserve = PendingReserve(shelfCopies = detail.copiesAvailable),
+                error = null,
+                errorOffline = false,
+                errorIsRetryableRefresh = false,
+                message = null,
+                offerQueue = false,
+            )
+        }
+    }
+
+    fun dismissReserve() {
+        _state.update { it.copy(pendingReserve = null) }
+    }
+
+    /** Confirms the open reservation dialog: sends expect="SHELF" when copies were free, omits expect for queue. */
+    fun confirmReserve() {
+        val pending = _state.value.pendingReserve ?: return
+        _state.update { it.copy(pendingReserve = null) }
+        reserve(expectShelf = pending.shelfCopies >= 1)
+    }
+
+    /** Joins the waitlist directly after a COPY_TAKEN race left 0 copies available. */
+    fun joinQueue() {
+        reserve(expectShelf = false)
+    }
+
+    fun reserve(expectShelf: Boolean? = null) {
         if (_state.value.busy) return
-        _state.update { it.copy(busy = true, message = null, error = null) }
+        val currentCopies = (_state.value.title as? Load.Ready)?.value?.copiesAvailable ?: OfflineCatalog.COPIES_UNKNOWN
+        val sendExpectShelf = expectShelf ?: (currentCopies >= 1)
+        _state.update {
+            it.copy(
+                busy = true,
+                message = null,
+                error = null,
+                errorOffline = false,
+                errorIsRetryableRefresh = false,
+                offerQueue = false,
+                pendingReserve = null,
+            )
+        }
         viewModelScope.launch {
             try {
-                val r = repo.reserve(titleId)
+                val r = repo.reserve(titleId, expect = if (sendExpectShelf) EXPECT_SHELF else null)
                 if (r.fromShelf) {
-                    // A shelf hold: one copy fewer on the shelf, so ask for the count again (it decides whether a second copy may be held).
                     val until = r.holdUntil?.let(::formatDayTime).orEmpty()
-                    _state.update { it.copy(busy = false, heldHere = it.heldHere + 1, holdUntil = until, message = uiText(R.string.title_held_msg, until)) }
+                    _state.update { it.copy(busy = false, heldHere = 1, holdUntil = until, message = uiText(R.string.title_held_msg, until)) }
                     try {
                         val detail = repo.title(titleId)
                         answeredAt = nowMs()
@@ -767,21 +865,31 @@ class TitleViewModel(
                     _state.update { it.copy(busy = false, reserved = true, message = uiText(R.string.title_reserved)) }
                 }
             } catch (e: ApiException) {
-                // The page's count was out of date (the server found one copy left, or a hold went over the limit): ask for the count
-                // first, which sets the button right, and say why after it, so the answer does not wipe the reason.
-                if (e is ApiException.Http && (e.code == ErrorCode.COPY_AVAILABLE || e.code == ErrorCode.HOLD_LIMIT_REACHED)) {
+                val isCopyTaken = e is ApiException.Http && e.code == ErrorCode.COPY_TAKEN
+                var reloadedCopies: Int? = null
+                if (e is ApiException.Http && (isCopyTaken || e.code == ErrorCode.HOLD_LIMIT_REACHED)) {
                     try {
                         val detail = repo.title(titleId)
                         answeredAt = nowMs()
+                        reloadedCopies = detail.copiesAvailable
                         _state.update { it.copy(title = Load.Ready(detail), partial = false) }
                     } catch (_: ApiException) {
                         // the reason below is still said; the count is asked again on the next refresh
                     }
                 }
                 _state.update {
-                    it.copy(busy = false, error = e.userMessage(), reserved = it.reserved || (e is ApiException.Http && e.code == ErrorCode.ALREADY_RESERVED))
+                    it.copy(
+                        busy = false,
+                        error = e.userMessage(),
+                        errorOffline = e is ApiException.Network,
+                        errorIsRetryableRefresh = e is ApiException.Network,
+                        reserved = it.reserved || (e is ApiException.Http && e.code == ErrorCode.ALREADY_RESERVED),
+                        offerQueue = isCopyTaken && reloadedCopies == 0,
+                    )
                 }
             }
         }
     }
 }
+
+private const val EXPECT_SHELF = "SHELF"

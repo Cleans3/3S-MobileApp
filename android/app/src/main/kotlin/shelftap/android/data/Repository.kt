@@ -124,7 +124,7 @@ class Repository(private val api: ShelfTapApi, private val session: SessionManag
 
     suspend fun renew(loanId: String): Loan = call { api.renew(loanId) }
 
-    suspend fun reserve(titleId: String): Reservation = call { api.reserve(ReservationRequest(titleId)) }
+    suspend fun reserve(titleId: String, expect: String? = null): Reservation = call { api.reserve(ReservationRequest(titleId, expect)) }
 
     suspend fun cancelReservation(reservationId: String) = call { api.cancelReservation(reservationId) }.also { catalogStale.set(true) }
 

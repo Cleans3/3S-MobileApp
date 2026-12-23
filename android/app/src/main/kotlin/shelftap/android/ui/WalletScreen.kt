@@ -98,6 +98,7 @@ class WalletViewModel(
         val needsPassword: Boolean = false,
         /** A later ask for the balance failed: the figures stay and this is said above them, as on the loans. */
         val refreshError: UiText? = null,
+        val refreshOffline: Boolean = false,
     )
 
     private val _state = MutableStateFlow(UiState())
@@ -115,7 +116,7 @@ class WalletViewModel(
 
     /** Loads from scratch: the skeleton shows until the answer comes. The first load and the retry button. */
     fun load() {
-        _state.update { it.copy(wallet = Load.Loading, refreshError = null) }
+        _state.update { it.copy(wallet = Load.Loading, refreshError = null, refreshOffline = false) }
         walletFetches.restart {
             val loaded = try { Load.Ready(repo.wallet()) } catch (e: ApiException) { e.toFailed() }
             _state.update { it.copy(wallet = loaded) }
@@ -137,9 +138,9 @@ class WalletViewModel(
         walletFetches.again(pulled) {
             try {
                 val fresh = repo.wallet()
-                _state.update { it.copy(wallet = Load.Ready(fresh), refreshError = null) }
+                _state.update { it.copy(wallet = Load.Ready(fresh), refreshError = null, refreshOffline = false) }
             } catch (e: ApiException) {
-                _state.update { it.copy(refreshError = e.userMessage()) }
+                _state.update { it.copy(refreshError = e.userMessage(), refreshOffline = e is ApiException.Network) }
             }
         }
     }
@@ -252,9 +253,9 @@ class WalletViewModel(
     private suspend fun refreshWalletQuietly() {
         try {
             val fresh = repo.wallet()
-            _state.update { it.copy(wallet = Load.Ready(fresh)) }
-        } catch (_: ApiException) {
-            // Keep prior wallet snapshot visible if the follow-up refresh hits a transient network issue.
+            _state.update { it.copy(wallet = Load.Ready(fresh), refreshError = null, refreshOffline = false) }
+        } catch (e: ApiException) {
+            _state.update { it.copy(refreshError = e.userMessage(), refreshOffline = e is ApiException.Network) }
         }
     }
 
@@ -339,7 +340,7 @@ fun WalletScreen() {
                 contentPadding = pagePadding(GlassSize.page, Spacing.s, top = BelowBand),
                 verticalArrangement = Arrangement.spacedBy(Spacing.m),
             ) {
-                state.refreshError?.let { item { ErrorText(it) } }
+                state.refreshError?.let { item { ErrorBanner(it, offline = state.refreshOffline, onRetry = { vm.refreshWallet(pulled = true) }) } }
                 item { WalletSummary(wallet) }
                 item {
                     TopupSection(

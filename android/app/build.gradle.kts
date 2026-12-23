@@ -139,6 +139,12 @@ dependencies {
     // CCCD (ICAO 9303) chip login: PACE, file reads and Active Authentication (nfc/Cccd.kt).
     implementation(libs.jmrtd)
     implementation(libs.scuba.sc.android)
+    // Barcode / ISBN scanner (lookup and reserve only; borrowing stays NFC).
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.mlkit.barcode.scanning)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test.junit)
