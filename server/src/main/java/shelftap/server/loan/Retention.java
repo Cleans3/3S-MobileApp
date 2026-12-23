@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import shelftap.server.auth.LoginAttemptRepository;
 import shelftap.server.auth.RefreshTokenRepository;
 import shelftap.server.card.CardChallengeRepository;
+import shelftap.server.cccd.CccdChallengeRepository;
 import shelftap.server.config.ShelfTapProperties;
 
 import java.time.Clock;
@@ -28,16 +29,18 @@ public class Retention {
     private final JdbcClient jdbc;
     private final ReservationService reservations;
     private final CardChallengeRepository challenges;
+    private final CccdChallengeRepository cccdChallenges;
     private final LoginAttemptRepository attempts;
     private final RefreshTokenRepository refreshTokens;
     private final Clock clock;
     private final ShelfTapProperties props;
 
     Retention(JdbcClient jdbc, ReservationService reservations, CardChallengeRepository challenges,
-              LoginAttemptRepository attempts, RefreshTokenRepository refreshTokens, Clock clock, ShelfTapProperties props) {
+              CccdChallengeRepository cccdChallenges, LoginAttemptRepository attempts, RefreshTokenRepository refreshTokens, Clock clock, ShelfTapProperties props) {
         this.jdbc = jdbc;
         this.reservations = reservations;
         this.challenges = challenges;
+        this.cccdChallenges = cccdChallenges;
         this.attempts = attempts;
         this.refreshTokens = refreshTokens;
         this.clock = clock;
@@ -55,8 +58,8 @@ public class Retention {
     /** Actions whose actor is the member reading: borrowing and reserving, including refused attempts. */
     private static final String READING_ACTIONS = "('LOAN_OUT', 'LOAN_RENEW', 'LOAN_RETURN', 'RESERVE', 'RESERVE_CANCEL')";
 
-    /** Actions whose target is a member (or staff) id. */
-    private static final String MEMBER_TARGET_ACTIONS = "('LOGIN', 'STAFF_LOGIN', 'PASSWORD_CHANGE', 'PRIVACY_CHANGE', 'MEMBER_REGISTER', 'MEMBER_STATUS', 'SESSION_REVOKE_OTHERS', 'SESSION_REVOKE_STAFF')";
+    /** Actions whose target is a member (or staff) id, or names one: the masked CCCD of a chip login. */
+    private static final String MEMBER_TARGET_ACTIONS = "('LOGIN', 'STAFF_LOGIN', 'PASSWORD_CHANGE', 'PRIVACY_CHANGE', 'MEMBER_REGISTER', 'MEMBER_STATUS', 'SESSION_REVOKE_OTHERS', 'SESSION_REVOKE_STAFF', 'CCCD_AUTH')";
 
     /** History off: the member's own borrowing and reserving rows lose who and where, refused attempts included. */
     @Transactional
@@ -125,6 +128,7 @@ public class Retention {
 
     private void purgeSpentAuthRows(Instant now) {
         challenges.purgeExpired(now.minus(Duration.ofDays(1)));
+        cccdChallenges.purgeExpired(now.minus(Duration.ofDays(1)));
         attempts.purgeBefore(now.minus(props.auth().lockoutWindow()));
         refreshTokens.purgeExpired(now.minus(Duration.ofDays(7)));
         jdbc.sql("delete from idempotency_key where created_at < :cutoff").param("cutoff", LoanViews.odt(now.minus(Duration.ofHours(48)))).update();

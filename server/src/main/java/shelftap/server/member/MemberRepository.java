@@ -22,6 +22,9 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
     @Query("select count(m) > 0 from Member m where lower(m.email) = lower(:email)")
     boolean emailTaken(String email);
 
+    /** The member holding a CCCD, by its blind index (unique). */
+    Optional<Member> findByCccdIdx(byte[] cccdIdx);
+
     /** Whether a CCCD is registered, by its blind index ({@link PiiCipher#index}). */
     boolean existsByCccdIdx(byte[] cccdIdx);
 

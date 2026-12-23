@@ -91,6 +91,8 @@ class RateLimitTest extends IntegrationTest {
         assertEquals(429, from("/api/cards/0123456789ABCDEF/challenge", null, ip).status());
         assertEquals(429, from("/api/cards/0123456789ABCDEF/auth", Map.of("nonce", "AAAA", "signature", "AAAA", "deviceId", device), ip).status(),
                 "challenge and auth share the card bucket");
+        assertEquals(429, from("/api/auth/cccd/challenge", null, ip).status(), "the CCCD login is in the card bucket");
+        assertEquals(429, from("/api/auth/cccd", Map.of(), ip).status());
         assertEquals(200, getFrom("/api/titles", ip, null).status(), "the public catalog has its own budget");
     }
 

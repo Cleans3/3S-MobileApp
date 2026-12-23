@@ -67,6 +67,7 @@ class AuditRetentionTest extends IntegrationTest {
         insertAudit("LOGIN", member.toString(), member.toString(), "OK", 400);
         insertAudit("REFRESH", member.toString(), UUID.randomUUID().toString(), "OK", 400);
         insertAudit("CARD_AUTH", null, "0123456789ABCDEF", "BAD_SIGNATURE", 400);
+        insertAudit("CCCD_AUTH", null, "********4321", "NOT_REGISTERED", 400);
         insertAudit("LOGIN", member.toString(), member.toString(), "OK", 5); // recent
 
         int cleared = retention.scrubAuditOlderThan(Instant.now().minus(Duration.ofDays(365)));
@@ -77,6 +78,8 @@ class AuditRetentionTest extends IntegrationTest {
                 "a member-id target of an old login is cleared");
         assertEquals(1, jdbc.sql("select count(*) from audit_log where action = 'CARD_AUTH' and target = '0123456789ABCDEF' and outcome = 'BAD_SIGNATURE' and ip is null").query(Long.class).single(),
                 "the event, and a card id that is not a member id, stay");
+        assertEquals(0, jdbc.sql("select count(*) from audit_log where at < now() - interval '300 days' and target = '********4321'").query(Long.class).single(),
+                "the masked national ID of an old chip login is cleared");
         assertEquals(1, jdbc.sql("select count(*) from audit_log where at > now() - interval '30 days' and actor_id = :m and action = 'LOGIN'").param("m", member.toString()).query(Long.class).single(),
                 "a recent row keeps its actor");
     }
