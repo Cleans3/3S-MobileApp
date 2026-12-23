@@ -82,6 +82,7 @@ class StaffSessionTest extends IntegrationTest {
                 probe("POST /api/staff", () -> post("/api/staff", Map.of("username", "new-" + randomHex(4), "email", staffMail(), "password", STRONG, "role", "LIBRARIAN"), token)),
                 probe("PUT /api/staff/{id}", () -> put("/api/staff/" + someStaff, Map.of("role", "LIBRARIAN", "active", true), token)),
                 probe("POST /api/staff/{id}/password", () -> post("/api/staff/" + someStaff + "/password", Map.of("password", NEXT), token)),
+                probe("POST /api/members/{id}/password", () -> post("/api/members/" + someMember + "/password", Map.of("password", NEXT), token)),
                 probe("POST /api/cards", () -> post("/api/cards", Map.of("memberId", someMember.toString()), token)),
                 probe("PUT /api/cards/{id}/public-key", () -> put("/api/cards/0123456789ABCDEF/public-key", Map.of("modulus", "AAAA", "exponent", "AQAB"), token)),
                 probe("POST /api/members/{id}/wallet/cash-topup", () -> post("/api/members/" + someMember + "/wallet/cash-topup", Map.of("amountVnd", 50_000), token)));
@@ -228,14 +229,14 @@ class StaffSessionTest extends IntegrationTest {
     }
 
     @Test
-    void anAdminResetSetsTheFlagAgain() throws Exception {
+    void anAdminResetNeedsNoChangeAfterwards() throws Exception {
         Account staff = newStaff(Staff.Role.LIBRARIAN);
         Session s = staffLogin(staff);
         assertEquals(204, post("/api/staff/" + staff.id() + "/password", Map.of("password", NEXT), admin.access()).status());
         assertEquals(401, get("/api/staff/me", s.access()).status());
         Session after = staffLogin(new Account(staff.id(), staff.email(), NEXT));
-        assertTrue(after.pair().get("mustChangePassword").asBoolean());
-        assertEquals("PASSWORD_CHANGE_REQUIRED", get("/api/members", after.access()).code());
+        assertFalse(after.pair().get("mustChangePassword").asBoolean());
+        assertEquals(200, get("/api/members", after.access()).status());
     }
 
     @Test

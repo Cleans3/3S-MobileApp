@@ -55,6 +55,9 @@ class MemberController {
                          @NotNull Member.Type memberType) {
     }
 
+    record PasswordRequest(@NotBlank @Size(max = 128) String password) {
+    }
+
     record Registered(UUID memberId, boolean emailSent) {
     }
 
@@ -88,6 +91,13 @@ class MemberController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable UUID memberId) {
         dataRights.deleteByStaff(memberId);
+    }
+
+    /** ADMIN only (SecurityConfig), fresh login (StaffStepUpFilter). */
+    @PostMapping("/{memberId}/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void setPassword(@PathVariable UUID memberId, @Valid @RequestBody PasswordRequest r) {
+        members.setPasswordByAdmin(memberId, r.password());
     }
 
     @PutMapping("/{memberId}/status")

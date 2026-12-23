@@ -251,6 +251,11 @@ export class StaffApiClient {
     return this.requestVoid('DELETE', `/api/members/${assertUuid(memberId)}`);
   }
 
+  /** ADMIN only, fresh login; any non-blank password up to 128 characters, no policy. */
+  setMemberPassword(memberId: string, password: string): Promise<void> {
+    return this.requestVoid('POST', `/api/members/${assertUuid(memberId)}/password`, { password });
+  }
+
   memberSessions(memberId: string): Promise<SessionItem[]> {
     return this.requestJson('GET', `/api/members/${assertUuid(memberId)}/sessions`);
   }

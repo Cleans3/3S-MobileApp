@@ -149,6 +149,15 @@ export function validateStaffPassword(password: string): string | null {
   return null;
 }
 
+export const ADMIN_SET_PASSWORD_MAX = 128;
+
+/** A password an admin sets (staff reset, member password): no policy, only non-blank and the server's length cap. */
+export function validateAdminSetPassword(password: string): string | null {
+  if (password.trim() === '') return 'Chưa nhập mật khẩu.';
+  if (password.length > ADMIN_SET_PASSWORD_MAX) return `Mật khẩu tối đa ${ADMIN_SET_PASSWORD_MAX} ký tự.`;
+  return null;
+}
+
 export function validateCreateStaff(username: string, email: string, password: string, role: StaffRole): string[] {
   const errors: string[] = [];
   if (!USERNAME_RE.test(username.trim())) {

@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
  */
 public class StaffStepUpFilter extends OncePerRequestFilter {
     private static final Pattern POST_ROUTES = Pattern.compile(
-            "/api/staff|/api/staff/(?!me/)[^/]+/password|/api/cards|/api/members/[^/]+/wallet/cash-topup");
+            "/api/staff|/api/staff/(?!me/)[^/]+/password|/api/cards|/api/members/[^/]+/(?:wallet/cash-topup|password)");
     private static final Pattern PUT_ROUTES = Pattern.compile("/api/staff/[^/]+|/api/cards/[^/]+/public-key");
     private static final Pattern DELETE_ROUTES = Pattern.compile("/api/members/[^/]+");
 

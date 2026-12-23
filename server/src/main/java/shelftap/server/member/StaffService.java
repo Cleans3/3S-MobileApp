@@ -108,12 +108,12 @@ public class StaffService {
         return StaffItem.of(s);
     }
 
+    /** An admin-set password skips the policy and the forced change (owner decision for the demo, API.md). */
     @Transactional
     public void setPassword(UUID staffId, String password) {
         Staff s = lock(staffId);
-        requireStrong(password, s.username);
         s.passwordHash = passwords.hash(password);
-        s.mustChangePassword = true;
+        s.mustChangePassword = false;
         staff.save(s);
         int ended = sessions.revokeAllForStaff(staffId);
         audit.log("STAFF_PASSWORD", staffId.toString(), "OK_SESSIONS_ENDED_" + ended);

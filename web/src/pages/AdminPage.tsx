@@ -6,10 +6,11 @@ import { GeneratedPasswordField, PasswordResult, usePasswordField } from '../com
 import { StatusBanner, type StatusMessage } from '../components/StatusBanner';
 import { formatDateTime, formatVnd, orDash, staffRoleLabel } from '../lib/format';
 import {
+  ADMIN_SET_PASSWORD_MAX,
   STAFF_PASSWORD_MAX,
   STAFF_PASSWORD_MIN,
-  validateCreateStaff,
-  validateStaffPassword
+  validateAdminSetPassword,
+  validateCreateStaff
 } from '../lib/validation';
 
 interface AdminPageProps {
@@ -153,7 +154,7 @@ export default function AdminPage({ me, onOwnSessionEnded }: AdminPageProps) {
       return;
     }
 
-    const problem = validateStaffPassword(formPassword);
+    const problem = validateAdminSetPassword(formPassword);
     if (problem) {
       setModalError(problem);
       return;
@@ -354,7 +355,7 @@ export default function AdminPage({ me, onOwnSessionEnded }: AdminPageProps) {
             {modal.kind === 'password' ? (
               <div className="field">
                 <label className="field-label" htmlFor="staff-password">
-                  Mật khẩu mới ({STAFF_PASSWORD_MIN}–{STAFF_PASSWORD_MAX} ký tự)
+                  Mật khẩu mới (tối đa {ADMIN_SET_PASSWORD_MAX} ký tự, không có quy định khác)
                 </label>
                 <input
                   id="staff-password"

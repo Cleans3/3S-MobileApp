@@ -5,6 +5,7 @@ import {
   parsePositiveRangeInt,
   splitSemicolonList,
   validateCopyInput,
+  validateAdminSetPassword,
   validateCreateStaff,
   validateNewMember,
   validateTitleInput
@@ -72,5 +73,14 @@ describe('validation', () => {
     expect(validateCreateStaff('newlib', 'newlib@example.com', 'long-enough-pw', 'ADMIN')).toEqual([]);
     expect(parsePositiveRangeInt('30', 365)).toBe(30);
     expect(parsePositiveRangeInt('366', 365)).toBeNull();
+  });
+});
+
+describe('validateAdminSetPassword', () => {
+  it('takes any non-blank password up to 128 characters', () => {
+    expect(validateAdminSetPassword('1')).toBeNull();
+    expect(validateAdminSetPassword('x'.repeat(128))).toBeNull();
+    expect(validateAdminSetPassword('  ')).not.toBeNull();
+    expect(validateAdminSetPassword('x'.repeat(129))).not.toBeNull();
   });
 });

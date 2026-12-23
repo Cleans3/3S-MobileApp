@@ -4,7 +4,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import shelftap.server.account.EmailCodes;
 import shelftap.server.audit.AuditService;
+import shelftap.server.auth.LockoutService;
 import shelftap.server.auth.SessionService;
 import shelftap.server.card.Card;
 import shelftap.server.card.CardRepository;
@@ -55,10 +57,12 @@ public class MemberService {
     private final Clock clock;
     private final shelftap.server.config.LibraryCalendar calendar;
     private final PiiCipher pii;
+    private final LockoutService lockout;
 
     MemberService(MemberRepository members, CardRepository cards, Passwords passwords, Retention retention,
                   SessionService sessions, AuditService audit, Clock clock, shelftap.server.config.LibraryCalendar calendar,
-                  PiiCipher pii) {
+                  PiiCipher pii, LockoutService lockout) {
+        this.lockout = lockout;
         this.calendar = calendar;
         this.pii = pii;
         this.members = members;
@@ -185,6 +189,21 @@ public class MemberService {
         if (status == Member.Status.SUSPENDED) {
             sessions.revokeAllFor(memberId);
         }
+    }
+
+    /**
+     * An admin sets a member's password: no policy and no 10-day rule (owner decision for the demo, API.md). The old password stops
+     * working everywhere, so every session and trusted device ends and the lockout is cleared.
+     */
+    @Transactional
+    public void setPasswordByAdmin(UUID memberId, String password) {
+        Member member = members.lockById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
+        member.passwordHash = passwords.hash(password);
+        member.mustChangePassword = false;
+        members.save(member);
+        int ended = sessions.revokeAllFor(memberId);
+        lockout.clear("m:" + EmailCodes.normalise(member.email));
+        audit.log("MEMBER_PASSWORD", memberId.toString(), "OK_SESSIONS_ENDED_" + ended);
     }
 
     /** Turning history off is final for what is already stored: returned loans lose their member link now. */

@@ -36,7 +36,7 @@ class StaffController {
     record EditRequest(@NotNull Staff.Role role, @NotNull Boolean active) {
     }
 
-    record PasswordRequest(@NotBlank @Size(min = 8, max = 128) String password) {
+    record PasswordRequest(@NotBlank @Size(max = 128) String password) {
     }
 
     private final StaffService staff;

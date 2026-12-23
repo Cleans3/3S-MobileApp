@@ -83,6 +83,7 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/members/*/sessions").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/members/*/sessions").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/members/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/members/*/password").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/members", "/api/cards", "/api/cards/*/admin-response",
                                 "/api/desk/loans", "/api/desk/returns", "/api/fines/*/pay", "/api/members/*/wallet/cash-topup").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/members", "/api/members/*",

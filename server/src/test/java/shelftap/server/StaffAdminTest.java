@@ -158,22 +158,38 @@ class StaffAdminTest extends IntegrationTest {
     }
 
     @Test
-    void passwordResetEndsSessionsAndIsChecked() throws Exception {
+    void passwordResetEndsSessionsAndTakesAnyPassword() throws Exception {
         String name = "reset-" + randomHex(4);
         String id = create(name, Staff.Role.LIBRARIAN);
         Session victim = staffLogin(new Account(UUID.fromString(id), name, STRONG));
 
-        Res weak = post("/api/staff/" + id + "/password", Map.of("password", "qwertyuiopasdfghjkl"), admin.access());
-        assertEquals(400, weak.status());
-        assertEquals("PASSWORD_TOO_WEAK", weak.code());
+        assertEquals("VALIDATION_FAILED", post("/api/staff/" + id + "/password", Map.of("password", " "), admin.access()).code());
+        assertEquals("VALIDATION_FAILED", post("/api/staff/" + id + "/password", Map.of("password", "x".repeat(129)), admin.access()).code());
         assertEquals(200, get("/api/staff/me", victim.access()).status());
 
-        String fresh = "amber-harbor-signal-77";
+        String fresh = "1";
         assertEquals(204, post("/api/staff/" + id + "/password", Map.of("password", fresh), admin.access()).status());
         assertEquals(401, get("/api/staff/me", victim.access()).status());
         assertEquals(401, post("/api/staff/login", Map.of("username", name, "email", staffMail(), "password", STRONG, "deviceId", UUID.randomUUID().toString()), null).status());
         assertEquals(200, post("/api/staff/login", Map.of("username", name, "email", staffMail(), "password", fresh, "deviceId", UUID.randomUUID().toString()), null).status());
         assertEquals(1, audit("STAFF_PASSWORD", id));
         assertEquals(404, post("/api/staff/" + UUID.randomUUID() + "/password", Map.of("password", fresh), admin.access()).status());
+    }
+
+    @Test
+    void anAdminSetsAMemberPasswordWithoutRules() throws Exception {
+        Account member = newMember(true, shelftap.server.member.Member.Status.ACTIVE);
+        Session phone = login(member);
+        String path = "/api/members/" + member.id() + "/password";
+
+        assertEquals(403, post(path, Map.of("password", "1"), librarian.access()).status());
+        assertEquals("VALIDATION_FAILED", post(path, Map.of("password", ""), admin.access()).code());
+        assertEquals(204, post(path, Map.of("password", "1"), admin.access()).status());
+        assertEquals(401, get("/api/me", phone.access()).status());
+
+        Session after = login(new Account(member.id(), member.email(), "1"));
+        assertFalse(get("/api/me", after.access()).body().get("mustChangePassword").asBoolean());
+        assertEquals(1, audit("MEMBER_PASSWORD", member.id().toString()));
+        assertEquals(404, post("/api/members/" + UUID.randomUUID() + "/password", Map.of("password", "1"), admin.access()).status());
     }
 }

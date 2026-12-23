@@ -32,7 +32,14 @@ import {
   todayIsoDate
 } from '../lib/format';
 import { navigateTo } from '../lib/router';
-import { MEMBER_PASSWORD_MAX, MEMBER_PASSWORD_MIN, validateMemberEdit, validateNewMember } from '../lib/validation';
+import {
+  ADMIN_SET_PASSWORD_MAX,
+  MEMBER_PASSWORD_MAX,
+  MEMBER_PASSWORD_MIN,
+  validateAdminSetPassword,
+  validateMemberEdit,
+  validateNewMember
+} from '../lib/validation';
 
 interface CreatedNotice {
   fullName: string;
@@ -70,6 +77,7 @@ export default function MembersPage({ selectedMember, onSelectMember, canDelete 
   const [detailStatus, setDetailStatus] = useState<StatusMessage | null>(null);
   const [detailBusy, setDetailBusy] = useState(false);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
+  const [newPassword, setNewPassword] = useState('');
 
   // Edit modal state
   const editDialogRef = useRef<HTMLDialogElement>(null);
@@ -122,6 +130,7 @@ export default function MembersPage({ selectedMember, onSelectMember, canDelete 
   }, [onSelectMember]);
 
   const loadMemberDetail = useCallback(async (memberId: string) => {
+    setNewPassword('');
     setDetailBusy(true);
     try {
       const [detail, loans, fines, wallet, sessions] = await Promise.all([
@@ -258,6 +267,25 @@ export default function MembersPage({ selectedMember, onSelectMember, canDelete 
         }
       }
     });
+  }
+
+  async function handleSetPassword(e: FormEvent, d: MemberDetail) {
+    e.preventDefault();
+    const problem = validateAdminSetPassword(newPassword);
+    if (problem) {
+      setDetailStatus({ kind: 'error', text: problem });
+      return;
+    }
+    setDetailBusy(true);
+    try {
+      await api.setMemberPassword(d.memberId, newPassword);
+      setNewPassword('');
+      setDetailStatus({ kind: 'ok', text: `Đã đặt mật khẩu mới cho ${d.fullName}. Mọi phiên đăng nhập của thành viên đã kết thúc.` });
+    } catch (err) {
+      setDetailStatus({ kind: 'error', text: toUserErrorMessage(err) });
+    } finally {
+      setDetailBusy(false);
+    }
   }
 
   function handleDelete(d: MemberDetail) {
@@ -664,6 +692,26 @@ export default function MembersPage({ selectedMember, onSelectMember, canDelete 
                 </button>
               ) : null}
             </div>
+
+            {canDelete ? (
+              <form className="row" onSubmit={(e) => void handleSetPassword(e, full.detail)}>
+                <label className="field-label" htmlFor="member-new-password">
+                  Mật khẩu mới
+                </label>
+                <input
+                  id="member-new-password"
+                  type="text"
+                  className="input"
+                  autoComplete="off"
+                  maxLength={ADMIN_SET_PASSWORD_MAX}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                />
+                <button type="submit" className="btn" disabled={detailBusy}>
+                  Đặt mật khẩu
+                </button>
+              </form>
+            ) : null}
 
             <section className="stack-sm">
               <h3 className="section-title">Thẻ đã phát hành</h3>

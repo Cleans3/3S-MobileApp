@@ -1400,12 +1400,13 @@ Fresh runs in this branch: `./gradlew :card:test --rerun-tasks` 23/23, `./gradle
 
 **Staff forced password change and own password change**: status **VERIFIED**
 
-- **Mechanism:** A staff account created by an admin or reset by one has `must_change_password`; until the person changes it, it can only call `GET /api/staff/me`, `POST /api/staff/me/password` and `/api/auth/*` (403 `PASSWORD_CHANGE_REQUIRED`). The change needs the current password and the member password policy (8 to 128 characters), and ends the account's other sessions.
+- **Mechanism:** A staff account created by an admin has `must_change_password`; until the person changes it, it can only call `GET /api/staff/me`, `POST /api/staff/me/password` and `/api/auth/*` (403 `PASSWORD_CHANGE_REQUIRED`). The change needs the current password and the member password policy (8 to 128 characters), and ends the account's other sessions.
 - **Code:** `server/src/main/java/shelftap/server/security/StaffPasswordGateFilter.java:25`, `server/src/main/java/shelftap/server/auth/AuthService.java:112`, `server/src/main/resources/db/migration/V11__staff_session_hardening.sql`
-- **Tests (green in addendum 3):** `StaffSessionTest#anAccountAnAdminCreatedMustChangeItsPasswordFirst`, `#changingYourPasswordEndsYourOtherSessionsButNotThisOne`, `#anAdminResetSetsTheFlagAgain`, `#theForcedChangeLeavesMembersAndOrdinaryStaffAlone`; `StaffStepUpFilterUnitTest#aForcedChangeAccountMayOnlyReadItselfChangeItsPasswordAndUseAuth`
+- **Tests (green in addendum 3):** `StaffSessionTest#anAccountAnAdminCreatedMustChangeItsPasswordFirst`, `#changingYourPasswordEndsYourOtherSessionsButNotThisOne`, `#anAdminResetNeedsNoChangeAfterwards`, `#theForcedChangeLeavesMembersAndOrdinaryStaffAlone`; `StaffStepUpFilterUnitTest#aForcedChangeAccountMayOnlyReadItselfChangeItsPasswordAndUseAuth`
 - **Threat stopped / standard:** An admin knowing every staff password; no self-service change (S3, ASVS 2.1.5).
 - **Reason chosen (source):** `security/README.md` S3; same flag-from-the-database design as the member gate.
 - **How it works:** The flag is read from the database on each call, so the gate lifts the moment the password changes.
+- **Note (2026-12-23, owner decision):** A password an admin sets later (`POST /api/staff/{staffId}/password`, and `POST /api/members/{memberId}/password` for members) skips the password policy and clears the flag, so the admin knows that password until the person changes it. The threat above is only stopped for the first password of a new account.
 
 ### SEC-109
 
