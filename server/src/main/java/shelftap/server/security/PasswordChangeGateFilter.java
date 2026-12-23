@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 
 /**
  * While a member must change their password, every member endpoint except GET /api/me, POST /api/me/password/code and POST /api/me/password answers 403
- * for password-login tokens (amr=pwd). For card-login tokens (amr=card), kiosk circulation routes are exempt because the app
+ * for password-login tokens (amr=pwd). For card-login tokens (amr=card, or amr=cccd: a chip ID card, held to the same rules), kiosk circulation routes are exempt because the app
  * password is separate from the card PIN and the card session verified C7 + PIN; /api/me/history and /api/me/privacy also
  * pass through so MeController answers STEP_UP_REQUIRED.
  * The flag is read from the database on each call, not from the token, so the gate lifts the moment the password changes.
@@ -68,7 +68,7 @@ public class PasswordChangeGateFilter extends OncePerRequestFilter {
 
     static boolean isCardToken(Jwt jwt) {
         List<String> amr = jwt.getClaimAsStringList("amr");
-        return amr != null && amr.contains("card") && !amr.contains("pwd");
+        return amr != null && (amr.contains("card") || amr.contains("cccd")) && !amr.contains("pwd");
     }
 
     static boolean isCardExempt(String method, String path) {

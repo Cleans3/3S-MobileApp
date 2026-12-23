@@ -131,7 +131,7 @@ public class MemberService {
     }
 
     /** {@code ********1234}: enough for the desk to tell two namesakes apart in a list, not enough to reuse the number. */
-    static String maskCccd(String cccd) {
+    public static String maskCccd(String cccd) {
         if (cccd == null || cccd.length() <= 4) {
             return "****";
         }

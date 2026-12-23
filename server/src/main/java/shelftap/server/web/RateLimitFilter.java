@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 
 /**
  * Per-address rate limit on every unauthenticated route, one bucket per route group: member login, staff login, refresh, card
- * challenge/auth, the gate and the public catalog reads. Separate buckets, so a campus NAT whose students hammer the catalog or
+ * challenge/auth (the CCCD login shares that bucket), the gate and the public catalog reads. Separate buckets, so a campus NAT whose students hammer the catalog or
  * a kiosk that polls cannot use up the login budget of everyone behind the same address, and the other way round.
  */
 public class RateLimitFilter extends OncePerRequestFilter {
@@ -38,7 +38,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 new Group("refresh", "POST", Pattern.compile("/api/auth/refresh"), credentials),
                 new Group("register", "POST", Pattern.compile("/api/register/[^/]+"), credentials),
                 new Group("recovery", "POST", Pattern.compile("/api/recovery/.+"), credentials),
-                new Group("card", "POST", Pattern.compile("/api/cards/[^/]+/(challenge|auth|blocked)"), credentials),
+                new Group("card", "POST", Pattern.compile("/api/cards/[^/]+/(challenge|auth|blocked)|/api/auth/cccd(/challenge)?"), credentials),
                 new Group("gate", "GET", Pattern.compile("/api/gate/[^/]+"), limits.gateMaxRequests()),
                 new Group("public", "GET", Pattern.compile("/api/titles(/[^/]+)?|/api/catalog"), limits.publicMaxRequests()));
     }

@@ -21,6 +21,7 @@ public record ShelfTapProperties(
         @DefaultValue Auth auth,
         @DefaultValue RateLimit rateLimit,
         @DefaultValue Privacy privacy,
+        @DefaultValue Cccd cccd,
         @DefaultValue Fees fees,
         @DefaultValue Wallet wallet,
         @DefaultValue Mail mail,
@@ -133,6 +134,10 @@ public record ShelfTapProperties(
 
     /** Simulated money. The cap only bites on the dev confirm route, which exists in profile dev only. */
     public record Wallet(@DefaultValue("5000000") long devTopupDailyCap) {
+    }
+
+    /** CCCD chip login: resource pattern of the trusted CSCA certificates (PEM). */
+    public record Cccd(@DefaultValue("classpath:cccd/csca/*.pem") String csca) {
     }
 
     /** De-identification (Law 91/2025/QH15 Điều 2 khoản 11; data kept only as long as the purpose needs): returned loans lose their member link after this long. */

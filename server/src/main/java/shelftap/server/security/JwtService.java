@@ -30,7 +30,7 @@ import java.util.UUID;
 
 /**
  * Access tokens: HS256 JWT, 15 minutes. The decoder accepts HS256 only, so `alg: none` and key-confusion
- * tokens are rejected. Claims: sub, role, amr (pwd|card), sid (refresh family), did (device).
+ * tokens are rejected. Claims: sub, role, amr (pwd|card[,pin]|cccd), sid (refresh family), did (device).
  */
 @Service
 public class JwtService {
