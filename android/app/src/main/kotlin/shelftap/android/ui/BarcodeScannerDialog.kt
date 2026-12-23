@@ -334,8 +334,11 @@ private fun CameraBarcodePreview(
     DisposableEffect(lifecycleOwner, previewView) {
         val providerFuture = ProcessCameraProvider.getInstance(context)
         var boundProvider: ProcessCameraProvider? = null
+        var disposed = false
 
         providerFuture.addListener({
+            // Closed before the camera was ready: binding now would leave it running, feeding a shut-down executor.
+            if (disposed) return@addListener
             try {
                 val provider = providerFuture.get()
                 boundProvider = provider
@@ -369,6 +372,7 @@ private fun CameraBarcodePreview(
         }, mainExecutor)
 
         onDispose {
+            disposed = true
             boundProvider?.unbindAll()
             scanner.close()
             analysisExecutor.shutdown()

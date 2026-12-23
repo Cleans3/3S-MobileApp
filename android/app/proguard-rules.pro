@@ -10,6 +10,10 @@
     public static boolean isLoggable(java.lang.String, int) return false;
 }
 
+# ML Kit (barcode scanner) creates its registrars by name through their no-arg constructor. The library's own rule keeps only
+# the class, and R8 full mode then drops the constructor: BarcodeScanning.getClient throws a NullPointerException.
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
+
 # Retrofit reads annotations and generic signatures reflectively; DTO serializers are kept by the serialization library's own rules.
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
 
