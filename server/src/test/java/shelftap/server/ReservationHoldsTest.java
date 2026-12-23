@@ -18,8 +18,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Reservations as the desk sees them: a return tells the desk who the copy is held for, the holds shelf is listed, a copy added
- * or made lendable goes to whoever waits, a held copy that leaves the stock gives its reservation back to the queue, and nobody
- * reserves the last copy on the shelf (shelf holds, with two or more copies there: ShelfHoldTest).
+ * or made lendable goes to whoever waits, and a held copy that leaves the stock gives its reservation back to the queue (shelf holds,
+ * placed while a copy is free: ShelfHoldTest).
  */
 class ReservationHoldsTest extends IntegrationTest {
     @Autowired
@@ -53,21 +53,6 @@ class ReservationHoldsTest extends IntegrationTest {
             }
         }
         return null;
-    }
-
-    @Test
-    void theLastCopyOnTheShelfCannotBeReserved() throws Exception {
-        Session member = login(newMember());
-        TitleFixture book = newTitle(2);
-        assertEquals(201, borrow(login(newMember()), book.tagIds().get(0)).status());
-
-        Res refused = reserve(member, book.titleId());
-        assertEquals(409, refused.status());
-        assertEquals("COPY_AVAILABLE", refused.code());
-        assertEquals(0, get("/api/me/reservations", member.access()).body().size());
-
-        assertEquals(201, borrow(login(newMember()), book.tagIds().get(1)).status());
-        assertEquals(201, reserve(member, book.titleId()).status(), "every copy is out: the reservation queues");
     }
 
     @Test

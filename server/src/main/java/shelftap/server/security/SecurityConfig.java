@@ -19,6 +19,7 @@ import shelftap.server.auth.RefreshTokenRepository;
 import shelftap.server.config.ShelfTapProperties;
 import shelftap.server.member.MemberRepository;
 import shelftap.server.member.StaffRepository;
+import shelftap.server.requestlog.RequestLog;
 import org.springframework.beans.factory.ObjectProvider;
 import java.time.Clock;
 import shelftap.server.web.ErrorCode;
@@ -56,7 +57,10 @@ class SecurityConfig {
                 Problems.write(response, mapper, ErrorCode.FORBIDDEN, ErrorCode.FORBIDDEN.status, "not allowed for this account", null);
 
         JwtAuthenticationConverter roles = new JwtAuthenticationConverter();
-        roles.setJwtGrantedAuthoritiesConverter(jwt -> List.of(new SimpleGrantedAuthority("ROLE_" + jwt.getClaimAsString("role"))));
+        roles.setJwtGrantedAuthoritiesConverter(jwt -> {
+            RequestLog.caller(jwt); // every verified token passes here, before any filter can refuse the request
+            return List.of(new SimpleGrantedAuthority("ROLE_" + jwt.getClaimAsString("role")));
+        });
 
         http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -98,6 +102,7 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/titles/*").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/titles/*/copies", "/api/fines", "/api/reports/*", "/api/policy").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/docs/**").hasRole("ADMIN") // generated OpenAPI, see OpenApiConfig
+                        .requestMatchers(HttpMethod.GET, "/api/admin/request-log").hasRole("ADMIN")
                         ;
                     extraRoutes.orderedStream().forEach(r -> r.apply(a)); // profile-only routes (dev), before the deny-all
                     a.anyRequest().denyAll(); })

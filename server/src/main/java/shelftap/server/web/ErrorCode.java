@@ -26,7 +26,7 @@ public enum ErrorCode {
     RESERVED_BY_OTHER(409, "Reserved by another member"),
     OVERDUE_LOAN(409, "Return your overdue book first"),
     ALREADY_RESERVED(409, "Already reserved"),
-    COPY_AVAILABLE(409, "The last copy on the shelf stays for whoever comes in"),
+    COPY_TAKEN(409, "Someone has just reserved this book"),
     HOLD_LIMIT_REACHED(409, "Shelf hold limit reached"),
     ACCOUNT_HAS_OPEN_ITEMS(409, "Account has open items"),
     KEY_ALREADY_REGISTERED(409, "Card key already registered"),

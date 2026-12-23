@@ -209,6 +209,25 @@ class AuthTest extends IntegrationTest {
                 "the mismatch revoked the whole family");
     }
 
+    @Test
+    void theCccdCanComesOnlyWithAMemberPasswordLoginOfAVerifiedIdentity() throws Exception {
+        Account account = newMember();
+        Member member = members.findById(account.id()).orElseThrow();
+        Session session = login(account);
+        assertEquals(member.cccd.substring(6), session.pair().get("cccdCan").asString());
+
+        Res refreshed = post("/api/auth/refresh", Map.of("refreshToken", session.refresh(), "deviceId", session.device().toString()), null);
+        assertEquals(200, refreshed.status());
+        assertTrue(refreshed.body().get("cccdCan").isNull());
+        assertTrue(staffLogin(newStaff(Staff.Role.LIBRARIAN)).pair().get("cccdCan").isNull());
+
+        jdbc.sql("update member set identity_verified = false where id = :id").param("id", account.id()).update();
+        assertTrue(login(account).pair().get("cccdCan").isNull(), "not verified at the desk");
+
+        jdbc.sql("update member set identity_verified = true, cccd_enc = null, cccd_idx = null where id = :id").param("id", account.id()).update();
+        assertTrue(login(account).pair().get("cccdCan").isNull(), "no CCCD on file");
+    }
+
     private static String b64(String text) {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(text.getBytes(StandardCharsets.UTF_8));
     }

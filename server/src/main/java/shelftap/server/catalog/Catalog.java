@@ -151,6 +151,19 @@ public class Catalog {
                 .list();
     }
 
+    private static final Pattern ISBN = Pattern.compile("\\d{9}[0-9X]|\\d{13}");
+
+    /** The title a scanned code names: a copy's barcode, else an ISBN-10 or -13 (stored with or without hyphens). */
+    public Optional<UUID> lookup(String code) {
+        Optional<UUID> copy = jdbc.sql("select title_id from copy where barcode = :code").param("code", code).query(UUID.class).optional();
+        String isbn = code.toUpperCase(Locale.ROOT);
+        if (copy.isPresent() || !ISBN.matcher(isbn).matches()) {
+            return copy;
+        }
+        return jdbc.sql("select id from title where replace(isbn, '-', '') = :isbn order by id limit 1")
+                .param("isbn", isbn).query(UUID.class).optional();
+    }
+
     public boolean exists(UUID titleId) {
         return jdbc.sql("select count(*) from title where id = :id").param("id", titleId).query(Long.class).single() > 0;
     }

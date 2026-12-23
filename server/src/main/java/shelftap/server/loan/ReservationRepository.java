@@ -25,10 +25,10 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
             + "and r.status = shelftap.server.loan.Reservation.Status.READY")
     long countOpenShelfHolds(UUID memberId);
 
-    /** The member's shelf holds of one title not yet picked up. */
-    @Query("select count(r) from Reservation r where r.memberId = :memberId and r.titleId = :titleId and r.fromShelf = true "
-            + "and r.status = shelftap.server.loan.Reservation.Status.READY")
-    long countOpenShelfHoldsOfTitle(UUID memberId, UUID titleId);
+    /** Any open reservation of the member for the title, queued or a shelf hold: a member has one per title. */
+    @Query("select count(r) > 0 from Reservation r where r.titleId = :titleId and r.memberId = :memberId "
+            + "and r.status in (shelftap.server.loan.Reservation.Status.WAITING, shelftap.server.loan.Reservation.Status.READY)")
+    boolean hasOpen(UUID titleId, UUID memberId);
 
     /**
      * Anyone other than `memberId` waiting for, or holding a returned copy of, the title: then a loan of it is not renewed. A shelf

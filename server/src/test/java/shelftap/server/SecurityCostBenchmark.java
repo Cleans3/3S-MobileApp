@@ -238,7 +238,7 @@ class SecurityCostBenchmark extends IntegrationTest {
                         }
                         if (scenario.endsWith("N waiting")) {
                             for (int i = 0; i < n; i++) {
-                                reservationService.reserve(reservers.get(i).id(), book.titleId());
+                                reservationService.reserve(reservers.get(i).id(), book.titleId(), false);
                             }
                         }
                     } else {
@@ -247,7 +247,7 @@ class SecurityCostBenchmark extends IntegrationTest {
                             Res r = checkout(sessions.get(i), book.tagIds().get(0));
                             assertEquals(201, r.status());
                             loanIds.add(UUID.fromString(r.body().get("loanId").asString()));
-                            reservationService.reserve(reservers.get(i).id(), book.titleId());
+                            reservationService.reserve(reservers.get(i).id(), book.titleId(), false);
                         }
                     }
                     List<Callable<long[]>> jobs = new ArrayList<>();

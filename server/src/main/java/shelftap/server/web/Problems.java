@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import shelftap.server.requestlog.RequestLog;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -35,6 +36,7 @@ public final class Problems {
         if (retryAfterSeconds != null) {
             builder.header(HttpHeaders.RETRY_AFTER, retryAfterSeconds.toString());
         }
+        RequestLog.errorCode(code.name());
         Map<String, Object> body = body(code, status, detail);
         body.putAll(extra);
         return builder.body(body);
@@ -43,6 +45,7 @@ public final class Problems {
     /** For servlet filters and security handlers, which run before Spring MVC's exception handling. */
     public static void write(HttpServletResponse response, JsonMapper mapper, ErrorCode code, int status,
                              String detail, Integer retryAfterSeconds) throws IOException {
+        RequestLog.errorCode(code.name());
         response.setStatus(status);
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");

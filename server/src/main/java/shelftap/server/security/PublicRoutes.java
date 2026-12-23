@@ -12,7 +12,7 @@ public final class PublicRoutes {
             "/api/auth/cccd/challenge", "/api/auth/cccd",
             "/api/cards/*/challenge", "/api/cards/*/auth", "/api/cards/*/blocked", "/api/register/*", "/api/recovery/*",
             "/api/recovery/forgot/complete"};
-    public static final String[] GET = {"/api/titles", "/api/titles/*", "/api/catalog", "/api/gate/*", "/actuator/health",
+    public static final String[] GET = {"/api/titles", "/api/titles/*", "/api/catalog", "/api/catalog/lookup", "/api/gate/*", "/actuator/health",
             "/account/recover", "/account/recover.js", "/account/recover.css"};
 
     private static final PathPatternParser PARSER = PathPatternParser.defaultInstance;

@@ -45,7 +45,7 @@ class LibraryZoneFeeUnitTest {
         MemberRepository members = mock(MemberRepository.class);
         ShelfTapProperties props = mock(ShelfTapProperties.class);
         when(props.fees()).thenReturn(new ShelfTapProperties.Fees(Map.of(Member.Type.PUBLIC, 100_000L)));
-        when(props.loan()).thenReturn(new ShelfTapProperties.Loan(14, 5, 1, 1000, Duration.ofDays(3), Duration.ofDays(2), 5, 2));
+        when(props.loan()).thenReturn(new ShelfTapProperties.Loan(14, 5, 1, 1000, Duration.ofDays(3), Duration.ofDays(2), 5));
         AuditService audit = mock(AuditService.class);
         WalletTxRepository txs = mock(WalletTxRepository.class);
         when(txs.save(any())).thenAnswer(i -> i.getArgument(0));

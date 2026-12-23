@@ -2,6 +2,7 @@ package shelftap.server.loan;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -19,7 +20,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/reservations")
 class ReservationController {
-    record ReserveRequest(@NotNull UUID titleId) {
+    record ReserveRequest(@NotNull UUID titleId, @Pattern(regexp = "SHELF") String expect) {
     }
 
     private final ReservationService reservations;
@@ -33,7 +34,7 @@ class ReservationController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     LoanViews.ReservationDto reserve(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ReserveRequest request) {
-        return views.reservation(reservations.reserve(Caller.from(jwt).id(), request.titleId())).orElseThrow();
+        return views.reservation(reservations.reserve(Caller.from(jwt).id(), request.titleId(), request.expect() != null)).orElseThrow();
     }
 
     @DeleteMapping("/{reservationId}")

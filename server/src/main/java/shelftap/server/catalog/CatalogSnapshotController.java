@@ -25,6 +25,10 @@ import java.util.zip.GZIPOutputStream;
 @RestController
 class CatalogSnapshotController {
     private static final int MAX_SIZE = 5000;
+    private static final int MAX_CODE = 40;
+
+    record Found(UUID titleId) {
+    }
 
     private final Catalog catalog;
     private final JsonMapper mapper;
@@ -32,6 +36,17 @@ class CatalogSnapshotController {
     CatalogSnapshotController(Catalog catalog, JsonMapper mapper) {
         this.catalog = catalog;
         this.mapper = mapper;
+    }
+
+    /** A scanned barcode or ISBN (API.md "Catalog"). It only finds the title: borrowing needs the NFC tag. */
+    @GetMapping("/api/catalog/lookup")
+    Found lookup(@RequestParam(defaultValue = "") String code) {
+        String scanned = code.strip();
+        if (scanned.isEmpty() || scanned.length() > MAX_CODE) {
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, "code must be 1 to " + MAX_CODE + " characters");
+        }
+        return catalog.lookup(scanned).map(Found::new)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "no book has this code"));
     }
 
     @GetMapping("/api/catalog")

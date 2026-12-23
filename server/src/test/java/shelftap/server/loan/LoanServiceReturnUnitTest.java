@@ -51,7 +51,7 @@ class LoanServiceReturnUnitTest {
         reservationService = mock(ReservationService.class);
         audit = mock(AuditService.class);
         ShelfTapProperties props = mock(ShelfTapProperties.class);
-        when(props.loan()).thenReturn(new ShelfTapProperties.Loan(14, 5, 1, 1000, Duration.ofDays(3), Duration.ofDays(2), 5, 2));
+        when(props.loan()).thenReturn(new ShelfTapProperties.Loan(14, 5, 1, 1000, Duration.ofDays(3), Duration.ofDays(2), 5));
         service = new LoanService(members, copies, loans, fines, reservations, reservationService, mock(Retention.class),
                 mock(org.springframework.jdbc.core.simple.JdbcClient.class), audit,
                 Clock.fixed(NOW, ZoneOffset.UTC), props,

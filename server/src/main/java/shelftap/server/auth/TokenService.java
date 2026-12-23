@@ -2,6 +2,7 @@ package shelftap.server.auth;
 
 import org.springframework.stereotype.Service;
 import shelftap.server.config.ShelfTapProperties;
+import shelftap.server.requestlog.RequestLog;
 import shelftap.server.security.Hashing;
 import shelftap.server.security.JwtService;
 
@@ -77,6 +78,7 @@ public class TokenService {
         tokens.save(row);
 
         String access = jwt.issue(subject.id(), subject.role(), method.amr, row.familyId, deviceId, started);
-        return new TokenPair(access, props.jwt().accessTtl().toSeconds(), refresh, subject.mustChangePassword());
+        RequestLog.signedIn(subject.type().name(), subject.id(), deviceId, row.familyId);
+        return new TokenPair(access, props.jwt().accessTtl().toSeconds(), refresh, subject.mustChangePassword(), null);
     }
 }

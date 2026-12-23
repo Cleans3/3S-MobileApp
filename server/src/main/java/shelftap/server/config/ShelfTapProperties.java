@@ -21,6 +21,7 @@ public record ShelfTapProperties(
         @DefaultValue Auth auth,
         @DefaultValue RateLimit rateLimit,
         @DefaultValue Privacy privacy,
+        @DefaultValue RequestLog requestLog,
         @DefaultValue Cccd cccd,
         @DefaultValue Fees fees,
         @DefaultValue Wallet wallet,
@@ -99,8 +100,7 @@ public record ShelfTapProperties(
                        @DefaultValue("1000") int finePerDayVnd,
                        @DefaultValue("P3D") Duration reservationHold,
                        @DefaultValue("P2D") Duration shelfHold,
-                       @DefaultValue("5") int maxShelfHolds,
-                       @DefaultValue("2") int maxShelfHoldsPerTitle) {
+                       @DefaultValue("5") int maxShelfHolds) {
     }
 
     public record Auth(@DefaultValue("5") int maxFailedLogins,
@@ -149,6 +149,10 @@ public record ShelfTapProperties(
                 throw new IllegalStateException("shelftap.privacy.audit-retention must be at least 30 days (the database refuses to clear younger rows)");
             }
         }
+    }
+
+    /** The request log is deleted after this long (API.md "Request log"). */
+    public record RequestLog(@DefaultValue("P30D") Duration retention) {
     }
 
     /** Annual membership fees per member type (VND/year). */

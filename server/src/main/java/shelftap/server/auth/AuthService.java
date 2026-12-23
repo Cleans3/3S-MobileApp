@@ -97,7 +97,13 @@ public class AuthService {
         em.detach(member);
         fees.chargeIfDue(member.id);
         trustedDevices.trust(member.id, deviceId); // a later plain card tap may log in on this phone (SEC-119)
-        return tokens.issue(memberSubject(member), deviceId, PWD, null, null, null, deviceName);
+        return tokens.issue(memberSubject(member), deviceId, PWD, null, null, null, deviceName).withCccdCan(can(member));
+    }
+
+    /** The CAN of a desk-verified CCCD (its last 6 digits): the trusted phone opens the chip with it (API.md). */
+    private static String can(Member member) {
+        String cccd = member.cccd;
+        return member.identityVerified && cccd != null && cccd.length() >= 6 ? cccd.substring(cccd.length() - 6) : null;
     }
 
     @Transactional(noRollbackFor = ApiException.class)

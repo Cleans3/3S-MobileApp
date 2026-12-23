@@ -9,6 +9,7 @@ import shelftap.server.auth.RefreshTokenRepository;
 import shelftap.server.card.CardChallengeRepository;
 import shelftap.server.cccd.CccdChallengeRepository;
 import shelftap.server.config.ShelfTapProperties;
+import shelftap.server.requestlog.RequestLogStore;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -64,6 +65,9 @@ public class Retention {
     /** History off: the member's own borrowing and reserving rows lose who and where, refused attempts included. */
     @Transactional
     public int scrubReadingAuditOf(UUID memberId) {
+        jdbc.sql("update request_log set actor_id = null, device_id = null, device_name = null, ip = null "
+                        + "where actor_type = 'MEMBER' and actor_id = :m and method || ' ' || route in (:reading)")
+                .param("m", memberId).param("reading", RequestLogStore.READING).update();
         return jdbc.sql("update audit_log set actor_id = null, ip = null, device_id = null where actor_id = :m and action in " + READING_ACTIONS)
                 .param("m", memberId.toString()).update();
     }
@@ -124,6 +128,7 @@ public class Retention {
         reservations.holdFreeCopiesEverywhere();
         purgeSpentAuthRows(now);
         scrubAuditOlderThan(now.minus(props.privacy().auditRetention()));
+        jdbc.sql("delete from request_log where at < :cutoff").param("cutoff", LoanViews.odt(now.minus(props.requestLog().retention()))).update();
     }
 
     private void purgeSpentAuthRows(Instant now) {

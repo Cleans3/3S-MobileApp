@@ -26,8 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Shelf holds (SPEC.md §6.3): with two or more copies on the shelf a reservation holds one at once for 48 hours, one copy always
- * stays on the shelf, at most 5 holds per member and 2 of one title, only for a verified member.
+ * Shelf holds (SPEC.md §6.3): with a copy on the shelf a reservation holds one at once for 48 hours, at most 5 holds per member
+ * and one reservation per title, only for a verified member.
  */
 class ShelfHoldTest extends IntegrationTest {
     @Autowired
@@ -42,6 +42,10 @@ class ShelfHoldTest extends IntegrationTest {
 
     Res reserve(Session who, UUID titleId) throws Exception {
         return post("/api/reservations", Map.of("titleId", titleId.toString()), who.access());
+    }
+
+    Res reserveFromShelf(Session who, UUID titleId) throws Exception {
+        return post("/api/reservations", Map.of("titleId", titleId.toString(), "expect", "SHELF"), who.access());
     }
 
     Res borrow(Session who, String tagId) throws Exception {
@@ -89,7 +93,7 @@ class ShelfHoldTest extends IntegrationTest {
         assertTrue(held.body().get("fromShelf").asBoolean());
         Instant readyAt = Instant.parse(held.body().get("readyAt").asString());
         assertEquals(readyAt.plus(Duration.ofHours(48)), Instant.parse(held.body().get("holdUntil").asString()));
-        assertEquals(1, onShelf(book.titleId()), "one copy stays on the open shelf");
+        assertEquals(1, onShelf(book.titleId()), "one copy left on the open shelf");
 
         JsonNode row = holdRow(held.body().get("reservationId").asString());
         assertNotNull(row, "the desk sees the hold, to fetch the copy");
@@ -99,16 +103,15 @@ class ShelfHoldTest extends IntegrationTest {
     }
 
     @Test
-    void theLastCopyOnTheShelfIsNotHeldAndNoCopyQueues() throws Exception {
-        Session member = login(newMember());
+    void theLastCopyOnTheShelfIsHeldAndNoCopyQueues() throws Exception {
         TitleFixture book = newTitle(2);
         assertEquals(201, reserve(login(newMember()), book.titleId()).status(), "someone holds one: one left");
+        Res last = reserve(login(newMember()), book.titleId());
+        assertEquals("READY", last.body().get("status").asString(), "the last copy is held too");
+        assertTrue(last.body().get("fromShelf").asBoolean());
+        assertEquals(0, onShelf(book.titleId()));
 
-        Res refused = reserve(member, book.titleId());
-        assertEquals(409, refused.status());
-        assertEquals("COPY_AVAILABLE", refused.code());
-
-        assertEquals(201, borrow(login(newMember()), book.tagIds().get(1)).status()); // the copy left (the first one is held)
+        Session member = login(newMember());
         Res queued = reserve(member, book.titleId());
         assertEquals(201, queued.status(), "no copy on the shelf: the reservation queues");
         assertEquals("WAITING", queued.body().get("status").asString());
@@ -117,16 +120,15 @@ class ShelfHoldTest extends IntegrationTest {
     }
 
     @Test
-    void twoCopiesOfOneTitleAtMost() throws Exception {
+    void oneReservationPerMemberAndTitle() throws Exception {
         Session member = login(newMember());
-        TitleFixture book = newTitle(5);
+        TitleFixture book = newTitle(3);
         assertEquals(201, reserve(member, book.titleId()).status());
-        assertEquals(201, reserve(member, book.titleId()).status(), "a second copy of the same title");
-        assertEquals(3, onShelf(book.titleId()));
 
-        Res third = reserve(member, book.titleId());
-        assertEquals(409, third.status());
-        assertEquals("HOLD_LIMIT_REACHED", third.code());
+        Res second = reserve(member, book.titleId());
+        assertEquals(409, second.status());
+        assertEquals("ALREADY_RESERVED", second.code());
+        assertEquals(2, onShelf(book.titleId()));
     }
 
     @Test
@@ -366,37 +368,65 @@ class ShelfHoldTest extends IntegrationTest {
     }
 
     @Test
-    void twoMembersCannotBothTakeTheSecondToLastCopy() throws Exception {
-        TitleFixture book = newTitle(2);
-        List<Session> members = List.of(login(newMember()), login(newMember()));
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService pool = Executors.newFixedThreadPool(2);
-        try {
-            List<Future<Res>> answers = new ArrayList<>();
-            for (Session who : members) {
-                Callable<Res> call = () -> {
-                    start.await();
-                    return reserve(who, book.titleId());
-                };
-                answers.add(pool.submit(call));
-            }
-            start.countDown();
-            int held = 0;
-            int refused = 0;
-            for (Future<Res> answer : answers) {
-                Res res = answer.get();
-                if (res.status() == 201) {
-                    held++;
-                } else {
-                    assertEquals("COPY_AVAILABLE", res.code());
-                    refused++;
+    void twoMembersExpectingTheLastCopyFromTheShelfGetOneHoldAndOneCopyTaken() throws Exception {
+        for (int round = 0; round < 5; round++) {
+            TitleFixture book = newTitle(1);
+            List<Session> members = List.of(login(newMember()), login(newMember()));
+            CountDownLatch start = new CountDownLatch(1);
+            ExecutorService pool = Executors.newFixedThreadPool(2);
+            try {
+                List<Future<Res>> answers = new ArrayList<>();
+                for (Session who : members) {
+                    Callable<Res> call = () -> {
+                        start.await();
+                        return reserveFromShelf(who, book.titleId());
+                    };
+                    answers.add(pool.submit(call));
                 }
+                start.countDown();
+                int held = 0;
+                int refused = 0;
+                for (Future<Res> answer : answers) {
+                    Res res = answer.get();
+                    if (res.status() == 201) {
+                        held++;
+                    } else {
+                        assertEquals(409, res.status());
+                        assertEquals("COPY_TAKEN", res.code());
+                        refused++;
+                    }
+                }
+                assertEquals(1, held);
+                assertEquals(1, refused);
+                assertEquals(1L, jdbc.sql("select count(*) from reservation where title_id = :t").param("t", book.titleId())
+                        .query(Long.class).single(), "the loser left nothing behind");
+                assertEquals(0, onShelf(book.titleId()));
+            } finally {
+                pool.shutdownNow();
             }
-            assertEquals(1, held);
-            assertEquals(1, refused);
-            assertEquals(1, onShelf(book.titleId()), "one copy always stays");
-        } finally {
-            pool.shutdownNow();
         }
+    }
+
+    @Test
+    void anExpectedShelfCopyThatIsGoneIsNotQueuedUnlessAskedAgain() throws Exception {
+        TitleFixture book = newTitle(1);
+        assertEquals(201, borrow(login(newMember()), book.tagIds().get(0)).status());
+        Session member = login(newMember());
+
+        Res refused = reserveFromShelf(member, book.titleId());
+        assertEquals(409, refused.status());
+        assertEquals("COPY_TAKEN", refused.code());
+        assertEquals(0, get("/api/me/reservations", member.access()).body().size());
+
+        Res queued = reserve(member, book.titleId());
+        assertEquals("WAITING", queued.body().get("status").asString());
+    }
+
+    @Test
+    void anUnknownExpectValueIsRefused() throws Exception {
+        Res res = post("/api/reservations", Map.of("titleId", newTitle(1).titleId().toString(), "expect", "QUEUE"),
+                login(newMember()).access());
+        assertEquals(400, res.status());
+        assertEquals("VALIDATION_FAILED", res.code());
     }
 }

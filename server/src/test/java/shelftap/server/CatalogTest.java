@@ -129,6 +129,29 @@ class CatalogTest extends IntegrationTest {
         }
     }
 
+    @Test
+    void aScannedBarcodeOrIsbnFindsTheTitle() throws Exception {
+        TitleFixture book = newTitle(1);
+        String isbn = jdbc.sql("select isbn from title where id = :id").param("id", book.titleId()).query(String.class).single();
+        String barcode = jdbc.sql("select barcode from copy where id = :id").param("id", book.copyIds().get(0)).query(String.class).single();
+        for (String code : new String[]{barcode, isbn}) {
+            Res found = get("/api/catalog/lookup?code=" + code, null);
+            assertEquals(200, found.status(), code);
+            assertEquals(book.titleId().toString(), found.body().get("titleId").asString());
+        }
+
+        jdbc.sql("update title set isbn = '978-604-' || substr(isbn, 7) where id = :id").param("id", book.titleId()).update();
+        String hyphenated = jdbc.sql("select replace(isbn, '-', '') from title where id = :id").param("id", book.titleId()).query(String.class).single();
+        assertEquals(200, get("/api/catalog/lookup?code=" + hyphenated, null).status(), "stored with hyphens, scanned without");
+
+        assertEquals("NOT_FOUND", get("/api/catalog/lookup?code=NO-SUCH-CODE", null).code());
+        for (String bad : new String[]{"/api/catalog/lookup", "/api/catalog/lookup?code= ", "/api/catalog/lookup?code=" + "9".repeat(41)}) {
+            Res res = get(bad, null);
+            assertEquals(400, res.status(), bad);
+            assertEquals("VALIDATION_FAILED", res.code());
+        }
+    }
+
     private static boolean contains(JsonNode page, UUID titleId) {
         for (JsonNode item : page.get("items")) {
             if (item.get("titleId").asString().equals(titleId.toString())) {

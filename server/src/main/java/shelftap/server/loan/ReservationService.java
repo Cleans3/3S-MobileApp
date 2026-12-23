@@ -66,13 +66,13 @@ public class ReservationService {
     }
 
     /**
-     * Reserve a title (SPEC.md §6.3), by the copies free on the shelf: none queues (WAITING); one is refused, that copy stays for
-     * whoever comes in; two or more make a shelf hold, READY at once with one copy held. The member row lock serialises one member's
-     * requests (the open-reservation checks and the limits cannot race themselves); the copy locks stop two members taking the
-     * same copy, or both taking the second-to-last one.
+     * Reserve a title (SPEC.md §6.3), by the copies free on the shelf: none queues (WAITING), one or more make a shelf hold, READY
+     * at once with one copy held. `expectShelf` (the member confirmed a copy from the shelf) refuses with COPY_TAKEN instead of
+     * queuing when the last one went meanwhile. The member row lock serialises one member's requests (one open reservation per
+     * title and the hold limit cannot race themselves); the copy locks stop two members taking the same copy.
      */
     @Transactional(noRollbackFor = ApiException.class)
-    public UUID reserve(UUID memberId, UUID titleId) {
+    public UUID reserve(UUID memberId, UUID titleId, boolean expectShelf) {
         Member member = members.lockById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
         Catalog.TitleDetail title = catalog.find(titleId).orElse(null);
         if (title == null) {
@@ -81,7 +81,7 @@ public class ReservationService {
         if (member.status != Member.Status.ACTIVE) {
             throw deny("RESERVE", titleId.toString(), ErrorCode.FORBIDDEN, "membership suspended");
         }
-        if (reservations.hasOpenQueued(titleId, memberId) || loans.hasOpenLoanOnTitle(memberId, titleId)) {
+        if (reservations.hasOpen(titleId, memberId) || loans.hasOpenLoanOnTitle(memberId, titleId)) {
             throw deny("RESERVE", titleId.toString(), ErrorCode.ALREADY_RESERVED, "you already have this title reserved or on loan");
         }
         jdbc.sql(FREE_COPIES).param("title", titleId).query(UUID.class).list(); // lock them; read again below
@@ -91,23 +91,18 @@ public class ReservationService {
         reservation.memberId = memberId;
         reservation.placedAt = clock.instant();
         if (free.isEmpty()) {
-            if (reservations.countOpenShelfHoldsOfTitle(memberId, titleId) > 0) {
-                throw deny("RESERVE", titleId.toString(), ErrorCode.ALREADY_RESERVED, "a copy of this title is already held for you");
+            if (expectShelf) {
+                throw deny("RESERVE", titleId.toString(), ErrorCode.COPY_TAKEN, "someone has just reserved the last free copy");
             }
             reservation.status = WAITING;
             reservations.save(reservation);
             audit.log("RESERVE", titleId.toString(), "OK");
             return reservation.id;
         }
-        if (free.size() == 1) {
-            throw deny("RESERVE", titleId.toString(), ErrorCode.COPY_AVAILABLE, "the last copy on the shelf stays for whoever comes in");
-        }
         if (!member.identityVerified) {
             throw deny("RESERVE", titleId.toString(), ErrorCode.IDENTITY_NOT_VERIFIED, "the library desk must verify your identity first");
         }
-        ShelfTapProperties.Loan policy = props.loan();
-        if (reservations.countOpenShelfHolds(memberId) >= policy.maxShelfHolds()
-                || reservations.countOpenShelfHoldsOfTitle(memberId, titleId) >= policy.maxShelfHoldsPerTitle()) {
+        if (reservations.countOpenShelfHolds(memberId) >= props.loan().maxShelfHolds()) {
             throw deny("RESERVE", titleId.toString(), ErrorCode.HOLD_LIMIT_REACHED, "shelf hold limit reached");
         }
         reservation.status = READY;
