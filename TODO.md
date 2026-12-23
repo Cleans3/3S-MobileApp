@@ -12,7 +12,7 @@ Goal: a member taps their chip CCCD to sign in without typing the CAN (the last 
 - If no account on the phone is trusted, the CCCD login button is not shown at all.
 - Adding another account, or a CAN that no longer opens the chip (a new card), goes through email + password login, which stores the new CAN.
 - "Log in with email and password" on that screen is a real button with a return-arrow icon.
-- The stored CAN is deleted whenever the trust ends: 90 days without a password login, sign-out, the session ended from another device, or a password change.
+- The stored CAN is deleted whenever the trust ends: 90 days without a password login, the session ended from another device, a password change, or the member removing the account on the CCCD screen. Signing out keeps it (changed 2026-12-24 after a test on a real phone).
 - Order of work: `server/API.md` (new field) first, then the server, then Android.
 - Docs: `smart-card/cccd-login.md` (currently says the CAN is kept in memory only), and a new SEC entry in `security/README.md` saying the CCCD login becomes possession only.
 - When one more account signs in with its password than the phone may hold, the least recently used account drops out and its stored CAN is deleted.

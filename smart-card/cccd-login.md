@@ -44,12 +44,13 @@ The member does not type the CAN. A password login answers it (`cccdCan` in `ser
 - A phone trusts at most 3 accounts (`max_trusted_accounts`); one more drops the least recently used account and its CAN.
 - An account and its CAN are deleted when its trust ends (`android/.../session/SessionManager.kt`):
   - 90 days without a password login;
-  - sign-out by the member (an idle logout keeps the trust);
+  - the member removes it from the list on the CCCD login screen (that account only), or erases their library account;
   - a password change or recovery on this phone;
   - a refresh the server refuses (`TOKEN_INVALID`, `TOKEN_REUSED`): the session ran out or was ended elsewhere;
   - a CCCD login answered `DEVICE_NOT_TRUSTED`;
   - a password login that returns no CAN, or that must change the password first.
 - A new fingerprint that invalidates the biometric lock key deletes every trusted account.
+- Signing out keeps the trust (changed 2026-12-24): otherwise the list is empty exactly when the CCCD login is wanted. The member's name stays on the sign-in screens of that phone until removed; the login still needs the card.
 - A change made on another device reaches the phone only at its next refresh or CCCD tap. The server refuses the login from the moment of the change.
 - With no trusted account the CCCD login button is not shown. A CAN that no longer opens the chip (a new card) is replaced at the next password login.
 - The request log stores no response body, so the CAN is in no server log.
