@@ -16,7 +16,7 @@ Measured on a real Vietnamese CCCD with a probe build of the app (0.1.124 to 0.1
 
 ## Flow
 
-1. The member types the CAN and holds the card to the phone (`android/.../ui/LoginScreens.kt` `CccdLoginScreen`).
+1. The member picks one of the accounts this phone trusts and holds the card to the phone. The app uses that account's stored CAN (below); there is no CAN field.
 2. The phone opens the chip with PACE and reads EF.SOD, DG1 and DG15 (`android/.../nfc/Cccd.kt`, JMRTD). It never reads DG2 (photo) or DG13 (Vietnamese personal data: hometown, ethnicity, religion, family).
 3. It asks the server for an 8-byte nonce (`POST /api/auth/cccd/challenge`) and has the chip sign it (Active Authentication).
 4. It sends the three files and the signature (`POST /api/auth/cccd`). The phone decides nothing.
@@ -30,8 +30,18 @@ Measured on a real Vietnamese CCCD with a probe build of the app (0.1.124 to 0.1
 
 ## Same rights as a card tap
 
-A CCCD login proves that someone holds the chip and knows its 6-digit CAN, which is printed on the card. That is possession, like a library card tap without PIN, so it gets the same limits (`server/API.md`): only on a phone where the member signed in with the password (SEC-119), `amr: ["cccd"]`, no money or personal-data routes, no annual fee.
+A CCCD login proves that someone holds the chip. The CAN opens the chip but is printed on the card and, since 2026-12-24, stored on the trusted phone, so it is not a second factor: the login is possession only, like a library card tap without PIN, so it gets the same limits (`server/API.md`): only on a phone where the member signed in with the password (SEC-119), `amr: ["cccd"]`, no money or personal-data routes, no annual fee.
 
 ## Personal data
 
-The CCCD number is personal data (Law 91/2025/QH15). The server already holds `member.cccd` from the desk check and stores nothing new from the chip; audit rows carry the masked number only. The CAN is typed for every login and kept in the app's memory only.
+The CCCD number is personal data (Law 91/2025/QH15). The server already holds `member.cccd` from the desk check and stores nothing new from the chip; audit rows carry the masked number only.
+
+## The CAN on a trusted phone
+
+The member does not type the CAN. A password login answers it (`cccdCan` in `server/API.md`, the last 6 digits of the desk-verified `member.cccd`; null without a verified CCCD), and only that route does.
+
+- The app keeps one CAN per trusted account, encrypted with a key in the Android Keystore.
+- It is deleted whenever the trust ends: 90 days without a password login, sign-out, the session ended from another device, or a password change.
+- A phone trusts at most 3 accounts (an app setting); one more drops the least recently used account and its CAN.
+- With no trusted account the CCCD login button is not shown. A CAN that no longer opens the chip (a new card) is replaced at the next password login.
+- The request log stores no response body, so the CAN is in no server log.

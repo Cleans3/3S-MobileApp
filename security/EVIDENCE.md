@@ -1625,6 +1625,34 @@ Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers). 
 - **How it works:** Reuses the `RECOVERY` code purpose of SEC-121; no link token is needed.
 - **Note:** A mail outage answers 503 for a member and 202 for a stranger, so an outage briefly tells the two apart. Timing of the two paths is not measured.
 
+## Addendum 6 (2026-12-24): CAN on the trusted phone, admin request log
+
+Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers).
+
+### SEC-127
+
+**CCCD CAN given to and kept on the trusted phone**: status **PARTIAL**
+
+- **Mechanism:** Only a member's password login answers `cccdCan` (the last 6 digits of `member.cccd`), and only when the desk verified the identity; refresh, staff, card and CCCD logins never do. The app is to keep it per trusted account under an Android Keystore key and delete it when the trust ends (90 days without a password login, sign-out, session ended elsewhere, password change), for at most 3 accounts.
+- **Code:** `server/src/main/java/shelftap/server/auth/AuthService.java`, `server/src/main/java/shelftap/server/auth/TokenPair.java`
+- **Tests (green in addendum 6):** `AuthTest#theCccdCanComesOnlyWithAMemberPasswordLoginOfAVerifiedIdentity`
+- **Threat stopped / standard:** An account whose identity nobody checked, or a token taken from a session, learning a CAN. It does not stop the holder of an unlocked trusted phone and the card: the CCCD login is possession only (SEC-119).
+- **Reason chosen (source):** `TODO.md` item 1 (owner's request: sign in with the chip CCCD without typing the CAN).
+- **How it works:** `server/API.md` `POST /api/auth/login`; `smart-card/cccd-login.md`.
+- **Note:** This row's evidence covers the server half. The phone's storage, deletion and account limit are Android code that this row does not cite or test yet.
+
+### SEC-128
+
+**Admin request log without reading history**: status **VERIFIED**
+
+- **Mechanism:** Every `/api` request is recorded with time, route template, status, error code, account, device and address; never a body, a query string or a path value. Borrow, renew, return and reserve rows of a member with history off carry no account, device or address, and lose them when history is turned off or the account erased. Only `ADMIN` reads it, each read is audited (`REQUEST_LOG_VIEW`), and rows are deleted after 30 days.
+- **Code:** `server/src/main/java/shelftap/server/requestlog/RequestLogFilter.java`, `server/src/main/java/shelftap/server/requestlog/RequestLogStore.java`, `server/src/main/java/shelftap/server/requestlog/RequestLogController.java`, `server/src/main/java/shelftap/server/loan/Retention.java`, `server/src/main/resources/db/migration/V19__request_log.sql`
+- **Tests (green in addendum 6):** `RequestLogTest#anAnonymousRequestKeepsTheRouteTemplateAndTheClaimedDeviceOnly`, `RequestLogTest#aSignedInRequestNamesTheAccountAndTheSessionsDevice`, `RequestLogTest#onlyAnAdminReadsItAndReadingIsAudited`, `RequestLogTest#readingIsNotTiedToAMemberWhoKeepsNoHistory`, `RequestLogTest#rowsAreDeletedAfterThirtyDays`
+- **Threat stopped / standard:** An action nobody can trace afterwards (OWASP A09:2025), without the log becoming a second reading history (Law 91/2025/QH15).
+- **Reason chosen (source):** `TODO.md` item 5.
+- **How it works:** A filter outside the security chain queues one row per request; a writer inserts them in batches. `server/API.md` "Request log".
+- **Note:** The queue holds 10 000 rows; under a flood rows are dropped, and the server logs how many. `X-Device-Id` is a client claim.
+
 ## Known limits and gaps
 
 | Limit | SEC | Source |

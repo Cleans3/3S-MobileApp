@@ -125,3 +125,5 @@ SEC-123	Đổi mật khẩu thành viên: mã email, 10 ngày một lần, thư 
 SEC-124	Liên kết "Không phải bạn? Đổi mật khẩu ngay"	S	AUTH
 SEC-125	Máy gửi thư ghi log in ra mã ở profile dev	S	AUTH
 SEC-126	Quên mật khẩu ở màn đăng nhập: cùng câu trả lời cho thành viên và người lạ, mã từ hộp thư	S	AUTH
+SEC-127	CAN của CCCD chỉ trả cho lần đăng nhập mật khẩu, lưu trên điện thoại tin cậy	S	AUTH
+SEC-128	Nhật ký yêu cầu cho quản trị viên, không chứa lịch sử đọc	S	PRIVACY

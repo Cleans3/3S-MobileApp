@@ -107,7 +107,7 @@ One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on t
 
 - Log in with an account, or by tapping the library card to the phone (card authentication C7 through the phone).
 - Catalog search that works offline (local index), title details with cover.
-- Reserve a title, cancel a reservation, get notified when it is ready. With at least two copies on the shelf the reservation holds one at once for pickup (§6.3); with one copy left the member borrows it in person; with none it queues.
+- Reserve a title, cancel a reservation, get notified when it is ready. With a copy on the shelf the reservation holds one at once for pickup (§6.3); with none it queues.
 - See current loans, due dates, renew.
 - Self-checkout: tap the book's tag, the app requests the loan, the server records it.
 - Reading history, with an option to turn it off.
@@ -141,14 +141,14 @@ One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on t
 ### 6.3 Reservations and shelf holds (defaults, set in config)
 
 - **No copy on the shelf:** the reservation queues (`WAITING`). The next copy that comes free is held for the oldest one (`READY`), to be picked up within 3 days.
-- **One copy on the shelf:** no reservation. The last copy stays for whoever comes in person; the member borrows it by tapping its tag.
-- **Two or more copies on the shelf:** a *shelf hold*. One copy is held for the member at once (`READY`); staff move it from the open shelf to the holds shelf, and the member picks it up within 48 hours or it goes back. At least one copy always stays on the open shelf.
+- **A copy on the shelf** (one or more): a *shelf hold*. One copy is held for the member at once (`READY`); staff move it from the open shelf to the holds shelf, and the member picks it up within 48 hours or it goes back. The last copy can be held too. A member who confirmed a shelf copy that someone else took meanwhile is told so (`COPY_TAKEN`) instead of being queued unasked. A copy held for someone else cannot be borrowed off the shelf when no other copy is free.
 - **Hold swap:** a copy held from the shelf stays on the open shelf until staff fetch it. If another member taps that very copy to borrow it and the title still has a free copy, they borrow the copy in their hand and the hold moves to the free copy, keeping its pickup deadline (audit `RESERVE_SWAP`); the desk's holds list then shows the new barcode to fetch. With no free copy left the tap is refused (`RESERVED_BY_OTHER`). A queued reservation's held copy (already on the holds shelf) is never swapped.
-- Shelf-hold limits: at most 5 open shelf holds per member, at most 2 copies of the same title, and only for a member whose identity the desk has verified. A shelf hold does not stop another member renewing a loan of the title (nobody waits for that copy).
+- Limits: one open reservation per member and title; at most 5 open shelf holds per member, and only for a member whose identity the desk has verified. A shelf hold does not stop another member renewing a loan of the title (nobody waits for that copy).
 
 ## 7. Privacy and security constraints
 
 - Reading history is personal data (Law 91/2025/QH15, Decree 356/2025/NĐ-CP) that this project protects at the sensitive level by choice: the member can turn it off, and returned loans lose their member link after a retention period.
+- The server keeps a request log for the admin (who, device, route template, result, time) for 30 days, with no bodies, query strings or ids in paths, so it does not say which book anyone looked at.
 - The card's personal data is useless without the PIN; its admin key and the server's database never travel to a member device.
 - The 6-digit PIN-derived key could be brute-forced from a dumped chip; that protection rests on the chip's tamper resistance and the 3-try limit. The threat model lives in `security/`.
 
@@ -169,3 +169,4 @@ Members have a **server-side wallet** backed by an append-only transaction ledge
 - 2026-12-02: ví trên server, phí thường niên, nạp QR giả lập; kiosk là màn khởi động, không cần thủ thư.
 - 2026-12-16: giữ sách từ kệ khi còn ít nhất 2 bản (luôn chừa 1 bản trên kệ), tối đa 5 lượt giữ mỗi người và 2 bản mỗi đầu sách, hạn lấy 48 giờ, chỉ cho tài khoản đã xác minh (§6.3). Thay luật "còn bản trên kệ thì không đặt trước".
 - 2026-12-16: đang giữ sách quá hạn thì không mượn thêm được (`OVERDUE_LOAN`), trả xong mới mượn tiếp. Tiền phạt vẫn ghi lúc trả sách; trước đó app hiện số tạm tính.
+- 2026-12-24: bỏ luật chừa 1 bản trên kệ (còn bản nào cũng giữ được), mỗi người 1 lượt đặt cho mỗi đầu sách (§6.3).

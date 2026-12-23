@@ -1,6 +1,6 @@
 # TODO
 
-Collected 2026-12-23. Nothing here is started. Items marked **Open** wait on a decision.
+Collected 2026-12-23. Items without a status line are not started. Items marked **Open** wait on a decision.
 
 ## 1. CCCD login with trusted accounts
 
@@ -17,6 +17,7 @@ Goal: a member taps their chip CCCD to sign in without typing the CAN (the last 
 - Docs: `smart-card/cccd-login.md` (currently says the CAN is kept in memory only), and a new SEC entry in `security/README.md` saying the CCCD login becomes possession only.
 - When one more account signs in with its password than the phone may hold, the least recently used account drops out and its stored CAN is deleted.
 - Decided: at most 3 trusted accounts per phone, kept as a setting, not a constant in the code.
+- **Status 2026-12-24:** server done (`cccdCan` on password login), docs done (`server/API.md`, `smart-card/cccd-login.md`, SEC-127). Android is not part of this change.
 
 ## 2. Card login screens (library card and CCCD)
 
@@ -43,6 +44,7 @@ Goal: a member taps their chip CCCD to sign in without typing the CAN (the last 
 - An admin page (ADMIN role) lists it with filters: device, user, action/route, error code, time range.
 - The server already writes audit rows, but no endpoint shows them yet. Reuse them for the actions and add the request log beside them.
 - Book titles and anything that reveals what a member reads stay out of the log (reading history is sensitive personal data). Entries are kept for 30 days.
+- **Status 2026-12-24:** done on the server and the staff web page **Nhật ký** (SEC-128). Android still has to send `X-Device-Id`.
 
 ## 6. Member app UI
 
@@ -57,15 +59,18 @@ Goal: a member taps their chip CCCD to sign in without typing the CAN (the last 
 - Tapping Reserve opens a confirmation dialog (how many copies are free, pickup window) instead of reserving at once.
 - Race condition: someone else can take the last free copy while the dialog is open. The server must hold each copy for one reservation only, and the loser gets a clear answer. The app then shows "Someone has just reserved this book", reloads the count, and offers to join the queue when none is left.
 - Check the server: the reservation repository already uses `PESSIMISTIC_WRITE` locks. Add a test with two members reserving the last free copy at the same time.
+- **Status 2026-12-24:** server done (`expect: "SHELF"`, `COPY_TAKEN`, concurrent test). The dialog is Android work.
 
 ## 8. Remove the "last copy stays on the shelf" rule
 
 - Today, with exactly 1 copy free, a reservation is refused (`COPY_AVAILABLE`) and the last copy stays for whoever comes in (`SPEC.md` §6.3). Remove this: a member in the library also uses the app, reserving with the barcode/NFC or borrowing directly with the NFC tag.
 - Decided: a copy held for someone else cannot be borrowed off the shelf (`RESERVED_BY_OTHER` when no other free copy exists). The person at the shelf checks the app for what's free and reserves there.
 - Change `SPEC.md` §6.3 and `server/API.md` `POST /api/reservations` first, then the server and the clients.
+- **Status 2026-12-24:** done in `SPEC.md`, `server/API.md`, the server and the staff web. Android still has to drop `COPY_AVAILABLE`.
 
 ## 9. Barcode scanner in the app
 
 - Scan a book's barcode with the camera instead of relying only on its NFC tag.
 - Decided: look up and reserve only. Borrowing stays NFC only, because a printed barcode can be photographed and would not prove the book is in hand.
 - New dependency: CameraX + ML Kit barcode scanning.
+- **Status 2026-12-24:** server done (`GET /api/catalog/lookup`). The camera scanner is Android work.
