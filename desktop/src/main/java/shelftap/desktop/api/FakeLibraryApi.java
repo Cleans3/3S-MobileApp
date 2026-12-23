@@ -59,6 +59,7 @@ public final class FakeLibraryApi implements LibraryApi {
     private static final int WALLET_TX_SHOWN = 20;
     private static final byte[] FAKE_MASTER = "ShelfTap fake master key, not secret".getBytes(StandardCharsets.US_ASCII);
     private static final Pattern HEX_16 = Pattern.compile("[0-9A-F]{16}");
+    private static final Pattern TAG_ID = Pattern.compile("[0-9A-F]{14}|[0-9A-F]{16}");
     private static final Pattern CCCD = Pattern.compile("\\d{12}");
     private static final Pattern PHONE = Pattern.compile("\\+?\\d{8,15}");
     private static final Pattern ISBN = Pattern.compile("[0-9Xx-]{10,17}");
@@ -1517,7 +1518,7 @@ public final class FakeLibraryApi implements LibraryApi {
 
     private static String tagId(String tagId) {
         String id = tagId == null ? "" : tagId.strip().toUpperCase(Locale.ROOT);
-        if (!HEX_16.matcher(id).matches()) {
+        if (!TAG_ID.matcher(id).matches()) {
             throw new ApiException(400, "VALIDATION_FAILED");
         }
         return id;

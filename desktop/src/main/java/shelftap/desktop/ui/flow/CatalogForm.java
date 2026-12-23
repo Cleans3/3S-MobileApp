@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 
 /** Client-side checks of the catalog forms, mirroring the contract of {@code POST /api/titles} and the copy endpoints. */
 public final class CatalogForm {
-    private static final Pattern TAG = Pattern.compile("[0-9A-F]{16}");
+    private static final Pattern TAG = Pattern.compile("[0-9A-F]{14}|[0-9A-F]{16}");
     /** The server's ISBN rule (10 to 17 of digits, X and -); it stays the authority. */
     public static final Pattern ISBN = Pattern.compile("[0-9Xx-]{10,17}");
     public static final int MAX_AUTHORS = 20;
@@ -58,14 +58,14 @@ public final class CatalogForm {
         return out;
     }
 
-    /** Problems with a copy form; a tag ID is optional but, when given, 16 uppercase hex digits. */
+    /** Problems with a copy form; a tag ID is optional but, when given, 14 or 16 uppercase hex digits. */
     public static List<String> copyProblems(CopyInput c, boolean editing) {
         List<String> out = new ArrayList<>();
         if (c.barcode() == null || c.barcode().isBlank()) {
             out.add("Chưa nhập mã vạch.");
         }
         if (c.tagId() != null && !TAG.matcher(c.tagId()).matches()) {
-            out.add("Tag NFC phải gồm đúng 16 ký tự hex (0-9, A-F) hoặc để trống.");
+            out.add("Tag NFC phải gồm đúng 14 hoặc 16 ký tự hex (0-9, A-F) hoặc để trống.");
         }
         if (editing && !LibraryApi.COPY_STATUSES.contains(c.status())) {
             out.add("Chưa chọn trạng thái.");

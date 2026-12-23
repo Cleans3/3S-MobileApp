@@ -262,4 +262,19 @@ class CatalogAdminTest extends IntegrationTest {
         // the public reads stay public
         assertEquals(200, get("/api/titles/" + fixture.titleId(), null).status());
     }
+
+    @Test
+    void copyAcceptsFourteenHexNtagAndRejectsBadLengths() throws Exception {
+        UUID titleId = newTitle(0).titleId();
+        String ntag = "04" + randomHex(6);
+        Res created = post("/api/titles/" + titleId + "/copies",
+                Map.of("barcode", "N7-" + randomHex(4), "tagId", ntag), staff);
+        assertEquals(201, created.status());
+        assertEquals(ntag, created.body().get("tagId").asString());
+
+        for (String bad : new String[]{"04A1B2C3D4E5F", "04A1B2C3D4E5F67", "04A1B2C3D4E5F6789", "04a1b2c3d4e5f6"}) {
+            assertEquals(400, post("/api/titles/" + titleId + "/copies",
+                    Map.of("barcode", "B-" + randomHex(4), "tagId", bad), staff).status(), bad);
+        }
+    }
 }

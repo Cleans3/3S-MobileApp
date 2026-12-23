@@ -27,12 +27,12 @@ import java.util.regex.Pattern;
 /**
  * Simulated book-tag reader: shows a JavaFX dialog with a {@link ComboBox} of sample tags (loaded from the desktop's
  * own {@code sample-tags.txt} resource, never from the database) and a manual {@link TextField}. Validates strictly
- * against {@code ^[0-9A-F]{16}$}.
+ * against {@code ^([0-9A-F]{14}|[0-9A-F]{16})$}.
  *
  * <p>Safe to call from a background worker thread: marshals the dialog onto the JavaFX Application Thread automatically.
  */
 public final class SimulatedTagReader implements TagReader {
-    public static final Pattern TAG_PATTERN = Pattern.compile("^[0-9A-F]{16}$");
+    public static final Pattern TAG_PATTERN = Pattern.compile("^([0-9A-F]{14}|[0-9A-F]{16})$");
     private static final String RESOURCE = "/shelftap/desktop/tag/sample-tags.txt";
 
     public record SampleTag(String tagId, String barcode, String title, String status) {
@@ -112,7 +112,7 @@ public final class SimulatedTagReader implements TagReader {
     private String showDialog() {
         Dialog<String> dialog = new Dialog<>();
         dialog.setTitle("Quét tag sách (giả lập)");
-        dialog.setHeaderText("Chọn sách mẫu hoặc nhập tay mã tag (16 ký tự hex in hoa)");
+        dialog.setHeaderText("Chọn sách mẫu hoặc nhập tay mã tag (14 hoặc 16 ký tự hex in hoa)");
 
         ButtonType okType = new ButtonType("Xác nhận", ButtonBar.ButtonData.OK_DONE);
         ButtonType cancelType = new ButtonType("Hủy", ButtonBar.ButtonData.CANCEL_CLOSE);
@@ -123,7 +123,7 @@ public final class SimulatedTagReader implements TagReader {
         combo.setPrefWidth(460);
 
         TextField manualField = new TextField();
-        manualField.setPromptText("VD: 00000000000104E0 (16 ký tự 0-9, A-F)");
+        manualField.setPromptText("VD: 00000000000104E0 (14 hoặc 16 ký tự 0-9, A-F)");
 
         Label errorLabel = new Label();
         errorLabel.setStyle("-fx-text-fill: #b3261e; -fx-font-weight: bold;");
@@ -148,7 +148,7 @@ public final class SimulatedTagReader implements TagReader {
         okBtn.addEventFilter(ActionEvent.ACTION, event -> {
             String raw = manualField.getText() == null ? "" : manualField.getText().strip();
             if (!isValidTagId(raw)) {
-                errorLabel.setText("Mã tag phải gồm đúng 16 ký tự hex in hoa (0-9, A-F), ví dụ 00000000000104E0.");
+                errorLabel.setText("Mã tag phải gồm đúng 14 hoặc 16 ký tự hex in hoa (0-9, A-F), ví dụ 00000000000104E0.");
                 event.consume();
             }
         });

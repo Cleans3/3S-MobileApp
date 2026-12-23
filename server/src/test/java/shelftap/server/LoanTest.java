@@ -67,8 +67,30 @@ class LoanTest extends IntegrationTest {
     void unknownAndMalformedTagsAreRejected() throws Exception {
         Session member = login(newMember());
         assertEquals("NOT_FOUND", checkout(member, "FFFFFFFFFFFFFFFF").code());
+        assertEquals("NOT_FOUND", checkout(member, "1D0401501A2B3C").code());
         assertEquals("VALIDATION_FAILED", checkout(member, "abc").code());
         assertEquals("VALIDATION_FAILED", checkout(member, "0123456789abcdef").code());
+        assertEquals("VALIDATION_FAILED", checkout(member, "1d0401501a2b3c").code());
+        assertEquals("VALIDATION_FAILED", checkout(member, "1D0401501A2B3").code());
+        assertEquals("VALIDATION_FAILED", checkout(member, "1D0401501A2B3CD").code());
+        assertEquals("VALIDATION_FAILED", checkout(member, "1D0401501A2B3CDEF").code());
+    }
+
+    @Test
+    void sevenByteNtagChecksOutReturnsAndPassesGate() throws Exception {
+        Session member = login(newMember());
+        TitleFixture book = newTitle(0);
+        String tag = "1D0401501A2B3C"; // 7-byte UID with Fudan manufacturer byte
+        jdbc.sql("insert into copy (id, title_id, barcode, tag_id, shelf, status) values (:id, :title, :barcode, :tag, 'T1', 'LENDABLE')")
+                .param("id", UUID.randomUUID()).param("title", book.titleId())
+                .param("barcode", "NTAG-" + randomHex(4)).param("tag", tag).update();
+
+        assertFalse(gate(tag, GATE_KEY).body().get("onLoan").asBoolean());
+        Res loaned = checkout(member, tag);
+        assertEquals(201, loaned.status());
+        assertTrue(gate(tag, GATE_KEY).body().get("onLoan").asBoolean());
+        assertEquals(200, post("/api/me/returns", Map.of("tagId", tag), member.access()).status());
+        assertFalse(gate(tag, GATE_KEY).body().get("onLoan").asBoolean());
     }
 
     @Test

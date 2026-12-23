@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * Hardware contactless book-tag reader via {@code javax.smartcardio}: sends PC/SC {@code GET DATA}
  * ({@code FF CA 00 00 00}) to read the tag UID and preserves the exact byte order required by {@code server/API.md}
- * (no byte reversal, formatted as 16 uppercase hex characters).
+ * (no byte reversal, formatted as 14 or 16 uppercase hex characters).
  */
 public final class PcscTagReader implements TagReader {
     /** PC/SC pseudo-APDU GET DATA (UID): CLA=FF INS=CA P1=00 P2=00 Le=00. */
@@ -67,10 +67,10 @@ public final class PcscTagReader implements TagReader {
         }
     }
 
-    /** Formats raw 8-byte UID in the exact order returned by the reader (no reversal), per server/API.md. */
+    /** Formats raw 7- or 8-byte UID in the exact order returned by the reader (no reversal), per server/API.md. */
     static String formatUid(byte[] uid) {
-        if (uid == null || uid.length != 8) {
-            throw new IllegalStateException("Tag sách không phải chuẩn 8 byte UID (nhận "
+        if (uid == null || (uid.length != 7 && uid.length != 8)) {
+            throw new IllegalStateException("Tag sách không phải chuẩn 7 hoặc 8 byte UID (nhận "
                     + (uid == null ? 0 : uid.length) + " byte).");
         }
         return UPPER_HEX.formatHex(uid);

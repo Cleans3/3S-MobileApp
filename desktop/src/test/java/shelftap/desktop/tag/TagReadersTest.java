@@ -27,10 +27,14 @@ class TagReadersTest {
     }
 
     @Test
-    void tagValidationRequiresSixteenUppercaseHexChars() {
+    void tagValidationRequiresFourteenOrSixteenUppercaseHexChars() {
         assertTrue(SimulatedTagReader.isValidTagId("00000000000104E0"));
         assertTrue(SimulatedTagReader.isValidTagId("ABCDEF0123456789"));
+        assertTrue(SimulatedTagReader.isValidTagId("04A1B2C3D4E5F6"));
+        assertTrue(SimulatedTagReader.isValidTagId("1D0401501A2B3C"));
         assertFalse(SimulatedTagReader.isValidTagId("00000000000104e0"));
+        assertFalse(SimulatedTagReader.isValidTagId("1d0401501a2b3c"));
+        assertFalse(SimulatedTagReader.isValidTagId("1D0401501A2B3"));
         assertFalse(SimulatedTagReader.isValidTagId("00000000000104E"));
         assertFalse(SimulatedTagReader.isValidTagId("00000000000104E00"));
         assertFalse(SimulatedTagReader.isValidTagId("00000000000104G0"));
@@ -42,7 +46,13 @@ class TagReadersTest {
         assertArrayEquals(new byte[] {(byte) 0xFF, (byte) 0xCA, 0x00, 0x00, 0x00}, PcscTagReader.GET_UID_APDU);
         byte[] uid = {0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x04, (byte) 0xE0};
         assertEquals("00000000000104E0", PcscTagReader.formatUid(uid));
+        byte[] nxp7 = {0x04, (byte) 0xA1, (byte) 0xB2, (byte) 0xC3, (byte) 0xD4, (byte) 0xE5, (byte) 0xF6};
+        assertEquals("04A1B2C3D4E5F6", PcscTagReader.formatUid(nxp7));
+        byte[] fudan7 = {0x1D, 0x04, 0x01, 0x50, 0x1A, 0x2B, 0x3C};
+        assertEquals("1D0401501A2B3C", PcscTagReader.formatUid(fudan7));
         assertThrows(IllegalStateException.class, () -> PcscTagReader.formatUid(new byte[4]));
+        assertThrows(IllegalStateException.class, () -> PcscTagReader.formatUid(new byte[6]));
+        assertThrows(IllegalStateException.class, () -> PcscTagReader.formatUid(new byte[9]));
     }
 
     @Test

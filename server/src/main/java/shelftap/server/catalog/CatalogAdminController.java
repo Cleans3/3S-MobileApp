@@ -44,12 +44,12 @@ class CatalogAdminController {
     }
 
     record NewCopy(@NotBlank @Size(max = 40) String barcode,
-                   @Pattern(regexp = "[0-9A-F]{16}") String tagId,
+                   @Pattern(regexp = "[0-9A-F]{14}|[0-9A-F]{16}") String tagId,
                    @Size(max = 30) String shelf) {
     }
 
     record CopyEdit(@NotBlank @Size(max = 40) String barcode,
-                    @Pattern(regexp = "[0-9A-F]{16}") String tagId,
+                    @Pattern(regexp = "[0-9A-F]{14}|[0-9A-F]{16}") String tagId,
                     @Size(max = 30) String shelf,
                     @NotNull Copy.Status status) {
     }

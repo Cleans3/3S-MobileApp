@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 @RestController
 @RequestMapping("/api/gate")
 class GateController {
-    private static final Pattern TAG_ID = Pattern.compile("[0-9A-F]{16}");
+    private static final Pattern TAG_ID = Pattern.compile("[0-9A-F]{14}|[0-9A-F]{16}");
 
     record GateAnswer(String tagId, boolean onLoan) {
     }
@@ -53,7 +53,7 @@ class GateController {
             throw new ApiException(ErrorCode.FORBIDDEN, "gate key rejected");
         }
         if (!TAG_ID.matcher(tagId).matches()) {
-            throw new ApiException(ErrorCode.VALIDATION_FAILED, "tagId must be 16 uppercase hex characters");
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, "tagId must be 14 or 16 uppercase hex characters");
         }
         Copy copy = copies.findByTagId(tagId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "no book with this tag"));
         boolean onLoan = loans.existsByCopyIdAndReturnedAtIsNull(copy.id);
