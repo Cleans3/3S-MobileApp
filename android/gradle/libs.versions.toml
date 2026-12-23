@@ -26,6 +26,9 @@ accessibilityTestFramework = "4.1.1"
 guava = "33.4.8-android"
 work = "2.12.0"
 zxingCore = "3.5.3"
+jmrtd = "0.8.11"
+scubaAndroid = "0.1.2"
+bouncycastle = "1.87"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
@@ -66,6 +69,9 @@ compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 guava = { module = "com.google.guava:guava", version.ref = "guava" }
 accessibility-test-framework = { module = "com.google.android.apps.common.testing.accessibility.framework:accessibility-test-framework", version.ref = "accessibilityTestFramework" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxingCore" }
+jmrtd = { module = "org.jmrtd:jmrtd", version.ref = "jmrtd" }
+scuba-sc-android = { module = "net.sf.scuba:scuba-sc-android", version.ref = "scubaAndroid" }
+bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -31,12 +31,25 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.ShelfTap">
 
-        <!-- The only exported component. Book tags and cards are read in-app (reader mode); no tech/NDEF intent filters. -->
+        <!-- Exported as the launcher. Book tags and cards are read in-app (reader mode); no tech/NDEF intent filters. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:theme="@style/Theme.ShelfTap.Starting"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|density"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- CCCD chip probe (field test for a CCCD login), its own launcher entry; reads the card in reader mode like the rest. -->
+        <activity
+            android:name=".probe.CccdProbeActivity"
+            android:exported="true"
+            android:label="CCCD probe"
+            android:theme="@style/Theme.ShelfTap"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

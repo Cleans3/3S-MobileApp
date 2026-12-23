@@ -100,6 +100,13 @@ android {
     testOptions {
         unitTests.all { it.useJUnit() }
     }
+
+    // The BouncyCastle jars (CCCD probe) each carry the same license and OSGi files.
+    packaging {
+        resources {
+            excludes += listOf("META-INF/LICENSE.md", "META-INF/NOTICE.md", "META-INF/versions/9/OSGI-INF/MANIFEST.MF")
+        }
+    }
 }
 
 kotlin {
@@ -129,6 +136,10 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.androidx.work.runtime)
     implementation(libs.zxing.core)
+    // CCCD (ICAO 9303) chip probe (probe/).
+    implementation(libs.jmrtd)
+    implementation(libs.scuba.sc.android)
+    implementation(libs.bouncycastle.pkix)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test.junit)

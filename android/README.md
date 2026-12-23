@@ -83,6 +83,10 @@ The signing certificate digest: `apksigner verify --print-certs app-release.apk`
 
 By hand, with a biometric enrolled: turn on Biometric lock in Account, send the app to the background and reopen it (the unlock prompt must appear), then enrol another fingerprint (the app must ask for a fresh login).
 
+## CCCD probe
+
+`probe/` is a second launcher entry, **CCCD probe**, in every build (JMRTD and BouncyCastle, kept whole by R8 because they load classes by name). It answers whether a chip ID card (CCCD, ICAO 9303) can back a login: enter the CAN (last 6 digits of the CCCD number) or the MRZ fields, hold the card to the phone, and it reports the data groups on the chip, the DG1 fields, the SOD signature by the Document Signer and the data group hashes (passive authentication), and whether the chip signs a fresh challenge with its DG15 key (active authentication). It reads only EF.SOD, DG1, DG14 and DG15, never DG2 (photo) or DG13 (personal data), and logs, stores and sends nothing. It does not check the Document Signer against Vietnam's CSCA root.
+
 ## Limits
 
 - Offline search covers the catalog list only. A book's page and availability still need the server (`optimization/offline-search.md`).
