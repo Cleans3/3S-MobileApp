@@ -82,8 +82,8 @@ class ForgotPasswordViewModel(private val session: SessionManager) : ViewModel()
         op {
             try {
                 val sent = session.requestRecoveryCode(email)
-                _state.update { it.copy(step = Step.RESET, email = email) }
                 timer.start(sent.resendAfter)
+                _state.update { it.copy(step = Step.RESET, email = email, busy = false) }
             } catch (e: ApiException.Http) {
                 if (e.code == ErrorCode.RATE_LIMITED && _state.value.step == Step.RESET) e.retryAfterSeconds?.let(timer::startAfter)
                 throw e
@@ -101,7 +101,7 @@ class ForgotPasswordViewModel(private val session: SessionManager) : ViewModel()
         op {
             session.completeRecovery(email, code, password)
             timer.stop()
-            _state.update { it.copy(done = true) }
+            _state.update { it.copy(done = true, busy = false) }
         }
     }
 

@@ -85,8 +85,8 @@ class RegisterViewModel(private val session: SessionManager) : ViewModel() {
             try {
                 val sent = session.requestRegistrationCode(email)
                 registrationToken = null
-                _state.update { it.copy(step = Step.CODE, email = email) }
                 timer.start(sent.resendAfter)
+                _state.update { it.copy(step = Step.CODE, email = email, busy = false) }
             } catch (e: ApiException.Http) {
                 if (e.code == ErrorCode.RATE_LIMITED && _state.value.step == Step.CODE) e.retryAfterSeconds?.let(timer::startAfter)
                 throw e
@@ -102,7 +102,7 @@ class RegisterViewModel(private val session: SessionManager) : ViewModel() {
         op {
             registrationToken = session.verifyRegistrationCode(email, code)
             timer.stop()
-            _state.update { it.copy(step = Step.PASSWORD) }
+            _state.update { it.copy(step = Step.PASSWORD, busy = false) }
         }
     }
 

@@ -34,11 +34,26 @@ class CatalogRefreshTest {
 
     private fun page(vararg items: String) = """{"items":[${items.joinToString(",")}],"page":0,"size":20,"total":${items.size}}"""
 
+    private val viewModels = TestViewModels()
+
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
     @After
-    fun tearDown() = Dispatchers.resetMain()
+    fun tearDown() {
+        viewModels.clearAndJoin()
+        Dispatchers.resetMain()
+    }
+
+    private fun <T : androidx.lifecycle.ViewModel> track(vm: T): T = viewModels.track(vm)
+
+    private fun CatalogViewModel.awaitIdle() {
+        val until = System.currentTimeMillis() + 5_000
+        while (busy) {
+            check(System.currentTimeMillis() < until) { "the catalog fetch did not end" }
+            Thread.sleep(5)
+        }
+    }
 
     private fun <T> StateFlow<T>.await(what: (T) -> Boolean): T =
         try { runBlocking { withTimeout(5_000) { first(what) } } } catch (e: TimeoutCancellationException) {
@@ -52,7 +67,7 @@ class CatalogRefreshTest {
         val s = PathServer(h)
         val now = AtomicLong(1_000_000)
         s.bodies["/api/titles/t1"] = 200 to title(available = 1)
-        val vm = TitleViewModel(h.repo, "t1", nowMs = now::get)
+        val vm = track(TitleViewModel(h.repo, "t1", nowMs = now::get))
         vm.state.await { (it.title as? Load.Ready)?.value?.copiesAvailable == 1 }
         vm.fetches.awaitIdle()
         vm.refresh() // the page's resume effect right after its first answer: nothing to ask
@@ -75,7 +90,7 @@ class CatalogRefreshTest {
     fun aPullAlwaysAsksAndTurnsTheIndicator(): Unit = ApiHarness().use { h ->
         val s = PathServer(h)
         s.bodies["/api/titles/t1"] = 200 to title(available = 1)
-        val vm = TitleViewModel(h.repo, "t1", nowMs = { 0L })
+        val vm = track(TitleViewModel(h.repo, "t1", nowMs = { 0L }))
         vm.state.await { it.title is Load.Ready }
         vm.fetches.awaitIdle()
 
@@ -87,13 +102,14 @@ class CatalogRefreshTest {
         assertNotNull((after.title as Load.Ready).value.coverUrl, "a cover the librarian fixed shows after a pull")
         vm.refreshing.await { !it }
         assertEquals(2, s.count("/api/titles/t1"))
+        viewModels.clearAndJoin()
     }
 
     @Test
     fun aReservationRefusedForACopyOnTheShelfCountsTheShelfAgainAndSaysWhy(): Unit = ApiHarness().use { h ->
         val s = PathServer(h)
         s.bodies["/api/titles/t1"] = 200 to title(available = 0)
-        val vm = TitleViewModel(h.repo, "t1", nowMs = { 0L })
+        val vm = track(TitleViewModel(h.repo, "t1", nowMs = { 0L }))
         vm.state.await { it.title is Load.Ready }
         vm.fetches.awaitIdle()
 
@@ -106,13 +122,14 @@ class CatalogRefreshTest {
         assertEquals(uiText(shelftap.android.R.string.err_copy_available), after.error)
         assertTrue(!after.reserved)
         assertEquals(2, s.count("/api/titles/t1"))
+        viewModels.clearAndJoin()
     }
 
     @Test
     fun aFailedReAskKeepsThePageAndSaysWhyUnderTheTitle(): Unit = ApiHarness().use { h ->
         val s = PathServer(h)
         s.bodies["/api/titles/t1"] = 200 to title(available = 1)
-        val vm = TitleViewModel(h.repo, "t1", nowMs = { 0L })
+        val vm = track(TitleViewModel(h.repo, "t1", nowMs = { 0L }))
         vm.state.await { it.title is Load.Ready }
         vm.fetches.awaitIdle()
 
@@ -125,6 +142,7 @@ class CatalogRefreshTest {
         s.bodies["/api/titles/t1"] = 200 to title(available = 1)
         vm.refresh(pulled = true)
         vm.state.await { it.error == null }
+        viewModels.clearAndJoin()
     }
 
     // --- The catalog list ---
@@ -133,8 +151,9 @@ class CatalogRefreshTest {
     fun aPullShowsABookTheLibraryJustAdded(): Unit = ApiHarness().use { h ->
         val s = PathServer(h)
         s.bodies["/api/titles"] = 200 to page(summary("1", "Clean Code"))
-        val vm = CatalogViewModel(h.repo)
+        val vm = track(CatalogViewModel(h.repo))
         vm.state.await { it.items.size == 1 && !it.loading }
+        vm.awaitIdle()
 
         s.bodies["/api/titles"] = 200 to page(summary("1", "Clean Code"), summary("2", "Effective Java"))
         s.delayMs["/api/titles"] = 200L
@@ -145,6 +164,7 @@ class CatalogRefreshTest {
         assertEquals(listOf("Clean Code", "Effective Java"), after.items.map { it.title })
         assertEquals(0, after.page)
         vm.refreshing.await { !it }
+        viewModels.clearAndJoin()
     }
 
     @Test
@@ -152,9 +172,10 @@ class CatalogRefreshTest {
         val s = PathServer(h)
         s.bodies["/api/titles"] = 200 to page(summary("1", "Clean Code"))
         s.delayMs["/api/titles"] = 200L
-        val vm = CatalogViewModel(h.repo)
+        val vm = track(CatalogViewModel(h.repo))
         vm.refresh() // the first page is still loading
         vm.state.await { it.items.size == 1 && !it.loading }
+        vm.awaitIdle()
         assertEquals(1, s.count("/api/titles"))
 
         s.delayMs.clear()
@@ -163,6 +184,7 @@ class CatalogRefreshTest {
         val failed = vm.state.await { it.error != null }
         assertEquals(1, failed.items.size)
         vm.refreshing.await { !it }
+        viewModels.clearAndJoin()
     }
 
     // --- The book page and the list agree ---
@@ -172,18 +194,19 @@ class CatalogRefreshTest {
         val s = PathServer(h)
         val row = """{"titleId":"t1","isbn":"9780134685991","title":"Effective Java","authors":["Joshua Bloch"],"subjects":["Java"],"coverUrl":null,"copiesAvailable":1}"""
         s.bodies["/api/titles"] = 200 to page(row, summary("2", "Clean Code"))
-        val list = CatalogViewModel(h.repo)
+        val list = track(CatalogViewModel(h.repo))
         list.state.await { it.items.size == 2 && !it.loading }
 
         // Someone borrows the last copy; the member opens the book and pulls on its page.
         s.bodies["/api/titles/t1"] = 200 to title(available = 0, cover = "https://covers.example/effective-java.jpg")
-        val page = TitleViewModel(h.repo, "t1", nowMs = { 0L })
+        val page = track(TitleViewModel(h.repo, "t1", nowMs = { 0L }))
         page.state.await { (it.title as? Load.Ready)?.value?.copiesAvailable == 0 }
 
         val after = list.state.await { it.items.first().copiesAvailable == 0 }
         assertEquals("https://covers.example/effective-java.jpg", after.items.first().coverUrl)
         assertEquals("Clean Code", after.items[1].title, "the other rows are left as they were")
         assertEquals(1, s.count("/api/titles"), "the list did not ask the server again")
+        viewModels.clearAndJoin()
     }
 
     // --- The list reads its first page again when it is stale ---
@@ -192,8 +215,9 @@ class CatalogRefreshTest {
     fun aLoanOnThisPhoneMakesTheListReadAgainTheNextTimeItIsShown(): Unit = ApiHarness().use { h ->
         val s = PathServer(h)
         s.bodies["/api/titles"] = 200 to page(summary("1", "Clean Code"))
-        val list = CatalogViewModel(h.repo, nowMs = { 0L })
+        val list = track(CatalogViewModel(h.repo, nowMs = { 0L }))
         list.state.await { it.items.size == 1 && !it.loading }
+        list.awaitIdle()
         list.refreshIfStale() // shown again at once: nothing changed, nothing asked
         assertEquals(1, s.count("/api/titles"))
 
@@ -202,10 +226,12 @@ class CatalogRefreshTest {
         s.bodies["/api/titles"] = 200 to page(summary("1", "Clean Code").replace("\"copiesAvailable\":1", "\"copiesAvailable\":0"))
         list.refreshIfStale()
         list.state.await { it.items.single().copiesAvailable == 0 }
+        list.awaitIdle()
         assertEquals(2, s.count("/api/titles"))
 
         list.refreshIfStale() // the mark is used once
         assertEquals(2, s.count("/api/titles"))
+        viewModels.clearAndJoin()
     }
 
     @Test
@@ -214,8 +240,9 @@ class CatalogRefreshTest {
         val now = AtomicLong(0)
         val first = (1..20).map { summary("$it", "Book $it") }
         s.bodies["/api/titles"] = 200 to """{"items":[${first.joinToString(",")}],"page":0,"size":20,"total":25}"""
-        val list = CatalogViewModel(h.repo, nowMs = now::get)
+        val list = track(CatalogViewModel(h.repo, nowMs = now::get))
         list.state.await { it.items.size == 20 && !it.loading }
+        list.awaitIdle()
 
         now.set(CatalogViewModel.STALE_MS - 1)
         list.refreshIfStale()
@@ -234,9 +261,11 @@ class CatalogRefreshTest {
         s.bodies["/api/titles"] = 200 to """{"items":[${(21..25).joinToString(",") { summary("$it", "Book $it") }}],"page":1,"size":20,"total":25}"""
         list.loadMore()
         list.state.await { it.items.size == 25 && !it.loading }
+        list.awaitIdle()
         now.addAndGet(CatalogViewModel.STALE_MS * 2)
         list.refreshIfStale()
         assertEquals(3, s.count("/api/titles"))
         assertEquals(25, list.state.value.items.size)
+        viewModels.clearAndJoin()
     }
 }

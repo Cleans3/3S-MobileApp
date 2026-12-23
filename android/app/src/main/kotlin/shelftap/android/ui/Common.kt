@@ -44,6 +44,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -190,29 +191,34 @@ fun <T> LoadView(load: Load<T>, onRetry: () -> Unit, loading: @Composable () -> 
 class Fetches(private val scope: CoroutineScope) {
     private val _pulling = MutableStateFlow(false)
     val pulling: StateFlow<Boolean> = _pulling.asStateFlow()
-    private var job: Job? = null
+    @Volatile private var job: Job? = null
 
     val running: Boolean get() = job?.isActive == true
 
     fun restart(block: suspend CoroutineScope.() -> Unit) {
         job?.cancel()
-        job = launchTracked(block)
+        launchTracked(block)
     }
 
     fun again(pulled: Boolean, block: suspend CoroutineScope.() -> Unit) {
         if (pulled) _pulling.value = true
         if (running) return
-        job = launchTracked(block)
+        launchTracked(block)
     }
 
     // coroutineScope: the fetch ends when everything it launched has ended (a screen asks for loans, fines and balance at once), so
     // [running] and the indicator stay on until the last answer, not until the launches were made.
-    private fun launchTracked(block: suspend CoroutineScope.() -> Unit): Job = scope.launch {
-        try {
-            coroutineScope(block)
-        } finally {
-            if (job == null || job === coroutineContext[Job]) _pulling.value = false
+    private fun launchTracked(block: suspend CoroutineScope.() -> Unit) {
+        // Assign job before start so a fast completion or cancellation cannot race with the finally check.
+        val created = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                coroutineScope(block)
+            } finally {
+                if (job == null || job === coroutineContext[Job]) _pulling.value = false
+            }
         }
+        job = created
+        created.start()
     }
 }
 

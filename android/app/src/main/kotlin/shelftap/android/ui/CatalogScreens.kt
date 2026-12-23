@@ -137,7 +137,7 @@ class CatalogViewModel(
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
-    private var job: Job? = null
+    @Volatile private var job: Job? = null
 
     private val _refreshing = MutableStateFlow(false)
     /** True while a pull-to-refresh runs (the indicator). */
