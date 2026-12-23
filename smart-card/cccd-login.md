@@ -40,8 +40,16 @@ The CCCD number is personal data (Law 91/2025/QH15). The server already holds `m
 
 The member does not type the CAN. A password login answers it (`cccdCan` in `server/API.md`, the last 6 digits of the desk-verified `member.cccd`; null without a verified CCCD), and only that route does.
 
-- The app keeps one CAN per trusted account, encrypted with a key in the Android Keystore.
-- It is deleted whenever the trust ends: 90 days without a password login, sign-out, the session ended from another device, or a password change.
-- A phone trusts at most 3 accounts (an app setting); one more drops the least recently used account and its CAN.
+- The app keeps one CAN per trusted account, with the member's id, name and email, in one blob encrypted with its own Android Keystore key (`android/.../data/TrustedAccountStore.kt`).
+- A phone trusts at most 3 accounts (`max_trusted_accounts`); one more drops the least recently used account and its CAN.
+- An account and its CAN are deleted when its trust ends (`android/.../session/SessionManager.kt`):
+  - 90 days without a password login;
+  - sign-out by the member (an idle logout keeps the trust);
+  - a password change or recovery on this phone;
+  - a refresh the server refuses (`TOKEN_INVALID`, `TOKEN_REUSED`): the session ran out or was ended elsewhere;
+  - a CCCD login answered `DEVICE_NOT_TRUSTED`;
+  - a password login that returns no CAN, or that must change the password first.
+- A new fingerprint that invalidates the biometric lock key deletes every trusted account.
+- A change made on another device reaches the phone only at its next refresh or CCCD tap. The server refuses the login from the moment of the change.
 - With no trusted account the CCCD login button is not shown. A CAN that no longer opens the chip (a new card) is replaced at the next password login.
 - The request log stores no response body, so the CAN is in no server log.
