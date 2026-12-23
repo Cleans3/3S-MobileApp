@@ -481,4 +481,19 @@
     <string name="forgot_reset">Change password</string>
     <string name="forgot_resetting">Changing…</string>
     <string name="forgot_done">Password changed. Please log in.</string>
+    <string name="login_with_cccd">Log in with chip ID card (CCCD)</string>
+    <string name="cccd_title">Sign in with your CCCD</string>
+    <string name="cccd_subtitle">Type the last 6 digits of your CCCD number, then hold the card against the back of the phone for a few seconds.</string>
+    <string name="cccd_can">Last 6 digits of the CCCD number</string>
+    <string name="cccd_need_can">Type all 6 digits to open the chip</string>
+    <string name="cccd_hold">Hold the CCCD against the back of the phone</string>
+    <string name="cccd_reading">Reading the chip… keep the card still</string>
+    <string name="cccd_footnote">The app reads only the CCCD number and the chip\'s signature, no photo or other personal data, and stores nothing. The desk must have verified your CCCD, and this phone must have signed in with your password before.</string>
+    <string name="err_not_cccd">This is not a chip CCCD.</string>
+    <string name="err_cccd_no_pace">This chip cannot be opened with the CCCD digits.</string>
+    <string name="err_cccd_wrong_can">Could not open the chip. Check the last 6 digits of your CCCD number.</string>
+    <string name="err_cccd_no_aa">This chip cannot sign a challenge, so it cannot be used to sign in.</string>
+    <string name="err_cccd_auth_failed">The CCCD could not be verified.</string>
+    <string name="err_cccd_not_registered">This CCCD is not linked to a verified member. Bring it to the library desk.</string>
+    <string name="sessions_method_cccd">Chip ID card</string>
 </resources>

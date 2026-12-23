@@ -13,7 +13,7 @@
 # Retrofit reads annotations and generic signatures reflectively; DTO serializers are kept by the serialization library's own rules.
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
 
-# CCCD probe: JMRTD and BouncyCastle look up algorithms, ASN.1 and provider classes by name.
+# CCCD login: JMRTD and BouncyCastle look up algorithms, ASN.1 and provider classes by name.
 -keep class org.bouncycastle.** { *; }
 -keep class org.jmrtd.** { *; }
 -keep class net.sf.scuba.** { *; }

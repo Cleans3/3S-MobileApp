@@ -50,6 +50,7 @@ import shelftap.android.R
 import shelftap.android.api.ApiException
 import shelftap.android.data.Repository
 import shelftap.android.nfc.CardException
+import shelftap.android.nfc.IsoDepCccd
 import shelftap.android.nfc.TagReader
 import shelftap.android.security.BiometricLock
 import shelftap.android.session.LogoutReason
@@ -76,6 +77,20 @@ class AuthViewModel(private val session: SessionManager) : ViewModel() {
                 throw CardException.Lost(e)
             } finally {
                 withContext(Dispatchers.IO) { runCatching { iso.close() } }
+            }
+        }
+    }
+
+    /** Reader-mode callback on the CCCD screen: one chip exchange at a time, opened with the [can] the member typed. */
+    fun cccdTapped(tag: Tag, can: String) {
+        if (_state.value.busy) return
+        val iso = TagReader.isoDep(tag) ?: return fail(uiText(R.string.err_not_cccd))
+        launchOp {
+            val chip = IsoDepCccd(iso, can)
+            try {
+                session.cccdLogin(chip)
+            } finally {
+                withContext(Dispatchers.IO) { runCatching { chip.close() } }
             }
         }
     }

@@ -13,6 +13,7 @@ import kotlinx.coroutines.withContext
 import shelftap.android.api.ApiException
 import shelftap.android.api.AuthApi
 import shelftap.android.api.CardAuthRequest
+import shelftap.android.api.CccdAuthRequest
 import shelftap.android.api.ErrorCode
 import shelftap.android.api.LoginRequest
 import shelftap.android.api.LogoutRequest
@@ -28,6 +29,7 @@ import shelftap.android.api.TokenSource
 import shelftap.android.api.apiCall
 import shelftap.android.nfc.CardClient
 import shelftap.android.nfc.CardLink
+import shelftap.android.nfc.CccdLink
 import shelftap.android.security.IntegritySource
 import shelftap.android.security.RefreshTokenVault
 import shelftap.android.security.VaultKeyInvalidatedException
@@ -154,6 +156,28 @@ class SessionManager(
             deviceName = deviceName(),
         )
         adopt(apiCall { authApi.cardAuth(cardId, request, integrity.header()) })
+        onSignedIn()
+    }
+
+    /**
+     * CCCD login (API.md "CCCD login"): read EF.SOD, DG1 and DG15, get the server's nonce, have the chip sign it, send all four.
+     * The server checks the government signature and the chip's signature; the phone decides nothing. The card stays in the field.
+     */
+    suspend fun cccdLogin(chip: CccdLink) {
+        val files = withContext(Dispatchers.IO) { chip.readFiles() }
+        val nonce = Base64.getDecoder().decode(apiCall { authApi.cccdChallenge() }.nonce)
+        val signature = withContext(Dispatchers.IO) { chip.sign(nonce) }
+        val b64 = Base64.getEncoder()
+        val request = CccdAuthRequest(
+            nonce = b64.encodeToString(nonce),
+            sod = b64.encodeToString(files.sod),
+            dg1 = b64.encodeToString(files.dg1),
+            dg15 = b64.encodeToString(files.dg15),
+            signature = b64.encodeToString(signature),
+            deviceId = deviceIds.get(),
+            deviceName = deviceName(),
+        )
+        adopt(apiCall { authApi.cccdAuth(request, integrity.header()) })
         onSignedIn()
     }
 

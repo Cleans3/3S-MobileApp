@@ -191,8 +191,10 @@ private fun LoggedOutHost(reason: LogoutReason?, startWithCard: Boolean = false,
     var forgotEmail by rememberSaveable { mutableStateOf("") } // an email is not a secret; it carries over so the login is prefilled after a reset
     var recovered by rememberSaveable { mutableStateOf(false) }
     var card by rememberSaveable { mutableStateOf(startWithCard) }
+    var cccd by rememberSaveable { mutableStateOf(false) }
     var register by rememberSaveable { mutableStateOf(startWithRegister) } // the register screen takes the back button itself and discards what was typed
     BackHandler(enabled = card) { card = false } // back from the card login is the password login, not out of the app
+    BackHandler(enabled = cccd) { cccd = false }
     // From 600 dp wide (a medium or wide window) the sign-in is two columns: shelves of books on the left, the screen on the right.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val split = maxWidth >= AdaptiveSize.signInSplitMin
@@ -204,7 +206,8 @@ private fun LoggedOutHost(reason: LogoutReason?, startWithCard: Boolean = false,
                 )
                 register -> RegisterScreen(onBack = { register = false }, onLogin = { register = false; card = false })
                 card -> CardLoginScreen(onBack = { card = false })
-                else -> LoginScreen(reason, onCard = { card = true }, split = split, onGuest = onGuest, onRegister = { register = true },
+                cccd -> CccdLoginScreen(onBack = { cccd = false })
+                else -> LoginScreen(reason, onCard = { card = true }, split = split, onGuest = onGuest, onRegister = { register = true }, onCccd = { cccd = true },
                     initialEmail = forgotEmail, notice = if (recovered) R.string.forgot_done else null,
                     onForgot = { typed -> if (typed.isNotBlank()) forgotEmail = typed.trim(); recovered = false; forgot = true },
                 )

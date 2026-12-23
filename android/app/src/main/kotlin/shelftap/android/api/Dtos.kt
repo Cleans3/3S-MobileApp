@@ -25,7 +25,19 @@ data class ChallengeResponse(val nonce: String)
 @Serializable
 data class CardAuthRequest(val nonce: String, val signature: String, val deviceId: String, val deviceName: String? = null)
 
-/** One signed-in session of the member (API.md `SessionItem`). `method` is PWD or CARD. */
+/** CCCD login (API.md "CCCD login"): EF.SOD, DG1 and DG15 as read from the chip and its signature over [nonce], all Base64. */
+@Serializable
+data class CccdAuthRequest(
+    val nonce: String,
+    val sod: String,
+    val dg1: String,
+    val dg15: String,
+    val signature: String,
+    val deviceId: String,
+    val deviceName: String? = null,
+)
+
+/** One signed-in session of the member (API.md `SessionItem`). `method` is PWD, CARD or CCCD. */
 @Serializable
 data class SessionItem(
     val sessionId: String,

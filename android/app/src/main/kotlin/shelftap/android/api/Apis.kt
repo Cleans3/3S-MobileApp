@@ -46,6 +46,12 @@ interface AuthApi {
         @Body body: CardAuthRequest,
         @Header(Net.INTEGRITY_HEADER) integrity: String,
     ): TokenPair
+
+    @POST("api/auth/cccd/challenge")
+    suspend fun cccdChallenge(): ChallengeResponse
+
+    @POST("api/auth/cccd")
+    suspend fun cccdAuth(@Body body: CccdAuthRequest, @Header(Net.INTEGRITY_HEADER) integrity: String): TokenPair
 }
 
 /** The catalog copy for offline search. Public, sent without a token, so the download is not tied to who is signed in. */

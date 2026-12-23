@@ -178,6 +178,7 @@ internal fun SignInSplitFrame(content: @Composable () -> Unit) {
  */
 @Composable
 fun LoginScreen(reason: LogoutReason?, onCard: () -> Unit, split: Boolean = false, onGuest: (() -> Unit)? = null, onRegister: (() -> Unit)? = null,
+    onCccd: (() -> Unit)? = null,
     initialEmail: String = "", @StringRes notice: Int? = null, onForgot: ((String) -> Unit)? = null,
 ) {
     val vm = appViewModel { AuthViewModel(it.session) }
@@ -236,6 +237,7 @@ fun LoginScreen(reason: LogoutReason?, onCard: () -> Unit, split: Boolean = fals
                     Box(Modifier.weight(1f).height(Radius.hairline).background(c.ink.copy(alpha = OR_RULE_ALPHA)))
                 }
                 CardButton(onCard, enabled = !state.busy)
+                if (onCccd != null) TextAction(stringResource(R.string.login_with_cccd), onClick = onCccd, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
             Text(
                 stringResource(R.string.login_footer), style = MaterialTheme.typography.bodySmall, color = c.ink2, textAlign = TextAlign.Center,
@@ -328,6 +330,49 @@ fun CardLoginScreen(onBack: () -> Unit) {
         CardLoginContent(busy = state.busy, error = state.error, onBack = onBack)
     }
 }
+
+/**
+ * The login with a chip CCCD (API.md "CCCD login"): the CAN (last 6 digits of the CCCD number) opens the chip, then the card is held
+ * to the phone. The CAN is typed for every login and kept in memory only, never in saved state. Reader mode is on for the whole
+ * screen and a tap is ignored until 6 digits are in, so the read is never cut by the screen changing.
+ */
+@Composable
+fun CccdLoginScreen(onBack: () -> Unit) {
+    val vm = appViewModel { AuthViewModel(it.session) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    var can by remember { mutableStateOf("") }
+    val c = MaterialTheme.shelfTap
+    NfcGate(leave = { TextAction(stringResource(R.string.card_use_password), onClick = onBack) }) {
+        NfcReaderEffect(TagReader.CARD_FLAGS) { tag -> if (can.length == CAN_LENGTH) vm.cccdTapped(tag, can) }
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pagePadding(top = BelowBand)).padding(horizontal = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Spacing.m),
+        ) {
+            Text(stringResource(R.string.cccd_title), style = ShelfTapText.detailTitle)
+            Text(stringResource(R.string.cccd_subtitle), style = MaterialTheme.typography.bodyMedium, color = c.ink2)
+            LabeledField(
+                stringResource(R.string.cccd_can), can, { typed -> can = typed.filter(Char::isDigit).take(CAN_LENGTH) },
+                keyboardType = KeyboardType.NumberPassword, password = true, enabled = !state.busy,
+            )
+            Text(
+                stringResource(
+                    when {
+                        state.busy -> R.string.cccd_reading
+                        can.length < CAN_LENGTH -> R.string.cccd_need_can
+                        else -> R.string.cccd_hold
+                    },
+                ),
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = c.ink,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            ErrorText(state.error)
+            TextAction(stringResource(R.string.card_use_password), onClick = onBack)
+            Text(stringResource(R.string.cccd_footnote), style = MaterialTheme.typography.bodySmall, color = c.ink2)
+        }
+    }
+}
+
+private const val CAN_LENGTH = 6
 
 /** What the card login shows, apart from reading the card (so it can be drawn where there is no NFC). */
 @Composable

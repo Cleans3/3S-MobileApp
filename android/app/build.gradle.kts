@@ -101,7 +101,7 @@ android {
         unitTests.all { it.useJUnit() }
     }
 
-    // The BouncyCastle jars (CCCD probe) each carry the same license and OSGi files.
+    // The BouncyCastle jars (JMRTD, CCCD login) each carry the same license and OSGi files.
     packaging {
         resources {
             excludes += listOf("META-INF/LICENSE.md", "META-INF/NOTICE.md", "META-INF/versions/9/OSGI-INF/MANIFEST.MF")
@@ -136,10 +136,9 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.androidx.work.runtime)
     implementation(libs.zxing.core)
-    // CCCD (ICAO 9303) chip probe (probe/).
+    // CCCD (ICAO 9303) chip login: PACE, file reads and Active Authentication (nfc/Cccd.kt).
     implementation(libs.jmrtd)
     implementation(libs.scuba.sc.android)
-    implementation(libs.bouncycastle.pkix)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test.junit)

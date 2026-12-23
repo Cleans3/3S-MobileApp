@@ -58,6 +58,7 @@ import shelftap.android.R
 import shelftap.android.api.ApiException
 import shelftap.android.api.ErrorCode
 import shelftap.android.nfc.CardException
+import shelftap.android.nfc.CccdException
 import shelftap.android.nfc.NfcAvailability
 import shelftap.android.nfc.TagReader
 import shelftap.android.security.IntegrityFlag
@@ -94,6 +95,8 @@ fun Throwable.userMessage(): UiText = when (this) {
         ErrorCode.CARD_NOT_ACTIVE -> uiText(R.string.err_card_not_active)
         ErrorCode.CARD_AUTH_FAILED -> uiText(R.string.err_card_auth_failed)
         ErrorCode.DEVICE_NOT_TRUSTED -> uiText(R.string.err_device_not_trusted)
+        ErrorCode.CCCD_AUTH_FAILED -> uiText(R.string.err_cccd_auth_failed)
+        ErrorCode.CCCD_NOT_REGISTERED -> uiText(R.string.err_cccd_not_registered)
         ErrorCode.CHALLENGE_EXPIRED -> uiText(R.string.err_challenge_expired)
         ErrorCode.COPY_NOT_AVAILABLE -> uiText(R.string.err_copy_not_available)
         ErrorCode.ALREADY_BORROWED_BY_YOU -> uiText(R.string.err_already_yours)
@@ -128,6 +131,10 @@ fun Throwable.userMessage(): UiText = when (this) {
     is CardException.Lost -> uiText(R.string.err_card_lost)
     is CardException.Status -> if (sw == 0x6986) uiText(R.string.err_card_refused) else uiText(R.string.err_card_status, sw)
     is CardException.Protocol -> uiText(R.string.err_card_protocol)
+    is CccdException.NoPace -> uiText(R.string.err_cccd_no_pace)
+    is CccdException.WrongCan -> uiText(R.string.err_cccd_wrong_can)
+    is CccdException.NoActiveAuth -> uiText(R.string.err_cccd_no_aa)
+    is CccdException.Lost -> uiText(R.string.err_card_lost)
     else -> uiText(R.string.err_generic)
 }
 

@@ -201,7 +201,7 @@ private fun SessionRow(s: SessionItem, name: String, busy: Boolean, onEnd: () ->
             }
         }
         Text(
-            stringResource(if (s.method == "CARD") R.string.sessions_method_card else R.string.sessions_method_pwd),
+            stringResource(when (s.method) { "CARD" -> R.string.sessions_method_card; "CCCD" -> R.string.sessions_method_cccd; else -> R.string.sessions_method_pwd }),
             style = MaterialTheme.typography.bodySmall, color = c.ink2,
         )
         Text(
