@@ -44,7 +44,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780262510875-M.jpg?default=false",
    "shelf": "T03",
-   "copies": 4
+   "copies": 7
   },
   {
    "isbn": "9780201896831",
@@ -58,7 +58,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780201896831-M.jpg?default=false",
    "shelf": "T04",
-   "copies": 2
+   "copies": 7
   },
   {
    "isbn": "9780735619678",
@@ -86,7 +86,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780201835953-M.jpg?default=false",
    "shelf": "T06",
-   "copies": 4
+   "copies": 10
   },
   {
    "isbn": "9780133594140",
@@ -132,7 +132,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780133591620-M.jpg?default=false",
    "shelf": "T09",
-   "copies": 4
+   "copies": 8
   },
   {
    "isbn": "9780124077263",
@@ -192,7 +192,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781492032649-M.jpg?default=false",
    "shelf": "T13",
-   "copies": 2
+   "copies": 5
   },
   {
    "isbn": "9781617293290",
@@ -236,7 +236,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781492078005-M.jpg?default=false",
    "shelf": "T16",
-   "copies": 2
+   "copies": 6
   },
   {
    "isbn": "9780131103627",
@@ -281,7 +281,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781119642787-M.jpg?default=false",
    "shelf": "T19",
-   "copies": 2
+   "copies": 6
   },
   {
    "isbn": "9780470474242",
@@ -312,7 +312,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781118026472-M.jpg?default=false",
    "shelf": "T21",
-   "copies": 4
+   "copies": 12
   },
   {
    "isbn": "9781593278267",
@@ -326,7 +326,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781593278267-M.jpg?default=false",
    "shelf": "T22",
-   "copies": 2
+   "copies": 19
   },
   {
    "isbn": "9780451524935",
@@ -508,7 +508,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780553380163-M.jpg?default=false",
    "shelf": "S04",
-   "copies": 3
+   "copies": 8
   },
   {
    "isbn": "9780198788607",
@@ -550,7 +550,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780316769488-M.jpg?default=false",
    "shelf": "F10",
-   "copies": 3
+   "copies": 12
   },
   {
    "isbn": "9781408855652",
@@ -634,7 +634,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780807014271-M.jpg?default=false",
    "shelf": "S08",
-   "copies": 3
+   "copies": 12
   },
   {
    "isbn": "9781612680194",
@@ -690,7 +690,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780307887894-M.jpg?default=false",
    "shelf": "S11",
-   "copies": 4
+   "copies": 10
   },
   {
    "isbn": "9780980232776",
@@ -704,7 +704,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780980232776-M.jpg?default=false",
    "shelf": "S12",
-   "copies": 2
+   "copies": 14
   },
   {
    "isbn": "9781285741550",
@@ -732,7 +732,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780143039433-M.jpg?default=false",
    "shelf": "F16",
-   "copies": 4
+   "copies": 19
   },
   {
    "isbn": "9786041132016",
@@ -873,7 +873,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780134494166-M.jpg?default=false",
    "shelf": "T23",
-   "copies": 1
+   "copies": 25
   },
   {
    "isbn": "9780137081073",
@@ -887,7 +887,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780137081073-M.jpg?default=false",
    "shelf": "T24",
-   "copies": 1
+   "copies": 7
   },
   {
    "isbn": "9780321125217",
@@ -929,7 +929,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780321146533-M.jpg?default=false",
    "shelf": "T27",
-   "copies": 1
+   "copies": 11
   },
   {
    "isbn": "9781491950357",
@@ -943,7 +943,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781491950357-M.jpg?default=false",
    "shelf": "T28",
-   "copies": 2
+   "copies": 18
   },
   {
    "isbn": "9781491929124",
@@ -960,7 +960,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781491929124-M.jpg?default=false",
    "shelf": "T29",
-   "copies": 1
+   "copies": 14
   },
   {
    "isbn": "9780988262591",
@@ -993,7 +993,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781942788003-M.jpg?default=false",
    "shelf": "T31",
-   "copies": 2
+   "copies": 10
   },
   {
    "isbn": "9780932633439",
@@ -1022,7 +1022,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780596517748-M.jpg?default=false",
    "shelf": "T33",
-   "copies": 1
+   "copies": 12
   },
   {
    "isbn": "9781593279509",
@@ -1064,7 +1064,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781593275990-M.jpg?default=false",
    "shelf": "T36",
-   "copies": 4
+   "copies": 6
   },
   {
    "isbn": "9780596009205",
@@ -1079,7 +1079,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780596009205-M.jpg?default=false",
    "shelf": "T37",
-   "copies": 3
+   "copies": 23
   },
   {
    "isbn": "9780321349606",
@@ -1093,7 +1093,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780321349606-M.jpg?default=false",
    "shelf": "T38",
-   "copies": 1
+   "copies": 19
   },
   {
    "isbn": "9780321573513",
@@ -1108,7 +1108,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780321573513-M.jpg?default=false",
    "shelf": "T39",
-   "copies": 3
+   "copies": 5
   },
   {
    "isbn": "9781848000698",
@@ -1136,7 +1136,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781617292231-M.jpg?default=false",
    "shelf": "T41",
-   "copies": 2
+   "copies": 22
   },
   {
    "isbn": "9780984782857",
@@ -1150,7 +1150,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780984782857-M.jpg?default=false",
    "shelf": "T42",
-   "copies": 3
+   "copies": 21
   },
   {
    "isbn": "9780134092669",
@@ -1165,7 +1165,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780134092669-M.jpg?default=false",
    "shelf": "T43",
-   "copies": 3
+   "copies": 10
   },
   {
    "isbn": "9780735611313",
@@ -1179,7 +1179,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780735611313-M.jpg?default=false",
    "shelf": "T44",
-   "copies": 1
+   "copies": 16
   },
   {
    "isbn": "9780262640688",
@@ -1194,7 +1194,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780262640688-M.jpg?default=false",
    "shelf": "T45",
-   "copies": 3
+   "copies": 10
   },
   {
    "isbn": "9780465026562",
@@ -1208,7 +1208,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780465026562-M.jpg?default=false",
    "shelf": "T46",
-   "copies": 3
+   "copies": 5
   },
   {
    "isbn": "9781593273897",
@@ -1222,7 +1222,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781593273897-M.jpg?default=false",
    "shelf": "T47",
-   "copies": 4
+   "copies": 6
   },
   {
    "isbn": "9781593271442",
@@ -1250,7 +1250,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781593275907-M.jpg?default=false",
    "shelf": "T49",
-   "copies": 2
+   "copies": 8
   },
   {
    "isbn": "9780764542800",
@@ -1280,7 +1280,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781593272906-M.jpg?default=false",
    "shelf": "T51",
-   "copies": 3
+   "copies": 5
   },
   {
    "isbn": "9780387310732",
@@ -1294,7 +1294,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780387310732-M.jpg?default=false",
    "shelf": "T52",
-   "copies": 2
+   "copies": 17
   },
   {
    "isbn": "9780199678112",
@@ -1308,7 +1308,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780199678112-M.jpg?default=false",
    "shelf": "T53",
-   "copies": 1
+   "copies": 11
   },
   {
    "isbn": "9780465050659",
@@ -1322,7 +1322,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780465050659-M.jpg?default=false",
    "shelf": "T54",
-   "copies": 1
+   "copies": 7
   },
   {
    "isbn": "9780321965516",
@@ -1336,7 +1336,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780321965516-M.jpg?default=false",
    "shelf": "T55",
-   "copies": 3
+   "copies": 13
   },
   {
    "isbn": "9780060850524",
@@ -1351,7 +1351,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780060850524-M.jpg?default=false",
    "shelf": "F17",
-   "copies": 2
+   "copies": 23
   },
   {
    "isbn": "9781451673319",
@@ -1366,7 +1366,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781451673319-M.jpg?default=false",
    "shelf": "F18",
-   "copies": 3
+   "copies": 5
   },
   {
    "isbn": "9780544003415",
@@ -1380,7 +1380,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780544003415-M.jpg?default=false",
    "shelf": "F19",
-   "copies": 2
+   "copies": 16
   },
   {
    "isbn": "9780439064873",
@@ -1395,7 +1395,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780439064873-M.jpg?default=false",
    "shelf": "F20",
-   "copies": 2
+   "copies": 22
   },
   {
    "isbn": "9780439136365",
@@ -1410,7 +1410,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780439136365-M.jpg?default=false",
    "shelf": "F21",
-   "copies": 3
+   "copies": 22
   },
   {
    "isbn": "9780141439600",
@@ -1424,7 +1424,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780141439600-M.jpg?default=false",
    "shelf": "F22",
-   "copies": 1
+   "copies": 19
   },
   {
    "isbn": "9780141439556",
@@ -1438,7 +1438,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780141439556-M.jpg?default=false",
    "shelf": "F23",
-   "copies": 2
+   "copies": 13
   },
   {
    "isbn": "9780141441146",
@@ -1466,7 +1466,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780142437247-M.jpg?default=false",
    "shelf": "F25",
-   "copies": 2
+   "copies": 14
   },
   {
    "isbn": "9780374528379",
@@ -1494,7 +1494,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780143035008-M.jpg?default=false",
    "shelf": "F27",
-   "copies": 4
+   "copies": 20
   },
   {
    "isbn": "9781400079988",
@@ -1508,7 +1508,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781400079988-M.jpg?default=false",
    "shelf": "F28",
-   "copies": 3
+   "copies": 10
   },
   {
    "isbn": "9780451419439",
@@ -1536,7 +1536,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780140449266-M.jpg?default=false",
    "shelf": "F30",
-   "copies": 4
+   "copies": 20
   },
   {
    "isbn": "9780141439471",
@@ -1551,7 +1551,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780141439471-M.jpg?default=false",
    "shelf": "F31",
-   "copies": 4
+   "copies": 11
   },
   {
    "isbn": "9780141439570",
@@ -1565,7 +1565,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780141439570-M.jpg?default=false",
    "shelf": "F32",
-   "copies": 3
+   "copies": 5
   },
   {
    "isbn": "9780486280615",
@@ -1579,7 +1579,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780486280615-M.jpg?default=false",
    "shelf": "F33",
-   "copies": 3
+   "copies": 5
   },
   {
    "isbn": "9780679720201",
@@ -1608,7 +1608,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780399501487-M.jpg?default=false",
    "shelf": "F35",
-   "copies": 4
+   "copies": 12
   },
   {
    "isbn": "9780385490818",
@@ -1623,7 +1623,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780385490818-M.jpg?default=false",
    "shelf": "F36",
-   "copies": 1
+   "copies": 10
   },
   {
    "isbn": "9781594631931",
@@ -1637,7 +1637,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781594631931-M.jpg?default=false",
    "shelf": "F37",
-   "copies": 1
+   "copies": 21
   },
   {
    "isbn": "9780307387899",
@@ -1651,7 +1651,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780307387899-M.jpg?default=false",
    "shelf": "F38",
-   "copies": 4
+   "copies": 18
   },
   {
    "isbn": "9780307474278",
@@ -1666,7 +1666,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780307474278-M.jpg?default=false",
    "shelf": "F39",
-   "copies": 3
+   "copies": 15
   },
   {
    "isbn": "9780439023528",
@@ -1680,7 +1680,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780439023528-M.jpg?default=false",
    "shelf": "F40",
-   "copies": 3
+   "copies": 17
   },
   {
    "isbn": "9780307588371",
@@ -1694,7 +1694,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780307588371-M.jpg?default=false",
    "shelf": "F41",
-   "copies": 2
+   "copies": 17
   },
   {
    "isbn": "9780307454546",
@@ -1708,7 +1708,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780307454546-M.jpg?default=false",
    "shelf": "F42",
-   "copies": 4
+   "copies": 19
   },
   {
    "isbn": "9780375842207",
@@ -1736,7 +1736,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780525478812-M.jpg?default=false",
    "shelf": "F44",
-   "copies": 3
+   "copies": 5
   },
   {
    "isbn": "9780553418026",
@@ -1764,7 +1764,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780765382030-M.jpg?default=false",
    "shelf": "F46",
-   "copies": 2
+   "copies": 13
   },
   {
    "isbn": "9780553293357",
@@ -1778,7 +1778,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780553293357-M.jpg?default=false",
    "shelf": "F47",
-   "copies": 3
+   "copies": 10
   },
   {
    "isbn": "9780345391803",
@@ -1792,7 +1792,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780345391803-M.jpg?default=false",
    "shelf": "F48",
-   "copies": 4
+   "copies": 6
   },
   {
    "isbn": "9780812550702",
@@ -1806,7 +1806,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780812550702-M.jpg?default=false",
    "shelf": "F49",
-   "copies": 3
+   "copies": 18
   },
   {
    "isbn": "9781400079278",
@@ -1876,7 +1876,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780062073488-M.jpg?default=false",
    "shelf": "F54",
-   "copies": 2
+   "copies": 8
   },
   {
    "isbn": "9780140439076",
@@ -1890,7 +1890,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780140439076-M.jpg?default=false",
    "shelf": "F55",
-   "copies": 1
+   "copies": 20
   },
   {
    "isbn": "9780062073495",
@@ -1904,7 +1904,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780062073495-M.jpg?default=false",
    "shelf": "F56",
-   "copies": 2
+   "copies": 8
   },
   {
    "isbn": "9780142410318",
@@ -1918,7 +1918,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780142410318-M.jpg?default=false",
    "shelf": "F57",
-   "copies": 4
+   "copies": 17
   },
   {
    "isbn": "9780142410370",
@@ -1932,7 +1932,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780142410370-M.jpg?default=false",
    "shelf": "F58",
-   "copies": 4
+   "copies": 6
   },
   {
    "isbn": "9780062464316",
@@ -1946,7 +1946,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780062464316-M.jpg?default=false",
    "shelf": "S14",
-   "copies": 2
+   "copies": 15
   },
   {
    "isbn": "9780525512172",
@@ -1960,7 +1960,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780525512172-M.jpg?default=false",
    "shelf": "S15",
-   "copies": 3
+   "copies": 18
   },
   {
    "isbn": "9780393317558",
@@ -1974,7 +1974,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780393317558-M.jpg?default=false",
    "shelf": "S16",
-   "copies": 4
+   "copies": 13
   },
   {
    "isbn": "9780399590504",
@@ -1987,7 +1987,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780399590504-M.jpg?default=false",
    "shelf": "S17",
-   "copies": 3
+   "copies": 17
   },
   {
    "isbn": "9781524763138",
@@ -2014,7 +2014,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781451648539-M.jpg?default=false",
    "shelf": "S19",
-   "copies": 4
+   "copies": 12
   },
   {
    "isbn": "9780812981605",
@@ -2028,7 +2028,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780812981605-M.jpg?default=false",
    "shelf": "S20",
-   "copies": 2
+   "copies": 20
   },
   {
    "isbn": "9780307352149",
@@ -2041,7 +2041,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780307352149-M.jpg?default=false",
    "shelf": "S21",
-   "copies": 3
+   "copies": 19
   },
   {
    "isbn": "9780062457714",
@@ -2067,7 +2067,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781455586691-M.jpg?default=false",
    "shelf": "S23",
-   "copies": 2
+   "copies": 15
   },
   {
    "isbn": "9780316017930",
@@ -2081,7 +2081,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780316017930-M.jpg?default=false",
    "shelf": "S24",
-   "copies": 4
+   "copies": 23
   },
   {
    "isbn": "9780316346627",
@@ -2095,7 +2095,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780316346627-M.jpg?default=false",
    "shelf": "S25",
-   "copies": 4
+   "copies": 11
   },
   {
    "isbn": "9780804139298",
@@ -2110,7 +2110,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780804139298-M.jpg?default=false",
    "shelf": "S26",
-   "copies": 3
+   "copies": 14
   },
   {
    "isbn": "9780060555665",
@@ -2137,7 +2137,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780061241895-M.jpg?default=false",
    "shelf": "S28",
-   "copies": 1
+   "copies": 13
   },
   {
    "isbn": "9780345472328",
@@ -2151,7 +2151,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780345472328-M.jpg?default=false",
    "shelf": "S29",
-   "copies": 4
+   "copies": 23
   },
   {
    "isbn": "9781501111105",
@@ -2165,7 +2165,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781501111105-M.jpg?default=false",
    "shelf": "S30",
-   "copies": 3
+   "copies": 10
   },
   {
    "isbn": "9780743269513",
@@ -2178,7 +2178,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780743269513-M.jpg?default=false",
    "shelf": "S31",
-   "copies": 1
+   "copies": 17
   },
   {
    "isbn": "9781501144318",
@@ -2206,7 +2206,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780393609394-M.jpg?default=false",
    "shelf": "S33",
-   "copies": 3
+   "copies": 5
   },
   {
    "isbn": "9780618249060",
@@ -2248,7 +2248,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780393338102-M.jpg?default=false",
    "shelf": "S36",
-   "copies": 3
+   "copies": 14
   },
   {
    "isbn": "9780060731335",
@@ -2276,7 +2276,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780812968255-M.jpg?default=false",
    "shelf": "S38",
-   "copies": 4
+   "copies": 6
   },
   {
    "isbn": "9780374530716",
@@ -2290,7 +2290,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780374530716-M.jpg?default=false",
    "shelf": "S39",
-   "copies": 3
+   "copies": 18
   },
   {
    "isbn": "9781573225434",
@@ -2304,7 +2304,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781573225434-M.jpg?default=false",
    "shelf": "V10",
-   "copies": 2
+   "copies": 8
   },
   {
    "isbn": "9780307347374",
@@ -2333,7 +2333,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780300040517-M.jpg?default=false",
    "shelf": "V12",
-   "copies": 4
+   "copies": 13
   },
   {
    "isbn": "9780802124944",
@@ -2347,7 +2347,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9780802124944-M.jpg?default=false",
    "shelf": "V13",
-   "copies": 3
+   "copies": 5
   },
   {
    "isbn": "9780525562023",
@@ -2389,7 +2389,7 @@
    ],
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9781616530167-M.jpg?default=false",
    "shelf": "V16",
-   "copies": 3
+   "copies": 14
   },
   {
    "isbn": "9786044813455",
