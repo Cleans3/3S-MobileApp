@@ -1,7 +1,7 @@
 ====================================================================================================
 B2. Giới hạn dung lượng và vòng đời của cache   (slide 18, 31, 35)
 ====================================================================================================
-Lệnh: python3 lab.py b2   Lúc: 2026-12-23 11:51:59
+Lệnh: python3 lab.py b2   Lúc: 2026-12-24 16:46:04
 Máy: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz · Linux 7.0.0-44-generic · Python 3.12.3
 
 1. BÀI TOÁN
@@ -13,45 +13,58 @@ sống của một mục.
 
 2. MÃ ĐÃ ĐỔI
 ----------------------------------------------------------------------------------------------------
-TRƯỚC  android/app/src/main/kotlin/optdemo/data/BoundedCache.kt:18
-   18 | private class UnboundedCache : Cache {
-   19 |     private val map = HashMap<String, ByteArray>()
-   20 |     override val entries get() = map.size
-   21 | 
-   22 |     override fun get(key: String) = map[key]
-   23 |     override fun put(key: String, value: ByteArray) { map[key] = value }
-   24 |     override fun onSignOut() {} // chỉ xóa phiên đăng nhập, không ai nhớ tới cache
-   25 | }
+TRƯỚC  android/app/src/main/kotlin/optdemo/data/BoundedCache.kt:22
+   22 | private class UnboundedCache : Cache {
+   23 |     private val map = HashMap<String, ByteArray>()
+   24 |     override val entries get() = map.size
+   25 | 
+   26 |     override fun get(key: String) = map[key]
+   27 |     override fun put(key: String, value: ByteArray) { map[key] = value }
+   28 |     override fun onSignOut() {} // chỉ xóa phiên đăng nhập, không ai nhớ tới cache
+   29 | }
 
-SAU  android/app/src/main/kotlin/optdemo/data/BoundedCache.kt:29
-   29 | private class BoundedCache(maxBytes: Int, private val ttlMs: Long, onEvict: (String) -> Unit = {}) : Cache {
-   30 |     private class Entry(val value: ByteArray, val storedAt: Long)
-   31 | 
-   32 |     private val lru = object : LruCache<String, Entry>(maxBytes) {
-   33 |         override fun sizeOf(key: String, entry: Entry) = entry.value.size
-   34 |         override fun entryRemoved(evicted: Boolean, key: String, old: Entry, new: Entry?) {
-   35 |             if (evicted) onEvict(key)
-   36 |         }
-   37 |     }
-   38 |     override val entries get() = lru.snapshot().size
-   39 | 
-   40 |     override fun get(key: String): ByteArray? {
-   41 |         val entry = lru.get(key) ?: return null
-   42 |         if (SystemClock.elapsedRealtime() - entry.storedAt <= ttlMs) return entry.value
-   43 |         lru.remove(key) // hết hạn: coi như không có, nơi gọi sẽ tải lại
-   44 |         return null
-   45 |     }
-   46 |     override fun put(key: String, value: ByteArray) {
-   47 |         lru.put(key, Entry(value, SystemClock.elapsedRealtime()))
-   48 |     }
-   49 |     override fun onSignOut() = lru.evictAll()
-   50 | 
-   51 |     fun bytes() = lru.size()
-   52 |     fun keysOldestFirst() = lru.snapshot().keys.toList()
-   53 | }
+SAU  android/app/src/main/kotlin/optdemo/data/BoundedCache.kt:33
+   33 | private class BoundedCache(maxBytes: Int, private val ttlMs: Long, onEvict: (String) -> Unit = {}) : Cache {
+   34 |     private class Entry(val value: ByteArray, val storedAt: Long)
+   35 | 
+   36 |     private val lru = object : LruCache<String, Entry>(maxBytes) {
+   37 |         override fun sizeOf(key: String, entry: Entry) = entry.value.size
+   38 |         override fun entryRemoved(evicted: Boolean, key: String, old: Entry, new: Entry?) {
+   39 |             if (evicted) onEvict(key)
+   40 |         }
+   41 |     }
+   42 |     override val entries get() = lru.snapshot().size
+   43 | 
+   44 |     override fun get(key: String): ByteArray? {
+   45 |         val entry = lru.get(key) ?: return null
+   46 |         if (SystemClock.elapsedRealtime() - entry.storedAt <= ttlMs) return entry.value
+   47 |         lru.remove(key) // hết hạn: coi như không có, nơi gọi sẽ tải lại
+   48 |         return null
+   49 |     }
+   50 |     override fun put(key: String, value: ByteArray) {
+   51 |         lru.put(key, Entry(value, SystemClock.elapsedRealtime()))
+   52 |     }
+   53 |     override fun onSignOut() = lru.evictAll()
+   54 | 
+   55 |     fun bytes() = lru.size()
+   56 |     fun keysOldestFirst() = lru.snapshot().keys.toList()
+   57 | }
+   58 | 
+   59 | /** Công thức của Android: developer.android.com/topic/performance/memory/bitmaps */
+   60 | private fun cacheLimit(context: Context, log: (String) -> Unit): Int {
+   61 |     val window = windowBounds(context)
+   62 |     val memory = context.getSystemService(ActivityManager::class.java)
+   63 |     val heapPercent = if (memory.isLowRamDevice) 12 else 20
+   64 |     val twoWindows = 2L * window.width() * window.height() * 4 // ARGB_8888: 4 byte mỗi điểm ảnh
+   65 |     val heapShare = memory.memoryClass * 1024L * 1024L * heapPercent / 100
+   66 |     val limit = minOf(twoWindows, heapShare).toInt()
+   67 |     log("window_width=${window.width()} window_height=${window.height()} memory_class=${memory.memoryClass} heap_percent=$heapPercent")
+   68 |     log("two_windows=$twoWindows heap_share=$heapShare chosen_limit=$limit")
+   69 |     return limit
+   70 | }
 
 KHÁC NHAU (dấu - là dòng bỏ đi, dấu + là dòng thêm vào)
-  @@ -1,8 +1,25 @@
+  @@ -1,8 +1,38 @@
   -private class UnboundedCache : Cache {
   -    private val map = HashMap<String, ByteArray>()
   -    override val entries get() = map.size
@@ -83,6 +96,19 @@ KHÁC NHAU (dấu - là dòng bỏ đi, dấu + là dòng thêm vào)
   +    fun bytes() = lru.size()
   +    fun keysOldestFirst() = lru.snapshot().keys.toList()
    }
+  +
+  +/** Công thức của Android: developer.android.com/topic/performance/memory/bitmaps */
+  +private fun cacheLimit(context: Context, log: (String) -> Unit): Int {
+  +    val window = windowBounds(context)
+  +    val memory = context.getSystemService(ActivityManager::class.java)
+  +    val heapPercent = if (memory.isLowRamDevice) 12 else 20
+  +    val twoWindows = 2L * window.width() * window.height() * 4 // ARGB_8888: 4 byte mỗi điểm ảnh
+  +    val heapShare = memory.memoryClass * 1024L * 1024L * heapPercent / 100
+  +    val limit = minOf(twoWindows, heapShare).toInt()
+  +    log("window_width=${window.width()} window_height=${window.height()} memory_class=${memory.memoryClass} heap_percent=$heapPercent")
+  +    log("two_windows=$twoWindows heap_share=$heapShare chosen_limit=$limit")
+  +    return limit
+  +}
 
 3. BẰNG CHỨNG
 ----------------------------------------------------------------------------------------------------
@@ -91,67 +117,76 @@ KHÁC NHAU (dấu - là dòng bỏ đi, dấu + là dòng thêm vào)
 $ adb shell am start ... --es demo B2 --es variant before|after
   TRƯỚC:
     [T1] item_bytes=262144 limit_bytes=none heap_max=201326592
-    [T2] inserts=50 entries=50 heap_delta=13295040
-    [T3] inserts=100 entries=100 heap_delta=26609616
-    [T4] inserts=150 entries=150 heap_delta=39924016
-    [T5] inserts=200 entries=200 heap_delta=53239440
-    [T6] inserts=250 entries=250 heap_delta=66553840
-    [T7] inserts=300 entries=300 heap_delta=79868240
+    [T2] inserts=50 entries=50 heap_delta=13309544
+    [T3] inserts=100 entries=100 heap_delta=26608872
+    [T4] inserts=150 entries=150 heap_delta=39922944
+    [T5] inserts=200 entries=200 heap_delta=53238368
+    [T6] inserts=250 entries=250 heap_delta=66552768
+    [T7] inserts=300 entries=300 heap_delta=79883552
     [T8] user=A get(history)=đơn hàng của khách A
-    [T9] sign_out entries=301 heap_delta=79868704
+    [T9] sign_out entries=301 heap_delta=79867632
    [T10] user=B get(history)=đơn hàng của khách A
   SAU:
-    [S1] item_bytes=262144 limit_bytes=8388608 heap_max=201326592
-    [S2] inserts=50 entries=32 heap_delta=8534800
-    [S3] inserts=100 entries=32 heap_delta=8502440
-    [S4] inserts=150 entries=32 heap_delta=8502440
-    [S5] inserts=200 entries=32 heap_delta=8502440
-    [S6] inserts=250 entries=32 heap_delta=8518824
-    [S7] inserts=300 entries=32 heap_delta=8502440
-    [S8] user=A get(history)=đơn hàng của khách A
-    [S9] sign_out entries=0 heap_delta=-19400
-   [S10] user=B get(history)=null
+    [S1] window_width=720 window_height=1280 memory_class=192 heap_percent=20
+    [S2] two_windows=7372800 heap_share=40265318 chosen_limit=7372800
+    [S3] item_bytes=262144 limit_bytes=7372800 heap_max=201326592
+    [S4] inserts=50 entries=28 heap_delta=7451952
+    [S5] inserts=100 entries=28 heap_delta=7437456
+    [S6] inserts=150 entries=28 heap_delta=7420192
+    [S7] inserts=200 entries=28 heap_delta=7419864
+    [S8] inserts=250 entries=28 heap_delta=7419864
+    [S9] inserts=300 entries=28 heap_delta=7419864
+   [S10] user=A get(history)=đơn hàng của khách A
+   [S11] sign_out entries=0 heap_delta=-36696
+   [S12] user=B get(history)=null
 
 Cache chỉ chứa 4 byte, mỗi mục 1 byte: thứ tự từ cũ nhất tới mới nhất sau mỗi bước
 $ adb shell am start ... --es demo B2 --es variant lru
   SAU:
-   [S11] step=put(A,B,C,D) oldest_first=[A, B, C, D] bytes=4 evicted=[]
-   [S12] step=get(A) oldest_first=[B, C, D, A] bytes=4 evicted=[]
-   [S13] step=put(E) oldest_first=[C, D, A, E] bytes=4 evicted=[B]
-   [S14] step=put(F,2_bytes) oldest_first=[A, E, F] bytes=4 evicted=[C, D]
-   [S15] ttl_ms=300 age_ms=0 get(F)=hit
-   [S16] ttl_ms=300 age_ms>=350 get(F)=miss oldest_first=[A, E]
+   [S13] step=put(A,B,C,D) oldest_first=[A, B, C, D] bytes=4 evicted=[]
+   [S14] step=get(A) oldest_first=[B, C, D, A] bytes=4 evicted=[]
+   [S15] step=put(E) oldest_first=[C, D, A, E] bytes=4 evicted=[B]
+   [S16] step=put(F,2_bytes) oldest_first=[A, E, F] bytes=4 evicted=[C, D]
+   [S17] ttl_ms=300 age_ms=0 get(F)=hit
+   [S18] ttl_ms=300 age_ms>=350 get(F)=miss oldest_first=[A, E]
 
-  sau 300 mục     số mục  heap Java tăng (byte)
-  --------------  ------  ---------------------
-  không giới hạn     300             79.868.240
-  LruCache 8 MB       32              8.502.440
+  sau 300 mục      số mục  heap Java tăng (byte)
+  ---------------  ------  ---------------------
+  không giới hạn      300             79.883.552
+  LruCache 7,4 MB      28              7.419.864
 
 4. BÊN TRONG
 ----------------------------------------------------------------------------------------------------
-1. Không giới hạn thì heap tăng đều theo số mục: 79.868.240 byte sau 300 mục, tức là rò rỉ có chủ
+1. Không giới hạn thì heap tăng đều theo số mục: 79.883.552 byte sau 300 mục, tức là rò rỉ có chủ
    đích. Đăng xuất không động tới cache nên B đọc được dữ liệu của A.
    <- [T7] [T9] [T10]
-2. LruCache bọc một LinkedHashMap tạo với accessOrder = true: mỗi get() chuyển mục đó xuống cuối
+2. Giới hạn là số nhỏ hơn trong hai số. Số thứ nhất: hai cửa sổ ảnh (phần đang hiện và phần sắp cuộn
+   tới), mỗi điểm ảnh ARGB_8888 4 byte: 2 x 720 x 1280 x 4 = 7.372.800 byte.
+   <- [S1] [S2] https://developer.android.com/topic/performance/memory/bitmaps
+3. Số thứ hai là mức trần, 20% heap của app: 192 x 1.048.576 x 20% = 40.265.318 byte. Số nhỏ hơn là
+   hai cửa sổ ảnh, nên giới hạn = 7.372.800 byte.
+   <- [S1] [S2] https://developer.android.com/topic/performance/memory/bitmaps
+4. LruCache bọc một LinkedHashMap tạo với accessOrder = true: mỗi get() chuyển mục đó xuống cuối
    danh sách, nên đầu danh sách luôn là mục lâu chưa dùng nhất.
-   <- [S12] https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/core/java/android/util/LruCache.java#88 https://android.googlesource.com/platform/libcore/+/refs/tags/android-14.0.0_r1/ojluni/src/main/java/java/util/LinkedHashMap.java#329
-3. LruCache giữ một biến đếm size: put() cộng sizeOf() của mục mới và trừ sizeOf() của mục bị thay,
+   <- [S14] https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/core/java/android/util/LruCache.java#88 https://android.googlesource.com/platform/libcore/+/refs/tags/android-14.0.0_r1/ojluni/src/main/java/java/util/LinkedHashMap.java#329
+5. LruCache giữ một biến đếm size: put() cộng sizeOf() của mục mới và trừ sizeOf() của mục bị thay,
    không cộng lại cả cache. Sau đó trimToSize() lặp khi size còn lớn hơn giới hạn: lấy mục đầu danh
-   sách (eldest), xóa nó và trừ cỡ của nó. Với giới hạn 8.388.608 byte và mục 262.144 byte thì giữ
-   được 32 mục.
-   <- [S7] [S13] https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/core/java/android/util/LruCache.java#167 https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/core/java/android/util/LruCache.java#197
-4. Một mục 2 byte đẩy ra 2 mục cũ: giới hạn tính theo byte do sizeOf() báo, không theo số mục.
-   <- [S14]
-5. TTL không có sẵn trong LruCache: mỗi mục lưu thời điểm ghi, get() thấy quá hạn thì xóa và trả về
+   sách (eldest), xóa nó và trừ cỡ của nó. Với giới hạn 7.372.800 byte và mục 262.144 byte thì giữ
+   được 28 mục.
+   <- [S9] [S15] https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/core/java/android/util/LruCache.java#167 https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/core/java/android/util/LruCache.java#197
+6. Một mục 2 byte đẩy ra 2 mục cũ: giới hạn tính theo byte do sizeOf() báo, không theo số mục.
+   <- [S16]
+7. TTL không có sẵn trong LruCache: mỗi mục lưu thời điểm ghi, get() thấy quá hạn thì xóa và trả về
    null như chưa từng có.
-   <- [S15] [S16]
-6. evictAll() khi đăng xuất xóa hết mục, heap trở về gần mức ban đầu và B không thấy gì.
-   <- [S9] [S10] https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/core/java/android/util/LruCache.java
+   <- [S17] [S18]
+8. evictAll() khi đăng xuất xóa hết mục, heap trở về gần mức ban đầu và B không thấy gì.
+   <- [S11] [S12] https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/core/java/android/util/LruCache.java
 
 5. KIỂM TRA
 ----------------------------------------------------------------------------------------------------
 ĐẠT   Không giới hạn: số mục tăng theo số lần put  (300 mục sau 300 lần put)
-ĐẠT   LRU: số mục dừng ở giới hạn / cỡ mục  (32)
+ĐẠT   Giới hạn đúng bằng min(hai cửa sổ ảnh, phần heap) tính lại từ số máy báo  (min(7.372.800, 40.265.318) = 7.372.800)
+ĐẠT   LRU: số mục dừng ở giới hạn / cỡ mục  (28)
 ĐẠT   LRU: heap không tăng theo số lần put
 ĐẠT   get(A) cứu A, B bị xóa thay
 ĐẠT   Hết TTL thì get() trả về miss
@@ -161,6 +196,8 @@ $ adb shell am start ... --es demo B2 --es variant lru
 ----------------------------------------------------------------------------------------------------
 Giới hạn quá thấp thì cache ít trúng, TTL ngắn thì phải tải lại nhiều. evictAll() chỉ xóa cache
 trong RAM: cache trên đĩa phải xóa riêng. Ở đây mục là mảng byte trên heap Java; với Bitmap thì
-sizeOf() nên trả về allocationByteCount, vì điểm ảnh nằm ở native heap (xem B1).
+sizeOf() nên trả về allocationByteCount, vì điểm ảnh nằm ở native heap (xem B1). Tài liệu Android
+còn nhân giới hạn với hệ số theo trạng thái app, về 0 khi mọi giao diện đã ẩn; demo không làm phần
+đó và chỉ tính giới hạn một lần, lúc tạo cache.
 
-KẾT QUẢ B2: 6/6 kiểm tra đạt
+KẾT QUẢ B2: 7/7 kiểm tra đạt

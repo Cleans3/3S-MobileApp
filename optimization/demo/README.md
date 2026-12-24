@@ -50,7 +50,7 @@ Nhóm chưa chạy thử trên Windows. Hãy chạy `doctor` và từng demo tr�
 | A2 | Đọc state ở bước vẽ | 15 | Đọc vị trí cuộn trong lambda `graphicsLayer` thay vì trong thân hàm | Trong 50 khung hình cuộn, hàm @Composable chạy lại 50 lần, sau còn 0 |
 | A3 | Chia mức hiệu ứng theo máy | 16 | Một hàm chọn mức hiệu ứng từ các tín hiệu của máy, mức nhẹ bỏ làm mờ | Bật tiết kiệm pin thì mức đổi từ VUA sang NHE khi app đang mở. Chỉ bản làm mờ cần vùng ảnh tạm trên GPU (2.94 MB) |
 | B1 | Decode ảnh theo cỡ hiển thị | 17, 31, 37 | Đọc kích thước ảnh trước, rồi đặt `inSampleSize` theo ô 512x384 | Cùng một tệp JPEG: mỗi ảnh từ 48.848.896 còn 3.053.056 byte, nhỏ đi 16 lần. Native heap tăng đúng chừng ấy, heap Java gần như không đổi |
-| B2 | Giới hạn và vòng đời của cache | 18, 31, 35 | Map không giới hạn thành `LruCache` 8 MB, có thời hạn cho từng mục, xóa hết khi đăng xuất | Sau 300 lần thêm: 300 mục, sau còn 32. Người B tra khóa của người A: trước đọc được đơn hàng của A, sau nhận `null` |
+| B2 | Giới hạn và vòng đời của cache | 18, 31, 35 | Map không giới hạn thành `LruCache` có giới hạn tính theo máy (7.372.800 byte trên máy ảo này), có thời hạn cho từng mục, xóa hết khi đăng xuất | Sau 300 lần thêm: 300 mục, sau còn 28. Người B tra khóa của người A: trước đọc được đơn hàng của A, sau nhận `null` |
 | C1 | R8 và Baseline Profile | 19, 32 | Bật `isMinifyEnabled` và `isShrinkResources`, kèm danh sách hàm cần biên dịch sẵn | Mã .dex từ 23721916 còn 1721108 byte, từ 15940 còn 2040 lớp. Theo dõi được một lớp bị đổi tên và một lớp bị xóa. Trạng thái biên dịch đổi từ `verify` sang `speed-profile` |
 | D1 | Chỉ mục full-text | 20, 33, 34 | `LIKE '%từ%'` thành `MATCH` trên bảng FTS4; trên server thêm chỉ mục trigram | Kế hoạch chạy đổi từ quét bảng sang dùng chỉ mục. Danh sách dòng của từng từ được đọc thẳng từ byte trong tệp database, giao bằng tay ra đúng kết quả của `MATCH` |
 | D2 | Debounce và luồng nền | 21, 33 | Mỗi phím một truy vấn thành `debounce(300)`, `collectLatest` và `Dispatchers.IO` | Gõ "ao thun": 7 truy vấn và màn hình dừng ở kết quả của "ao"; sau còn 1 truy vấn và đúng kết quả. Có dòng log cho thấy truy vấn cũ bị hủy |
@@ -114,6 +114,14 @@ Hỏi về kích thước APK ở C1 thì dẫn số byte của .dex và số l�
 Riêng D1 có hai mức chênh, và cả hai đều đúng. Từ khóa "áo đen" gồm hai từ có ở rất nhiều sản phẩm nên FTS chỉ nhanh hơn LIKE vài lần. Từ khóa hiếm thì nhanh hơn rất nhiều, vì danh sách của nó chỉ có 6 dòng. Bước 6 trong phần BÊN TRONG của D1 giải thích và in số của chính lần chạy đó.
 
 Thời gian đổi theo từng lần chạy. Thứ không đổi là cấu trúc: kế hoạch chạy, số dòng phải đọc, số byte, số đơn hàng. Phần KIỂM TRA chỉ dựa vào những thứ đó.
+
+## Khi được hỏi "sao giới hạn cache lại là con số này?"
+
+"Con số này do máy tính ra theo công thức của Android: đủ chứa hai cửa sổ ảnh, tức phần đang hiện và phần sắp cuộn tới, nhưng không quá 20% heap của app."
+
+Trên máy ảo này, hai cửa sổ ảnh là 2 x 720 x 1280 x 4 = 7.372.800 byte, còn 20% heap là 192 x 1.048.576 x 20% = 40.265.318 byte. Demo lấy số nhỏ hơn. Máy có màn hình khác thì ra số khác; máy ít RAM (`isLowRamDevice`) thì dùng 12% thay cho 20%. Nguồn: [Android Developers](https://developer.android.com/topic/performance/memory/bitmaps), mục "Size memory caches to the active window and RAM tier".
+
+Số 30 MB ở slide 18 chỉ là ví dụ (slide ghi "ví dụ 30 MB"), còn demo tính giới hạn cho đúng máy đang chạy.
 
 ## Khi không chạy được tại chỗ
 

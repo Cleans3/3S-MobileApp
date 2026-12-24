@@ -1,8 +1,12 @@
 package optdemo.data
 
+import android.app.ActivityManager
 import android.content.Context
+import android.graphics.Rect
+import android.os.Build
 import android.os.SystemClock
 import android.util.LruCache
+import android.view.WindowManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -51,10 +55,30 @@ private class BoundedCache(maxBytes: Int, private val ttlMs: Long, onEvict: (Str
     fun bytes() = lru.size()
     fun keysOldestFirst() = lru.snapshot().keys.toList()
 }
+
+/** Công thức của Android: developer.android.com/topic/performance/memory/bitmaps */
+private fun cacheLimit(context: Context, log: (String) -> Unit): Int {
+    val window = windowBounds(context)
+    val memory = context.getSystemService(ActivityManager::class.java)
+    val heapPercent = if (memory.isLowRamDevice) 12 else 20
+    val twoWindows = 2L * window.width() * window.height() * 4 // ARGB_8888: 4 byte mỗi điểm ảnh
+    val heapShare = memory.memoryClass * 1024L * 1024L * heapPercent / 100
+    val limit = minOf(twoWindows, heapShare).toInt()
+    log("window_width=${window.width()} window_height=${window.height()} memory_class=${memory.memoryClass} heap_percent=$heapPercent")
+    log("two_windows=$twoWindows heap_share=$heapShare chosen_limit=$limit")
+    return limit
+}
 // endregion:b2-after
 
+/** context phải là Activity thì mới ra cỡ cửa sổ hiện tại của app. */
+private fun windowBounds(context: Context): Rect {
+    val manager = context.getSystemService(WindowManager::class.java)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return manager.currentWindowMetrics.bounds
+    @Suppress("DEPRECATION") // Android 10 chưa có currentWindowMetrics
+    return Rect().also(manager.defaultDisplay::getRectSize)
+}
+
 private const val ITEM = 256 * 1024
-private const val LIMIT = 8 * 1024 * 1024
 private const val INSERTS = 300
 
 private fun heap(): Long {
@@ -65,8 +89,9 @@ private fun heap(): Long {
 suspend fun boundedCache(context: Context, variant: String, log: (String) -> Unit) = withContext(Dispatchers.Default) {
     if (variant == "lru") return@withContext evictionOrder(log)
 
-    val cache = if (variant == "before") UnboundedCache() else BoundedCache(LIMIT, ttlMs = 60_000)
-    log("item_bytes=$ITEM limit_bytes=${if (variant == "before") "none" else LIMIT} heap_max=${Runtime.getRuntime().maxMemory()}")
+    val limit = if (variant == "before") null else cacheLimit(context, log)
+    val cache = if (limit == null) UnboundedCache() else BoundedCache(limit, ttlMs = 60_000)
+    log("item_bytes=$ITEM limit_bytes=${limit ?: "none"} heap_max=${Runtime.getRuntime().maxMemory()}")
     val start = heap()
     for (i in 1..INSERTS) {
         cache.put("img-$i", ByteArray(ITEM))

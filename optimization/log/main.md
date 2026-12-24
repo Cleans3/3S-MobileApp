@@ -554,3 +554,12 @@
 - **AI:** Claude Code (Opus 5.6 và Opus 5.5; Opus 5.5 viết B1, B2, D2, E1, E2), theo yêu cầu của người dùng.
 - **Kiểm thử:** gỡ app khỏi máy ảo rồi chạy `python3 lab.py all --save`: 12/12 demo đạt. Bản `--short` của cả 12 demo cũng thoát với mã 0.
 - **Ghi chú cho báo cáo:** chưa thử trên Windows và điện thoại thật. Thời gian là của máy ảo hoặc máy tính, không so trực tiếp với số đo của ShelfTap. Keystore trên máy ảo chỉ ở mức phần mềm. Các chỗ demo khác với slide được liệt kê trong `optimization/demo/README.md`.
+
+## 2026-12-24 16:46 · Demo B2: giới hạn cache tính theo máy thay cho số 8 MB
+
+- **Vấn đề:** demo B2 đặt giới hạn cache là `8 * 1024 * 1024`, một số chọn tay, không giải thích được khi bị hỏi.
+- **Thay đổi:** `BoundedCache.kt` tính giới hạn theo công thức của Android Developers (`topic/performance/memory/bitmaps`): số nhỏ hơn giữa 2 × rộng × cao cửa sổ × 4 byte và 20% `memoryClass` (12% khi `isLowRamDevice`), rồi ghi log các số đầu vào. `b2.py` in từng bước tính và thêm một kiểm tra tính lại bằng Python. `README.md` của demo sửa hàng B2 và thêm câu trả lời về con số này. Không sửa mã của app và server.
+- **Đo trước → sau:** máy ảo Android 14, cửa sổ 720 × 1280, `memoryClass` 192: min(7.372.800, 40.265.318), nên giới hạn 8.388.608 → 7.372.800 byte. Sau 300 lần thêm, cache giữ 32 → 28 mục, mỗi mục 262.144 byte.
+- **AI:** Claude Code (Opus 5.6), theo yêu cầu của người dùng.
+- **Kiểm thử:** `python3 lab.py b2 --save` và `python3 lab.py b2 --short`: 7/7 kiểm tra đạt, mã thoát 0.
+- **Ghi chú cho báo cáo:** 30 MB ở slide 18 chỉ là ví dụ. Demo chưa làm hệ số theo trạng thái app của công thức gốc. Nhánh cho Android 10 (chưa có `currentWindowMetrics`) chưa chạy thử.
