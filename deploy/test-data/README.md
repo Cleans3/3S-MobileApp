@@ -1,3 +1,5 @@
+`demo-book.sql` gives the NFC demo book (Thịnh vượng tài chính tuổi 30) the barcode printed on the physical copy, `893280911222`, so a barcode scan finds it. Run it the same way as `cuong-le.sql` below, after a fresh dev database is seeded.
+
 # Test data: member `cuong.le@shelftap.test`
 
 `cuong-le.sql` puts member **Lê Hoàng Cường** (`cuong.le@shelftap.test`, type STAFF) of the dev demo seed into a state where
