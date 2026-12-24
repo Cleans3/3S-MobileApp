@@ -860,6 +860,1550 @@
    "coverUrl": "https://covers.openlibrary.org/b/isbn/9786046948506-M.jpg?default=false",
    "shelf": "V09",
    "copies": 4
+  },
+  {
+   "isbn": "9780134494166",
+   "title": "Clean Architecture",
+   "authors": [
+    "Robert C. Martin"
+   ],
+   "subjects": [
+    "Software engineering",
+    "Programming"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780134494166-M.jpg?default=false",
+   "shelf": "T23",
+   "copies": 1
+  },
+  {
+   "isbn": "9780137081073",
+   "title": "The Clean Coder",
+   "authors": [
+    "Robert C. Martin"
+   ],
+   "subjects": [
+    "Software engineering",
+    "Programming"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780137081073-M.jpg?default=false",
+   "shelf": "T24",
+   "copies": 1
+  },
+  {
+   "isbn": "9780321125217",
+   "title": "Domain-Driven Design",
+   "authors": [
+    "Eric Evans"
+   ],
+   "subjects": [
+    "Software engineering",
+    "Design patterns"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780321125217-M.jpg?default=false",
+   "shelf": "T25",
+   "copies": 1
+  },
+  {
+   "isbn": "9780321127426",
+   "title": "Patterns of Enterprise Application Architecture",
+   "authors": [
+    "Martin Fowler"
+   ],
+   "subjects": [
+    "Software engineering",
+    "Design patterns"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780321127426-M.jpg?default=false",
+   "shelf": "T26",
+   "copies": 1
+  },
+  {
+   "isbn": "9780321146533",
+   "title": "Test Driven Development: By Example",
+   "authors": [
+    "Kent Beck"
+   ],
+   "subjects": [
+    "Software engineering",
+    "Programming"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780321146533-M.jpg?default=false",
+   "shelf": "T27",
+   "copies": 1
+  },
+  {
+   "isbn": "9781491950357",
+   "title": "Building Microservices",
+   "authors": [
+    "Sam Newman"
+   ],
+   "subjects": [
+    "Software engineering",
+    "Distributed systems"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781491950357-M.jpg?default=false",
+   "shelf": "T28",
+   "copies": 2
+  },
+  {
+   "isbn": "9781491929124",
+   "title": "Site Reliability Engineering",
+   "authors": [
+    "Betsy Beyer",
+    "Chris Jones",
+    "Jennifer Petoff",
+    "Niall Richard Murphy"
+   ],
+   "subjects": [
+    "Distributed systems",
+    "Software engineering"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781491929124-M.jpg?default=false",
+   "shelf": "T29",
+   "copies": 1
+  },
+  {
+   "isbn": "9780988262591",
+   "title": "The Phoenix Project",
+   "authors": [
+    "Gene Kim",
+    "Kevin Behr",
+    "George Spafford"
+   ],
+   "subjects": [
+    "Project management",
+    "Software engineering"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780988262591-M.jpg?default=false",
+   "shelf": "T30",
+   "copies": 3
+  },
+  {
+   "isbn": "9781942788003",
+   "title": "The DevOps Handbook",
+   "authors": [
+    "Gene Kim",
+    "Jez Humble",
+    "Patrick Debois",
+    "John Willis"
+   ],
+   "subjects": [
+    "Project management",
+    "Software engineering"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781942788003-M.jpg?default=false",
+   "shelf": "T31",
+   "copies": 2
+  },
+  {
+   "isbn": "9780932633439",
+   "title": "Peopleware",
+   "authors": [
+    "Tom DeMarco",
+    "Timothy Lister"
+   ],
+   "subjects": [
+    "Project management",
+    "Software engineering"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780932633439-M.jpg?default=false",
+   "shelf": "T32",
+   "copies": 3
+  },
+  {
+   "isbn": "9780596517748",
+   "title": "JavaScript: The Good Parts",
+   "authors": [
+    "Douglas Crockford"
+   ],
+   "subjects": [
+    "Web development",
+    "Programming"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780596517748-M.jpg?default=false",
+   "shelf": "T33",
+   "copies": 1
+  },
+  {
+   "isbn": "9781593279509",
+   "title": "Eloquent JavaScript",
+   "authors": [
+    "Marijn Haverbeke"
+   ],
+   "subjects": [
+    "Web development",
+    "Programming"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781593279509-M.jpg?default=false",
+   "shelf": "T34",
+   "copies": 3
+  },
+  {
+   "isbn": "9781491946008",
+   "title": "Fluent Python",
+   "authors": [
+    "Luciano Ramalho"
+   ],
+   "subjects": [
+    "Python",
+    "Programming"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781491946008-M.jpg?default=false",
+   "shelf": "T35",
+   "copies": 1
+  },
+  {
+   "isbn": "9781593275990",
+   "title": "Automate the Boring Stuff with Python",
+   "authors": [
+    "Al Sweigart"
+   ],
+   "subjects": [
+    "Python",
+    "Programming"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781593275990-M.jpg?default=false",
+   "shelf": "T36",
+   "copies": 4
+  },
+  {
+   "isbn": "9780596009205",
+   "title": "Head First Java",
+   "authors": [
+    "Kathy Sierra",
+    "Bert Bates"
+   ],
+   "subjects": [
+    "Java",
+    "Programming"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780596009205-M.jpg?default=false",
+   "shelf": "T37",
+   "copies": 3
+  },
+  {
+   "isbn": "9780321349606",
+   "title": "Java Concurrency in Practice",
+   "authors": [
+    "Brian Goetz"
+   ],
+   "subjects": [
+    "Java",
+    "Programming"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780321349606-M.jpg?default=false",
+   "shelf": "T38",
+   "copies": 1
+  },
+  {
+   "isbn": "9780321573513",
+   "title": "Algorithms",
+   "authors": [
+    "Robert Sedgewick",
+    "Kevin Wayne"
+   ],
+   "subjects": [
+    "Algorithms",
+    "Computer science"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780321573513-M.jpg?default=false",
+   "shelf": "T39",
+   "copies": 3
+  },
+  {
+   "isbn": "9781848000698",
+   "title": "The Algorithm Design Manual",
+   "authors": [
+    "Steven S. Skiena"
+   ],
+   "subjects": [
+    "Algorithms",
+    "Computer science"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781848000698-M.jpg?default=false",
+   "shelf": "T40",
+   "copies": 2
+  },
+  {
+   "isbn": "9781617292231",
+   "title": "Grokking Algorithms",
+   "authors": [
+    "Aditya Y. Bhargava"
+   ],
+   "subjects": [
+    "Algorithms",
+    "Computer science"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781617292231-M.jpg?default=false",
+   "shelf": "T41",
+   "copies": 2
+  },
+  {
+   "isbn": "9780984782857",
+   "title": "Cracking the Coding Interview",
+   "authors": [
+    "Gayle Laakmann McDowell"
+   ],
+   "subjects": [
+    "Algorithms",
+    "Programming"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780984782857-M.jpg?default=false",
+   "shelf": "T42",
+   "copies": 3
+  },
+  {
+   "isbn": "9780134092669",
+   "title": "Computer Systems: A Programmer's Perspective",
+   "authors": [
+    "Randal E. Bryant",
+    "David R. O'Hallaron"
+   ],
+   "subjects": [
+    "Computer architecture",
+    "Computer science"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780134092669-M.jpg?default=false",
+   "shelf": "T43",
+   "copies": 3
+  },
+  {
+   "isbn": "9780735611313",
+   "title": "Code: The Hidden Language of Computer Hardware and Software",
+   "authors": [
+    "Charles Petzold"
+   ],
+   "subjects": [
+    "Computer architecture",
+    "Computer science"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780735611313-M.jpg?default=false",
+   "shelf": "T44",
+   "copies": 1
+  },
+  {
+   "isbn": "9780262640688",
+   "title": "The Elements of Computing Systems",
+   "authors": [
+    "Noam Nisan",
+    "Shimon Schocken"
+   ],
+   "subjects": [
+    "Computer architecture",
+    "Computer science"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780262640688-M.jpg?default=false",
+   "shelf": "T45",
+   "copies": 3
+  },
+  {
+   "isbn": "9780465026562",
+   "title": "Gödel, Escher, Bach",
+   "authors": [
+    "Douglas R. Hofstadter"
+   ],
+   "subjects": [
+    "Computer science",
+    "Triết học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780465026562-M.jpg?default=false",
+   "shelf": "T46",
+   "copies": 3
+  },
+  {
+   "isbn": "9781593273897",
+   "title": "The Linux Command Line",
+   "authors": [
+    "William Shotts"
+   ],
+   "subjects": [
+    "Operating systems",
+    "Programming"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781593273897-M.jpg?default=false",
+   "shelf": "T47",
+   "copies": 4
+  },
+  {
+   "isbn": "9781593271442",
+   "title": "Hacking: The Art of Exploitation",
+   "authors": [
+    "Jon Erickson"
+   ],
+   "subjects": [
+    "Security",
+    "Programming"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781593271442-M.jpg?default=false",
+   "shelf": "T48",
+   "copies": 3
+  },
+  {
+   "isbn": "9781593275907",
+   "title": "Black Hat Python",
+   "authors": [
+    "Justin Seitz"
+   ],
+   "subjects": [
+    "Security",
+    "Python"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781593275907-M.jpg?default=false",
+   "shelf": "T49",
+   "copies": 2
+  },
+  {
+   "isbn": "9780764542800",
+   "title": "The Art of Deception",
+   "authors": [
+    "Kevin D. Mitnick",
+    "William L. Simon"
+   ],
+   "subjects": [
+    "Security",
+    "Tâm lý học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780764542800-M.jpg?default=false",
+   "shelf": "T50",
+   "copies": 3
+  },
+  {
+   "isbn": "9781593272906",
+   "title": "Practical Malware Analysis",
+   "authors": [
+    "Michael Sikorski",
+    "Andrew Honig"
+   ],
+   "subjects": [
+    "Security",
+    "Operating systems"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781593272906-M.jpg?default=false",
+   "shelf": "T51",
+   "copies": 3
+  },
+  {
+   "isbn": "9780387310732",
+   "title": "Pattern Recognition and Machine Learning",
+   "authors": [
+    "Christopher M. Bishop"
+   ],
+   "subjects": [
+    "Machine learning",
+    "Artificial intelligence"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780387310732-M.jpg?default=false",
+   "shelf": "T52",
+   "copies": 2
+  },
+  {
+   "isbn": "9780199678112",
+   "title": "Superintelligence",
+   "authors": [
+    "Nick Bostrom"
+   ],
+   "subjects": [
+    "Artificial intelligence",
+    "Triết học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780199678112-M.jpg?default=false",
+   "shelf": "T53",
+   "copies": 1
+  },
+  {
+   "isbn": "9780465050659",
+   "title": "The Design of Everyday Things",
+   "authors": [
+    "Don Norman"
+   ],
+   "subjects": [
+    "Thiết kế",
+    "Tâm lý học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780465050659-M.jpg?default=false",
+   "shelf": "T54",
+   "copies": 1
+  },
+  {
+   "isbn": "9780321965516",
+   "title": "Don't Make Me Think",
+   "authors": [
+    "Steve Krug"
+   ],
+   "subjects": [
+    "Thiết kế",
+    "Web development"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780321965516-M.jpg?default=false",
+   "shelf": "T55",
+   "copies": 3
+  },
+  {
+   "isbn": "9780060850524",
+   "title": "Brave New World",
+   "authors": [
+    "Aldous Huxley"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài",
+    "Giả tưởng"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780060850524-M.jpg?default=false",
+   "shelf": "F17",
+   "copies": 2
+  },
+  {
+   "isbn": "9781451673319",
+   "title": "Fahrenheit 451",
+   "authors": [
+    "Ray Bradbury"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài",
+    "Giả tưởng"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781451673319-M.jpg?default=false",
+   "shelf": "F18",
+   "copies": 3
+  },
+  {
+   "isbn": "9780544003415",
+   "title": "The Lord of the Rings",
+   "authors": [
+    "J. R. R. Tolkien"
+   ],
+   "subjects": [
+    "Giả tưởng",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780544003415-M.jpg?default=false",
+   "shelf": "F19",
+   "copies": 2
+  },
+  {
+   "isbn": "9780439064873",
+   "title": "Harry Potter and the Chamber of Secrets",
+   "authors": [
+    "J. K. Rowling"
+   ],
+   "subjects": [
+    "Giả tưởng",
+    "Thiếu nhi",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780439064873-M.jpg?default=false",
+   "shelf": "F20",
+   "copies": 2
+  },
+  {
+   "isbn": "9780439136365",
+   "title": "Harry Potter and the Prisoner of Azkaban",
+   "authors": [
+    "J. K. Rowling"
+   ],
+   "subjects": [
+    "Giả tưởng",
+    "Thiếu nhi",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780439136365-M.jpg?default=false",
+   "shelf": "F21",
+   "copies": 3
+  },
+  {
+   "isbn": "9780141439600",
+   "title": "A Tale of Two Cities",
+   "authors": [
+    "Charles Dickens"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780141439600-M.jpg?default=false",
+   "shelf": "F22",
+   "copies": 1
+  },
+  {
+   "isbn": "9780141439556",
+   "title": "Wuthering Heights",
+   "authors": [
+    "Emily Brontë"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780141439556-M.jpg?default=false",
+   "shelf": "F23",
+   "copies": 2
+  },
+  {
+   "isbn": "9780141441146",
+   "title": "Jane Eyre",
+   "authors": [
+    "Charlotte Brontë"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780141441146-M.jpg?default=false",
+   "shelf": "F24",
+   "copies": 4
+  },
+  {
+   "isbn": "9780142437247",
+   "title": "Moby-Dick",
+   "authors": [
+    "Herman Melville"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780142437247-M.jpg?default=false",
+   "shelf": "F25",
+   "copies": 2
+  },
+  {
+   "isbn": "9780374528379",
+   "title": "The Brothers Karamazov",
+   "authors": [
+    "Fyodor Dostoevsky"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780374528379-M.jpg?default=false",
+   "shelf": "F26",
+   "copies": 3
+  },
+  {
+   "isbn": "9780143035008",
+   "title": "Anna Karenina",
+   "authors": [
+    "Leo Tolstoy"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780143035008-M.jpg?default=false",
+   "shelf": "F27",
+   "copies": 4
+  },
+  {
+   "isbn": "9781400079988",
+   "title": "War and Peace",
+   "authors": [
+    "Leo Tolstoy"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781400079988-M.jpg?default=false",
+   "shelf": "F28",
+   "copies": 3
+  },
+  {
+   "isbn": "9780451419439",
+   "title": "Les Misérables",
+   "authors": [
+    "Victor Hugo"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780451419439-M.jpg?default=false",
+   "shelf": "F29",
+   "copies": 1
+  },
+  {
+   "isbn": "9780140449266",
+   "title": "The Count of Monte Cristo",
+   "authors": [
+    "Alexandre Dumas"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780140449266-M.jpg?default=false",
+   "shelf": "F30",
+   "copies": 4
+  },
+  {
+   "isbn": "9780141439471",
+   "title": "Frankenstein",
+   "authors": [
+    "Mary Shelley"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài",
+    "Giả tưởng"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780141439471-M.jpg?default=false",
+   "shelf": "F31",
+   "copies": 4
+  },
+  {
+   "isbn": "9780141439570",
+   "title": "The Picture of Dorian Gray",
+   "authors": [
+    "Oscar Wilde"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780141439570-M.jpg?default=false",
+   "shelf": "F32",
+   "copies": 3
+  },
+  {
+   "isbn": "9780486280615",
+   "title": "Adventures of Huckleberry Finn",
+   "authors": [
+    "Mark Twain"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780486280615-M.jpg?default=false",
+   "shelf": "F33",
+   "copies": 3
+  },
+  {
+   "isbn": "9780679720201",
+   "title": "The Stranger",
+   "authors": [
+    "Albert Camus"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài",
+    "Triết học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780679720201-M.jpg?default=false",
+   "shelf": "F34",
+   "copies": 4
+  },
+  {
+   "isbn": "9780399501487",
+   "title": "Lord of the Flies",
+   "authors": [
+    "William Golding"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780399501487-M.jpg?default=false",
+   "shelf": "F35",
+   "copies": 4
+  },
+  {
+   "isbn": "9780385490818",
+   "title": "The Handmaid's Tale",
+   "authors": [
+    "Margaret Atwood"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài",
+    "Giả tưởng"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780385490818-M.jpg?default=false",
+   "shelf": "F36",
+   "copies": 1
+  },
+  {
+   "isbn": "9781594631931",
+   "title": "The Kite Runner",
+   "authors": [
+    "Khaled Hosseini"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781594631931-M.jpg?default=false",
+   "shelf": "F37",
+   "copies": 1
+  },
+  {
+   "isbn": "9780307387899",
+   "title": "The Road",
+   "authors": [
+    "Cormac McCarthy"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780307387899-M.jpg?default=false",
+   "shelf": "F38",
+   "copies": 4
+  },
+  {
+   "isbn": "9780307474278",
+   "title": "The Da Vinci Code",
+   "authors": [
+    "Dan Brown"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Trinh thám",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780307474278-M.jpg?default=false",
+   "shelf": "F39",
+   "copies": 3
+  },
+  {
+   "isbn": "9780439023528",
+   "title": "The Hunger Games",
+   "authors": [
+    "Suzanne Collins"
+   ],
+   "subjects": [
+    "Giả tưởng",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780439023528-M.jpg?default=false",
+   "shelf": "F40",
+   "copies": 3
+  },
+  {
+   "isbn": "9780307588371",
+   "title": "Gone Girl",
+   "authors": [
+    "Gillian Flynn"
+   ],
+   "subjects": [
+    "Trinh thám",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780307588371-M.jpg?default=false",
+   "shelf": "F41",
+   "copies": 2
+  },
+  {
+   "isbn": "9780307454546",
+   "title": "The Girl with the Dragon Tattoo",
+   "authors": [
+    "Stieg Larsson"
+   ],
+   "subjects": [
+    "Trinh thám",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780307454546-M.jpg?default=false",
+   "shelf": "F42",
+   "copies": 4
+  },
+  {
+   "isbn": "9780375842207",
+   "title": "The Book Thief",
+   "authors": [
+    "Markus Zusak"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780375842207-M.jpg?default=false",
+   "shelf": "F43",
+   "copies": 4
+  },
+  {
+   "isbn": "9780525478812",
+   "title": "The Fault in Our Stars",
+   "authors": [
+    "John Green"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780525478812-M.jpg?default=false",
+   "shelf": "F44",
+   "copies": 3
+  },
+  {
+   "isbn": "9780553418026",
+   "title": "The Martian",
+   "authors": [
+    "Andy Weir"
+   ],
+   "subjects": [
+    "Giả tưởng",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780553418026-M.jpg?default=false",
+   "shelf": "F45",
+   "copies": 4
+  },
+  {
+   "isbn": "9780765382030",
+   "title": "The Three-Body Problem",
+   "authors": [
+    "Liu Cixin"
+   ],
+   "subjects": [
+    "Giả tưởng",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780765382030-M.jpg?default=false",
+   "shelf": "F46",
+   "copies": 2
+  },
+  {
+   "isbn": "9780553293357",
+   "title": "Foundation",
+   "authors": [
+    "Isaac Asimov"
+   ],
+   "subjects": [
+    "Giả tưởng",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780553293357-M.jpg?default=false",
+   "shelf": "F47",
+   "copies": 3
+  },
+  {
+   "isbn": "9780345391803",
+   "title": "The Hitchhiker's Guide to the Galaxy",
+   "authors": [
+    "Douglas Adams"
+   ],
+   "subjects": [
+    "Giả tưởng",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780345391803-M.jpg?default=false",
+   "shelf": "F48",
+   "copies": 4
+  },
+  {
+   "isbn": "9780812550702",
+   "title": "Ender's Game",
+   "authors": [
+    "Orson Scott Card"
+   ],
+   "subjects": [
+    "Giả tưởng",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780812550702-M.jpg?default=false",
+   "shelf": "F49",
+   "copies": 3
+  },
+  {
+   "isbn": "9781400079278",
+   "title": "Kafka on the Shore",
+   "authors": [
+    "Haruki Murakami"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781400079278-M.jpg?default=false",
+   "shelf": "F50",
+   "copies": 1
+  },
+  {
+   "isbn": "9780307389732",
+   "title": "Love in the Time of Cholera",
+   "authors": [
+    "Gabriel García Márquez"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780307389732-M.jpg?default=false",
+   "shelf": "F51",
+   "copies": 4
+  },
+  {
+   "isbn": "9780156027328",
+   "title": "Life of Pi",
+   "authors": [
+    "Yann Martel"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780156027328-M.jpg?default=false",
+   "shelf": "F52",
+   "copies": 3
+  },
+  {
+   "isbn": "9780307743657",
+   "title": "The Shining",
+   "authors": [
+    "Stephen King"
+   ],
+   "subjects": [
+    "Kinh dị",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780307743657-M.jpg?default=false",
+   "shelf": "F53",
+   "copies": 3
+  },
+  {
+   "isbn": "9780062073488",
+   "title": "And Then There Were None",
+   "authors": [
+    "Agatha Christie"
+   ],
+   "subjects": [
+    "Trinh thám",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780062073488-M.jpg?default=false",
+   "shelf": "F54",
+   "copies": 2
+  },
+  {
+   "isbn": "9780140439076",
+   "title": "The Adventures of Sherlock Holmes",
+   "authors": [
+    "Arthur Conan Doyle"
+   ],
+   "subjects": [
+    "Trinh thám",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780140439076-M.jpg?default=false",
+   "shelf": "F55",
+   "copies": 1
+  },
+  {
+   "isbn": "9780062073495",
+   "title": "Murder on the Orient Express",
+   "authors": [
+    "Agatha Christie"
+   ],
+   "subjects": [
+    "Trinh thám",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780062073495-M.jpg?default=false",
+   "shelf": "F56",
+   "copies": 2
+  },
+  {
+   "isbn": "9780142410318",
+   "title": "Charlie and the Chocolate Factory",
+   "authors": [
+    "Roald Dahl"
+   ],
+   "subjects": [
+    "Thiếu nhi",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780142410318-M.jpg?default=false",
+   "shelf": "F57",
+   "copies": 4
+  },
+  {
+   "isbn": "9780142410370",
+   "title": "Matilda",
+   "authors": [
+    "Roald Dahl"
+   ],
+   "subjects": [
+    "Thiếu nhi",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780142410370-M.jpg?default=false",
+   "shelf": "F58",
+   "copies": 4
+  },
+  {
+   "isbn": "9780062464316",
+   "title": "Homo Deus",
+   "authors": [
+    "Yuval Noah Harari"
+   ],
+   "subjects": [
+    "Lịch sử",
+    "Khoa học xã hội"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780062464316-M.jpg?default=false",
+   "shelf": "S14",
+   "copies": 2
+  },
+  {
+   "isbn": "9780525512172",
+   "title": "21 Lessons for the 21st Century",
+   "authors": [
+    "Yuval Noah Harari"
+   ],
+   "subjects": [
+    "Lịch sử",
+    "Khoa học xã hội"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780525512172-M.jpg?default=false",
+   "shelf": "S15",
+   "copies": 3
+  },
+  {
+   "isbn": "9780393317558",
+   "title": "Guns, Germs, and Steel",
+   "authors": [
+    "Jared Diamond"
+   ],
+   "subjects": [
+    "Lịch sử",
+    "Khoa học xã hội"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780393317558-M.jpg?default=false",
+   "shelf": "S16",
+   "copies": 4
+  },
+  {
+   "isbn": "9780399590504",
+   "title": "Educated",
+   "authors": [
+    "Tara Westover"
+   ],
+   "subjects": [
+    "Hồi ký"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780399590504-M.jpg?default=false",
+   "shelf": "S17",
+   "copies": 3
+  },
+  {
+   "isbn": "9781524763138",
+   "title": "Becoming",
+   "authors": [
+    "Michelle Obama"
+   ],
+   "subjects": [
+    "Hồi ký"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781524763138-M.jpg?default=false",
+   "shelf": "S18",
+   "copies": 1
+  },
+  {
+   "isbn": "9781451648539",
+   "title": "Steve Jobs",
+   "authors": [
+    "Walter Isaacson"
+   ],
+   "subjects": [
+    "Hồi ký",
+    "Kinh tế"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781451648539-M.jpg?default=false",
+   "shelf": "S19",
+   "copies": 4
+  },
+  {
+   "isbn": "9780812981605",
+   "title": "The Power of Habit",
+   "authors": [
+    "Charles Duhigg"
+   ],
+   "subjects": [
+    "Kỹ năng sống",
+    "Tâm lý học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780812981605-M.jpg?default=false",
+   "shelf": "S20",
+   "copies": 2
+  },
+  {
+   "isbn": "9780307352149",
+   "title": "Quiet",
+   "authors": [
+    "Susan Cain"
+   ],
+   "subjects": [
+    "Tâm lý học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780307352149-M.jpg?default=false",
+   "shelf": "S21",
+   "copies": 3
+  },
+  {
+   "isbn": "9780062457714",
+   "title": "The Subtle Art of Not Giving a F*ck",
+   "authors": [
+    "Mark Manson"
+   ],
+   "subjects": [
+    "Kỹ năng sống"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780062457714-M.jpg?default=false",
+   "shelf": "S22",
+   "copies": 4
+  },
+  {
+   "isbn": "9781455586691",
+   "title": "Deep Work",
+   "authors": [
+    "Cal Newport"
+   ],
+   "subjects": [
+    "Kỹ năng sống"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781455586691-M.jpg?default=false",
+   "shelf": "S23",
+   "copies": 2
+  },
+  {
+   "isbn": "9780316017930",
+   "title": "Outliers",
+   "authors": [
+    "Malcolm Gladwell"
+   ],
+   "subjects": [
+    "Tâm lý học",
+    "Khoa học xã hội"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780316017930-M.jpg?default=false",
+   "shelf": "S24",
+   "copies": 4
+  },
+  {
+   "isbn": "9780316346627",
+   "title": "The Tipping Point",
+   "authors": [
+    "Malcolm Gladwell"
+   ],
+   "subjects": [
+    "Khoa học xã hội",
+    "Kinh tế"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780316346627-M.jpg?default=false",
+   "shelf": "S25",
+   "copies": 4
+  },
+  {
+   "isbn": "9780804139298",
+   "title": "Zero to One",
+   "authors": [
+    "Peter Thiel",
+    "Blake Masters"
+   ],
+   "subjects": [
+    "Khởi nghiệp",
+    "Kinh tế"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780804139298-M.jpg?default=false",
+   "shelf": "S26",
+   "copies": 3
+  },
+  {
+   "isbn": "9780060555665",
+   "title": "The Intelligent Investor",
+   "authors": [
+    "Benjamin Graham"
+   ],
+   "subjects": [
+    "Kinh tế"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780060555665-M.jpg?default=false",
+   "shelf": "S27",
+   "copies": 3
+  },
+  {
+   "isbn": "9780061241895",
+   "title": "Influence",
+   "authors": [
+    "Robert B. Cialdini"
+   ],
+   "subjects": [
+    "Tâm lý học",
+    "Kinh tế"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780061241895-M.jpg?default=false",
+   "shelf": "S28",
+   "copies": 1
+  },
+  {
+   "isbn": "9780345472328",
+   "title": "Mindset",
+   "authors": [
+    "Carol S. Dweck"
+   ],
+   "subjects": [
+    "Tâm lý học",
+    "Kỹ năng sống"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780345472328-M.jpg?default=false",
+   "shelf": "S29",
+   "copies": 4
+  },
+  {
+   "isbn": "9781501111105",
+   "title": "Grit",
+   "authors": [
+    "Angela Duckworth"
+   ],
+   "subjects": [
+    "Tâm lý học",
+    "Kỹ năng sống"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781501111105-M.jpg?default=false",
+   "shelf": "S30",
+   "copies": 3
+  },
+  {
+   "isbn": "9780743269513",
+   "title": "The 7 Habits of Highly Effective People",
+   "authors": [
+    "Stephen R. Covey"
+   ],
+   "subjects": [
+    "Kỹ năng sống"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780743269513-M.jpg?default=false",
+   "shelf": "S31",
+   "copies": 1
+  },
+  {
+   "isbn": "9781501144318",
+   "title": "Why We Sleep",
+   "authors": [
+    "Matthew Walker"
+   ],
+   "subjects": [
+    "Khoa học",
+    "Sinh học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781501144318-M.jpg?default=false",
+   "shelf": "S32",
+   "copies": 3
+  },
+  {
+   "isbn": "9780393609394",
+   "title": "Astrophysics for People in a Hurry",
+   "authors": [
+    "Neil deGrasse Tyson"
+   ],
+   "subjects": [
+    "Khoa học",
+    "Thiên văn học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780393609394-M.jpg?default=false",
+   "shelf": "S33",
+   "copies": 3
+  },
+  {
+   "isbn": "9780618249060",
+   "title": "Silent Spring",
+   "authors": [
+    "Rachel Carson"
+   ],
+   "subjects": [
+    "Khoa học",
+    "Sinh học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780618249060-M.jpg?default=false",
+   "shelf": "S34",
+   "copies": 4
+  },
+  {
+   "isbn": "9781476733524",
+   "title": "The Gene: An Intimate History",
+   "authors": [
+    "Siddhartha Mukherjee"
+   ],
+   "subjects": [
+    "Khoa học",
+    "Sinh học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781476733524-M.jpg?default=false",
+   "shelf": "S35",
+   "copies": 1
+  },
+  {
+   "isbn": "9780393338102",
+   "title": "The Elegant Universe",
+   "authors": [
+    "Brian Greene"
+   ],
+   "subjects": [
+    "Khoa học",
+    "Vật lý"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780393338102-M.jpg?default=false",
+   "shelf": "S36",
+   "copies": 3
+  },
+  {
+   "isbn": "9780060731335",
+   "title": "Freakonomics",
+   "authors": [
+    "Steven D. Levitt",
+    "Stephen J. Dubner"
+   ],
+   "subjects": [
+    "Kinh tế",
+    "Khoa học xã hội"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780060731335-M.jpg?default=false",
+   "shelf": "S37",
+   "copies": 1
+  },
+  {
+   "isbn": "9780812968255",
+   "title": "Meditations",
+   "authors": [
+    "Marcus Aurelius"
+   ],
+   "subjects": [
+    "Triết học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780812968255-M.jpg?default=false",
+   "shelf": "S38",
+   "copies": 4
+  },
+  {
+   "isbn": "9780374530716",
+   "title": "Sophie's World",
+   "authors": [
+    "Jostein Gaarder"
+   ],
+   "subjects": [
+    "Triết học",
+    "Tiểu thuyết"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780374530716-M.jpg?default=false",
+   "shelf": "S39",
+   "copies": 3
+  },
+  {
+   "isbn": "9781573225434",
+   "title": "The Sorrow of War",
+   "authors": [
+    "Bảo Ninh"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học Việt Nam"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781573225434-M.jpg?default=false",
+   "shelf": "V10",
+   "copies": 2
+  },
+  {
+   "isbn": "9780307347374",
+   "title": "Last Night I Dreamed of Peace",
+   "authors": [
+    "Đặng Thùy Trâm"
+   ],
+   "subjects": [
+    "Hồi ký",
+    "Văn học Việt Nam"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780307347374-M.jpg?default=false",
+   "shelf": "V11",
+   "copies": 1
+  },
+  {
+   "isbn": "9780300040517",
+   "title": "The Tale of Kieu",
+   "authors": [
+    "Nguyễn Du",
+    "Huỳnh Sanh Thông (dịch)"
+   ],
+   "subjects": [
+    "Thơ",
+    "Văn học Việt Nam"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780300040517-M.jpg?default=false",
+   "shelf": "V12",
+   "copies": 4
+  },
+  {
+   "isbn": "9780802124944",
+   "title": "The Sympathizer",
+   "authors": [
+    "Viet Thanh Nguyen"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780802124944-M.jpg?default=false",
+   "shelf": "V13",
+   "copies": 3
+  },
+  {
+   "isbn": "9780525562023",
+   "title": "On Earth We're Briefly Gorgeous",
+   "authors": [
+    "Ocean Vuong"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học nước ngoài"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780525562023-M.jpg?default=false",
+   "shelf": "V14",
+   "copies": 3
+  },
+  {
+   "isbn": "9780688114459",
+   "title": "Paradise of the Blind",
+   "authors": [
+    "Dương Thu Hương"
+   ],
+   "subjects": [
+    "Tiểu thuyết",
+    "Văn học Việt Nam"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9780688114459-M.jpg?default=false",
+   "shelf": "V15",
+   "copies": 1
+  },
+  {
+   "isbn": "9781616530167",
+   "title": "Hành trình về phương Đông",
+   "authors": [
+    "Baird T. Spalding",
+    "Nguyên Phong (dịch)"
+   ],
+   "subjects": [
+    "Triết học"
+   ],
+   "coverUrl": "https://covers.openlibrary.org/b/isbn/9781616530167-M.jpg?default=false",
+   "shelf": "V16",
+   "copies": 3
+  },
+  {
+   "isbn": "9786044813455",
+   "title": "Thịnh vượng tài chính tuổi 30",
+   "authors": [
+    "Go Deuk Seong"
+   ],
+   "subjects": [
+    "Kinh tế",
+    "Kỹ năng sống"
+   ],
+   "coverUrl": null,
+   "shelf": "V17",
+   "copies": 12
   }
  ],
  "coverPatches": [
