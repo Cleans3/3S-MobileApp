@@ -369,7 +369,7 @@ private fun StatusChip(label: String, onTeal: Boolean) {
 
 /** A pill with an outline (44 dp tall), as the board's "Hủy đặt trước" and "Giữ lại". */
 @Composable
-private fun OutlinePill(
+internal fun OutlinePill(
     label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
     ink: Color = MaterialTheme.shelfTap.ink, edge: Color = MaterialTheme.shelfTap.ink.copy(alpha = OUTLINE_ALPHA), container: Color = Color.Transparent,
 ) {
