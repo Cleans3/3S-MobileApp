@@ -8,7 +8,7 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
@@ -16,7 +16,6 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
-import javafx.util.StringConverter;
 import javafx.scene.layout.HBox;
 import shelftap.desktop.api.CreatedMember;
 import shelftap.desktop.api.Fine;
@@ -76,6 +75,7 @@ public class MembersController {
     @FXML private TableColumn<Loan, String> loanBarcodeCol;
     @FXML private TableColumn<Loan, String> loanOutCol;
     @FXML private TableColumn<Loan, String> loanDueCol;
+    @FXML private TableColumn<Loan, String> loanCodeCol;
 
     @FXML private Label fineTotalLabel;
     @FXML private TableView<Fine> finesTable;
@@ -91,7 +91,8 @@ public class MembersController {
     @FXML private DatePicker fDob;
     @FXML private TextField fCccd;
     @FXML private TextField fPhone;
-    @FXML private ComboBox<String> fType;
+    @FXML private CheckBox fStudent;
+    @FXML private CheckBox fStaff;
     @FXML private HBox fPasswordHost;
     private final GeneratedPasswordBox fPassword = new GeneratedPasswordBox();
     @FXML private Button registerButton;
@@ -116,7 +117,7 @@ public class MembersController {
     private void initialize() {
         col(nameCol, MemberSummary::fullName);
         col(emailCol, MemberSummary::email);
-        col(typeCol, m -> CardFlows.memberTypeLabel(m.memberType()));
+        col(typeCol, m -> CardFlows.discountsLabel(m.discounts()));
         col(statusCol, m -> "ACTIVE".equals(m.status()) ? "Hoạt động" : "Tạm ngưng");
         col(cccdCol, m -> Ui.orDash(m.cccdMasked()));
         col(identityCol, m -> identityText(m.identityVerified()));
@@ -129,6 +130,7 @@ public class MembersController {
         col(loanBarcodeCol, l -> l.barcode() == null ? "" : l.barcode());
         col(loanOutCol, l -> Ui.date(l.outAt()));
         col(loanDueCol, Ui::due);
+        col(loanCodeCol, l -> Ui.orDash(l.ticketCode()));
         loansTable.setRowFactory(tv -> new TableRow<>() {
             @Override
             protected void updateItem(Loan loan, boolean empty) {
@@ -140,7 +142,7 @@ public class MembersController {
             }
         });
 
-        col(fineAmountCol, f -> Ui.vnd(f.amountVnd()));
+        col(fineAmountCol, f -> Ui.fineAmount(f.amountVnd(), f.kind()));
         col(fineStatusCol, f -> f.isUnpaid() ? "Chưa thu" : "Đã thu (" + Ui.dateTime(f.paidAt()) + ")");
         fineActionCol.setCellValueFactory(cd -> new ReadOnlyObjectWrapper<>(cd.getValue()));
         fineActionCol.setCellFactory(c -> new TableCell<>() {
@@ -181,18 +183,6 @@ public class MembersController {
                 cardsTable.getSelectionModel().selectedItemProperty())));
         ctx.busy().addListener((obs, o, b) -> finesTable.refresh());
 
-        fType.setItems(FXCollections.observableArrayList(LibraryApi.MEMBER_TYPES));
-        fType.setConverter(new StringConverter<>() {
-            @Override
-            public String toString(String t) {
-                return t == null ? "" : CardFlows.memberTypeLabel(t);
-            }
-
-            @Override
-            public String fromString(String s) {
-                return s;
-            }
-        });
         fDob.setConverter(Ui.dateConverter());
         fPasswordHost.getChildren().add(fPassword);
         HBox.setHgrow(fPassword, javafx.scene.layout.Priority.ALWAYS);
@@ -247,7 +237,7 @@ public class MembersController {
         dCccd.setText(Ui.orDash(d.cccd()));
         dPhone.setText(Ui.orDash(d.phone()));
         dIdentity.setText(identityText(d.identityVerified()));
-        dType.setText(CardFlows.memberTypeLabel(d.memberType()));
+        dType.setText(CardFlows.discountsLabel(d.discounts()));
         dStatus.setText("ACTIVE".equals(d.status()) ? "Hoạt động" : "Tạm ngưng");
         dId.setText(d.memberId());
         cardsTable.getItems().setAll(d.cards());
@@ -321,7 +311,7 @@ public class MembersController {
                 table.getItems().set(i, new MemberSummary(saved.memberId(), saved.fullName(), saved.email(),
                         saved.memberType(), saved.status(),
                         cccd == null ? null : "********" + cccd.substring(Math.max(0, cccd.length() - 4)),
-                        saved.identityVerified()));
+                        saved.identityVerified(), saved.discounts()));
                 table.getSelectionModel().select(i);
             }
             ctx.serverDataChanged();
@@ -352,7 +342,7 @@ public class MembersController {
             if (i >= 0 && i < table.getItems().size() && table.getItems().get(i).memberId().equals(d.memberId())) {
                 MemberSummary old = table.getItems().get(i);
                 table.getItems().set(i, new MemberSummary(old.memberId(), old.fullName(), old.email(), old.memberType(),
-                        target, old.cccdMasked(), old.identityVerified()));
+                        target, old.cccdMasked(), old.identityVerified(), old.discounts()));
                 table.getSelectionModel().select(i);
             }
             ctx.serverDataChanged();
@@ -404,7 +394,7 @@ public class MembersController {
                 dob,
                 fCccd.getText(),
                 fPhone.getText() == null ? null : fPhone.getText().strip(),
-                fType.getValue(),
+                Dialogs.discounts(fStudent, fStaff),
                 fPassword.password());
         List<String> problems = MemberForm.problems(m, LocalDate.now());
         if (!problems.isEmpty()) {
@@ -423,7 +413,8 @@ public class MembersController {
             fDob.getEditor().clear();
             fCccd.clear();
             fPhone.clear();
-            fType.setValue(null);
+            fStudent.setSelected(false);
+            fStaff.setSelected(false);
             searchField.setText(m.cccd());
             onSearch();
         }, e -> Ui.status(formMessage, Ui.message(e), false));

@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -69,7 +70,7 @@ class FakeLibraryApiTest {
     void registerThenIssueThenUnlock() {
         login();
         CreatedMember created = api.createMember(new NewMember("Hoàng Mai", "mai@x.test", LocalDate.of(2001, 2, 3),
-                "079201009999", "0912009999", "PUBLIC", "initial-password-15"));
+                "079201009999", "0912009999", java.util.List.of(), "initial-password-15"));
         assertTrue(created.emailSent());
         String id = created.memberId();
         MemberDetail d = api.member(id);
@@ -105,10 +106,10 @@ class FakeLibraryApiTest {
     @Test
     void validationAndNotFoundUseTheContractCodes() {
         login();
-        NewMember badCccd = new NewMember("X", "x@x.test", LocalDate.of(2000, 1, 1), "123", "0912000000", "STUDENT", "initial-password-15");
+        NewMember badCccd = new NewMember("X", "x@x.test", LocalDate.of(2000, 1, 1), "123", "0912000000", java.util.List.of("STUDENT"), "initial-password-15");
         assertEquals("VALIDATION_FAILED", code(() -> api.createMember(badCccd)));
         NewMember dupEmail = new NewMember("X", "an.nguyen@shelftap.test", LocalDate.of(2000, 1, 1), "079200001234",
-                "0912000000", "STUDENT", "initial-password-15");
+                "0912000000", java.util.List.of("STUDENT"), "initial-password-15");
         assertEquals("VALIDATION_FAILED", code(() -> api.createMember(dupEmail)));
         assertEquals("NOT_FOUND", code(() -> api.member("00000000-0000-4000-8000-00000000ffff")));
         assertEquals("VALIDATION_FAILED", code(() -> api.member("not-a-uuid")));
@@ -120,7 +121,7 @@ class FakeLibraryApiTest {
 
     @Test
     void secretsStayOutOfToString() {
-        NewMember m = new NewMember("X", "x@x.test", LocalDate.of(2000, 1, 1), "079200001234", "0912000000", "STUDENT", "initial-password-15");
+        NewMember m = new NewMember("X", "x@x.test", LocalDate.of(2000, 1, 1), "079200001234", "0912000000", java.util.List.of("STUDENT"), "initial-password-15");
         assertFalse(m.toString().contains("initial-password-15"));
         login();
         IssuedCard c = api.createCard(api.searchMembers("").get(0).memberId());
@@ -211,7 +212,7 @@ class FakeLibraryApiTest {
     void memberEditChecksDuplicatesAndKeepsTheRest() {
         login();
         MemberDetail an = api.member(api.searchMembers("Nguyễn Văn An").get(0).memberId());
-        MemberEdit same = new MemberEdit("Nguyễn Văn An (sửa)", an.email(), an.dateOfBirth(), an.cccd(), "0912999999", "PUBLIC");
+        MemberEdit same = new MemberEdit("Nguyễn Văn An (sửa)", an.email(), an.dateOfBirth(), an.cccd(), "0912999999", java.util.List.of());
         MemberDetail saved = api.updateMember(an.memberId(), same);
         assertEquals("Nguyễn Văn An (sửa)", saved.fullName());
         assertEquals("PUBLIC", saved.memberType());
@@ -219,11 +220,11 @@ class FakeLibraryApiTest {
 
         MemberDetail binh = api.member(api.searchMembers("Trần Thị Bình").get(0).memberId());
         assertEquals("CONFLICT", code(() -> api.updateMember(binh.memberId(),
-                new MemberEdit("B", an.email(), binh.dateOfBirth(), binh.cccd(), binh.phone(), "STUDENT"))));
+                new MemberEdit("B", an.email(), binh.dateOfBirth(), binh.cccd(), binh.phone(), java.util.List.of("STUDENT")))));
         assertEquals("CONFLICT", code(() -> api.updateMember(binh.memberId(),
-                new MemberEdit("B", binh.email(), binh.dateOfBirth(), an.cccd(), binh.phone(), "STUDENT"))));
+                new MemberEdit("B", binh.email(), binh.dateOfBirth(), an.cccd(), binh.phone(), java.util.List.of("STUDENT")))));
         assertEquals("VALIDATION_FAILED", code(() -> api.updateMember(binh.memberId(),
-                new MemberEdit("", binh.email(), binh.dateOfBirth(), binh.cccd(), binh.phone(), "STUDENT"))));
+                new MemberEdit("", binh.email(), binh.dateOfBirth(), binh.cccd(), binh.phone(), java.util.List.of("STUDENT")))));
     }
 
     @Test
@@ -358,7 +359,7 @@ class FakeLibraryApiTest {
         login();
         api.setMailFails(true);
         CreatedMember created = api.createMember(new NewMember("Hoàng Mai", "mai2@x.test", LocalDate.of(2001, 2, 3),
-                "079201009998", "0912009998", "PUBLIC", "initial-password-15"));
+                "079201009998", "0912009998", java.util.List.of(), "initial-password-15"));
         assertFalse(created.emailSent());
         assertTrue(api.member(created.memberId()).identityVerified(), "a desk-created member is identified");
     }
@@ -382,8 +383,92 @@ class FakeLibraryApiTest {
         assertFalse(d.identityVerified());
 
         MemberDetail edited = api.updateMember(d.memberId(), new MemberEdit("Bạn Đọc Mới", "new.reader@x.test",
-                LocalDate.of(2000, 1, 2), "079200777777", "0912777777", "PUBLIC"));
+                LocalDate.of(2000, 1, 2), "079200777777", "0912777777", java.util.List.of()));
         assertTrue(edited.identityVerified());
         assertEquals("********7777", api.searchMembers("079200777777").get(0).cccdMasked());
     }
+    private MemberDetail memberByName(String name) {
+        return api.member(api.searchMembers(name).get(0).memberId());
+    }
+
+    @Test
+    void bothDiscountsSurviveAnUnrelatedMemberEdit() {
+        login();
+        MemberDetail an = memberByName("Nguyễn Văn An");
+        api.updateMember(an.memberId(), new MemberEdit(an.fullName(), an.email(), an.dateOfBirth(), an.cccd(), an.phone(),
+                java.util.List.of("STUDENT", "STAFF")));
+        MemberDetail both = api.member(an.memberId());
+        MemberDetail edited = api.updateMember(both.memberId(), new MemberEdit(both.fullName(), both.email(),
+                both.dateOfBirth(), both.cccd(), "0912777000", both.discounts()));
+        assertEquals(java.util.List.of("STAFF", "STUDENT"), edited.discounts());
+        assertEquals("STAFF", edited.memberType(), "the card byte takes the biggest discount");
+        assertEquals(0, api.memberWallet(an.memberId()).annualFeeVnd(), "the bigger discount counts, they never add up");
+    }
+
+    @Test
+    void aReadyTicketIsHandedOverAndKeepsItsCode() {
+        login();
+        String memberId = memberByName("Nguyễn Văn An").memberId();
+        String titleId = api.searchTitles("Số đỏ", 0, 1).items().get(0).titleId();
+        String code = api.addReadyReservation(memberId, titleId);
+        assertEquals(1, api.searchTitles("Số đỏ", 0, 1).items().get(0).copiesAvailable(), "one of two is held");
+        assertEquals(1, api.deskHolds().size());
+
+        Ticket ready = api.deskTickets(memberId, "READY").get(0);
+        assertEquals(code, ready.code());
+        Ticket lent = api.handOver(ready.ticketId());
+
+        assertEquals("BORROWED", lent.status());
+        assertEquals(code, lent.code());
+        assertEquals(code, api.memberLoans(memberId).get(0).ticketCode());
+        assertTrue(api.deskTickets(memberId, "READY").isEmpty());
+        assertEquals("CONFLICT", code(() -> api.handOver(ready.ticketId())));
+    }
+
+    @Test
+    void resolveChargesOnceAndAFoundCopyVoidsOrRefundsTheCharge() {
+        login();
+        String memberId = memberByName("Nguyễn Văn An").memberId();
+        Loan loan = api.deskCheckout(memberId, "00000000000104E0");
+        api.addReport(loan.loanId(), "LOST", "MEMBER");
+        Ticket ticket = api.deskTickets(memberId, "BORROWED").get(0);
+        assertEquals("LOST", ticket.report().kind());
+        assertEquals(new Ticket.Charges(150_000, 150_000, 45_000), ticket.charges());
+        assertFalse(api.memberLoans(memberId).get(0).renewable());
+
+        ResolveResult r = api.resolveTicket(ticket.ticketId(), "LOST", null);
+
+        assertEquals(150_000, r.charge().amountVnd());
+        assertEquals("LOST", r.charge().kind());
+        assertEquals("LOST", r.ticket().status());
+        assertEquals("CONFLICT", code(() -> api.resolveTicket(ticket.ticketId(), "LOST", null)));
+        assertEquals(1, api.memberFines(memberId).size());
+
+        // Paid at the desk, then the book turns up: the money goes back to the balance, once.
+        api.payFine(r.charge().fineId());
+        long before = api.balanceOf(memberId);
+        CopyInput back = new CopyInput("SHELF-0001", "00000000000104E0", "K1-B", "LENDABLE");
+        api.updateCopy(loan.copyId(), back);
+        api.updateCopy(loan.copyId(), back);
+        assertEquals(before + 150_000, api.balanceOf(memberId));
+        assertEquals(WalletTx.CHARGE_REFUND, api.memberWallet(memberId).transactions().get(0).kind());
+    }
+
+    @Test
+    void minorDamageKeepsTheCopyLendableAndDismissOnlyClosesTheReport() {
+        login();
+        String memberId = memberByName("Nguyễn Văn An").memberId();
+        Loan loan = api.deskCheckout(memberId, "00000000000104E0");
+        api.addReport(loan.loanId(), "DAMAGED", "MEMBER");
+        String ticketId = api.deskTickets(memberId, "BORROWED").get(0).ticketId();
+
+        assertNull(api.resolveTicket(ticketId, "DISMISS", null).charge());
+        assertNull(api.deskTickets(memberId, "BORROWED").get(0).report());
+
+        ResolveResult r = api.resolveTicket(ticketId, "DAMAGED_MINOR", 20_000L);
+        assertEquals(20_000, r.charge().amountVnd());
+        assertEquals("DAMAGED", r.charge().kind());
+        assertEquals("Truyện Kiều", api.deskCheckout(memberByName("Trần Thị Bình").memberId(), "00000000000104E0").title());
+    }
+
 }

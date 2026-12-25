@@ -337,4 +337,32 @@ class HttpMemberSessionTest {
                 {"fineId":"%s","loanId":"%s","amountVnd":3000,"paidAt":%s}"""
                 .formatted(FINE_ID, LOAN_ID, paidAt == null ? "null" : "\"" + paidAt + "\"");
     }
+    @Test
+    void billsAndTheSettleTopupUseTheContractShapes() throws Exception {
+        server.on("POST /api/cards/" + CARD_ID + "/auth", r -> tokenResponse("M1", "MR1"));
+        member.cardAuth(CARD_ID, new byte[32], new byte[256], true);
+        String bills = """
+                {"items":[{"kind":"FINE","fineKind":"LOST","refId":"%s","title":"Truyện Kiều","amountVnd":150000,
+                 "listPriceVnd":null,"discountPercent":null,"since":"2026-12-01"}],"totalVnd":150000,"balanceVnd":20000,
+                 "shortfallVnd":130000}""".formatted(FINE_ID);
+        server.on("GET /api/me/bills", r -> Response.json(200, bills));
+        server.on("POST /api/me/bills/pay", r -> Response.problem(409, "INSUFFICIENT_BALANCE"));
+        server.on("POST /api/me/topups", r -> Response.json(201, "{\"topupId\":\"" + TOPUP_ID + "\",\"amountVnd\":130000,"
+                + "\"qrPayload\":\"q\",\"status\":\"PENDING\",\"expiresAt\":\"2026-12-01T10:10:00Z\",\"paidAt\":null,\"settle\":true}"));
+        server.on("GET /api/me/reservations", r -> Response.json(200, """
+                [{"reservationId":"%s","titleId":"%s","title":"Số đỏ","placedAt":"2026-12-01T09:00:00Z","readyAt":null,
+                 "status":"WAITING","fromShelf":false,"holdUntil":null,"ticketCode":"PM-000007"}]"""
+                .formatted(LOAN_ID, TITLE_ID)));
+
+        Bills due = member.bills();
+        assertEquals("LOST", due.items().get(0).fineKind());
+        assertEquals(130_000, due.shortfallVnd());
+        assertEquals("INSUFFICIENT_BALANCE", assertThrows(ApiException.class, member::payBills).code());
+        assertEquals(130_000, member.createSettleTopup().amountVnd());
+        JsonNode body = JSON.readTree(server.requests("POST /api/me/topups").get(0).body());
+        assertEquals(1, body.size(), "settle instead of an amount");
+        assertTrue(body.get("settle").asBoolean());
+        assertEquals("PM-000007", member.myReservations().get(0).ticketCode());
+    }
+
 }

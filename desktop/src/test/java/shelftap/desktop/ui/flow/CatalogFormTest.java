@@ -26,7 +26,7 @@ class CatalogFormTest {
     @Test
     void initialMemberPasswordNeedsEightCharactersLikeTheServer() {
         java.util.function.Function<String, List<String>> check = pw -> MemberForm.problems(new shelftap.desktop.api.NewMember(
-                "Hoàng Mai", "mai@x.test", LocalDate.of(2001, 2, 3), "079201009999", "0912009999", "PUBLIC", pw),
+                "Hoàng Mai", "mai@x.test", LocalDate.of(2001, 2, 3), "079201009999", "0912009999", java.util.List.of(), pw),
                 LocalDate.of(2026, 12, 15));
         assertEquals(1, check.apply("only-7c").size());
         assertEquals(1, check.apply(null).size());
@@ -74,9 +74,9 @@ class CatalogFormTest {
     void memberEditUsesTheRegistrationRulesWithoutThePassword() {
         LocalDate today = LocalDate.of(2026, 12, 15);
         MemberEdit ok = new MemberEdit("Nguyễn Văn An", "an@x.test", LocalDate.of(2004, 5, 17), "079204000101",
-                "0912000101", "STUDENT");
+                "0912000101", java.util.List.of("STUDENT"));
         assertTrue(MemberForm.problems(ok, today).isEmpty());
-        MemberEdit bad = new MemberEdit("", "nope", today, "123", "x", "ALIEN");
+        MemberEdit bad = new MemberEdit("", "nope", today, "123", "x", java.util.List.of("ALIEN"));
         assertEquals(6, MemberForm.problems(bad, today).size());
     }
 

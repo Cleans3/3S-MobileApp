@@ -22,11 +22,15 @@ import javafx.scene.control.TableView;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.InputEvent;
 import javafx.scene.layout.VBox;
+import javafx.stage.Window;
 import javafx.util.Duration;
 import shelftap.desktop.api.ApiException;
+import shelftap.desktop.api.Bills;
 import shelftap.desktop.api.Fine;
 import shelftap.desktop.api.Loan;
+import shelftap.desktop.api.Reservation;
 import shelftap.desktop.api.ReturnResult;
+import shelftap.desktop.api.Topup;
 import shelftap.desktop.api.Wallet;
 import shelftap.desktop.api.WalletTx;
 import shelftap.desktop.card.CardStatus;
@@ -37,11 +41,12 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 /**
  * The member screen of a kiosk session (SPEC.md §3.3, mo-ta-bai-toan §9.3), shown after card authentication (C7) and
- * the right PIN: profile and photo from the card, wallet (balance and annual fee, QR top-up, history), fines (paid
- * from the balance after a confirmation), borrow / return / renew by book tag, and change PIN.
+ * the right PIN: profile and photo from the card, wallet (balance and annual fee, QR top-up, history), what is owed
+ * (paid from the balance, or by a top-up of exactly what is short), reservations, borrow / return / renew by book tag, and change PIN.
  *
  * <p>The session ends, ATM style, when the card is taken out, on "Kết thúc", or after {@value #IDLE_SECONDS} seconds
  * without input (mouse, key or touch on the scene); a blocked or replaced card ends it too. Ending logs the member
@@ -75,11 +80,17 @@ public class KioskMemberController {
     @FXML private Label feeLabel;
     @FXML private Button topupButton;
     @FXML private Button historyButton;
-    @FXML private Label unpaidFineLabel;
-    @FXML private TableView<Fine> finesTable;
-    @FXML private TableColumn<Fine, String> fineAmountCol;
-    @FXML private TableColumn<Fine, String> fineStatusCol;
-    @FXML private TableColumn<Fine, Fine> fineActionCol;
+    @FXML private Label dueLabel;
+    @FXML private TableView<Bills.Bill> billsTable;
+    @FXML private TableColumn<Bills.Bill, String> billWhatCol;
+    @FXML private TableColumn<Bills.Bill, String> billAmountCol;
+    @FXML private TableColumn<Bills.Bill, String> billSinceCol;
+    @FXML private Button payBillsButton;
+    @FXML private TableView<Reservation> reservationsTable;
+    @FXML private TableColumn<Reservation, String> resTitleCol;
+    @FXML private TableColumn<Reservation, String> resStatusCol;
+    @FXML private TableColumn<Reservation, String> resCodeCol;
+    @FXML private TableColumn<Reservation, String> resUntilCol;
     @FXML private Button borrowButton;
     @FXML private Button returnButton;
     @FXML private Button refreshButton;
@@ -89,6 +100,7 @@ public class KioskMemberController {
     @FXML private TableColumn<Loan, String> loanBarcodeCol;
     @FXML private TableColumn<Loan, String> loanOutCol;
     @FXML private TableColumn<Loan, String> loanDueCol;
+    @FXML private TableColumn<Loan, String> loanCodeCol;
     @FXML private TableColumn<Loan, Loan> loanActionCol;
 
     private final Timeline ticker = new Timeline();
@@ -102,8 +114,10 @@ public class KioskMemberController {
     private int modalOpen;
     private boolean ended;
     private Wallet wallet;
+    private Bills bills;
 
-    private record Circulation(Wallet wallet, List<Loan> loans, List<Fine> fines, String summary, boolean ok) {
+    private record Circulation(Wallet wallet, List<Loan> loans, Bills bills, List<Reservation> reservations, String summary,
+                               boolean ok) {
     }
 
     private record Initial(CardFlows.CardContents contents, Circulation circulation) {
@@ -116,14 +130,13 @@ public class KioskMemberController {
     @FXML
     private void initialize() {
         setupLoansTable();
-        setupFinesTable();
+        setupBillsAndReservations();
         endedPane.setVisible(false);
-        for (Button b : List.of(borrowButton, returnButton, refreshButton, topupButton, historyButton)) {
+        for (Button b : List.of(borrowButton, returnButton, refreshButton, topupButton, historyButton, payBillsButton)) {
             b.disableProperty().bind(ctx.busy());
         }
         ctx.busy().addListener((obs, o, b) -> {
             loansTable.refresh();
-            finesTable.refresh();
         });
         ctx.serverDataVersion().addListener((obs, o, n) -> {
             if (!ended && Ui.isActive(root) && ctx.memberSession().isActive()) {
@@ -265,7 +278,7 @@ public class KioskMemberController {
     /** Reads wallet, loans and fines of the session; runs on the worker thread. */
     private Circulation fetch(String summary, boolean ok) {
         return new Circulation(ctx.memberSession().wallet(), ctx.memberSession().myLoans(),
-                ctx.memberSession().myFines(), summary, ok);
+                ctx.memberSession().bills(), ctx.memberSession().myReservations(), summary, ok);
     }
 
     private void reload(String statusText) {
@@ -295,15 +308,35 @@ public class KioskMemberController {
     private void showCirculation(Circulation c) {
         wallet = c.wallet();
         loansTable.getItems().setAll(c.loans());
-        finesTable.getItems().setAll(c.fines());
-        int unpaid = Ui.unpaidFineTotal(c.fines());
-        unpaidFineLabel.setText("Tiền phạt chưa trả: " + Ui.vnd(unpaid));
-        unpaidFineLabel.getStyleClass().removeAll("fine-unpaid", "fine-clear");
-        unpaidFineLabel.getStyleClass().add(unpaid > 0 ? "fine-unpaid" : "fine-clear");
+        showBills(c.bills());
+        reservationsTable.getItems().setAll(c.reservations());
         showWallet(c.wallet());
         if (c.summary() != null) {
             Ui.status(actionMessage, c.summary(), c.ok());
         }
+    }
+
+    /** "Cần thanh toán": one main button, paying from the balance or topping up exactly what is short. */
+    private void showBills(Bills b) {
+        bills = b;
+        boolean owes = b != null && !b.items().isEmpty();
+        billsTable.getItems().setAll(owes ? b.items() : List.of());
+        dueLabel.setText(owes ? "Tổng cần thanh toán: " + Ui.vnd(b.totalVnd()) : "Không có khoản nào cần thanh toán.");
+        dueLabel.getStyleClass().removeAll("fine-unpaid", "fine-clear");
+        dueLabel.getStyleClass().add(owes ? "fine-unpaid" : "fine-clear");
+        payBillsButton.setText(owes && b.shortfallVnd() > 0 ? "Nạp đúng " + Ui.vnd(b.shortfallVnd()) + " để trả"
+                : "Trả hết từ số dư");
+        payBillsButton.setVisible(owes);
+        payBillsButton.setManaged(owes);
+    }
+
+    private static String billText(Bills.Bill b) {
+        if ("ANNUAL_FEE".equals(b.kind())) {
+            return "Phí thường niên" + (b.discountPercent() == null ? "" : " (đã giảm " + b.discountPercent() + "%)");
+        }
+        String kind = Ui.fineKindLabel(b.fineKind());
+        String what = kind.isEmpty() ? "Tiền phạt" : "Tiền phạt: " + kind;
+        return b.title() == null ? what : what + " – " + b.title();
     }
 
     private void showWallet(Wallet w) {
@@ -320,13 +353,12 @@ public class KioskMemberController {
         }
         photoView.setImage(null);
         loansTable.getItems().clear();
-        finesTable.getItems().clear();
+        showBills(null);
+        reservationsTable.getItems().clear();
         wallet = null;
         balanceLabel.setText("Số dư: –");
         feeLabel.setText("");
-        unpaidFineLabel.setText("Tiền phạt chưa trả: 0 đ");
-        unpaidFineLabel.getStyleClass().removeAll("fine-unpaid", "fine-clear");
-        unpaidFineLabel.getStyleClass().add("fine-clear");
+        dueLabel.setText("");
         actionMessage.setText("");
     }
 
@@ -337,6 +369,7 @@ public class KioskMemberController {
         loanBarcodeCol.setCellValueFactory(cd -> new ReadOnlyStringWrapper(nz(cd.getValue().barcode())));
         loanOutCol.setCellValueFactory(cd -> new ReadOnlyStringWrapper(Ui.date(cd.getValue().outAt())));
         loanDueCol.setCellValueFactory(cd -> new ReadOnlyStringWrapper(Ui.due(cd.getValue())));
+        loanCodeCol.setCellValueFactory(cd -> new ReadOnlyStringWrapper(Ui.orDash(cd.getValue().ticketCode())));
         loanActionCol.setCellValueFactory(cd -> new ReadOnlyObjectWrapper<>(cd.getValue()));
         loanActionCol.setCellFactory(col -> new TableCell<>() {
             private final Button renewBtn = new Button("Gia hạn");
@@ -373,34 +406,14 @@ public class KioskMemberController {
         });
     }
 
-    private void setupFinesTable() {
-        fineAmountCol.setCellValueFactory(cd -> new ReadOnlyStringWrapper(Ui.vnd(cd.getValue().amountVnd())));
-        fineStatusCol.setCellValueFactory(cd -> new ReadOnlyStringWrapper(
-                cd.getValue().isUnpaid() ? "Chưa trả" : "Đã trả (" + Ui.dateTime(cd.getValue().paidAt()) + ")"));
-        fineActionCol.setCellValueFactory(cd -> new ReadOnlyObjectWrapper<>(cd.getValue()));
-        fineActionCol.setCellFactory(col -> new TableCell<>() {
-            private final Button payBtn = new Button("Trả bằng số dư");
-
-            {
-                payBtn.setOnAction(e -> {
-                    Fine fine = getItem();
-                    if (fine != null) {
-                        onPayFine(fine);
-                    }
-                });
-            }
-
-            @Override
-            protected void updateItem(Fine fine, boolean empty) {
-                super.updateItem(fine, empty);
-                if (empty || fine == null || !fine.isUnpaid()) {
-                    setGraphic(null);
-                } else {
-                    payBtn.setDisable(ctx.busy().get());
-                    setGraphic(payBtn);
-                }
-            }
-        });
+    private void setupBillsAndReservations() {
+        Ui.col(billWhatCol, KioskMemberController::billText);
+        Ui.col(billAmountCol, b -> Ui.vnd(b.amountVnd()));
+        Ui.col(billSinceCol, b -> Ui.date(b.since()));
+        Ui.col(resTitleCol, Reservation::title);
+        Ui.col(resStatusCol, r -> "READY".equals(r.status()) ? "Sẵn sàng: đưa mã cho thủ thư" : "Đang chờ");
+        Ui.col(resCodeCol, r -> Ui.orDash(r.ticketCode()));
+        Ui.col(resUntilCol, r -> Ui.date(r.holdUntil()));
     }
 
     // ---- Actions ----
@@ -428,7 +441,7 @@ public class KioskMemberController {
             String msg = "Đã trả: " + res.loan().title() + " (" + res.loan().barcode() + ").";
             if (res.fine() != null) {
                 msg += " Phát sinh tiền phạt quá hạn: " + Ui.vnd(res.fine().amountVnd())
-                        + ". Bạn có thể trả bằng số dư ở mục Tiền phạt.";
+                        + ". Bạn có thể trả ở mục Cần thanh toán.";
             }
             if (res.held()) {
                 msg += " Sách này có bạn đọc khác đang đặt trước: vui lòng để sách ở quầy thủ thư, không xếp lên kệ.";
@@ -454,19 +467,22 @@ public class KioskMemberController {
 
     @FXML
     private void onRefresh() {
-        reload("Đã cập nhật số dư, danh sách mượn và tiền phạt.");
+        reload("Đã cập nhật số dư, sách mượn, đặt trước và các khoản cần thanh toán.");
     }
 
-    /** "Trả bằng số dư": asks first, and calls the server only after OK. */
-    private void onPayFine(Fine fine) {
-        long balance = wallet == null ? 0 : wallet.balanceVnd();
-        if (balance < fine.amountVnd()) {
-            Ui.status(actionMessage, ApiException.messageFor("INSUFFICIENT_BALANCE") + ": cần " + Ui.vnd(fine.amountVnd())
-                    + ", hiện có " + Ui.vnd(balance) + ". Vui lòng nạp thêm tiền.", false);
+    /** The one button under the bills: pay them all from the balance, or top up exactly what is short. */
+    @FXML
+    private void onPayBills() {
+        Bills due = bills;
+        if (due == null || due.items().isEmpty() || ended) {
             return;
         }
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION, "Trả " + Ui.vnd(fine.amountVnd())
-                + " tiền phạt từ số dư (còn " + Ui.vnd(balance - fine.amountVnd()) + ")?", Ui.OK, Ui.CANCEL);
+        if (due.shortfallVnd() > 0) {
+            openTopup(true);
+            return;
+        }
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION, "Trả " + Ui.vnd(due.totalVnd())
+                + " từ số dư (còn " + Ui.vnd(due.balanceVnd() - due.totalVnd()) + ")?", Ui.OK, Ui.CANCEL);
         confirm.setTitle("Xác nhận");
         confirm.setHeaderText(null);
         boolean ok = showSessionDialog(confirm).filter(b -> b == Ui.OK).isPresent();
@@ -474,25 +490,33 @@ public class KioskMemberController {
             return;
         }
         ctx.run(() -> {
-            Fine paid = ctx.memberSession().payFineFromBalance(fine.fineId());
-            return fetch("Đã trả tiền phạt " + Ui.vnd(paid.amountVnd()) + " từ số dư.", true);
+            ctx.memberSession().payBills();
+            return fetch("Đã trả " + Ui.vnd(due.totalVnd()) + " từ số dư.", true);
         }, this::applyAction, e -> Ui.status(actionMessage, errorMessage(e), false));
     }
 
     @FXML
     private void onTopup() {
+        openTopup(false);
+    }
+
+    private void openTopup(boolean settle) {
         if (topupDialog != null || ended) {
             return;
         }
         modalOpen++;
-        topupDialog = TopupDialog.open(ctx, root.getScene().getWindow(), paid -> {
+        Consumer<Topup> onPaid = paid -> {
             Ui.status(actionMessage, "Đã nạp " + Ui.vnd(paid.amountVnd()) + ".", true);
             reload("Đã nạp " + Ui.vnd(paid.amountVnd()) + ".");
-        }, () -> {
+        };
+        Runnable onClosed = () -> {
             topupDialog = null;
             modalOpen = Math.max(0, modalOpen - 1);
             idleSeconds = 0;
-        });
+        };
+        Window owner = root.getScene().getWindow();
+        topupDialog = settle ? TopupDialog.openSettle(ctx, owner, onPaid, onClosed)
+                : TopupDialog.open(ctx, owner, onPaid, onClosed);
     }
 
     @FXML
@@ -566,7 +590,7 @@ public class KioskMemberController {
             return switch (e.code()) {
                 case "COPY_NOT_AVAILABLE" -> "Bản sách này không sẵn sàng để mượn (đang được mượn hoặc đã thanh lý).";
                 case "LOAN_LIMIT_REACHED" -> "Bạn đã mượn đủ số sách tối đa cho phép.";
-                case "UNPAID_FINE" -> "Bạn còn tiền phạt chưa trả, hãy trả bằng số dư hoặc thanh toán tại quầy.";
+                case "UNPAID_FINE" -> "Bạn còn tiền phạt chưa trả, hãy trả ở mục Cần thanh toán hoặc tại quầy.";
                 case "OVERDUE_LOAN" -> "Bạn đang giữ sách quá hạn. Hãy trả sách đó trước rồi mượn tiếp.";
                 case "MEMBERSHIP_FEE_DUE" -> "Phí thường niên đã đến hạn, vui lòng nạp tiền để tiếp tục mượn sách";
                 case "INSUFFICIENT_BALANCE" -> "Số dư không đủ";

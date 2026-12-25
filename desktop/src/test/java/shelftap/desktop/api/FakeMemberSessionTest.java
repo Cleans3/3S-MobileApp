@@ -361,4 +361,23 @@ class FakeMemberSessionTest {
         assertEquals(6, late.overdueDays());
         assertEquals(6000, late.fineDueVnd());
     }
+    @Test
+    void aSettleTopupAsksForExactlyWhatIsShortAndPaysTheBills() {
+        loginWithCard();
+        staff.addUnpaidFine(memberId, 5_000);
+        staff.addUnpaidFine(memberId, 45_000); // balance 20 000, short 30 000
+        Bills due = member.bills();
+        assertEquals(50_000, due.totalVnd());
+        assertEquals(30_000, due.shortfallVnd());
+        assertEquals("INSUFFICIENT_BALANCE", assertThrows(ApiException.class, member::payBills).code());
+
+        Topup topup = member.createSettleTopup();
+        assertEquals(30_000, topup.amountVnd());
+        member.devConfirmTopup(topup.topupId());
+
+        assertTrue(member.bills().items().isEmpty());
+        assertEquals(0, member.wallet().balanceVnd());
+        assertEquals("CONFLICT", assertThrows(ApiException.class, member::createSettleTopup).code());
+    }
+
 }

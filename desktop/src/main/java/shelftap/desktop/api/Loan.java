@@ -8,5 +8,5 @@ import java.time.Instant;
  */
 public record Loan(String loanId, String copyId, String titleId, String title, String barcode,
                    Instant outAt, Instant dueAt, Instant returnedAt, int renewals, boolean renewable,
-                   int overdueDays, int fineDueVnd) {
+                   int overdueDays, int fineDueVnd, String ticketCode) {
 }

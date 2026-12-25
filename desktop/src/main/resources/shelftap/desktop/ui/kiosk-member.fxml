@@ -53,7 +53,7 @@
                             <Label fx:id="pCccd" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
                             <Label text="Số điện thoại" GridPane.rowIndex="4"/>
                             <Label fx:id="pPhone" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
-                            <Label text="Loại thành viên" GridPane.rowIndex="5"/>
+                            <Label text="Ưu đãi" GridPane.rowIndex="5"/>
                             <Label fx:id="pType" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
                             <Label text="Hạn thẻ" GridPane.rowIndex="6"/>
                             <Label fx:id="pExpiry" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
@@ -72,16 +72,17 @@
 
                     <Separator/>
 
-                    <Label text="Tiền phạt" styleClass="section"/>
-                    <Label fx:id="unpaidFineLabel" text="Tiền phạt chưa trả: 0 đ" styleClass="fine-clear"/>
-                    <TableView fx:id="finesTable" prefHeight="110">
+                    <Label text="Cần thanh toán" styleClass="section"/>
+                    <Label fx:id="dueLabel" wrapText="true"/>
+                    <TableView fx:id="billsTable" prefHeight="110">
                         <columns>
-                            <TableColumn fx:id="fineAmountCol" text="Số tiền" prefWidth="110"/>
-                            <TableColumn fx:id="fineStatusCol" text="Trạng thái" prefWidth="190"/>
-                            <TableColumn fx:id="fineActionCol" text="Thao tác" prefWidth="170"/>
+                            <TableColumn fx:id="billWhatCol" text="Nội dung" prefWidth="300"/>
+                            <TableColumn fx:id="billAmountCol" text="Số tiền" prefWidth="110"/>
+                            <TableColumn fx:id="billSinceCol" text="Từ ngày" prefWidth="105"/>
                         </columns>
-                        <placeholder><Label text="Không có khoản phạt."/></placeholder>
+                        <placeholder><Label text="Không có khoản nào cần thanh toán."/></placeholder>
                     </TableView>
+                    <Button fx:id="payBillsButton" text="Trả hết từ số dư" onAction="#onPayBills"/>
 
                     <Separator/>
 
@@ -95,13 +96,25 @@
                     <Label text="Sách đang mượn" styleClass="section"/>
                     <TableView fx:id="loansTable" prefHeight="200">
                         <columns>
-                            <TableColumn fx:id="loanTitleCol" text="Tên sách" prefWidth="240"/>
+                            <TableColumn fx:id="loanCodeCol" text="Phiếu" prefWidth="90"/>
+                            <TableColumn fx:id="loanTitleCol" text="Tên sách" prefWidth="200"/>
                             <TableColumn fx:id="loanBarcodeCol" text="Mã vạch" prefWidth="110"/>
                             <TableColumn fx:id="loanOutCol" text="Ngày mượn" prefWidth="105"/>
                             <TableColumn fx:id="loanDueCol" text="Hạn trả" prefWidth="105"/>
                             <TableColumn fx:id="loanActionCol" text="Gia hạn" prefWidth="95"/>
                         </columns>
                         <placeholder><Label text="Không có sách đang mượn."/></placeholder>
+                    </TableView>
+
+                    <Label text="Đặt trước" styleClass="section"/>
+                    <TableView fx:id="reservationsTable" prefHeight="110">
+                        <columns>
+                            <TableColumn fx:id="resTitleCol" text="Tên sách" prefWidth="240"/>
+                            <TableColumn fx:id="resStatusCol" text="Trạng thái" prefWidth="200"/>
+                            <TableColumn fx:id="resCodeCol" text="Phiếu" prefWidth="90"/>
+                            <TableColumn fx:id="resUntilCol" text="Giữ đến" prefWidth="105"/>
+                        </columns>
+                        <placeholder><Label text="Chưa đặt trước sách nào."/></placeholder>
                     </TableView>
 
                     <TitledPane text="Đổi PIN" expanded="false">

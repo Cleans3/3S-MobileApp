@@ -13,7 +13,9 @@ import shelftap.desktop.api.HoldRow;
 import shelftap.desktop.api.LibraryApi;
 import shelftap.desktop.api.Loan;
 import shelftap.desktop.api.MemberSummary;
+import shelftap.desktop.api.ResolveResult;
 import shelftap.desktop.api.ReturnResult;
+import shelftap.desktop.api.Ticket;
 import shelftap.desktop.api.Wallet;
 
 import java.time.Instant;
@@ -51,6 +53,15 @@ public class CirculationController {
     @FXML private TableColumn<Loan, String> loanBarcodeCol;
     @FXML private TableColumn<Loan, String> loanOutCol;
     @FXML private TableColumn<Loan, String> loanDueCol;
+    @FXML private TableColumn<Loan, String> loanCodeCol;
+    @FXML private Button lossButton;
+    @FXML private TableView<Ticket> readyTable;
+    @FXML private TableColumn<Ticket, String> readyCodeCol;
+    @FXML private TableColumn<Ticket, String> readyTitleCol;
+    @FXML private TableColumn<Ticket, String> readyBarcodeCol;
+    @FXML private TableColumn<Ticket, String> readyUntilCol;
+    @FXML private Button handOverButton;
+    @FXML private Label loanMessage;
 
     @FXML private WalletPaneController walletPaneController;
 
@@ -77,7 +88,7 @@ public class CirculationController {
     private MemberSummary currentMember;
     private Fine lastReturnedFine;
 
-    private record MemberStatus(List<Loan> loans, List<Fine> fines, Wallet wallet) {
+    private record MemberStatus(List<Loan> loans, List<Fine> fines, Wallet wallet, List<Ticket> ready) {
     }
 
     public CirculationController(AppContext ctx) {
@@ -102,6 +113,13 @@ public class CirculationController {
         col(loanBarcodeCol, l -> l.barcode() == null ? "" : l.barcode());
         col(loanOutCol, l -> Ui.date(l.outAt()));
         col(loanDueCol, Ui::due);
+        col(loanCodeCol, l -> Ui.orDash(l.ticketCode()));
+        col(readyCodeCol, Ticket::code);
+        col(readyTitleCol, Ticket::title);
+        col(readyBarcodeCol, t -> Ui.orDash(t.barcode()));
+        col(readyUntilCol, t -> Ui.dateTime(t.holdUntil()));
+        lossButton.disableProperty().bind(loansTable.getSelectionModel().selectedItemProperty().isNull().or(ctx.busy()));
+        handOverButton.disableProperty().bind(readyTable.getSelectionModel().selectedItemProperty().isNull().or(ctx.busy()));
         loansTable.setRowFactory(tv -> new TableRow<>() {
             @Override
             protected void updateItem(Loan loan, boolean empty) {
@@ -159,15 +177,19 @@ public class CirculationController {
         currentMember = m;
         selectedMemberLabel.setText("Thành viên đang chọn: " + m.fullName() + " (" + m.email() + " · " + Ui.orDash(m.cccdMasked()) + ")");
         checkoutMessage.setText("");
+        loanMessage.setText("");
+        loansTable.getItems().clear(); // the buttons under them must not act on the member picked before
+        readyTable.getItems().clear();
         updateCheckoutButton();
         loadMemberCirculation(m.memberId());
     }
 
     private void loadMemberCirculation(String memberId) {
         ctx.run(() -> new MemberStatus(ctx.api().memberLoans(memberId), ctx.api().memberFines(memberId),
-                ctx.api().memberWallet(memberId)),
+                ctx.api().memberWallet(memberId), ctx.api().deskTickets(memberId, "READY")),
                 status -> {
                     loansTable.getItems().setAll(status.loans());
+                    readyTable.getItems().setAll(status.ready());
                     int unpaid = Ui.unpaidFineTotal(status.fines());
                     fineTotalLabel.setText("Tiền phạt chưa trả: " + Ui.vnd(unpaid));
                     fineTotalLabel.getStyleClass().removeAll("fine-unpaid", "fine-clear");
@@ -213,6 +235,65 @@ public class CirculationController {
                     + "), hạn trả " + Ui.date(loan.dueAt()) + ".", true);
             ctx.serverDataChanged();
         }, e -> Ui.status(checkoutMessage, Ui.message(e), false));
+    }
+
+    /** "Giao sách": the member came for the held copy of a READY ticket. */
+    @FXML
+    private void onHandOver() {
+        Ticket ready = readyTable.getSelectionModel().getSelectedItem();
+        if (ready == null) {
+            return;
+        }
+        ctx.run(() -> ctx.api().handOver(ready.ticketId()), t -> {
+            Ui.status(loanMessage, "Đã giao sách: " + t.title() + " (" + Ui.orDash(t.barcode()) + "), phiếu " + t.code() + ".", true);
+            loadHolds();
+            ctx.serverDataChanged();
+        }, e -> Ui.status(loanMessage, Ui.message(e), false));
+    }
+
+    /** "Mất / hỏng": reads the loan's ticket (its report and suggested amounts), asks for the outcome, sends it. */
+    @FXML
+    private void onLoss() {
+        Loan loan = loansTable.getSelectionModel().getSelectedItem();
+        if (loan == null || currentMember == null) {
+            return;
+        }
+        String memberId = currentMember.memberId();
+        ctx.run(() -> ctx.api().deskTickets(memberId, "BORROWED").stream()
+                        .filter(t -> loan.loanId().equals(t.loanId())).findFirst().orElse(null),
+                ticket -> {
+                    if (ticket == null) {
+                        Ui.status(loanMessage, "Lượt mượn này không còn mở.", false);
+                        ctx.serverDataChanged();
+                        return;
+                    }
+                    Dialogs.resolve(ticket).ifPresent(choice -> resolve(ticket, choice));
+                }, e -> Ui.status(loanMessage, Ui.message(e), false));
+    }
+
+    private void resolve(Ticket ticket, LossDecision.Choice choice) {
+        ctx.run(() -> ctx.api().resolveTicket(ticket.ticketId(), choice.outcome(), choice.chargeVnd()), r -> {
+            Ui.status(loanMessage, resolved(choice.outcome(), ticket.title(), r), !r.held());
+            if (r.held()) {
+                loadHolds();
+            }
+            ctx.serverDataChanged();
+        }, e -> Ui.status(loanMessage, Ui.message(e), false));
+    }
+
+    static String resolved(String outcome, String title, ResolveResult r) {
+        StringBuilder out = new StringBuilder("Đã xác nhận \"").append(LossDecision.label(outcome)).append("\": ").append(title).append('.');
+        if (r.charge() != null) {
+            out.append(" Khoản thu ").append(Ui.vnd(r.charge().amountVnd())).append('.');
+        }
+        if (r.overdueFine() != null) {
+            out.append(" Phạt quá hạn ").append(Ui.vnd(r.overdueFine().amountVnd())).append('.');
+        }
+        if (r.heldFor() != null) {
+            out.append(" Bản này đang được giữ cho ").append(r.heldFor().fullName()).append(" đến ")
+                    .append(Ui.date(r.heldFor().holdUntil())).append(": để lên kệ sách đặt trước, không xếp lại kệ.");
+        }
+        return out.toString();
     }
 
     @FXML

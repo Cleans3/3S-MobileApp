@@ -20,8 +20,8 @@ public interface LibraryApi {
     String CARD_REVOKED = "REVOKED";
     List<String> CARD_STATUSES = List.of(CARD_ACTIVE, CARD_BLOCKED, CARD_LOST, CARD_REVOKED);
 
-    /** Member types of API.md, for {@link NewMember#memberType()}. */
-    List<String> MEMBER_TYPES = List.of("STUDENT", "STAFF", "PUBLIC");
+    /** The fee discount add-ons of API.md, for {@link NewMember#discounts()}. */
+    List<String> DISCOUNTS = List.of("STUDENT", "STAFF");
 
     /** Roles of {@link StaffMe#role()} and {@link StaffItem#role()}. */
     String ROLE_LIBRARIAN = "LIBRARIAN";
@@ -120,6 +120,18 @@ public interface LibraryApi {
 
     /** {@code GET /api/desk/holds}: copies held for a READY reservation and not yet picked up, the hold ending first at the top. */
     List<HoldRow> deskHolds();
+
+    /** {@code GET /api/desk/tickets?status=&memberId=}: the member's tickets of one status (READY or BORROWED). */
+    List<Ticket> deskTickets(String memberId, String status);
+
+    /** {@code POST /api/desk/tickets/{ticketId}/hand-over}: the held copy of a READY ticket is lent now. */
+    Ticket handOver(String ticketId);
+
+    /**
+     * {@code POST /api/desk/tickets/{ticketId}/resolve}: the librarian's decision on a lost or damaged book. {@code outcome}
+     * is LOST, DAMAGED_MAJOR, DAMAGED_MINOR or DISMISS; {@code chargeVnd} null takes the suggested amount.
+     */
+    ResolveResult resolveTicket(String ticketId, String outcome, Long chargeVnd);
 
     /** {@code POST /api/fines/{fineId}/pay}: records that an unpaid fine was collected at the desk. */
     Fine payFine(String fineId);

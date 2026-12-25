@@ -25,6 +25,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -51,8 +53,14 @@ public final class FakeLibraryApi implements LibraryApi {
     private static final int MAX_LOANS = 5;
     private static final int MAX_RENEWALS = 1;
     private static final int FINE_PER_DAY_VND = 1000;
-    /** {@code shelftap.fees.annual.*} of the server. */
-    private static final Map<String, Long> ANNUAL_FEE_VND = Map.of("STUDENT", 50_000L, "STAFF", 0L, "PUBLIC", 100_000L);
+    /** {@code shelftap.fees.*} of the server: the base fee less the member's biggest discount. */
+    private static final long ANNUAL_FEE_BASE_VND = 100_000;
+    private static final Map<String, Integer> DISCOUNT_PERCENT = Map.of("STUDENT", 50, "STAFF", 100);
+    /** {@code shelftap.loan.replacement-default-vnd} and {@code minor-damage-percent}. */
+    private static final int REPLACEMENT_VND = 150_000;
+    private static final int MINOR_DAMAGE_PERCENT = 30;
+    private static final long MAX_CHARGE_VND = 10_000_000;
+    private static final List<String> OUTCOMES = List.of("LOST", "DAMAGED_MAJOR", "DAMAGED_MINOR", "DISMISS");
     public static final long MIN_TOPUP_VND = 10_000;
     public static final long MAX_TOPUP_VND = 2_000_000;
     private static final Duration TOPUP_VALID = Duration.ofMinutes(10);
@@ -74,7 +82,7 @@ public final class FakeLibraryApi implements LibraryApi {
         LocalDate dateOfBirth;
         String cccd;
         String phone;
-        String memberType;
+        Set<String> discounts = Set.of();
         String status = "ACTIVE";
         boolean mustChangePassword = true;
         boolean historyEnabled = true;
@@ -92,6 +100,8 @@ public final class FakeLibraryApi implements LibraryApi {
         long amountVnd;
         Instant expiresAt;
         Instant paidAt;
+        /** Pays the bills when confirmed ({@code { settle: true }}). */
+        boolean settle;
     }
 
     private static final class Card {
@@ -141,6 +151,21 @@ public final class FakeLibraryApi implements LibraryApi {
         Instant dueAt;
         Instant returnedAt;
         int renewals;
+        String ticketId;
+        String ticketCode;
+        /** The OPEN lost/damaged report, or null. */
+        Ticket.Report report;
+        boolean closedAsLost;
+    }
+
+    /** A READY reservation: the fake has no waiting queue, so a reservation always holds a free copy. */
+    private static final class Hold {
+        String reservationId;
+        String ticketId;
+        String ticketCode;
+        String memberId;
+        Copy copy;
+        Instant readyAt;
     }
 
     private static final class FineRow {
@@ -148,6 +173,7 @@ public final class FakeLibraryApi implements LibraryApi {
         String loanId;
         String memberId;
         int amountVnd;
+        String kind = "OVERDUE";
         Instant assessedAt;
         Instant paidAt;
     }
@@ -175,6 +201,8 @@ public final class FakeLibraryApi implements LibraryApi {
     private final Map<String, LoanRow> loans = new LinkedHashMap<>();
     private final Map<String, FineRow> fines = new LinkedHashMap<>();
     private final Map<String, TopupRow> topups = new LinkedHashMap<>();
+    private final Map<String, Hold> holds = new LinkedHashMap<>(); // by ticketId
+    private int nextTicket;
     private final List<PendingChallenge> challenges = new ArrayList<>();
     private final List<String> audit = new ArrayList<>();
     private long nextCard = 1;
@@ -198,7 +226,7 @@ public final class FakeLibraryApi implements LibraryApi {
         seed("Nguyễn Văn An", "an.nguyen@shelftap.test", LocalDate.of(2004, 5, 17), "079204000101", "0912000101", "STUDENT");
         seed("Trần Thị Bình", "binh.tran@shelftap.test", LocalDate.of(2003, 9, 2), "079303000102", "0912000102", "STUDENT");
         seed("Lê Hoàng Cường", "cuong.le@shelftap.test", LocalDate.of(1985, 11, 20), "001085000103", "0912000103", "STAFF");
-        seed("Phạm Thu Dung", "dung.pham@shelftap.test", LocalDate.of(1992, 3, 8), "031192000104", "0912000104", "PUBLIC");
+        seed("Phạm Thu Dung", "dung.pham@shelftap.test", LocalDate.of(1992, 3, 8), "031192000104", "0912000104");
         Member duc = seed("Võ Minh Đức", "duc.vo@shelftap.test", LocalDate.of(2005, 1, 25), "048205000105", "0912000105", "STUDENT");
         seedStaff();
         seedCatalog();
@@ -256,6 +284,7 @@ public final class FakeLibraryApi implements LibraryApi {
         row.loanId = UUID.randomUUID().toString();
         row.copy = copies.get(String.format("20000000-0000-0000-0000-%012x", copyNum));
         row.memberId = m.id;
+        newTicket(row);
         row.outAt = clock.instant().minus(Duration.ofDays(outDaysAgo));
         row.dueAt = row.outAt.plus(Duration.ofDays(LOAN_DAYS));
         if (returned) {
@@ -265,8 +294,8 @@ public final class FakeLibraryApi implements LibraryApi {
         return row;
     }
 
-    private Member seed(String name, String email, LocalDate dob, String cccd, String phone, String type) {
-        Member m = newMember(name, email, dob, cccd, phone, type);
+    private Member seed(String name, String email, LocalDate dob, String cccd, String phone, String... discounts) {
+        Member m = newMember(name, email, dob, cccd, phone, List.of(discounts));
         m.mustChangePassword = false;
         return m;
     }
@@ -316,7 +345,7 @@ public final class FakeLibraryApi implements LibraryApi {
         copiesByTag.put(c.tagId, c);
     }
 
-    private Member newMember(String name, String email, LocalDate dob, String cccd, String phone, String type) {
+    private Member newMember(String name, String email, LocalDate dob, String cccd, String phone, List<String> discounts) {
         Member m = new Member();
         m.id = new UUID(0x5EED_0000_0000_4000L, 0x8000_0000_0000_0000L | nextMember++).toString();
         m.fullName = name;
@@ -324,7 +353,7 @@ public final class FakeLibraryApi implements LibraryApi {
         m.dateOfBirth = dob;
         m.cccd = cccd;
         m.phone = phone;
-        m.memberType = type;
+        m.discounts = Set.copyOf(discounts);
         m.createdAt = clock.instant();
         // First year is paid at desk registration (API.md): fee_paid_until = created_at + 1 year.
         m.feePaidUntil = LocalDate.ofInstant(m.createdAt, clock.getZone()).plusYears(1);
@@ -378,7 +407,7 @@ public final class FakeLibraryApi implements LibraryApi {
                 || n.dateOfBirth() == null || !n.dateOfBirth().isBefore(LocalDate.now(clock))
                 || n.cccd() == null || !CCCD.matcher(n.cccd()).matches()
                 || n.phone() == null || !PHONE.matcher(n.phone()).matches()
-                || !MEMBER_TYPES.contains(n.memberType())
+                || n.discounts() == null || !DISCOUNTS.containsAll(n.discounts())
                 || n.initialPassword() == null || n.initialPassword().length() < 8 || n.initialPassword().length() > 128) {
             throw new ApiException(400, "VALIDATION_FAILED");
         }
@@ -388,7 +417,7 @@ public final class FakeLibraryApi implements LibraryApi {
         if (taken) {
             throw new ApiException(400, "VALIDATION_FAILED");
         }
-        Member m = newMember(n.fullName().strip(), email, n.dateOfBirth(), n.cccd(), n.phone(), n.memberType());
+        Member m = newMember(n.fullName().strip(), email, n.dateOfBirth(), n.cccd(), n.phone(), n.discounts());
         audit.add("MEMBER_REGISTER " + m.id + " OK");
         return new CreatedMember(m.id, !mailFails);
     }
@@ -403,9 +432,9 @@ public final class FakeLibraryApi implements LibraryApi {
      * desk fills the profile later with {@link #updateMember}.
      */
     public synchronized MemberSummary addSelfRegisteredMember(String name, String email) {
-        Member m = newMember(name, email.strip().toLowerCase(Locale.ROOT), null, null, null, "PUBLIC");
+        Member m = newMember(name, email.strip().toLowerCase(Locale.ROOT), null, null, null, List.of());
         m.identityVerified = false;
-        return new MemberSummary(m.id, m.fullName, m.email, m.memberType, m.status, null, false);
+        return summary(m);
     }
 
     @Override
@@ -428,8 +457,7 @@ public final class FakeLibraryApi implements LibraryApi {
         int from = (int) Math.min((long) page * pageSize, hits.size());
         int to = Math.min(from + pageSize, hits.size());
         List<MemberSummary> items = hits.subList(from, to).stream()
-                .map(m -> new MemberSummary(m.id, m.fullName, m.email, m.memberType, m.status,
-                        m.cccd == null ? null : "********" + m.cccd.substring(m.cccd.length() - 4), m.identityVerified))
+                .map(FakeLibraryApi::summary)
                 .toList();
         return new Page<>(items, page, pageSize, hits.size());
     }
@@ -444,8 +472,19 @@ public final class FakeLibraryApi implements LibraryApi {
                 .sorted(Comparator.comparing((Card c) -> c.issuedAt).thenComparing(c -> c.cardId).reversed())
                 .map(c -> new MemberCard(c.cardId, c.status, c.issuedAt, c.modulus != null))
                 .toList();
-        return new MemberDetail(m.id, m.fullName, m.email, m.dateOfBirth, m.cccd, m.phone, m.memberType, m.status,
-                m.mustChangePassword, m.createdAt, list, m.identityVerified);
+        return new MemberDetail(m.id, m.fullName, m.email, m.dateOfBirth, m.cccd, m.phone, memberType(m), m.status,
+                m.mustChangePassword, m.createdAt, list, m.identityVerified, List.copyOf(new TreeSet<>(m.discounts)));
+    }
+
+    private static MemberSummary summary(Member m) {
+        return new MemberSummary(m.id, m.fullName, m.email, memberType(m), m.status,
+                m.cccd == null ? null : "********" + m.cccd.substring(m.cccd.length() - 4), m.identityVerified,
+                List.copyOf(new TreeSet<>(m.discounts)));
+    }
+
+    /** The deprecated value the server still derives from the biggest discount (the card profile carries it). */
+    private static String memberType(Member m) {
+        return m.discounts.contains("STAFF") ? "STAFF" : m.discounts.contains("STUDENT") ? "STUDENT" : "PUBLIC";
     }
 
     @Override
@@ -661,7 +700,7 @@ public final class FakeLibraryApi implements LibraryApi {
         if (e == null || blank(e.fullName()) || e.fullName().strip().length() > 100 || blank(e.email())
                 || !e.email().contains("@") || e.dateOfBirth() == null || !e.dateOfBirth().isBefore(LocalDate.now(clock))
                 || e.cccd() == null || !CCCD.matcher(e.cccd()).matches()
-                || e.phone() == null || !PHONE.matcher(e.phone()).matches() || !MEMBER_TYPES.contains(e.memberType())) {
+                || e.phone() == null || !PHONE.matcher(e.phone()).matches() || e.discounts() == null || !DISCOUNTS.containsAll(e.discounts())) {
             throw new ApiException(400, "VALIDATION_FAILED");
         }
         String email = e.email().strip().toLowerCase(Locale.ROOT);
@@ -675,7 +714,7 @@ public final class FakeLibraryApi implements LibraryApi {
         m.dateOfBirth = e.dateOfBirth();
         m.cccd = e.cccd();
         m.phone = e.phone();
-        m.memberType = e.memberType();
+        m.discounts = Set.copyOf(e.discounts());
         m.identityVerified = true; // the desk has the person and their ID card in front of it
         audit.add("MEMBER_EDIT " + m.id + " OK");
         return member(m.id);
@@ -793,6 +832,7 @@ public final class FakeLibraryApi implements LibraryApi {
         if (!"LENDABLE".equals(in.status()) && onLoan(c)) {
             throw new ApiException(409, "CONFLICT");
         }
+        boolean turnedUp = "LOST".equals(c.status) && "LENDABLE".equals(in.status());
         if (c.tagId != null) {
             copiesByTag.remove(c.tagId);
         }
@@ -802,6 +842,9 @@ public final class FakeLibraryApi implements LibraryApi {
             if (c.tagId != null) {
                 copiesByTag.put(c.tagId, c);
             }
+        }
+        if (turnedUp) {
+            found(c);
         }
         audit.add("COPY_EDIT " + c.copyId + " OK");
         return toItem(c);
@@ -824,7 +867,7 @@ public final class FakeLibraryApi implements LibraryApi {
             Member m = members.get(f.memberId);
             LoanRow loan = f.loanId == null ? null : loans.get(f.loanId);
             return new FineEntry(f.fineId, f.loanId, m == null ? null : m.id, m == null ? null : m.fullName,
-                    loan == null ? null : loan.copy.title, f.amountVnd, f.paidAt);
+                    loan == null ? null : loan.copy.title, f.amountVnd, f.paidAt, f.kind);
         }).toList();
         audit.add("FINES_VIEW " + status + " OK");
         return new Page<>(items, page, pageSize, hits.size());
@@ -834,7 +877,159 @@ public final class FakeLibraryApi implements LibraryApi {
     public synchronized List<HoldRow> deskHolds() {
         requireLogin();
         audit.add("HOLDS_VIEW holds OK");
-        return List.of(); // the fake has no reservations: nothing is ever held
+        return holds.values().stream().map(h -> new HoldRow(h.reservationId, h.copy.titleId, h.copy.title, h.copy.copyId,
+                h.copy.barcode, h.copy.shelf, h.memberId, members.get(h.memberId).fullName, h.readyAt, holdUntil(h), false))
+                .toList();
+    }
+
+    // ---- Tickets and the lost/damaged decision ----
+
+    @Override
+    public synchronized List<Ticket> deskTickets(String memberId, String status) {
+        requireLogin();
+        String id = findMember(memberId).id;
+        audit.add("TICKETS_VIEW " + id + " OK");
+        if ("READY".equals(status)) {
+            return holds.values().stream().filter(h -> h.memberId.equals(id)).map(this::ticket).toList();
+        }
+        if ("BORROWED".equals(status)) {
+            return loans.values().stream().filter(l -> id.equals(l.memberId) && l.returnedAt == null).map(this::ticket).toList();
+        }
+        throw new ApiException(400, "VALIDATION_FAILED"); // the desktop asks for no other status
+    }
+
+    @Override
+    public synchronized Ticket handOver(String ticketId) {
+        requireLogin();
+        String id = uuid(ticketId);
+        Hold h = holds.get(id);
+        if (h == null) {
+            boolean lent = loans.values().stream().anyMatch(l -> id.equals(l.ticketId));
+            throw new ApiException(lent ? 409 : 404, lent ? "CONFLICT" : "NOT_FOUND");
+        }
+        lend(findMember(h.memberId), h.copy, id);
+        return ticket(loans.values().stream().filter(l -> id.equals(l.ticketId)).findFirst().orElseThrow());
+    }
+
+    @Override
+    public synchronized ResolveResult resolveTicket(String ticketId, String outcome, Long chargeVnd) {
+        requireLogin();
+        String id = uuid(ticketId);
+        if (outcome == null || !OUTCOMES.contains(outcome)
+                || (chargeVnd != null && (chargeVnd < 0 || chargeVnd > MAX_CHARGE_VND))) {
+            throw new ApiException(400, "VALIDATION_FAILED");
+        }
+        LoanRow row = loans.values().stream().filter(l -> id.equals(l.ticketId)).findFirst().orElse(null);
+        if (row == null && !holds.containsKey(id)) {
+            throw new ApiException(404, "NOT_FOUND");
+        }
+        if (row == null || row.returnedAt != null) {
+            throw new ApiException(409, "CONFLICT");
+        }
+        audit.add("TICKET_RESOLVE " + id + " " + outcome);
+        if ("DISMISS".equals(outcome)) {
+            row.report = null;
+            return new ResolveResult(ticket(row), null, null, false, null);
+        }
+        boolean lost = "LOST".equals(outcome);
+        // A book the member reported lost stops running up overdue days at the report.
+        Instant lateUntil = lost && row.report != null && "MEMBER".equals(row.report.source())
+                ? row.report.reportedAt() : clock.instant();
+        Fine overdue = closeLoan(row, lateUntil);
+        if (lost) {
+            row.copy.status = "LOST";
+            row.closedAsLost = true;
+        } else if ("DAMAGED_MAJOR".equals(outcome)) {
+            row.copy.status = "WITHDRAWN";
+        }
+        long amount = chargeVnd != null ? chargeVnd : "DAMAGED_MINOR".equals(outcome) ? minorCharge() : REPLACEMENT_VND;
+        Fine charge = amount > 0 ? toFine(addFine(row, Math.toIntExact(amount), lost ? "LOST" : "DAMAGED")) : null;
+        return new ResolveResult(ticket(row), charge, overdue, false, null); // no waiting queue here: never held
+    }
+
+    /** A READY reservation, as if the member had reserved and a copy came free; returns the ticket code. */
+    public synchronized String addReadyReservation(String memberId, String titleId) {
+        Member m = findMember(memberId);
+        Title t = findTitle(titleId);
+        Copy copy = copies.values().stream()
+                .filter(c -> c.titleId.equals(t.titleId) && "LENDABLE".equals(c.status) && !onLoan(c) && holdOf(c) == null)
+                .findFirst().orElseThrow(() -> new ApiException(409, "COPY_NOT_AVAILABLE"));
+        Hold h = new Hold();
+        h.reservationId = UUID.randomUUID().toString();
+        h.ticketId = UUID.randomUUID().toString();
+        h.ticketCode = nextTicketCode();
+        h.memberId = m.id;
+        h.copy = copy;
+        h.readyAt = clock.instant();
+        holds.put(h.ticketId, h);
+        return h.ticketCode;
+    }
+
+    /** A lost or damaged report on an open loan, as the member's app ({@code MEMBER}) or the server ({@code SYSTEM}) opens it. */
+    public synchronized void addReport(String loanId, String kind, String source) {
+        LoanRow row = loans.get(uuid(loanId));
+        if (row == null || row.returnedAt != null) {
+            throw new ApiException(404, "NOT_FOUND");
+        }
+        row.report = new Ticket.Report(kind, source, clock.instant());
+    }
+
+    synchronized List<Reservation> reservationsFor(String memberId) {
+        findMember(memberId);
+        return holds.values().stream().filter(h -> h.memberId.equals(memberId))
+                .map(h -> new Reservation(h.reservationId, h.copy.titleId, h.copy.title, "READY", holdUntil(h), h.ticketCode))
+                .toList();
+    }
+
+    private static Instant holdUntil(Hold h) {
+        return h.readyAt.plus(Duration.ofDays(3));
+    }
+
+    private Hold holdOf(Copy c) {
+        return holds.values().stream().filter(h -> h.copy == c).findFirst().orElse(null);
+    }
+
+    private String nextTicketCode() {
+        return String.format("PM-%06d", ++nextTicket);
+    }
+
+    private void newTicket(LoanRow row) {
+        row.ticketId = UUID.randomUUID().toString();
+        row.ticketCode = nextTicketCode();
+    }
+
+    private static long minorCharge() {
+        return (REPLACEMENT_VND * MINOR_DAMAGE_PERCENT / 100 + 500) / 1000 * 1000;
+    }
+
+    private Ticket ticket(Hold h) {
+        return new Ticket(h.ticketId, h.ticketCode, "READY", h.memberId, h.copy.titleId, h.copy.title, h.copy.barcode,
+                null, holdUntil(h), null, null);
+    }
+
+    private Ticket ticket(LoanRow r) {
+        boolean open = r.returnedAt == null;
+        return new Ticket(r.ticketId, r.ticketCode, open ? "BORROWED" : r.closedAsLost ? "LOST" : "RETURNED",
+                open ? r.memberId : null, r.copy.titleId, r.copy.title, r.copy.barcode, r.loanId, null,
+                open ? r.report : null,
+                open ? new Ticket.Charges(REPLACEMENT_VND, REPLACEMENT_VND, minorCharge()) : null);
+    }
+
+    /** A lost copy turned up: an unpaid LOST charge is dropped, a paid one goes back to the member's balance, once. */
+    private void found(Copy c) {
+        LoanRow last = loans.values().stream().filter(l -> l.copy == c && l.closedAsLost)
+                .reduce((first, second) -> second).orElse(null);
+        if (last == null) {
+            return;
+        }
+        last.closedAsLost = false;
+        fines.values().stream().filter(f -> last.loanId.equals(f.loanId) && "LOST".equals(f.kind)).findFirst().ifPresent(f -> {
+            if (f.paidAt == null) {
+                fines.remove(f.fineId);
+            } else {
+                credit(members.get(f.memberId), f.amountVnd, WalletTx.CHARGE_REFUND, f.fineId);
+            }
+        });
     }
 
     @Override
@@ -876,7 +1071,8 @@ public final class FakeLibraryApi implements LibraryApi {
     @Override
     public synchronized Policy policy() {
         requireLogin();
-        return new Policy(LOAN_DAYS, MAX_LOANS, MAX_RENEWALS, FINE_PER_DAY_VND, ANNUAL_FEE_VND);
+        return new Policy(LOAN_DAYS, MAX_LOANS, MAX_RENEWALS, FINE_PER_DAY_VND, ANNUAL_FEE_BASE_VND, DISCOUNT_PERCENT,
+                Map.of("STUDENT", 50_000L, "STAFF", 0L, "PUBLIC", ANNUAL_FEE_BASE_VND));
     }
 
     @Override
@@ -1018,7 +1214,7 @@ public final class FakeLibraryApi implements LibraryApi {
 
     private int available(Title t) {
         return (int) copies.values().stream()
-                .filter(c -> c.titleId.equals(t.titleId) && "LENDABLE".equals(c.status) && !onLoan(c)).count();
+                .filter(c -> c.titleId.equals(t.titleId) && "LENDABLE".equals(c.status) && !onLoan(c) && holdOf(c) == null).count();
     }
 
     private TitleDetail detail(Title t) {
@@ -1111,7 +1307,7 @@ public final class FakeLibraryApi implements LibraryApi {
 
     synchronized Me memberMe(String memberId) {
         Member m = findMember(memberId);
-        return new Me(m.id, m.fullName, m.email, m.memberType, m.status, m.historyEnabled, m.mustChangePassword,
+        return new Me(m.id, m.fullName, m.email, memberType(m), m.status, m.historyEnabled, m.mustChangePassword,
                 m.balanceVnd, m.feePaidUntil, annualFee(m));
     }
 
@@ -1131,6 +1327,10 @@ public final class FakeLibraryApi implements LibraryApi {
         if (amountVnd < MIN_TOPUP_VND || amountVnd > MAX_TOPUP_VND) {
             throw new ApiException(400, "VALIDATION_FAILED");
         }
+        return toTopup(newTopup(m, amountVnd));
+    }
+
+    private TopupRow newTopup(Member m, long amountVnd) {
         TopupRow t = new TopupRow();
         t.topupId = UUID.randomUUID().toString();
         t.memberId = m.id;
@@ -1138,7 +1338,7 @@ public final class FakeLibraryApi implements LibraryApi {
         t.expiresAt = clock.instant().plus(TOPUP_VALID);
         topups.put(t.topupId, t);
         audit.add("WALLET_QR_TOPUP " + t.topupId + " CREATED");
-        return toTopup(t);
+        return t;
     }
 
     synchronized Topup topupFor(String memberId, String topupId) {
@@ -1169,8 +1369,69 @@ public final class FakeLibraryApi implements LibraryApi {
         t.paidAt = clock.instant();
         credit(m, t.amountVnd, WalletTx.TOPUP_QR, t.topupId);
         audit.add("WALLET_QR_TOPUP " + t.topupId + " OK");
-        chargeIfDue(m);
+        if (t.settle) {
+            payOwed(m);
+        } else {
+            chargeIfDue(m);
+        }
         return toTopup(t);
+    }
+
+    // ---- Bills ----
+
+    synchronized Bills billsFor(String memberId) {
+        Member m = findMember(memberId);
+        List<Bills.Bill> items = new ArrayList<>();
+        long fee = annualFee(m);
+        if (feeDue(m) && fee > 0) {
+            int off = discountPercent(m);
+            items.add(new Bills.Bill("ANNUAL_FEE", null, null, null, fee, off > 0 ? (int) ANNUAL_FEE_BASE_VND : null,
+                    off > 0 ? off : null, m.feePaidUntil));
+        }
+        for (FineRow f : unpaid(m)) {
+            LoanRow loan = f.loanId == null ? null : loans.get(f.loanId);
+            items.add(new Bills.Bill("FINE", f.kind, f.fineId, loan == null ? null : loan.copy.title, f.amountVnd, null, null,
+                    LocalDate.ofInstant(f.assessedAt, clock.getZone())));
+        }
+        long total = items.stream().mapToLong(Bills.Bill::amountVnd).sum();
+        return new Bills(items, total, m.balanceVnd, Math.max(0, total - m.balanceVnd));
+    }
+
+    synchronized Bills payBillsFor(String memberId) {
+        if (billsFor(memberId).shortfallVnd() > 0) {
+            audit.add("BILLS_PAY " + memberId + " DENIED_INSUFFICIENT_BALANCE");
+            throw new ApiException(409, "INSUFFICIENT_BALANCE");
+        }
+        payOwed(findMember(memberId));
+        return billsFor(memberId);
+    }
+
+    synchronized Topup createSettleTopupFor(String memberId) {
+        long shortfall = billsFor(memberId).shortfallVnd();
+        if (shortfall <= 0) {
+            throw new ApiException(409, "CONFLICT");
+        }
+        TopupRow t = newTopup(findMember(memberId), shortfall);
+        t.settle = true;
+        return toTopup(t);
+    }
+
+    /** The annual fee first, then the fines oldest first, as far as the balance goes. */
+    private void payOwed(Member m) {
+        chargeIfDue(m);
+        for (FineRow f : unpaid(m)) {
+            if (m.balanceVnd < f.amountVnd) {
+                break;
+            }
+            debit(m, f.amountVnd, WalletTx.FINE_PAYMENT, f.fineId);
+            f.paidAt = clock.instant();
+            audit.add("FINE_PAY " + f.fineId + " OK_BALANCE");
+        }
+    }
+
+    private List<FineRow> unpaid(Member m) {
+        return fines.values().stream().filter(f -> m.id.equals(f.memberId) && f.paidAt == null)
+                .sorted(Comparator.comparing((FineRow f) -> f.assessedAt)).toList();
     }
 
     synchronized Fine payFineFromBalanceFor(String memberId, String fineId) {
@@ -1210,8 +1471,12 @@ public final class FakeLibraryApi implements LibraryApi {
         m.walletTx.add(new WalletTx(UUID.randomUUID().toString(), -amountVnd, kind, refId, m.balanceVnd, clock.instant()));
     }
 
+    private static int discountPercent(Member m) {
+        return m.discounts.stream().mapToInt(DISCOUNT_PERCENT::get).max().orElse(0);
+    }
+
     private static long annualFee(Member m) {
-        return ANNUAL_FEE_VND.getOrDefault(m.memberType, 0L);
+        return ANNUAL_FEE_BASE_VND * (100 - discountPercent(m)) / 100;
     }
 
     private boolean feeDue(Member m) {
@@ -1282,11 +1547,21 @@ public final class FakeLibraryApi implements LibraryApi {
             audit.add("LOAN_OUT " + tag + " DENIED_NOT_FOUND");
             throw new ApiException(404, "NOT_FOUND");
         }
+        return lend(m, copy, tag);
+    }
+
+    /** The checkout rules; {@code target} is what the audit row of a refusal names. */
+    private Loan lend(Member m, Copy copy, String tag) {
         boolean alreadyOut = loans.values().stream()
                 .anyMatch(l -> l.copy.copyId.equals(copy.copyId) && l.returnedAt == null);
         if (!"LENDABLE".equals(copy.status) || alreadyOut) {
             audit.add("LOAN_OUT " + tag + " DENIED_COPY_NOT_AVAILABLE");
             throw new ApiException(409, "COPY_NOT_AVAILABLE");
+        }
+        Hold held = holdOf(copy);
+        if (held != null && !held.memberId.equals(m.id)) {
+            audit.add("LOAN_OUT " + tag + " DENIED_RESERVED_BY_OTHER");
+            throw new ApiException(409, "RESERVED_BY_OTHER");
         }
         if (!"ACTIVE".equals(m.status)) {
             audit.add("LOAN_OUT " + tag + " DENIED_FORBIDDEN");
@@ -1323,6 +1598,16 @@ public final class FakeLibraryApi implements LibraryApi {
         row.memberId = m.id;
         row.outAt = now;
         row.dueAt = now.plus(Duration.ofDays(LOAN_DAYS));
+        // The member's reservation of this title is served: its ticket now belongs to the loan.
+        Hold served = holds.values().stream()
+                .filter(h -> h.memberId.equals(m.id) && h.copy.titleId.equals(copy.titleId)).findFirst().orElse(null);
+        if (served != null) {
+            holds.remove(served.ticketId);
+            row.ticketId = served.ticketId;
+            row.ticketCode = served.ticketCode;
+        } else {
+            newTicket(row);
+        }
         loans.put(row.loanId, row);
         audit.add("LOAN_OUT " + row.loanId + " OK");
         return toLoan(row);
@@ -1337,7 +1622,8 @@ public final class FakeLibraryApi implements LibraryApi {
         }
         Member m = findMember(memberId);
         Instant now = clock.instant();
-        if (row.returnedAt != null || !"ACTIVE".equals(m.status) || row.renewals >= MAX_RENEWALS || now.isAfter(row.dueAt)) {
+        if (row.returnedAt != null || !"ACTIVE".equals(m.status) || row.renewals >= MAX_RENEWALS || now.isAfter(row.dueAt)
+                || row.report != null) {
             audit.add("LOAN_RENEW " + id + " DENIED_RENEWAL_NOT_ALLOWED");
             throw new ApiException(409, "RENEWAL_NOT_ALLOWED");
         }
@@ -1358,30 +1644,40 @@ public final class FakeLibraryApi implements LibraryApi {
             audit.add("LOAN_RETURN " + tag + " DENIED_NOT_FOUND");
             throw new ApiException(404, "NOT_FOUND");
         }
-        Instant now = clock.instant();
-        open.returnedAt = now;
-        Fine accrued = null;
-        if (now.isAfter(open.dueAt)) {
-            long overdueDays = overdueDays(open.dueAt, now);
-            FineRow f = new FineRow();
-            f.fineId = UUID.randomUUID().toString();
-            f.loanId = open.loanId;
-            f.memberId = open.memberId;
-            f.amountVnd = Math.toIntExact(overdueDays * FINE_PER_DAY_VND);
-            f.assessedAt = now;
-            fines.put(f.fineId, f);
-            accrued = toFine(f);
-        }
-        audit.add("LOAN_RETURN " + open.loanId + (accrued != null ? " OK_FINED" : " OK"));
+        Fine accrued = closeLoan(open, clock.instant());
         return new ReturnResult(toLoan(open), accrued);
+    }
+
+    /** Closes a loan and its report; the overdue fine counts the days up to {@code lateUntil}. */
+    private Fine closeLoan(LoanRow open, Instant lateUntil) {
+        open.returnedAt = clock.instant();
+        open.report = null;
+        long overdueDays = overdueDays(open.dueAt, lateUntil);
+        Fine accrued = overdueDays > 0
+                ? toFine(addFine(open, Math.toIntExact(overdueDays * FINE_PER_DAY_VND), "OVERDUE")) : null;
+        audit.add("LOAN_RETURN " + open.loanId + (accrued != null ? " OK_FINED" : " OK"));
+        return accrued;
+    }
+
+    private FineRow addFine(LoanRow loan, int amountVnd, String kind) {
+        FineRow f = new FineRow();
+        f.fineId = UUID.randomUUID().toString();
+        f.loanId = loan.loanId;
+        f.memberId = loan.memberId;
+        f.amountVnd = amountVnd;
+        f.kind = kind;
+        f.assessedAt = clock.instant();
+        fines.put(f.fineId, f);
+        return f;
     }
 
     private Loan toLoan(LoanRow r) {
         Instant now = clock.instant();
-        boolean renewable = r.returnedAt == null && r.renewals < MAX_RENEWALS && !now.isAfter(r.dueAt);
+        boolean renewable = r.returnedAt == null && r.renewals < MAX_RENEWALS && !now.isAfter(r.dueAt) && r.report == null;
         int late = r.returnedAt == null ? Math.toIntExact(overdueDays(r.dueAt, now)) : 0;
         return new Loan(r.loanId, r.copy.copyId, r.copy.titleId, r.copy.title, r.copy.barcode,
-                r.outAt, r.dueAt, r.returnedAt, r.renewals, renewable, late, late * FINE_PER_DAY_VND);
+                r.outAt, r.dueAt, r.returnedAt, r.renewals, renewable, late, late * FINE_PER_DAY_VND,
+                r.ticketCode);
     }
 
     /** Like the server: whole days past the due date, a started day counting as one; 0 when not past it. */
@@ -1390,7 +1686,7 @@ public final class FakeLibraryApi implements LibraryApi {
     }
 
     private static Fine toFine(FineRow r) {
-        return new Fine(r.fineId, r.loanId, r.amountVnd, r.paidAt);
+        return new Fine(r.fineId, r.loanId, r.amountVnd, r.paidAt, r.kind);
     }
 
     /** The signed message is {@code cardId ‖ nonce}, or {@code "PIN1" ‖ cardId ‖ nonce} for the PIN-bound command. */

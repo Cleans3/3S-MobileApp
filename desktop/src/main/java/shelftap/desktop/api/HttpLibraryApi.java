@@ -202,7 +202,7 @@ public final class HttpLibraryApi implements LibraryApi {
         body.put("dateOfBirth", m.dateOfBirth());
         body.put("cccd", m.cccd());
         body.put("phone", m.phone());
-        body.put("memberType", m.memberType());
+        body.put("discounts", m.discounts());
         body.put("initialPassword", m.initialPassword());
         Created c = read(expect(authed("POST", "/api/members", body), 201), Created.class);
         if (c.memberId() == null) {
@@ -315,6 +315,29 @@ public final class HttpLibraryApi implements LibraryApi {
     }
 
     @Override
+    public List<Ticket> deskTickets(String memberId, String status) {
+        String path = "/api/desk/tickets?status=" + URLEncoder.encode(status, StandardCharsets.UTF_8)
+                + "&memberId=" + uuid(memberId) + "&size=50";
+        return read(expect(authed("GET", path, null), 200), new TypeReference<Page<Ticket>>() {
+        }).items();
+    }
+
+    @Override
+    public Ticket handOver(String ticketId) {
+        return read(expect(authed("POST", "/api/desk/tickets/" + uuid(ticketId) + "/hand-over", Map.of()), 200), Ticket.class);
+    }
+
+    @Override
+    public ResolveResult resolveTicket(String ticketId, String outcome, Long chargeVnd) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("outcome", outcome);
+        if (chargeVnd != null) {
+            body.put("chargeVnd", chargeVnd);
+        }
+        return read(expect(authed("POST", "/api/desk/tickets/" + uuid(ticketId) + "/resolve", body), 200), ResolveResult.class);
+    }
+
+    @Override
     public Fine payFine(String fineId) {
         return read(expect(authed("POST", "/api/fines/" + uuid(fineId) + "/pay", null), 200), Fine.class);
     }
@@ -377,7 +400,7 @@ public final class HttpLibraryApi implements LibraryApi {
         body.put("dateOfBirth", e.dateOfBirth());
         body.put("cccd", e.cccd());
         body.put("phone", e.phone());
-        body.put("memberType", e.memberType());
+        body.put("discounts", e.discounts());
         return read(expect(authed("PUT", "/api/members/" + uuid(memberId), body), 200), MemberDetail.class);
     }
 

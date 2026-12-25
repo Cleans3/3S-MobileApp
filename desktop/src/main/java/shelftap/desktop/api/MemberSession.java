@@ -41,6 +41,18 @@ public interface MemberSession {
     /** {@code GET /api/me/fines}. */
     List<Fine> myFines();
 
+    /** {@code GET /api/me/reservations}: a card session gets only the WAITING and READY ones. */
+    List<Reservation> myReservations();
+
+    /** {@code GET /api/me/bills}: what the member owes now. */
+    Bills bills();
+
+    /** {@code POST /api/me/bills/pay}: pays everything owed from the balance, all or nothing; needs a PIN-bound login. */
+    Bills payBills();
+
+    /** {@code POST /api/me/topups { settle: true }}: a QR top-up of exactly what is short; paying it pays the bills. */
+    Topup createSettleTopup();
+
     /** {@code POST /api/loans { tagId }}: self-checkout; the server decides. */
     Loan borrow(String tagId);
 
