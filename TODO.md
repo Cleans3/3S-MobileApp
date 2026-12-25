@@ -1,6 +1,8 @@
 # TODO
 
-Collected 2026-12-23. Items 1-9 are done. Items 10-20 were added 2026-12-25. Of 10-15 none is started, and their order is a proposal the user has not decided. Items 16-21 are in progress. Items marked **Open** wait on a decision.
+Collected 2026-12-23. Items 1-9 and 16-21 are done. Items 10-21 were added 2026-12-25. Of 10-15 none is started, and their order is a proposal the user has not decided. Items marked **Open** wait on a decision.
+
+The screens of items 16-20 were tried on an Android emulator, in a browser and on the desktop with the simulated card (jCardSim), not on a physical phone or card reader.
 
 ## 1. CCCD login with trusted accounts
 
@@ -133,19 +135,19 @@ Goal: a member taps their chip CCCD to sign in without typing the CAN (the last 
 
 ## 16. Member add-ons
 
-**Server and staff web done 2026-12-25, not deployed.** Left: Android shows no add-ons (it reads `memberType`); the desktop app still says "Bạn đọc ngoài", and its member edit sends only `memberType`, so saving drops a second add-on.
+**Done 2026-12-25** on the server, the staff web, Android and the desktop app.
 
-- Today: three exclusive member types that only set the annual fee (`server/API.md` "Annual fees").
+- Before: three exclusive member types that only set the annual fee (`server/API.md` "Annual fees").
 - Work: one member kind. `STUDENT` and `STAFF` become discount add-ons, granted by staff. Base fee 100000 VND, `STUDENT` 50 % off, `STAFF` 100 % off. Both may be set; the bigger discount counts, they never add up.
-- "Bạn đọc ngoài" disappears. The deprecated `memberType` stays for the installed Android app and the desktop app.
+- "Bạn đọc ngoài" disappears. The deprecated `memberType` stays for installed app versions that still require it.
 - Assumption, not a user decision: the labels "Sinh viên" and "Cán bộ", and that a discount applies to the annual fee only.
 - Order: `server/API.md`, server, clients.
 
 ## 17. Borrowing tickets
 
-**Server and staff web done 2026-12-25, not deployed.** Left: Android and desktop screens do not show tickets (loans made there get one on the server).
+**Done 2026-12-25** on the server, the staff web, Android (ticket code on loans and reservations) and the desktop app (hand over a ready ticket, decide a reported or lost loan). Left: finding a ticket by its code, the check-before-lending list, lending without a tag and cancelling are in the staff web only.
 
-- Today: a reservation holds a copy, but nothing ties it to the loan, and the desk types a tag by hand for each loan.
+- Before: a reservation held a copy, but nothing tied it to the loan, and the desk typed a tag by hand for each loan.
 - Work: a ticket (phiếu mượn, code `PM-000123`) is the borrowing record a reservation or a loan carries. Its status is derived from that reservation or loan, never stored twice.
 - Reserving creates the ticket at once. Phone, kiosk and desk checkouts serve the member's reservation ticket, or create one.
 - At the desk: check before lending and list every problem, lend without an NFC tag, hand over, take back, cancel.
@@ -153,7 +155,7 @@ Goal: a member taps their chip CCCD to sign in without typing the CAN (the last 
 
 ## 18. Staff web redesign and search with any key
 
-**Staff web and server search done 2026-12-25, not deployed.** Left: the desktop app keeps its own screens and search box.
+**Done 2026-12-25** on the server and the staff web. Left: the desktop app keeps its own screens. Its member search goes through the same server search, without showing why a row matched; its book search is the catalog search (title, author, ISBN, subject).
 
 - Three pages: **Thành viên**, **Sách**, **Phiếu mượn**. `ADMIN` also gets Báo cáo, Quản trị, Nhật ký and API.
 - Each page starts with a search bar and a create button. Choosing a result opens a split view below the list: a sticky info panel on the left, lists on the right that are switched on and off from the panel.
@@ -163,14 +165,14 @@ Goal: a member taps their chip CCCD to sign in without typing the CAN (the last 
 
 ## 19. Payments: pay what you owe
 
-**Server and staff web done 2026-12-25, not deployed.** Left: Android and desktop screens for bills, "pay what is owed" and the settle top-up. SEC-42 "no refund" is closed only for cash from the balance (SEC-132).
+**Done 2026-12-25** on the server, the staff web, Android and the desktop kiosk. Left: the cash refund is in the staff web only; the QR top-up is still simulated, with no payment gateway (SEC-78); SEC-42 "no refund" is closed only for cash from the balance (SEC-132).
 
 - What was wrong: money is topped up without saying what for, it cannot be taken back (SEC-42), and a fine paid in cash leaves no line in the payment history.
 - Work: money exists for two charges only, the annual fee and overdue fines. The member sees the bills and pays exactly what is short, or all of it from the balance. Staff can pay a balance back in cash. One payment history includes cash fines.
 
 ## 20. Charge for a lost or damaged book
 
-**Server done 2026-12-25, not deployed.** Left: Android (report, withdraw, bill labels), staff web (the work list, the decision, "found again", title price) and desktop (fine kinds). They are being built and are not done.
+**Done 2026-12-25** on the server, the staff web (work list, decision, found again, title price), Android (report, withdraw, bill labels) and the desktop app (decision from the member's loans, fine kinds; setting a lost copy back to lendable settles its charge). Left: a price is typed by hand per title in the staff web (else 150000 VND); the desktop app has no price field and no list of all reports; a copy found after its loan was unlinked from the member is refunded by hand.
 
 - A member reports a book lost or damaged, or the server does for a loan more than 30 days overdue. A report charges nothing: the librarian picks one outcome with the amount filled in (`SPEC.md` §6.5, `server/API.md` "Lost and damaged books").
 - The charge is a fine of kind `LOST` or `DAMAGED`. A price per title, else 150000 VND; slight damage costs 30 % of it.
@@ -178,7 +180,7 @@ Goal: a member taps their chip CCCD to sign in without typing the CAN (the last 
 
 ## 21. Closed reservations keep member and title after history is off
 
-**Server done 2026-12-25, not deployed.** No client change is needed for the fix itself.
+**Done 2026-12-25** on the server. No client change was needed for the fix itself.
 
 - With history off, closed reservations are deleted (at the switch and as each one closes); the retention run deletes old ones (SEC-135).
 - `GET /api/me/reservations` gives a session without a fresh password login (a card tap) only the open ones.

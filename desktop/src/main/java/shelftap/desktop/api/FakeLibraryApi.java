@@ -1434,28 +1434,6 @@ public final class FakeLibraryApi implements LibraryApi {
                 .sorted(Comparator.comparing((FineRow f) -> f.assessedAt)).toList();
     }
 
-    synchronized Fine payFineFromBalanceFor(String memberId, String fineId) {
-        String id = uuid(fineId);
-        FineRow row = fines.get(id);
-        if (row == null || !row.memberId.equals(memberId)) {
-            audit.add("FINE_PAY " + id + " NOT_FOUND");
-            throw new ApiException(404, "NOT_FOUND");
-        }
-        if (row.paidAt != null) {
-            audit.add("FINE_PAY " + id + " ALREADY_PAID");
-            throw new ApiException(409, "CONFLICT");
-        }
-        Member m = findMember(memberId);
-        if (m.balanceVnd < row.amountVnd) {
-            audit.add("FINE_PAY " + id + " DENIED_INSUFFICIENT_BALANCE");
-            throw new ApiException(409, "INSUFFICIENT_BALANCE");
-        }
-        debit(m, row.amountVnd, WalletTx.FINE_PAYMENT, id);
-        row.paidAt = clock.instant();
-        audit.add("FINE_PAY " + id + " OK_BALANCE");
-        return toFine(row);
-    }
-
     // ---- Wallet internals (every balance change writes one transaction; the balance never goes negative) ----
 
     private void credit(Member m, long amountVnd, String kind, String refId) {

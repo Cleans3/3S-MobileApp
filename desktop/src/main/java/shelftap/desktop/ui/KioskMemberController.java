@@ -321,6 +321,8 @@ public class KioskMemberController {
         bills = b;
         boolean owes = b != null && !b.items().isEmpty();
         billsTable.getItems().setAll(owes ? b.items() : List.of());
+        billsTable.setVisible(owes); // the line above it already says that nothing is owed
+        billsTable.setManaged(owes);
         dueLabel.setText(owes ? "Tổng cần thanh toán: " + Ui.vnd(b.totalVnd()) : "Không có khoản nào cần thanh toán.");
         dueLabel.getStyleClass().removeAll("fine-unpaid", "fine-clear");
         dueLabel.getStyleClass().add(owes ? "fine-unpaid" : "fine-clear");

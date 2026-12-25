@@ -50,11 +50,6 @@ public final class FakeMemberSession implements MemberSession {
     }
 
     @Override
-    public List<Fine> myFines() {
-        return backend.finesFor(requireMember());
-    }
-
-    @Override
     public List<Reservation> myReservations() {
         return backend.reservationsFor(requireMember());
     }
@@ -128,11 +123,6 @@ public final class FakeMemberSession implements MemberSession {
             throw new ApiException(403, "STEP_UP_REQUIRED");
         }
         return backend.confirmTopupFor(member, topupId);
-    }
-
-    @Override
-    public Fine payFineFromBalance(String fineId) {
-        return backend.payFineFromBalanceFor(requireMember(), fineId);
     }
 
     @Override

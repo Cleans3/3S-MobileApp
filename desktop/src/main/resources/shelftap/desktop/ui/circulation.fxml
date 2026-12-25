@@ -53,7 +53,7 @@
                 <columns>
                     <TableColumn fx:id="loanCodeCol" text="Phiếu" prefWidth="90"/>
                     <TableColumn fx:id="loanTitleCol" text="Tên sách" prefWidth="200"/>
-                    <TableColumn fx:id="loanBarcodeCol" text="Mã vạch" prefWidth="100"/>
+                    <TableColumn fx:id="loanBarcodeCol" text="Mã vạch" prefWidth="165"/>
                     <TableColumn fx:id="loanOutCol" text="Ngày mượn" prefWidth="95"/>
                     <TableColumn fx:id="loanDueCol" text="Hạn trả" prefWidth="95"/>
                 </columns>
@@ -66,7 +66,7 @@
                 <columns>
                     <TableColumn fx:id="readyCodeCol" text="Phiếu" prefWidth="90"/>
                     <TableColumn fx:id="readyTitleCol" text="Tên sách" prefWidth="200"/>
-                    <TableColumn fx:id="readyBarcodeCol" text="Mã vạch" prefWidth="100"/>
+                    <TableColumn fx:id="readyBarcodeCol" text="Mã vạch" prefWidth="165"/>
                     <TableColumn fx:id="readyUntilCol" text="Giữ đến" prefWidth="120"/>
                 </columns>
                 <placeholder><Label text="Không có sách nào đang giữ cho thành viên này."/></placeholder>
@@ -80,7 +80,7 @@
         <padding><Insets top="12" right="12" bottom="12" left="12"/></padding>
         <Label text="Trả sách" styleClass="title"/>
         <Label text="Quét tag của bản sách cần trả. Hệ thống tự kiểm tra quá hạn, tính tiền phạt (nếu có) và chuyển bản sách cho người đặt trước kế tiếp."
-               styleClass="hint" wrapText="true"/>
+               styleClass="hint" wrapText="true" minHeight="-Infinity"/>
         <Button fx:id="returnButton" text="Quét sách để trả" onAction="#onReturn"/>
         <Label fx:id="returnMessage" wrapText="true"/>
 
@@ -117,15 +117,16 @@
             <Button text="Tải lại" onAction="#loadHolds"/>
         </HBox>
         <Label text="Bản sách giữ cho thành viên đã đặt trước. Thành viên đến lấy thì mượn như thường; quá hạn giữ, bản sách chuyển cho người chờ kế tiếp hoặc trở lại kệ."
-               styleClass="hint" wrapText="true"/>
+               styleClass="hint" wrapText="true" minHeight="-Infinity"/>
         <Label fx:id="holdsMessage" wrapText="true"/>
         <TableView fx:id="holdsTable" prefHeight="170" VBox.vgrow="ALWAYS">
+            <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS"/></columnResizePolicy>
             <columns>
-                <TableColumn fx:id="holdTitleCol" text="Tên sách" prefWidth="150"/>
-                <TableColumn fx:id="holdBarcodeCol" text="Mã vạch" prefWidth="85"/>
-                <TableColumn fx:id="holdShelfCol" text="Kệ" prefWidth="45"/>
+                <TableColumn fx:id="holdTitleCol" text="Tên sách" prefWidth="130"/>
+                <TableColumn fx:id="holdBarcodeCol" text="Mã vạch" prefWidth="95"/>
+                <TableColumn fx:id="holdShelfCol" text="Kệ" prefWidth="60" minWidth="55"/>
                 <TableColumn fx:id="holdMemberCol" text="Giữ cho" prefWidth="120"/>
-                <TableColumn fx:id="holdUntilCol" text="Giữ đến" prefWidth="80"/>
+                <TableColumn fx:id="holdUntilCol" text="Giữ đến" prefWidth="130" minWidth="124"/>
             </columns>
             <placeholder><Label text="Không có sách nào đang giữ."/></placeholder>
         </TableView>

@@ -38,9 +38,6 @@ public interface MemberSession {
     /** {@code GET /api/me/loans}: current open loans. */
     List<Loan> myLoans();
 
-    /** {@code GET /api/me/fines}. */
-    List<Fine> myFines();
-
     /** {@code GET /api/me/reservations}: a card session gets only the WAITING and READY ones. */
     List<Reservation> myReservations();
 
@@ -85,9 +82,6 @@ public interface MemberSession {
      * or {@code pin}); a possession-only card login gets {@code 403 STEP_UP_REQUIRED}, another member's top-up is refused.
      */
     Topup devConfirmTopup(String topupId);
-
-    /** {@code POST /api/me/fines/{fineId}/pay-from-balance}. */
-    Fine payFineFromBalance(String fineId);
 
     /** Drops tokens from RAM immediately and calls {@code POST /api/auth/logout} (best effort). */
     void logout();

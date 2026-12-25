@@ -22,7 +22,7 @@
                text="Đọc hồ sơ trên thẻ (cần PIN của thành viên), đối chiếu từng trường với cơ sở dữ liệu. Thành viên được tìm theo số CCCD trên thẻ và mã thành viên (16 ký tự đầu của mã trong CSDL). Nếu không khớp, chọn thành viên ở tab Thành viên rồi bấm &quot;So với thành viên đang chọn&quot;."/>
         <HBox spacing="8" alignment="CENTER_LEFT">
             <Label text="PIN thành viên"/>
-            <PasswordField fx:id="pinField" prefColumnCount="8" promptText="nếu chưa xác thực" onAction="#onRead"/>
+            <PasswordField fx:id="pinField" prefColumnCount="13" promptText="nếu chưa xác thực" onAction="#onRead"/>
             <Button fx:id="readButton" text="Đọc hồ sơ trên thẻ" onAction="#onRead"/>
             <Button fx:id="pickButton" text="So với thành viên đang chọn" onAction="#onComparePicked"/>
         </HBox>
@@ -57,7 +57,7 @@
             <columns>
                 <TableColumn fx:id="loanCodeCol" text="Phiếu" prefWidth="90"/>
                 <TableColumn fx:id="loanTitleCol" text="Tên sách" prefWidth="240"/>
-                <TableColumn fx:id="loanBarcodeCol" text="Mã vạch" prefWidth="120"/>
+                <TableColumn fx:id="loanBarcodeCol" text="Mã vạch" prefWidth="170"/>
                 <TableColumn fx:id="loanOutCol" text="Ngày mượn" prefWidth="120"/>
                 <TableColumn fx:id="loanDueCol" text="Hạn trả" prefWidth="120"/>
             </columns>
@@ -65,7 +65,7 @@
         </TableView>
 
         <HBox spacing="12" alignment="CENTER_LEFT">
-            <Label text="Tiền phạt chưa trả" styleClass="section"/>
+            <Label text="Tiền phạt" styleClass="section"/>
             <Label fx:id="fineTotalLabel" text="Tiền phạt chưa trả: 0 đ" styleClass="fine-clear"/>
         </HBox>
         <TableView fx:id="finesTable" prefHeight="150">

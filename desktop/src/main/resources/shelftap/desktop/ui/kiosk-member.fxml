@@ -98,7 +98,7 @@
                         <columns>
                             <TableColumn fx:id="loanCodeCol" text="Phiếu" prefWidth="90"/>
                             <TableColumn fx:id="loanTitleCol" text="Tên sách" prefWidth="200"/>
-                            <TableColumn fx:id="loanBarcodeCol" text="Mã vạch" prefWidth="110"/>
+                            <TableColumn fx:id="loanBarcodeCol" text="Mã vạch" prefWidth="170"/>
                             <TableColumn fx:id="loanOutCol" text="Ngày mượn" prefWidth="105"/>
                             <TableColumn fx:id="loanDueCol" text="Hạn trả" prefWidth="105"/>
                             <TableColumn fx:id="loanActionCol" text="Gia hạn" prefWidth="95"/>

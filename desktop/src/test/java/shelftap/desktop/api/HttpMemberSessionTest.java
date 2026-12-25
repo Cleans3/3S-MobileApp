@@ -120,7 +120,6 @@ class HttpMemberSessionTest {
                 {"memberId":"%s","fullName":"Nguyễn Văn An","email":"an@x.test","memberType":"STUDENT",
                  "status":"ACTIVE","historyEnabled":true,"mustChangePassword":true}""".formatted(MEMBER_ID)));
         server.on("GET /api/me/loans", r -> Response.json(200, "[" + loanJson(null, 0, true) + "]"));
-        server.on("GET /api/me/fines", r -> Response.json(200, "[" + fineJson(null) + "]"));
         server.on("POST /api/loans", r -> Response.json(201, loanJson(null, 0, true)));
         server.on("POST /api/loans/" + LOAN_ID + "/renew", r -> Response.json(200, loanJson(null, 1, false)));
         server.on("POST /api/me/returns", r -> Response.json(200,
@@ -145,11 +144,6 @@ class HttpMemberSessionTest {
         assertEquals(1, loans.size());
         assertEquals("Truyện Kiều", loans.get(0).title());
         assertEquals("SHELF-0001", loans.get(0).barcode());
-
-        List<Fine> fines = member.myFines();
-        assertEquals(1, fines.size());
-        assertEquals(3000, fines.get(0).amountVnd());
-        assertTrue(fines.get(0).isUnpaid());
 
         Loan borrowed = member.borrow(TAG_ID);
         assertEquals(LOAN_ID, borrowed.loanId());
@@ -203,7 +197,7 @@ class HttpMemberSessionTest {
     }
 
     @Test
-    void walletTopupFinePaymentAndBlockedRequestsFollowTheContract() throws Exception {
+    void walletTopupAndBlockedRequestsFollowTheContract() throws Exception {
         server.on("POST /api/cards/" + CARD_ID + "/auth", r -> tokenResponse("M1", "MR1"));
         member.cardAuth(CARD_ID, new byte[32], new byte[256]);
 
@@ -226,7 +220,6 @@ class HttpMemberSessionTest {
                 Response.json(200, topupJson.formatted(TOPUP_ID, TOPUP_ID, "PAID", "\"2026-12-01T10:01:00Z\"")));
         server.on("POST /api/dev/topups/" + TOPUP_ID + "/confirm", r ->
                 Response.json(200, topupJson.formatted(TOPUP_ID, TOPUP_ID, "PAID", "\"2026-12-01T10:01:00Z\"")));
-        server.on("POST /api/me/fines/" + FINE_ID + "/pay-from-balance", r -> Response.json(200, fineJson("2026-12-01T10:02:00Z")));
         server.on("POST /api/cards/" + CARD_ID + "/blocked", r -> Response.empty(204));
 
         Me me = member.me();
@@ -256,8 +249,6 @@ class HttpMemberSessionTest {
         assertEquals(server.requests("GET /api/me/wallet").get(0).header("Authorization"), confirmAuth);
         assertNotNull(server.requests("GET /api/me/wallet").get(0).header("Authorization"));
 
-        assertFalse(member.payFineFromBalance(FINE_ID).isUnpaid());
-
         member.reportBlocked(CARD_ID, new byte[32], new byte[256]);
         StubServer.Request blocked = server.requests("POST /api/cards/" + CARD_ID + "/blocked").get(0);
         JsonNode sent = JSON.readTree(blocked.body());
@@ -273,16 +264,12 @@ class HttpMemberSessionTest {
         server.on("POST /api/cards/" + CARD_ID + "/auth", r -> tokenResponse("M1", "MR1"));
         member.cardAuth(CARD_ID, new byte[32], new byte[256]);
         server.on("POST /api/loans", r -> Response.problem(409, "MEMBERSHIP_FEE_DUE"));
-        server.on("POST /api/me/fines/" + FINE_ID + "/pay-from-balance", r -> Response.problem(409, "INSUFFICIENT_BALANCE"));
         server.on("POST /api/me/topups", r -> Response.problem(400, "VALIDATION_FAILED"));
 
         ApiException fee = assertThrows(ApiException.class, () -> member.borrow(TAG_ID));
         assertEquals("MEMBERSHIP_FEE_DUE", fee.code());
         assertEquals(409, fee.status());
         assertEquals("Phí thường niên đã đến hạn, vui lòng nạp tiền để tiếp tục mượn sách", fee.getMessage());
-        ApiException low = assertThrows(ApiException.class, () -> member.payFineFromBalance(FINE_ID));
-        assertEquals("INSUFFICIENT_BALANCE", low.code());
-        assertEquals("Số dư không đủ", low.getMessage());
         assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> member.createTopup(5)).code());
     }
 

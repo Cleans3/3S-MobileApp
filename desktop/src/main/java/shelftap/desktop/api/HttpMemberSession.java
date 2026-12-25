@@ -114,12 +114,6 @@ public final class HttpMemberSession implements MemberSession {
     }
 
     @Override
-    public List<Fine> myFines() {
-        return read(expect(authed("GET", "/api/me/fines", null), 200), new TypeReference<List<Fine>>() {
-        });
-    }
-
-    @Override
     public List<Reservation> myReservations() {
         return read(expect(authed("GET", "/api/me/reservations", null), 200), new TypeReference<List<Reservation>>() {
         });
@@ -190,12 +184,6 @@ public final class HttpMemberSession implements MemberSession {
     public Topup devConfirmTopup(String topupId) {
         return read(expect(authed("POST", "/api/dev/topups/" + HttpLibraryApi.uuid(topupId) + "/confirm", null), 200),
                 Topup.class);
-    }
-
-    @Override
-    public Fine payFineFromBalance(String fineId) {
-        return read(expect(authed("POST", "/api/me/fines/" + HttpLibraryApi.uuid(fineId) + "/pay-from-balance", null), 200),
-                Fine.class);
     }
 
     @Override
