@@ -1,6 +1,6 @@
 # TODO
 
-Collected 2026-12-23. All nine items are done. Items marked **Open** wait on a decision.
+Collected 2026-12-23. Items 1-9 are done. Items 10-15 were added 2026-12-25; none is started, and their order is a proposal the user has not decided. Items marked **Open** wait on a decision.
 
 ## 1. CCCD login with trusted accounts
 
@@ -78,3 +78,55 @@ Goal: a member taps their chip CCCD to sign in without typing the CAN (the last 
 - Decided: look up and reserve only. Borrowing stays NFC only, because a printed barcode can be photographed and would not prove the book is in hand.
 - New dependency: CameraX + ML Kit barcode scanning.
 - **Done 2026-12-24:** commits 218d2d5 (lookup route), 22f043d (scanner).
+
+## 10. Attested device key
+
+**Not started.**
+
+- Today: `deviceId` is a client-chosen UUID kept in the app's storage (`security/README.md` S16). The root and tamper checks run only on the phone, and the server does not verify them. They warn and never decide (SEC-67).
+- Work: a hardware-backed Android Keystore key per install. The server checks its attestation chain and binds the session to that key.
+- Order: `server/API.md`, server, Android, then the security docs.
+
+## 11. Phone as library card (HCE)
+
+**Not started.**
+
+- Today: `CLAUDE.md` names the phone as a member card via HCE. No code exists: there is no `HostApduService` in the repo.
+- Work: the member taps the phone at the kiosk, and the phone answers the card challenge with a Keystore key. Depends on item 10.
+- Contract first in `smart-card/card-spec.md`.
+- Open: does the user have a contactless USB reader (ACR122U or similar)? Without one it cannot be shown on the real kiosk.
+
+## 12. Missed performance targets
+
+**Not started.** Source: the Targets table in `optimization/README.md`.
+
+- Browsing memory: RSS 228 to 239 MB on the Xiaomi, against under 150 MB.
+- Open: does the target mean RSS or PSS? PSS for each run is in the `results.tsv` files under `optimization/ui-ux/measure/`. Settle this first.
+- Self-checkout tap under 1 s: never measured.
+- Offline search over 100k books: measured on an emulator only (p95 5.0 ms). Not yet run on a low-cost phone.
+- Measure before and after each change.
+
+## 13. Reliable notifications
+
+**Not started.**
+
+- Reservation-ready: a 15-minute WorkManager poll, only while signed in and enabled. No push channel is configured (`android/README.md` Limits).
+- Due reminders: re-set only when the app opens. After a reboot or a desk return, one can be missing or fire for a returned book (SEC-68, `security/README.md` known limits).
+- Open: push (FCM) or keep polling.
+
+## 14. Librarian shelf inventory by phone
+
+**Not started.**
+
+- Today: `CLAUDE.md` says librarians take shelf inventory with a phone. Not built.
+- NFC reads one tag at a time at close range, so a full shelf is slow. Consider the barcode camera from item 9.
+- Open: staff access inside the member app, or a separate app?
+
+## 15. Checks owed on real devices
+
+**Not started.**
+
+- Biometric lock never run on a phone with an enrolled fingerprint (SEC-55, `security/EVIDENCE.md`).
+- `NfcGateTest` has run only on an emulator: 2 passed, 1 skipped (the case that needs NFC). Run it on a phone with NFC (SEC-62). Source: `optimization/log/opt-ui-ux.md` line 773.
+- `security/EVIDENCE.md` line 31 still says the Android instrumented tests were not run. `optimization/log/opt-ui-ux.md` line 158 records `KeystoreRefreshTokenVaultTest` passing on the Xiaomi, so the SEC-54 and SEC-55 evidence needs an update. Not edited yet.
+- CAP file and real card not built (SEC-80, PLANNED). Needs the Oracle Java Card SDK and ant-javacard.
