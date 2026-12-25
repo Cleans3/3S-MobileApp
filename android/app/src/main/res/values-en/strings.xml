@@ -430,7 +430,7 @@
     <string name="loans_pay_confirm_action">Pay now</string>
     <string name="loans_pay_done">Paid fine of %1$s.</string>
     <string name="loans_unpaid_fine_card">Unpaid fine</string>
-    <string name="loans_fine_amount">Fine: %1$s</string>
+    <string name="loans_fine_amount">%1$s: %2$s</string>
 
     <!-- In-app updates -->
     <string name="account_version">Version %1$s</string>
@@ -519,4 +519,37 @@
     <string name="cccd_remove_ask">Remove %1$s from this phone?</string>
     <string name="cccd_remove_body">The phone deletes the CAN it keeps for this account. To use the ID card again, sign in with email and password once.</string>
     <string name="cccd_remove_confirm">Remove</string>
+    <string name="action_done">Done</string>
+    <string name="ticket_code">Ticket: %1$s</string>
+    <string name="res_give_code">Give this code to the librarian</string>
+    <string name="discount_student">Student</string>
+    <string name="discount_staff">Staff</string>
+    <string name="bills_title">To pay</string>
+    <string name="bills_none">You owe nothing.</string>
+    <string name="bills_total">Total</string>
+    <string name="bills_pay_balance">Pay all from balance</string>
+    <string name="bills_settle">Top up exactly %1$s to pay</string>
+    <string name="bills_confirm_title">Pay all from balance?</string>
+    <string name="bills_confirm_body">Amount to pay: %1$s\nWallet balance: %2$s</string>
+    <string name="bills_confirm_action">Pay all</string>
+    <string name="bills_paid">Paid %1$s.</string>
+    <string name="bill_annual_fee">Annual membership fee</string>
+    <string name="bill_other">Other charge</string>
+    <string name="bill_discount">List price %1$s · %2$d%% off</string>
+    <string name="bill_since">Since %1$s</string>
+    <string name="fine_overdue">Overdue fine</string>
+    <string name="fine_lost">Lost book</string>
+    <string name="fine_damaged">Damaged book</string>
+    <string name="wallet_settle_paid">Received %1$s to pay what you owe.</string>
+    <string name="wallet_tx_refund_cash">Cash refund at the desk</string>
+    <string name="wallet_tx_charge_refund">Lost book refund (book found)</string>
+    <string name="loans_report">Report lost / damaged</string>
+    <string name="loans_report_lost">Lost</string>
+    <string name="loans_report_damaged">Damaged</string>
+    <string name="loans_report_max">Most it can cost: %1$s</string>
+    <string name="loans_report_note">A librarian confirms it before anything is charged.</string>
+    <string name="loans_report_send">Send report</string>
+    <string name="loans_reported_lost">Reported lost · Waiting for the librarian</string>
+    <string name="loans_reported_damaged">Reported damaged · Waiting for the librarian</string>
+    <string name="loans_report_found">I found it</string>
 </resources>

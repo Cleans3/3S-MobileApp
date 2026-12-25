@@ -97,6 +97,21 @@ interface ShelfTapApi {
     @GET("api/me/loans")
     suspend fun loans(): List<Loan>
 
+    /** Says the book is lost or damaged; a librarian confirms it. 409 CONFLICT while a report is open. */
+    @POST("api/me/loans/{loanId}/report")
+    suspend fun report(@Path("loanId") loanId: String, @Body body: ReportRequest): Loan
+
+    /** The book was found: closes the member's own report. */
+    @DELETE("api/me/loans/{loanId}/report")
+    suspend fun withdrawReport(@Path("loanId") loanId: String)
+
+    @GET("api/me/bills")
+    suspend fun bills(): Bills
+
+    /** Pays everything owed from the balance, all or nothing (409 INSUFFICIENT_BALANCE). */
+    @POST("api/me/bills/pay")
+    suspend fun payBills(): Bills
+
     @GET("api/me/sessions")
     suspend fun sessions(): List<SessionItem>
 

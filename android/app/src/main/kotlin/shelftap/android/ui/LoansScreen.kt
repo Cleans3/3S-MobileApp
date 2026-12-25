@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.window.DialogProperties
@@ -61,6 +63,9 @@ import shelftap.android.R
 import shelftap.android.api.ApiException
 import shelftap.android.api.ErrorCode
 import shelftap.android.api.Fine
+import shelftap.android.api.FineKind
+import shelftap.android.api.ReportKind
+import shelftap.android.api.ReportSource
 import shelftap.android.api.Loan
 import shelftap.android.api.Wallet
 import shelftap.android.data.Repository
@@ -232,6 +237,32 @@ class LoansViewModel(private val repo: Repository) : ViewModel() {
         }
     }
 
+    /** Says a book is lost or damaged. A librarian confirms it, so nothing is charged here. */
+    fun report(loan: Loan, kind: ReportKind) = changeReport(loan) { repo.report(loan.loanId, kind) }
+
+    /** The member found the book. */
+    fun withdrawReport(loan: Loan) = changeReport(loan) { repo.withdrawReport(loan.loanId) }
+
+    private fun changeReport(loan: Loan, change: suspend () -> Unit) {
+        if (_state.value.busyId != null || _payingFineId.value != null) return
+        _state.update { it.copy(busyId = loan.loanId, error = null, errorOffline = false) }
+        viewModelScope.launch {
+            try {
+                change()
+            } catch (e: ApiException) {
+                _state.update { it.copy(error = e.userMessage(), errorOffline = e is ApiException.Network) }
+            }
+            // Whatever happened (a lost answer, a librarian got there first), the server's list is the truth.
+            try {
+                val loans = repo.loans()
+                _state.update { it.copy(list = Load.Ready(loans)) }
+            } catch (_: ApiException) {
+                // The list stays; the next refresh asks again.
+            }
+            _state.update { it.copy(busyId = null) }
+        }
+    }
+
     /** Loads the latest wallet balance and opens the payment confirmation dialog for [fine]. */
     fun requestPayFine(fine: Fine, title: String? = null) {
         if (_payingFineId.value != null || _state.value.busyId != null) return
@@ -326,6 +357,7 @@ fun LoansScreen() {
     val needsPassword by vm.needsPassword.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var reportingId by rememberSaveable { mutableStateOf<String?>(null) }
     LifecycleResumeEffect(Unit) {
         vm.refresh()
         onPauseOrDispose { }
@@ -384,6 +416,8 @@ fun LoansScreen() {
                             canTap = canTap,
                             onRenew = { vm.renew(loan) },
                             onPayFine = { f -> vm.requestPayFine(f, loan.title) },
+                            onReport = { reportingId = loan.loanId },
+                            onWithdraw = { vm.withdrawReport(loan) },
                             modifier = Modifier.then(itemMotion()).riseIn(index, rise),
                             // Beside a detail pane the card is also a button that chooses its loan.
                             selected = twoPane && loan.loanId == selected?.loanId, onSelect = if (twoPane) ({ selectedId = loan.loanId }) else null,
@@ -417,6 +451,8 @@ fun LoansScreen() {
                                 canTap = canTap,
                                 onRenew = { vm.renew(loan) },
                                 onPayFine = { f -> vm.requestPayFine(f, loan.title) },
+                                onReport = { reportingId = loan.loanId },
+                                onWithdraw = { vm.withdrawReport(loan) },
                             )
                         }
                     },
@@ -426,6 +462,13 @@ fun LoansScreen() {
     }
 
     if (needsPassword) StepUpDialog(onDismiss = vm::stepUpDismissed, onDone = vm::stepUpDone)
+    (state.list as? Load.Ready)?.value?.firstOrNull { it.loanId == reportingId && it.report == null }?.let { loan ->
+        ReportDialog(
+            loan,
+            onConfirm = { kind -> vm.report(loan, kind); reportingId = null },
+            onDismiss = { reportingId = null },
+        )
+    }
     pendingFine?.let { pending ->
         PayFineConfirmDialog(
             pending = pending,
@@ -447,6 +490,8 @@ private fun LoanDetail(
     canTap: Boolean,
     onRenew: () -> Unit,
     onPayFine: (Fine) -> Unit,
+    onReport: () -> Unit,
+    onWithdraw: () -> Unit,
 ) {
     val c = MaterialTheme.shelfTap
     val overdue = isOverdue(loan.dueAt)
@@ -468,16 +513,19 @@ private fun LoanDetail(
             container = if (overdue) c.dangerBg else c.surface, labelColor = if (overdue) c.danger else c.ink3, valueColor = if (overdue) c.danger else c.ink,
         )
     }
+    LoanCodeAndReport(loan)
     if (overdue) {
         Text(
             overdueWords(stringResource(R.string.loans_overdue), fine, loan),
             style = MaterialTheme.typography.labelLarge, color = c.danger,
         )
         Text(stringResource(R.string.loans_overdue_note), style = MaterialTheme.typography.bodyMedium, color = c.ink2)
-    } else if (loan.renewable || renewed) {
-        RenewButton(loan.title, renewing, renewed, enabled = canTap && !renewed, onClick = onRenew)
-    } else {
-        Text(stringResource(R.string.err_renewal_not_allowed), style = MaterialTheme.typography.bodyMedium, color = c.ink2)
+    } else if (loan.report == null) {
+        if (loan.renewable || renewed) {
+            RenewButton(loan.title, renewing, renewed, enabled = canTap && !renewed, onClick = onRenew)
+        } else {
+            Text(stringResource(R.string.err_renewal_not_allowed), style = MaterialTheme.typography.bodyMedium, color = c.ink2)
+        }
     }
     if (unpaidFine != null) {
         PayFineButton(
@@ -488,6 +536,73 @@ private fun LoanDetail(
             onClick = { onPayFine(unpaidFine) },
         )
     }
+    ReportButton(loan, onReport, onWithdraw)
+}
+
+/** The loan's ticket code and, while a librarian has not decided, what the member reported. */
+@Composable
+private fun LoanCodeAndReport(loan: Loan) {
+    val c = MaterialTheme.shelfTap
+    loan.ticketCode?.let { Text(stringResource(R.string.ticket_code, it), style = MaterialTheme.typography.bodySmall, color = c.ink2) }
+    loan.report?.let {
+        Text(
+            stringResource(if (it.kind == ReportKind.LOST) R.string.loans_reported_lost else R.string.loans_reported_damaged),
+            style = MaterialTheme.typography.labelLarge, color = c.warn,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+}
+
+/** "Lost / damaged", or "I found it" for the member's own report. Nothing on a server without the report route (it sends no price). */
+@Composable
+private fun ReportButton(loan: Loan, onReport: () -> Unit, onWithdraw: () -> Unit) {
+    val report = loan.report
+    if (report == null) {
+        if (loan.replacementVnd > 0) TextAction(stringResource(R.string.loans_report), onReport)
+    } else if (report.source == ReportSource.MEMBER) {
+        TextAction(stringResource(R.string.loans_report_found), onWithdraw)
+    }
+}
+
+/** Lost or damaged, with the most it can cost shown before the member sends it. */
+@Composable
+private fun ReportDialog(loan: Loan, onConfirm: (ReportKind) -> Unit, onDismiss: () -> Unit) {
+    val c = MaterialTheme.shelfTap
+    var kind by rememberSaveable { mutableStateOf<ReportKind?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+        title = { Text(stringResource(R.string.loans_report)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                Text(loan.title, style = MaterialTheme.typography.titleSmall)
+                ReportKind.entries.forEach { choice ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = Spacing.touch)
+                            .selectable(selected = kind == choice, role = Role.RadioButton, onClick = { kind = choice }),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = kind == choice, onClick = null)
+                        Text(stringResource(if (choice == ReportKind.LOST) R.string.loans_report_lost else R.string.loans_report_damaged))
+                    }
+                }
+                Text(stringResource(R.string.loans_report_max, formatVnd(loan.replacementVnd)), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.loans_report_note), style = MaterialTheme.typography.bodySmall, color = c.ink2)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { kind?.let(onConfirm) }, enabled = kind != null) { Text(stringResource(R.string.loans_report_send)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+/** What a charge is for. */
+internal fun fineKindLabel(kind: FineKind): Int = when (kind) {
+    FineKind.OVERDUE -> R.string.fine_overdue
+    FineKind.LOST -> R.string.fine_lost
+    FineKind.DAMAGED -> R.string.fine_damaged
 }
 
 @Composable
@@ -501,6 +616,8 @@ private fun LoanCard(
     canTap: Boolean,
     onRenew: () -> Unit,
     onPayFine: (Fine) -> Unit,
+    onReport: () -> Unit,
+    onWithdraw: () -> Unit,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     onSelect: (() -> Unit)? = null,
@@ -541,6 +658,7 @@ private fun LoanCard(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
+            LoanCodeAndReport(loan)
             if (onSelect != null) {
                 // Beside a detail pane the card only chooses its loan; the action button is in the pane (one button per loan, not two).
             } else if (unpaidFine != null) {
@@ -552,6 +670,8 @@ private fun LoanCard(
                     enabled = canTap,
                     onClick = { onPayFine(unpaidFine) },
                 )
+            } else if (loan.report != null) {
+                // Nothing to renew while a report is open.
             } else if (loan.renewable || renewed) {
                 Spacer(Modifier.weight(1f))
                 RenewButton(loan.title, renewing, renewed, enabled = canTap && !renewed, onClick = onRenew)
@@ -561,6 +681,7 @@ private fun LoanCard(
                     style = MaterialTheme.typography.bodySmall, color = c.ink2,
                 )
             }
+            if (onSelect == null) ReportButton(loan, onReport, onWithdraw)
         }
     }
 }
@@ -587,7 +708,7 @@ private fun StandaloneFineCard(fine: Fine, paying: Boolean, enabled: Boolean, on
             LucideIcon(LucideIcons.CircleAlert, tint = c.danger, size = Spacing.l)
             Text(stringResource(R.string.loans_unpaid_fine_card), style = MaterialTheme.typography.titleMedium)
         }
-        Text(stringResource(R.string.loans_fine_amount, formatVnd(fine.amountVnd)), style = MaterialTheme.typography.bodyMedium, color = c.danger)
+        Text(stringResource(R.string.loans_fine_amount, stringResource(fineKindLabel(fine.kind)), formatVnd(fine.amountVnd)), style = MaterialTheme.typography.bodyMedium, color = c.danger)
         PayFineButton(fine = fine, title = null, paying = paying, enabled = enabled, onClick = onPay)
     }
 }
@@ -624,6 +745,7 @@ private fun PayFineConfirmDialog(pending: PendingFinePay, onConfirm: () -> Unit,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 pending.title?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+                Text(stringResource(fineKindLabel(pending.fine.kind)), style = MaterialTheme.typography.bodyMedium)
                 Text(
                     stringResource(R.string.loans_pay_confirm_body, formatVnd(pending.fine.amountVnd), formatVnd(pending.balanceVnd)),
                     style = MaterialTheme.typography.bodyMedium,

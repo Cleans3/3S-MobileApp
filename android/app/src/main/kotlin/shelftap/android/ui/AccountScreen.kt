@@ -344,7 +344,7 @@ fun AccountScreen(onHistory: () -> Unit, onChangePassword: () -> Unit, onSession
             }
         }
         val top: @Composable () -> Unit = {
-            ProfileCard(me.fullName, me.email)
+            ProfileCard(me.fullName, me.email, me.discounts)
             if (!me.identityVerified) IdentityBanner()
             IntegrityBanner()
             state.error?.let { ErrorBanner(it, offline = state.errorOffline, onRetry = vm::load) }
@@ -524,7 +524,7 @@ private fun IdentityBanner() {
 }
 
 @Composable
-private fun ProfileCard(name: String, email: String) {
+private fun ProfileCard(name: String, email: String, discounts: List<String>) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.banner)).background(bannerBackground).padding(Spacing.l),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m),
@@ -535,8 +535,26 @@ private fun ProfileCard(name: String, email: String) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs / 2)) {
             Text(name, style = MaterialTheme.typography.titleLarge, color = Color.White)
             Text(email, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = ON_BANNER_SOFT))
+            // The fee discounts the desk granted. Me carries no percent, so the name alone.
+            val labels = discounts.mapNotNull(::discountLabel)
+            if (labels.isNotEmpty()) {
+                Row(Modifier.padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                    labels.forEach {
+                        Text(
+                            stringResource(it), style = MaterialTheme.typography.labelMedium, color = Color.White,
+                            modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = AVATAR_FILL)).padding(horizontal = Spacing.s, vertical = Spacing.xs / 2),
+                        )
+                    }
+                }
+            }
         }
     }
+}
+
+private fun discountLabel(discount: String): Int? = when (discount) {
+    "STUDENT" -> R.string.discount_student
+    "STAFF" -> R.string.discount_staff
+    else -> null
 }
 
 private const val AVATAR_FILL = 0.2f

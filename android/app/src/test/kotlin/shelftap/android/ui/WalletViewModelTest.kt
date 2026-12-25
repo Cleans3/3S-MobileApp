@@ -30,6 +30,7 @@ import shelftap.android.api.TopupStatus
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class WalletViewModelTest {
+    private val noBills = """{"items":[]}"""
     private val initialWallet = """{"balanceVnd":50000,"feePaidUntil":"2027-01-01","annualFeeVnd":50000,"transactions":[]}"""
     private val paidWallet = """{"balanceVnd":150000,"feePaidUntil":"2027-01-01","annualFeeVnd":50000,"transactions":[{"txId":"tx1","amountVnd":100000,"kind":"TOPUP_QR","refId":"tp1","balanceAfter":150000,"at":"2026-12-15T10:00:00Z"}]}"""
 
@@ -39,12 +40,18 @@ class WalletViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    /** A wallet answer and the bills answer that the view model asks for right after it. */
+    private fun ApiHarness.enqueueWallet(body: String) {
+        enqueue(200, body)
+        enqueue(200, noBills)
+    }
+
     private fun WalletViewModel.await(what: (WalletViewModel.UiState) -> Boolean) =
         runBlocking { withTimeout(5_000) { state.first(what) } }
 
     @Test
     fun pollingStopsWhenTopupBecomesPaidAndRefreshesWallet() = ApiHarness().use { h ->
-        h.enqueue(200, initialWallet)
+        h.enqueueWallet(initialWallet)
         val vm = WalletViewModel(h.repo, pollIntervalMs = 10L)
         vm.await { it.wallet is Load.Ready }
         vm.setScreenVisible(true)
@@ -52,7 +59,7 @@ class WalletViewModelTest {
         h.enqueue(201, """{"topupId":"tp1","amountVnd":100000,"qrPayload":"SHELFTAP-TOPUP|tp1|100000","status":"PENDING","expiresAt":"2026-12-15T10:10:00Z","paidAt":null}""")
         h.enqueue(200, """{"topupId":"tp1","amountVnd":100000,"qrPayload":"SHELFTAP-TOPUP|tp1|100000","status":"PENDING","expiresAt":"2026-12-15T10:10:00Z","paidAt":null}""")
         h.enqueue(200, """{"topupId":"tp1","amountVnd":100000,"qrPayload":"SHELFTAP-TOPUP|tp1|100000","status":"PAID","expiresAt":"2026-12-15T10:10:00Z","paidAt":"2026-12-15T10:01:00Z"}""")
-        h.enqueue(200, paidWallet)
+        h.enqueueWallet(paidWallet)
 
         vm.createTopup()
         val paidState = vm.await {
@@ -62,13 +69,13 @@ class WalletViewModelTest {
 
         // Ensure no extra poll fires after PAID stopped the loop.
         runBlocking { kotlinx.coroutines.delay(60L) }
-        assertEquals(5, h.server.requestCount)
+        assertEquals(7, h.server.requestCount)
         vm.stopPolling()
     }
 
     @Test
     fun pollingStopsWhenTopupExpires() = ApiHarness().use { h ->
-        h.enqueue(200, initialWallet)
+        h.enqueueWallet(initialWallet)
         val vm = WalletViewModel(h.repo, pollIntervalMs = 10L)
         vm.await { it.wallet is Load.Ready }
         vm.setScreenVisible(true)
@@ -81,13 +88,13 @@ class WalletViewModelTest {
         assertEquals(TopupStatus.EXPIRED, expiredState.topup?.status)
 
         runBlocking { kotlinx.coroutines.delay(60L) }
-        assertEquals(3, h.server.requestCount)
+        assertEquals(4, h.server.requestCount)
         vm.stopPolling()
     }
 
     @Test
     fun pollingStopsWhenScreenLeaves() = ApiHarness().use { h ->
-        h.enqueue(200, initialWallet)
+        h.enqueueWallet(initialWallet)
         val vm = WalletViewModel(h.repo, pollIntervalMs = 25L)
         vm.await { it.wallet is Load.Ready }
         vm.setScreenVisible(true)
@@ -106,7 +113,7 @@ class WalletViewModelTest {
 
     @Test
     fun invalidAmountDoesNotSendTopupRequest() = ApiHarness().use { h ->
-        h.enqueue(200, initialWallet)
+        h.enqueueWallet(initialWallet)
         val vm = WalletViewModel(h.repo, pollIntervalMs = 10L)
         vm.await { it.wallet is Load.Ready }
 
@@ -114,12 +121,12 @@ class WalletViewModelTest {
         vm.createTopup()
         assertNotNull(vm.state.value.amountError)
         assertNull(vm.state.value.topup)
-        assertEquals(1, h.server.requestCount)
+        assertEquals(2, h.server.requestCount)
     }
 
     @Test
     fun aCardSessionIsAskedForThePasswordAndTheTopupIsCreatedOnceAfterIt() = ApiHarness().use { h ->
-        h.enqueue(200, initialWallet)
+        h.enqueueWallet(initialWallet)
         val vm = WalletViewModel(h.repo, pollIntervalMs = 10L)
         vm.await { it.wallet is Load.Ready }
 
@@ -136,13 +143,13 @@ class WalletViewModelTest {
         assertEquals("tp9", created.topup?.topupId)
         assertEquals(false, created.needsPassword)
         vm.stopPolling()
-        // wallet, the refused create, the create again
-        assertEquals(3, h.server.requestCount)
+        // wallet and bills, the refused create, the create again
+        assertEquals(4, h.server.requestCount)
     }
 
     @Test
     fun aSecondStepUpAnswerAfterThePasswordShowsTheErrorInsteadOfLooping() = ApiHarness().use { h ->
-        h.enqueue(200, initialWallet)
+        h.enqueueWallet(initialWallet)
         val vm = WalletViewModel(h.repo, pollIntervalMs = 10L)
         vm.await { it.wallet is Load.Ready }
 
@@ -153,12 +160,12 @@ class WalletViewModelTest {
         vm.stepUpDone()
         val failed = vm.await { it.topupError != null }
         assertEquals(false, failed.needsPassword)
-        assertEquals(3, h.server.requestCount)
+        assertEquals(4, h.server.requestCount)
     }
 
     @Test
     fun cancellingThePasswordDialogCreatesNoTopup() = ApiHarness().use { h ->
-        h.enqueue(200, initialWallet)
+        h.enqueueWallet(initialWallet)
         val vm = WalletViewModel(h.repo, pollIntervalMs = 10L)
         vm.await { it.wallet is Load.Ready }
 
@@ -169,14 +176,14 @@ class WalletViewModelTest {
         val after = vm.await { !it.needsPassword }
         assertNull(after.topup)
         assertNull(after.topupError)
-        assertEquals(2, h.server.requestCount)
+        assertEquals(3, h.server.requestCount)
     }
 
     // --- The balance is asked again on coming back to the screen (money also moves at the kiosk and the desk) ---
 
     @Test
     fun comingBackToTheScreenShowsTheNewBalanceWithoutTheSkeleton() = ApiHarness().use { h ->
-        h.enqueue(200, initialWallet)
+        h.enqueueWallet(initialWallet)
         val vm = WalletViewModel(h.repo)
         vm.await { it.wallet is Load.Ready }
         vm.walletFetches.awaitIdle()
@@ -187,12 +194,13 @@ class WalletViewModelTest {
                 .body(initialWallet.replace("\"balanceVnd\":50000", "\"balanceVnd\":90000"))
                 .headersDelay(200, TimeUnit.MILLISECONDS).build(),
         )
+        h.enqueue(200, noBills)
         vm.refreshWallet()
         val during = vm.state.value.wallet
         assertTrue(during is Load.Ready && during.value.balanceVnd == 50_000L, "the old figures stay while it asks, no skeleton")
         val after = vm.await { (it.wallet as? Load.Ready)?.value?.balanceVnd == 90_000L }
         assertEquals(90_000L, (after.wallet as Load.Ready).value.balanceVnd)
-        assertEquals(2, h.server.requestCount)
+        assertEquals(4, h.server.requestCount)
     }
 
     @Test
@@ -201,15 +209,16 @@ class WalletViewModelTest {
             MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body(initialWallet)
                 .headersDelay(200, TimeUnit.MILLISECONDS).build(),
         )
+        h.enqueue(200, noBills)
         val vm = WalletViewModel(h.repo)
         vm.refreshWallet() // the screen's resume effect fires right after the view model's own first load
         vm.await { it.wallet is Load.Ready }
-        assertEquals(1, h.server.requestCount)
+        assertEquals(2, h.server.requestCount)
     }
 
     @Test
     fun aFailedRefreshKeepsTheFiguresWithTheMessageAboveThemAndTheNextOneClearsIt() = ApiHarness().use { h ->
-        h.enqueue(200, initialWallet)
+        h.enqueueWallet(initialWallet)
         val vm = WalletViewModel(h.repo)
         vm.await { it.wallet is Load.Ready }
         vm.walletFetches.awaitIdle()
@@ -220,10 +229,10 @@ class WalletViewModelTest {
         assertTrue(failed.wallet is Load.Ready, "the figures stay, as the loans keep their list")
         vm.walletFetches.awaitIdle()
 
-        h.enqueue(200, initialWallet)
+        h.enqueueWallet(initialWallet)
         vm.refreshWallet()
         assertEquals(null, vm.await { it.wallet is Load.Ready && it.refreshError == null }.refreshError)
-        assertEquals(3, h.server.requestCount)
+        assertEquals(5, h.server.requestCount)
     }
 
     // --- Helpers of the screen ---
@@ -263,6 +272,8 @@ class WalletViewModelTest {
         assertEquals(R.string.wallet_tx_topup_cash, walletKindLabel(shelftap.android.api.WalletTxKind.TOPUP_CASH))
         assertEquals(R.string.wallet_tx_annual_fee, walletKindLabel(shelftap.android.api.WalletTxKind.ANNUAL_FEE))
         assertEquals(R.string.wallet_tx_fine_payment, walletKindLabel(shelftap.android.api.WalletTxKind.FINE_PAYMENT))
+        assertEquals(R.string.wallet_tx_refund_cash, walletKindLabel(shelftap.android.api.WalletTxKind.REFUND_CASH))
+        assertEquals(R.string.wallet_tx_charge_refund, walletKindLabel(shelftap.android.api.WalletTxKind.CHARGE_REFUND))
         assertEquals(R.string.wallet_tx_other, walletKindLabel(shelftap.android.api.WalletTxKind.OTHER))
     }
 }
