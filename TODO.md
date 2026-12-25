@@ -1,6 +1,6 @@
 # TODO
 
-Collected 2026-12-23. Items 1-9 are done. Items 10-15 were added 2026-12-25; none is started, and their order is a proposal the user has not decided. Items marked **Open** wait on a decision.
+Collected 2026-12-23. Items 1-9 are done. Items 10-20 were added 2026-12-25. Of 10-15 none is started, and their order is a proposal the user has not decided. Items 16-19 are in progress, and 20 is not started. Items marked **Open** wait on a decision.
 
 ## 1. CCCD login with trusted accounts
 
@@ -130,3 +130,47 @@ Goal: a member taps their chip CCCD to sign in without typing the CAN (the last 
 - `NfcGateTest` has run only on an emulator: 2 passed, 1 skipped (the case that needs NFC). Run it on a phone with NFC (SEC-62). Source: `optimization/log/opt-ui-ux.md` line 773.
 - `security/EVIDENCE.md` line 31 still says the Android instrumented tests were not run. `optimization/log/opt-ui-ux.md` line 158 records `KeystoreRefreshTokenVaultTest` passing on the Xiaomi, so the SEC-54 and SEC-55 evidence needs an update. Not edited yet.
 - CAP file and real card not built (SEC-80, PLANNED). Needs the Oracle Java Card SDK and ant-javacard.
+
+## 16. Member add-ons
+
+**In progress 2026-12-25.**
+
+- Today: three exclusive member types that only set the annual fee (`server/API.md` "Annual fees").
+- Work: one member kind. `STUDENT` and `STAFF` become discount add-ons, granted by staff. Base fee 100000 VND, `STUDENT` 50 % off, `STAFF` 100 % off. Both may be set; the bigger discount counts, they never add up.
+- "Bạn đọc ngoài" disappears. The deprecated `memberType` stays for the installed Android app and the desktop app.
+- Assumption, not a user decision: the labels "Sinh viên" and "Cán bộ", and that a discount applies to the annual fee only.
+- Order: `server/API.md`, server, clients.
+
+## 17. Borrowing tickets
+
+**In progress 2026-12-25.**
+
+- Today: a reservation holds a copy, but nothing ties it to the loan, and the desk types a tag by hand for each loan.
+- Work: a ticket (phiếu mượn, code `PM-000123`) is the borrowing record a reservation or a loan carries. Its status is derived from that reservation or loan, never stored twice.
+- Reserving creates the ticket at once. Phone, kiosk and desk checkouts serve the member's reservation ticket, or create one.
+- At the desk: check before lending and list every problem, lend without an NFC tag, hand over, take back, cancel.
+- A closed ticket is found only by its exact code and shows no member: staff never see reading history.
+
+## 18. Staff web redesign and search with any key
+
+**In progress 2026-12-25.**
+
+- Three pages: **Thành viên**, **Sách**, **Phiếu mượn**. `ADMIN` also gets Báo cáo, Quản trị, Nhật ký and API.
+- Each page starts with a search bar and a create button. Choosing a result opens a split view below the list: a sticky info panel on the left, lists on the right that are switched on and off from the panel.
+- Search takes any key (member, card, ticket code, barcode, tag, ISBN, title), and the page shows why a row matched.
+- The three pages refresh what is on screen every 20 s, without losing scroll, selection or a half-filled form.
+- "Tạo phiếu mượn" on a member or a book opens ticket creation with that side filled. When that side has problems, the page stays and shows the reasons.
+
+## 19. Payments: pay what you owe
+
+**In progress 2026-12-25.**
+
+- What was wrong: money is topped up without saying what for, it cannot be taken back (SEC-42), and a fine paid in cash leaves no line in the payment history.
+- Work: money exists for two charges only, the annual fee and overdue fines. The member sees the bills and pays exactly what is short, or all of it from the balance. Staff can pay a balance back in cash. One payment history includes cash fines.
+
+## 20. Charge for a lost or damaged book
+
+**Not started.**
+
+- Today: a copy on loan cannot be marked lost (409 `CONFLICT`, `server/API.md` `PUT /api/copies`) and nothing is charged.
+- Open: a price per title, or one flat amount?
