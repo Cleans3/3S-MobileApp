@@ -100,7 +100,7 @@ One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on t
 - Cards: issue (C1, C9), re-issue, mark lost, unblock (C4), update the profile and photo on the card (C6, C9).
 - Circulation: check out (by book tag), check in (by book tag), view a member's loans, fines and wallet.
 - Catalog: add and edit titles and copies, assign each copy its barcode and NFC tag ID.
-- Fines & Wallet: see overdue fines, record cash payment, record cash wallet top-ups.
+- Fines & Wallet: see fines (overdue, lost, damaged), record cash payment, record cash wallet top-ups.
 - Reports: overdue loans, popular titles, active members.
 
 ## 5. Android member app (online)
@@ -125,11 +125,12 @@ One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on t
 
 - `member` (profile, discount add-ons, status, account login, `balance_vnd`, `fee_paid_until`)
 - `card` (card ID, member, public key, admin key reference, status: active / blocked / lost / revoked, issued at)
-- `title` (ISBN, title, authors, subjects, cover) and `copy` (title, barcode, tag ID, shelf, status)
+- `title` (ISBN, title, authors, subjects, cover, replacement price) and `copy` (title, barcode, tag ID, shelf, status)
 - `loan` (copy, member, out at, due at, returned at, renewals)
 - `reservation` (title, member, placed at, ready at, held copy, from shelf, status)
 - `ticket` (number, source, title, and the reservation or the loan it belongs to)
-- `fine` (loan, amount, paid at)
+- `fine` (loan, kind: overdue / lost / damaged, amount, paid at)
+- `loan_report` (loan, kind: lost / damaged, source: member / system, reported at, status)
 - `wallet_tx` (member, amount_vnd, kind, ref_id, balance_after, at)
 - `topup` (member, amount_vnd, status, created_at, expires_at, paid_at)
 - `staff` (librarian and admin accounts)
@@ -137,7 +138,7 @@ One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on t
 
 ### 6.2 Loan policy (defaults, set in config)
 
-Everybody is a member. `STUDENT` and `STAFF` are add-ons granted by staff that only discount the annual fee (base 100000 VND; 50 % and 100 %, the bigger one counts). Money exists for two charges, the annual fee and overdue fines: a member pays what they owe, and staff can pay a remaining balance back in cash.
+Everybody is a member. `STUDENT` and `STAFF` are add-ons granted by staff that only discount the annual fee (base 100000 VND; 50 % and 100 %, the bigger one counts). Money exists for two charges, the annual fee and fines (overdue, lost or damaged book): a member pays what they owe, and staff can pay a remaining balance back in cash.
 
 14-day loans, at most 5 at once, 1 renewal if nobody has reserved the title, overdue fine per day per book, no new loans while a fine is unpaid, a book is out past its due date, or the annual membership fee is past due. The fine of an overdue book is recorded when it comes back; until then the apps show it so far (days late × the daily fine).
 
@@ -152,9 +153,23 @@ Everybody is a member. `STUDENT` and `STAFF` are add-ons granted by staff that o
 
 A ticket (phiếu mượn, `PM-000123`) is the record a reservation or a loan carries; its status is derived from that reservation or loan. Reserving creates it; the checkout that serves the reservation keeps it. At the desk a librarian sees every reason a loan would be refused before lending, can lend a copy without an NFC tag, hand over, take back and cancel. A closed ticket is found only by its exact number and shows no member.
 
+### 6.5 Lost and damaged books
+
+A report opens by one tap of the member, or by itself for a loan more than 30 days overdue (once per loan). It charges nothing: it puts the ticket in the desk's work list, and the librarian picks one outcome with the amount already filled in. The same decision works on a borrowed ticket without a report (damage seen at the desk).
+
+| Outcome | Copy | Suggested charge |
+|---|---|---|
+| Lost | `LOST` | the replacement price |
+| Badly damaged | `WITHDRAWN` | the replacement price |
+| Slightly damaged | stays lendable | 30 % of the price |
+| Dismiss | unchanged, the loan goes on | none |
+
+The price is the title's own, else 150000 VND. The overdue fine is recorded as at a return; for a book the member reported lost, late days stop at the report. The member is mailed the decision and the amounts, never the book's title. A copy found again is lendable: an unpaid lost charge is dropped, a paid one goes back to the balance once, unless the loan has already lost its member link (then the desk refunds by hand).
+
 ## 7. Privacy and security constraints
 
 - Reading history is personal data (Law 91/2025/QH15, Decree 356/2025/NĐ-CP) that this project protects at the sensitive level by choice: the member can turn it off, and returned loans lose their member link after a retention period.
+- A closed reservation (fulfilled, cancelled or expired) is reading history too: with history off it is deleted, the retention run deletes it after the same period, and a card tap sees only the open ones.
 - The server keeps a request log for the admin (who, device, route template, result, time) for 30 days, with no bodies, query strings or ids in paths, so it does not say which book anyone looked at.
 - The card's personal data is useless without the PIN; its admin key and the server's database never travel to a member device.
 - The 6-digit PIN-derived key could be brute-forced from a dumped chip; that protection rests on the chip's tamper resistance and the 3-try limit. The threat model lives in `security/`.
@@ -178,3 +193,4 @@ Members have a **server-side wallet** backed by an append-only transaction ledge
 - 2026-12-16: đang giữ sách quá hạn thì không mượn thêm được (`OVERDUE_LOAN`), trả xong mới mượn tiếp. Tiền phạt vẫn ghi lúc trả sách; trước đó app hiện số tạm tính.
 - 2026-12-25: một loại bạn đọc; sinh viên (giảm 50 %) và cán bộ (giảm 100 %) là ưu đãi phí thường niên. Phiếu mượn gắn với đặt trước và lượt mượn. Trả đúng khoản đang nợ; số dư còn lại rút được bằng tiền mặt.
 - 2026-12-24: bỏ luật chừa 1 bản trên kệ (còn bản nào cũng giữ được), mỗi người 1 lượt đặt cho mỗi đầu sách (§6.3).
+- 2026-12-25: sách mất, hỏng: bạn đọc (hoặc hệ thống, quá hạn hơn 30 ngày) chỉ báo, thủ thư quyết định một lần (§6.5). Tiền đền là một khoản phạt như phạt quá hạn. Lượt đặt đã đóng là lịch sử đọc: tắt lịch sử thì xoá.

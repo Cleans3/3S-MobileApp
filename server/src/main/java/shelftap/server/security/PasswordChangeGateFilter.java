@@ -31,6 +31,7 @@ public class PasswordChangeGateFilter extends OncePerRequestFilter {
     private static final Pattern TOPUP_PATH = Pattern.compile("/api/me/topups/[^/]+");
     private static final Pattern PAY_BALANCE_PATH = Pattern.compile("/api/me/fines/[^/]+/pay-from-balance");
     private static final Pattern RENEW_PATH = Pattern.compile("/api/loans/[^/]+/renew");
+    private static final Pattern REPORT_PATH = Pattern.compile("/api/me/loans/[^/]+/report");
 
     private final MemberRepository members;
     private final JsonMapper mapper;
@@ -81,7 +82,10 @@ public class PasswordChangeGateFilter extends OncePerRequestFilter {
             return path.equals("/api/loans") || path.equals("/api/me/returns")
                       || path.equals("/api/me/topups") || path.equals("/api/me/bills/pay") || path.equals("/api/me/card/blocked")
                       || PAY_BALANCE_PATH.matcher(path).matches()
-                    || RENEW_PATH.matcher(path).matches();
+                    || RENEW_PATH.matcher(path).matches() || REPORT_PATH.matcher(path).matches();
+        }
+        if ("DELETE".equals(method)) {
+            return REPORT_PATH.matcher(path).matches();
         }
         if ("PUT".equals(method)) {
             return path.equals("/api/me/privacy");

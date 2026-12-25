@@ -21,7 +21,7 @@ import java.util.UUID;
 public class DeskTitles {
     /** `DeskTitle` of API.md. */
     public record DeskTitle(UUID titleId, String isbn, String title, List<String> authors, List<String> subjects, String coverUrl,
-                            int copiesAvailable, int copiesTotal, String matchedBy, UUID matchedCopyId, UUID matchedTicketId) {
+                            int copiesAvailable, int copiesTotal, Integer replacementPriceVnd, String matchedBy, UUID matchedCopyId, UUID matchedTicketId) {
     }
 
     private static final String HITS = """
@@ -46,7 +46,7 @@ public class DeskTitles {
             best as (select distinct on (title_id) * from hit order by title_id, pri, ticket_id)
             """;
 
-    private static final String COLUMNS = "select t.id, t.isbn, t.title, t.authors, t.subjects, t.cover_url, " + Catalog.AVAILABLE
+    private static final String COLUMNS = "select t.id, t.isbn, t.title, t.authors, t.subjects, t.cover_url, t.replacement_price_vnd, " + Catalog.AVAILABLE
             + " as available, (select count(*) from copy c where c.title_id = t.id) as total, ";
 
     private final JdbcClient jdbc;
@@ -89,7 +89,7 @@ public class DeskTitles {
         List<DeskTitle> items = jdbc.sql(select).params(params)
                 .query((rs, n) -> new DeskTitle(rs.getObject("id", UUID.class), rs.getString("isbn"), rs.getString("title"),
                         strings(rs.getArray("authors")), strings(rs.getArray("subjects")), rs.getString("cover_url"), rs.getInt("available"),
-                        rs.getInt("total"), rs.getString("matched_by"), rs.getObject("copy_id", UUID.class),
+                        rs.getInt("total"), rs.getObject("replacement_price_vnd", Integer.class), rs.getString("matched_by"), rs.getObject("copy_id", UUID.class),
                         rs.getObject("ticket_id", UUID.class)))
                 .list();
         if (items.stream().anyMatch(i -> "MEMBER".equals(i.matchedBy()))) {

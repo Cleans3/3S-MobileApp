@@ -28,6 +28,7 @@ import shelftap.server.web.ErrorCode;
 import shelftap.server.wallet.WalletService;
 import shelftap.server.loan.LoanService;
 import shelftap.server.loan.LoanViews;
+import shelftap.server.loan.LossService;
 import shelftap.server.config.ShelfTapProperties;
 import shelftap.server.security.JwtService.Caller;
 
@@ -66,6 +67,9 @@ class MeController {
     record ReturnRequest(@NotBlank @Size(max = 16) String tagId) {
     }
 
+    record ReportRequest(@NotNull shelftap.server.loan.LossService.Kind kind) {
+    }
+
     private final MemberService members;
     private final AuthService auth;
     private final SessionService sessions;
@@ -80,10 +84,12 @@ class MeController {
     private final Clock clock;
     private final ShelfTapProperties props;
     private final DataRightsService dataRights;
+    private final LossService losses;
 
     MeController(MemberService members, AuthService auth, SessionService sessions, LoanService loans, LoanViews views, FineRepository fines,
                  WalletService wallet, TopupService topups, FineService fineService, CardService cards, Clock clock, ShelfTapProperties props,
-                 DataRightsService dataRights, BillService bills) {
+                 DataRightsService dataRights, BillService bills, LossService losses) {
+        this.losses = losses;
         this.bills = bills;
         this.members = members;
         this.auth = auth;
@@ -168,6 +174,19 @@ class MeController {
         return views.current(Caller.from(jwt).id());
     }
 
+    @PostMapping("/loans/{loanId}/report")
+    @ResponseStatus(HttpStatus.CREATED)
+    LoanViews.LoanDto report(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID loanId, @Valid @RequestBody ReportRequest request) {
+        losses.report(Caller.from(jwt).id(), loanId, request.kind());
+        return views.loan(loanId).orElseThrow();
+    }
+
+    @DeleteMapping("/loans/{loanId}/report")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void withdrawReport(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID loanId) {
+        losses.withdraw(Caller.from(jwt).id(), loanId);
+    }
+
     @PostMapping("/returns")
     LoanViews.ReturnResultDto returnBook(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ReturnRequest request) {
         LoanService.ReturnedLoan returned = loans.returnByTag(request.tagId(), Caller.from(jwt).id());
@@ -185,7 +204,9 @@ class MeController {
 
     @GetMapping("/reservations")
     List<LoanViews.ReservationDto> reservations(@AuthenticationPrincipal Jwt jwt) {
-        return views.reservations(Caller.from(jwt).id());
+        Caller caller = Caller.from(jwt);
+        // A closed reservation says what the member wanted to read: only a session that may read the history sees it.
+        return views.reservations(caller.id(), !caller.hasFreshPasswordLogin(clock.instant(), props.auth().stepUpAge()));
     }
 
     @GetMapping("/fines")

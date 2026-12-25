@@ -22,26 +22,26 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** What a member owes (the annual fee and overdue fines, nothing else), paying it, and the history of what was paid. */
+/** What a member owes (the annual fee and fines: overdue, lost or damaged; nothing else), paying it, and the history of what was paid. */
 @Service
 public class BillService {
-    public record Bill(String kind, UUID refId, String title, long amountVnd, Long listPriceVnd, Integer discountPercent, LocalDate since) {
+    public record Bill(String kind, UUID refId, String title, long amountVnd, Long listPriceVnd, Integer discountPercent, LocalDate since, String fineKind) {
     }
 
     public record Bills(List<Bill> items, long totalVnd, long balanceVnd, long shortfallVnd) {
     }
 
-    public record Payment(Instant at, String kind, String method, long amountVnd, String effect, UUID refId, String title) {
+    public record Payment(Instant at, String kind, String method, long amountVnd, String effect, UUID refId, String title, String fineKind) {
     }
 
     /** The ledger, plus the fines paid in cash at the desk, which have no ledger row. */
     private static final String PAYMENTS = """
             from (select w.at, case w.kind when 'ANNUAL_FEE' then 'ANNUAL_FEE' when 'FINE_PAYMENT' then 'FINE'
-                                           when 'REFUND_CASH' then 'REFUND' else 'TOPUP' end as kind,
+                                           when 'REFUND_CASH' then 'REFUND' when 'CHARGE_REFUND' then 'REFUND' else 'TOPUP' end as kind,
                          case w.kind when 'TOPUP_QR' then 'QR' when 'TOPUP_CASH' then 'CASH' when 'REFUND_CASH' then 'CASH'
                                      else 'BALANCE' end as method,
                          abs(w.amount_vnd) as amount_vnd, case when w.amount_vnd > 0 then 'CREDIT' else 'DEBIT' end as effect,
-                         w.ref_id, case when w.kind = 'FINE_PAYMENT' then w.ref_id end as fine_id, w.id
+                         w.ref_id, case when w.kind in ('FINE_PAYMENT', 'CHARGE_REFUND') then w.ref_id end as fine_id, w.id
                     from wallet_tx w where w.member_id = :m
                   union all
                   select f.paid_at, 'FINE', 'CASH', f.amount_vnd, 'NONE', f.id, f.id, f.id
@@ -83,16 +83,16 @@ public class BillService {
         if (fees.isFeeDue(member)) {
             int percent = policy.percentFor(member.discounts());
             items.add(new Bill("ANNUAL_FEE", null, null, policy.annualFor(member), percent == 0 ? null : policy.annualBaseVnd(),
-                    percent == 0 ? null : percent, member.feePaidUntil));
+                    percent == 0 ? null : percent, member.feePaidUntil, null));
         }
         items.addAll(jdbc.sql("""
-                        select f.id, f.amount_vnd, f.assessed_at, t.title
+                        select f.id, f.amount_vnd, f.assessed_at, f.kind, t.title
                         from fine f left join loan l on l.id = f.loan_id left join copy c on c.id = l.copy_id
                              left join title t on t.id = c.title_id
                         where f.member_id = :m and f.paid_at is null order by f.assessed_at, f.id""")
                 .param("m", memberId)
                 .query((rs, n) -> new Bill("FINE", rs.getObject("id", UUID.class), rs.getString("title"), rs.getLong("amount_vnd"), null, null,
-                        calendar.dateOf(rs.getObject("assessed_at", OffsetDateTime.class).toInstant())))
+                        calendar.dateOf(rs.getObject("assessed_at", OffsetDateTime.class).toInstant()), rs.getString("kind")))
                 .list());
         long total = items.stream().mapToLong(Bill::amountVnd).sum();
         return new Bills(items, total, member.balanceVnd, Math.max(0, total - member.balanceVnd));
@@ -144,13 +144,13 @@ public class BillService {
     public PageDto<Payment> payments(UUID memberId, int page, int size) {
         member(memberId);
         long total = jdbc.sql("select count(*) " + PAYMENTS).param("m", memberId).query(Long.class).single();
-        List<Payment> items = jdbc.sql("select p.at, p.kind, p.method, p.amount_vnd, p.effect, p.ref_id, t.title " + PAYMENTS
+        List<Payment> items = jdbc.sql("select p.at, p.kind, p.method, p.amount_vnd, p.effect, p.ref_id, t.title, f.kind as fine_kind " + PAYMENTS
                         // within one second as in WalletTxRepository.SAME_SECOND, on this list's own kind names
                         + " order by p.at desc, case p.kind when 'REFUND' then 0 when 'FINE' then 1 when 'ANNUAL_FEE' then 2 else 3 end, p.id"
                         + " limit :size offset :offset")
                 .param("m", memberId).param("size", size).param("offset", (long) page * size)
                 .query((rs, n) -> new Payment(rs.getObject("at", OffsetDateTime.class).toInstant(), rs.getString("kind"), rs.getString("method"),
-                        rs.getLong("amount_vnd"), rs.getString("effect"), rs.getObject("ref_id", UUID.class), rs.getString("title")))
+                        rs.getLong("amount_vnd"), rs.getString("effect"), rs.getObject("ref_id", UUID.class), rs.getString("title"), rs.getString("fine_kind")))
                 .list();
         audit.log("MEMBER_PAYMENTS_VIEW", memberId.toString(), "OK");
         return new PageDto<>(items, page, size, total);

@@ -35,12 +35,12 @@ class LibraryZoneCheckoutUnitTest {
         MemberRepository members = mock(MemberRepository.class);
         CopyRepository copies = mock(CopyRepository.class);
         ShelfTapProperties props = mock(ShelfTapProperties.class);
-        when(props.loan()).thenReturn(new ShelfTapProperties.Loan(14, 5, 1, 1000, Duration.ofDays(3), Duration.ofDays(2), 5));
+        when(props.loan()).thenReturn(new ShelfTapProperties.Loan(14, 5, 1, 1000, Duration.ofDays(3), Duration.ofDays(2), 5, 150_000, 30, Duration.ofDays(30)));
         when(props.fees()).thenReturn(new ShelfTapProperties.Fees(100_000, Map.of()));
         LoanService loans = new LoanService(members, copies, mock(LoanRepository.class), mock(FineRepository.class),
                 mock(ReservationRepository.class), mock(ReservationService.class), mock(Retention.class),
                 mock(org.springframework.jdbc.core.simple.JdbcClient.class), mock(AuditService.class), CLOCK, props,
-                new LibraryCalendar(CLOCK, ZoneId.of("Asia/Ho_Chi_Minh")), mock(TicketStore.class));
+                new LibraryCalendar(CLOCK, ZoneId.of("Asia/Ho_Chi_Minh")), mock(TicketStore.class), mock(LossStore.class));
         Member m = new Member();
         m.id = UUID.randomUUID();
         m.status = Member.Status.ACTIVE;

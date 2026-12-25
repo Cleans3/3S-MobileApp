@@ -109,10 +109,15 @@ public class JwtService {
          */
         public Caller requireFreshPasswordLogin(Instant now, java.time.Duration maxAge) {
             requirePasswordLogin();
-            if (authTime == null || now.isAfter(authTime.plus(maxAge))) {
+            if (!hasFreshPasswordLogin(now, maxAge)) {
                 throw new ApiException(ErrorCode.STEP_UP_REQUIRED, "enter your password again for this action");
             }
             return this;
+        }
+
+        /** True when {@link #requireFreshPasswordLogin} would pass. */
+        public boolean hasFreshPasswordLogin(Instant now, java.time.Duration maxAge) {
+            return passwordLogin && authTime != null && !now.isAfter(authTime.plus(maxAge));
         }
 
         /** A card tap proves possession only. Endpoints on personal data call this and fail closed unless the session came from a password. */

@@ -28,12 +28,16 @@ import java.util.regex.Pattern;
  */
 @Component
 public class TicketViews {
-    public enum Filter { OPEN, WAITING, READY, BORROWED, OVERDUE }
+    public enum Filter { OPEN, WAITING, READY, BORROWED, OVERDUE, REPORTED }
+
+    /** The amounts a resolve suggests for this book. */
+    public record Charges(long lostVnd, long majorVnd, long minorVnd) {
+    }
 
     public record Ticket(UUID ticketId, String code, String status, String source, Instant createdAt, UUID memberId, String memberName,
                          UUID titleId, String title, String coverUrl, UUID copyId, String barcode, String shelf, UUID reservationId,
                          UUID loanId, boolean fromShelf, Instant holdUntil, Instant outAt, Instant dueAt, Instant returnedAt,
-                         int renewals, int overdueDays, int fineDueVnd) {
+                         int renewals, int overdueDays, int fineDueVnd, LossStore.Report report, Charges charges) {
     }
 
     private static final Pattern CODE = Pattern.compile("(?i)PM-?(\\d{1,18})");
@@ -42,12 +46,15 @@ public class TicketViews {
     // ponytail: the derived status cannot be indexed, so a list reads every ticket; store an open flag if the table grows large.
     private static final String FROM = """
              from (select k.id, k.number, k.source, k.created_at, k.title_id, t.title, t.isbn, t.cover_url, k.reservation_id, k.loan_id,
-                          case when k.loan_id is null then r.status when l.returned_at is null then 'BORROWED' else 'RETURNED' end as status,
+                          case when k.loan_id is null then r.status when l.returned_at is null then 'BORROWED' when l.lost then 'LOST'
+                               else 'RETURNED' end as status,
+                          t.replacement_price_vnd, p.kind as report_kind, p.source as report_source, p.reported_at,
                           coalesce(r.from_shelf, false) as from_shelf, r.ready_at, coalesce(l.member_id, r.member_id) as member_id,
                           c.id as copy_id, c.barcode, c.tag_id, c.shelf, l.out_at, l.due_at, l.returned_at, coalesce(l.renewals, 0) as renewals
                      from ticket k join title t on t.id = k.title_id
                      left join reservation r on r.id = k.reservation_id
                      left join loan l on l.id = k.loan_id
+                     left join loan_report p on p.loan_id = l.id and p.status = 'OPEN'
                      left join copy c on c.id = coalesce(l.copy_id, r.held_copy_id)) v
              left join member m on m.id = v.member_id
             """;
@@ -76,6 +83,7 @@ public class TicketViews {
             case OPEN -> OPEN;
             case WAITING, READY, BORROWED -> "v.status = '" + filter.name() + "'";
             case OVERDUE -> "v.status = 'BORROWED' and v.due_at < :now";
+            case REPORTED -> "v.status = 'BORROWED' and v.report_kind is not null";
         };
         if (filter == Filter.OVERDUE) {
             params.put("now", LoanViews.odt(clock.instant()));
@@ -113,6 +121,7 @@ public class TicketViews {
         String order = switch (filter) {
             case READY -> "v.ready_at + make_interval(secs => case when v.from_shelf then :shelfHold else :hold end), v.number";
             case OVERDUE -> "v.due_at, v.number";
+            case REPORTED -> "v.reported_at, v.number";
             default -> "v.number desc";
         };
         if (filter == Filter.READY) {
@@ -146,12 +155,19 @@ public class TicketViews {
         Instant readyAt = instant(rs, "ready_at");
         Instant dueAt = instant(rs, "due_at");
         int late = status.equals("BORROWED") ? Math.toIntExact(LoanService.overdueDays(dueAt, clock.instant())) : 0;
+        boolean borrowed = status.equals("BORROWED");
+        Charges charges = null;
+        if (borrowed) {
+            long price = policy.replacementVnd(rs.getObject("replacement_price_vnd", Integer.class));
+            charges = new Charges(price, price, policy.minorDamageVnd(price));
+        }
         return new Ticket(rs.getObject("id", UUID.class), TicketStore.code(rs.getLong("number")), status, rs.getString("source"),
                 instant(rs, "created_at"), open ? rs.getObject("member_id", UUID.class) : null, open ? rs.getString("full_name") : null,
                 rs.getObject("title_id", UUID.class), rs.getString("title"), rs.getString("cover_url"), rs.getObject("copy_id", UUID.class),
                 rs.getString("barcode"), rs.getString("shelf"), rs.getObject("reservation_id", UUID.class), rs.getObject("loan_id", UUID.class),
                 fromShelf, status.equals("READY") ? readyAt.plus(fromShelf ? policy.shelfHold() : policy.reservationHold()) : null,
-                instant(rs, "out_at"), dueAt, instant(rs, "returned_at"), rs.getInt("renewals"), late, late * policy.finePerDayVnd());
+                instant(rs, "out_at"), dueAt, instant(rs, "returned_at"), rs.getInt("renewals"), late, late * policy.finePerDayVnd(),
+                borrowed ? LoanViews.report(rs) : null, charges);
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

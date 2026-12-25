@@ -131,3 +131,6 @@ SEC-129	Phiếu mượn: chỉ thủ thư, phiếu đã đóng không cho biết
 SEC-130	Thủ thư tìm bằng khoá bất kỳ: chỉ xét phiếu mượn và đặt trước đang mở	S	PRIVACY
 SEC-131	Cùng một lượt xem chỉ ghi audit một lần trong 5 phút	S	CODE
 SEC-132	Trả đúng khoản còn nợ và hoàn tiền mặt tại quầy	S	CODE
+SEC-133	Báo mất, hỏng sách không tự tính tiền; thủ thư quyết định một lần	S	CODE
+SEC-134	Sách tìm lại được hoàn tiền một lần, không lộ người mượn sau khi đã gỡ liên kết	S	PRIVACY
+SEC-135	Lượt đặt đã đóng được xoá cùng lịch sử đọc; chạm thẻ chỉ thấy lượt đang mở	S	PRIVACY

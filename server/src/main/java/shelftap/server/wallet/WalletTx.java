@@ -15,7 +15,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "wallet_tx")
 public class WalletTx {
-    public enum Kind { TOPUP_QR, TOPUP_CASH, ANNUAL_FEE, FINE_PAYMENT, REFUND_CASH }
+    public enum Kind { TOPUP_QR, TOPUP_CASH, ANNUAL_FEE, FINE_PAYMENT, REFUND_CASH, CHARGE_REFUND }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

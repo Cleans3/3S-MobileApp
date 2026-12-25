@@ -42,6 +42,7 @@ public class LoanService {
     private final JdbcClient jdbc;
     private final AuditService audit;
     private final TicketStore tickets;
+    private final LossStore losses;
     private final Clock clock;
     private final shelftap.server.config.LibraryCalendar calendar;
     private final ShelfTapProperties.Loan policy;
@@ -49,8 +50,9 @@ public class LoanService {
 
     LoanService(MemberRepository members, CopyRepository copies, LoanRepository loans, FineRepository fines,
                 ReservationRepository reservations, ReservationService reservationService, Retention retention, JdbcClient jdbc, AuditService audit,
-                Clock clock, ShelfTapProperties props, shelftap.server.config.LibraryCalendar calendar, TicketStore tickets) {
+                Clock clock, ShelfTapProperties props, shelftap.server.config.LibraryCalendar calendar, TicketStore tickets, LossStore losses) {
         this.tickets = tickets;
+        this.losses = losses;
         this.calendar = calendar;
         this.members = members;
         this.copies = copies;
@@ -248,6 +250,9 @@ public class LoanService {
         if (own == null || !tickets.serve(own.id, loan.id)) {
             tickets.open(source, copy.titleId, null, loan.id, now);
         }
+        if (own != null) {
+            reservationService.forgetIfHistoryOff(own); // after its ticket moved to the loan
+        }
         audit.log("LOAN_OUT", loan.id.toString(), "OK");
         return loan.id;
     }
@@ -273,6 +278,8 @@ public class LoanService {
             refusal = "no renewals left";
         } else if (now.isAfter(loan.dueAt)) {
             refusal = "overdue loans cannot be renewed";
+        } else if (losses.open(loanId).isPresent()) {
+            refusal = "this book is reported lost or damaged";
         } else if (reservations.othersOpen(copies.findById(loan.copyId).orElseThrow().titleId, memberId)) {
             refusal = "another member is waiting for this title";
         }
@@ -296,19 +303,25 @@ public class LoanService {
         if (loan.returnedAt != null) {
             throw new ApiException(ErrorCode.VALIDATION_FAILED, "loan already returned");
         }
+        close(loan, clock.instant(), null, 0);
+    }
+
+    /** The fines a closing loan leaves; either may be null. */
+    record Closed(Fine overdue, Fine charge) {
+    }
+
+    /**
+     * The one way a loan ends, a return or the desk's lost or damaged decision. The caller has locked the loan (and set the copy's
+     * new status, if any). Overdue days count up to {@code overdueUntil}; {@code chargeVnd} above 0 records a fine of
+     * {@code chargeKind}. A loan with a fine keeps its member.
+     */
+    Closed close(Loan loan, Instant overdueUntil, Fine.Kind chargeKind, long chargeVnd) {
         Instant now = clock.instant();
         loan.returnedAt = now;
-        boolean fined = false;
-        if (now.isAfter(loan.dueAt)) {
-            long overdueDays = overdueDays(loan.dueAt, now);
-            Fine fine = new Fine();
-            fine.loanId = loan.id;
-            fine.memberId = loan.memberId;
-            fine.amountVnd = Math.toIntExact(overdueDays * policy.finePerDayVnd());
-            fine.assessedAt = now;
-            fines.save(fine);
-            fined = true;
-        }
+        Fine overdue = overdueUntil.isAfter(loan.dueAt)
+                ? fine(loan, Fine.Kind.OVERDUE, overdueDays(loan.dueAt, overdueUntil) * policy.finePerDayVnd(), now) : null;
+        Fine charge = chargeVnd > 0 ? fine(loan, chargeKind, chargeVnd, now) : null;
+        boolean fined = overdue != null || charge != null;
         UUID memberId = loan.memberId;
         if (!fined && !members.findById(memberId).orElseThrow().historyEnabled) {
             loan.memberId = null;
@@ -316,8 +329,21 @@ public class LoanService {
             tickets.forgetReservationTime(loan.id);
         }
         loans.save(loan);
+        losses.close(loan.id, now);
         reservationService.promoteNext(copies.findById(loan.copyId).orElseThrow());
-        audit.logOrSystem("LOAN_RETURN", loanId.toString(), fined ? "OK_FINED" : "OK");
+        audit.logOrSystem("LOAN_RETURN", loan.id.toString(), fined ? "OK_FINED" : "OK");
+        return new Closed(overdue, charge);
+    }
+
+    private Fine fine(Loan loan, Fine.Kind kind, long amountVnd, Instant at) {
+        Fine fine = new Fine();
+        fine.loanId = loan.id;
+        fine.memberId = loan.memberId;
+        fine.kind = kind;
+        fine.amountVnd = Math.toIntExact(amountVnd);
+        fine.assessedAt = at;
+        fines.save(fine);
+        return fine;
     }
 
     public record ReturnedLoan(UUID loanId, Fine fine) {
@@ -333,7 +359,7 @@ public class LoanService {
         }
         checkIn(loanId);
         loans.flush(); // the caller reads the loan and the hold it freed with SQL, in this same transaction
-        return new ReturnedLoan(loanId, fines.findByLoanId(loanId).orElse(null));
+        return new ReturnedLoan(loanId, fines.findByLoanIdAndKind(loanId, Fine.Kind.OVERDUE).orElse(null));
     }
 
     /**
@@ -351,7 +377,7 @@ public class LoanService {
                 .filter(l -> onlyMemberIdOrNull == null || onlyMemberIdOrNull.equals(l.memberId))
                 .orElseThrow(() -> deny("LOAN_RETURN", tagId, ErrorCode.NOT_FOUND, "no open loan for this tag"));
         checkIn(loan.id);
-        Fine fine = fines.findByLoanId(loan.id).orElse(null);
+        Fine fine = fines.findByLoanIdAndKind(loan.id, Fine.Kind.OVERDUE).orElse(null);
         return new ReturnedLoan(loan.id, fine);
     }
 

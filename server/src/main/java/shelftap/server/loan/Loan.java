@@ -22,4 +22,6 @@ public class Loan {
     public Instant dueAt;
     public Instant returnedAt;
     public int renewals;
+    /** The desk closed it as lost. */
+    public boolean lost;
 }

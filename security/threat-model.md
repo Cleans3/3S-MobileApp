@@ -125,6 +125,8 @@ IDs T1–T36 keep their numbers from draft 1. T37–T47 are new in draft 2 and s
 | T42 | Spend the same balance twice with parallel requests | A2 | T | The member row is locked for every debit; the balance cannot go negative (application check and database `CHECK`); every change writes one ledger row (SEC-36, SEC-37, SEC-38) | Partial: no parallel-payment race test (SEC-37) |
 | T43 | Change the ledger or the balance in the database | A6 | T, R | `CHECK` constraints and an append-only trigger on `wallet_tx` (SEC-38); every wallet action audited (SEC-26). TRUNCATE, a dropped trigger or a superuser bypass the trigger, and "the ledger sums to the balance" holds by construction only, not by a constraint | Partial |
 | T44 | A librarian records a cash top-up that was never paid | A6 | T, E, R | Staff only, a cap per request, audited with the staff ID (SEC-43) | Partial: add a daily cap, a till reconciliation, or review by a second person |
+| T54 | One lost book charged twice or refunded twice (two desks, a repeated "found") | A6 | T | Staff only; row locks in the order of a return; one fine per loan and kind, one `CHARGE_REFUND` per fine, both unique indexes (SEC-133, SEC-134) | Mitigated |
+| T55 | A librarian closes a loan as lost or damaged without cause, or waives the charge | A6 | T, R | Staff only, audited `TICKET_RESOLVE` with the outcome, the member is mailed the decision and the amounts (SEC-133) | Partial: one librarian decides, no second approver |
 
 ### Data and privacy
 
@@ -138,6 +140,7 @@ IDs T1–T36 keep their numbers from draft 1. T37–T47 are new in draft 2 and s
 | T29 | Change or delete audit entries | A6 | T, R | A database trigger rejects every delete and every update, except clearing actor, IP and device on loan rows, which history-off, erasure and retention need (SEC-26, SEC-94). The same exception lets anyone with the application's database role strip who did a loan, and a database superuser can drop the trigger | Partial: ship the log off the host if it must survive a database admin |
 | T38 | Abuse erasure: erase someone else's account, or one's own to walk away from a book, a fine or a balance | A2, A3 | T, R | Erasure needs the password and a password login from the last 15 minutes (SEC-87). It is refused while a book is out, a fine is unpaid, or the wallet has a balance or any transaction (SEC-93), and it is audited | Mitigated |
 | T39 | Take a full copy of the member's data from an unlocked phone | A3 | I | The export needs a password login from the last 15 minutes (SEC-87) and is audited (SEC-92). Once saved through the system file picker, the file is wherever the member put it, outside the app's protection | Accepted: the right of access means handing the data over |
+| T56 | Reservation lists, loan reports or a found copy show what a member read after history was turned off | A3, A6 | I | Closed reservations deleted with history off and by retention, a card tap sees only open ones; report audit rows lose actor, IP and device; a found copy leads to no member once the loan is unlinked (SEC-134, SEC-135) | Mitigated |
 
 ### Staff and keys
 
@@ -165,12 +168,12 @@ IDs T1–T36 keep their numbers from draft 1. T37–T47 are new in draft 2 and s
 
 | Status | Count | Threats |
 |---|---|---|
-| Mitigated | 23 | T1, T2, T5, T6, T8, T9, T10, T11, T12, T16, T19, T22, T23, T24, T25, T26, T30, T34, T37, T38, T40, T51, T52 |
-| Partial | 23 | T4, T7, T13, T15, T20, T28, T29, T31, T32, T33, T35, T36, T41, T42, T43, T44, T45, T46, T47, T48, T49, T50, T53 |
+| Mitigated | 25 | T1, T2, T5, T6, T8, T9, T10, T11, T12, T16, T19, T22, T23, T24, T25, T26, T30, T34, T37, T38, T40, T51, T52, T54, T56 |
+| Partial | 24 | T4, T7, T13, T15, T20, T28, T29, T31, T32, T33, T35, T36, T41, T42, T43, T44, T45, T46, T47, T48, T49, T50, T53, T55 |
 | Open | 3 | T3, T18, T27 |
 | Accepted | 4 | T14, T17, T21, T39 |
 
-53 threats. The counts describe where things stand; they are not a score, and one Open row can matter more than several Partial ones.
+56 threats. The counts describe where things stand; they are not a score, and one Open row can matter more than several Partial ones.
 
 Changes since draft 1: T5 Partial → Mitigated (SEC-84, SEC-88), T19 and T26 stay Mitigated with stronger evidence (SEC-95, SEC-87, SEC-94), T1, T4, T7 and T9 gained mechanisms but kept their status, T29 now names the scrub exception, and T37–T47 are new (sessions, data rights, wallet, kiosk, staff suspend, supply chain).
 

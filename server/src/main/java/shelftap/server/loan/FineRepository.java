@@ -18,5 +18,5 @@ public interface FineRepository extends JpaRepository<Fine, UUID> {
 
     List<Fine> findByMemberIdOrderByAssessedAtDesc(UUID memberId);
 
-    Optional<Fine> findByLoanId(UUID loanId);
+    Optional<Fine> findByLoanIdAndKind(UUID loanId, Fine.Kind kind);
 }

@@ -135,6 +135,35 @@ public class AccountMails {
                 .code(password));
     }
 
+    /** The desk's decision on a lost or damaged book. No book title: that is reading data, and a mailbox is not the app. */
+    public boolean lossDecision(String email, String name, String outcome, long chargeVnd, long overdueVnd) {
+        String vi = switch (outcome) {
+            case "LOST" -> "sách bạn mượn được ghi nhận là mất.";
+            case "DAMAGED_MAJOR" -> "sách bạn mượn được ghi nhận là hỏng nặng.";
+            case "DAMAGED_MINOR" -> "sách bạn mượn được ghi nhận là hỏng nhẹ và đã nhận lại.";
+            default -> "báo mất hoặc hỏng sách đã được đóng, lượt mượn vẫn tiếp tục.";
+        };
+        String en = switch (outcome) {
+            case "LOST" -> "the book you borrowed is recorded as lost.";
+            case "DAMAGED_MAJOR" -> "the book you borrowed is recorded as badly damaged.";
+            case "DAMAGED_MINOR" -> "the book you borrowed is recorded as slightly damaged and has been taken back.";
+            default -> "the lost or damaged report on your book is closed; the loan goes on.";
+        };
+        Body body = new Body()
+                .p("Chào " + name + ", thủ thư đã xử lý: " + vi)
+                .p("Hello " + name + ", the librarian has decided: " + en);
+        long total = chargeVnd + overdueVnd;
+        if (total > 0) {
+            body.p("Số tiền phải trả: " + total + " đ (phí sách " + chargeVnd + " đ, phạt quá hạn " + overdueVnd
+                            + " đ). Trả trong ứng dụng hoặc tại quầy thư viện.")
+                    .p("Amount to pay: " + total + " VND (book charge " + chargeVnd + ", overdue fine " + overdueVnd
+                            + "). Pay it in the app or at the library desk.");
+        } else {
+            body.p("Bạn không phải trả thêm khoản nào. / There is nothing to pay.");
+        }
+        return send(email, "ShelfTap: kết quả xử lý sách mất, hỏng / lost or damaged book", body);
+    }
+
     private boolean send(String to, String subject, Body body) {
         return mailer.send(to, subject, body.text(), body.html());
     }

@@ -35,10 +35,15 @@ class TicketController {
     record HandOverRequest(UUID copyId, LocalDate dueDate) {
     }
 
-    private final TicketDesk desk;
+    record ResolveRequest(@NotNull LossService.Outcome outcome, Long chargeVnd) {
+    }
 
-    TicketController(TicketDesk desk) {
+    private final TicketDesk desk;
+    private final LossService losses;
+
+    TicketController(TicketDesk desk, LossService losses) {
         this.desk = desk;
+        this.losses = losses;
     }
 
     @GetMapping
@@ -52,7 +57,7 @@ class TicketController {
         try {
             filter = TicketViews.Filter.valueOf(status.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw new ApiException(ErrorCode.VALIDATION_FAILED, "status: OPEN, WAITING, READY, BORROWED or OVERDUE");
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, "status: OPEN, WAITING, READY, BORROWED, OVERDUE or REPORTED");
         }
         if (page < 0 || size < 1 || q.length() > MAX_QUERY || (long) page * Math.min(size, MAX_SIZE) > Integer.MAX_VALUE) {
             throw new ApiException(ErrorCode.VALIDATION_FAILED, "page, size or q out of range");
@@ -84,6 +89,11 @@ class TicketController {
     @PostMapping("/{ticketId}/return")
     LoanViews.ReturnResultDto checkIn(@PathVariable UUID ticketId) {
         return desk.checkIn(ticketId);
+    }
+
+    @PostMapping("/{ticketId}/resolve")
+    LossService.ResolveResult resolve(@PathVariable UUID ticketId, @Valid @RequestBody ResolveRequest r) {
+        return losses.resolve(ticketId, r.outcome(), r.chargeVnd());
     }
 
     @PostMapping("/{ticketId}/cancel")

@@ -25,7 +25,7 @@ public class ReportService {
     public enum FineStatus { UNPAID, PAID, ALL }
 
     /** `FineRow` of API.md. memberId, fullName and title are null once the member or the loan link is gone. */
-    public record FineRow(UUID fineId, UUID loanId, UUID memberId, String fullName, String title, int amountVnd, Instant paidAt) {
+    public record FineRow(UUID fineId, UUID loanId, UUID memberId, String fullName, String title, int amountVnd, Instant paidAt, String kind) {
     }
 
     public record OverdueRow(UUID loanId, UUID memberId, String fullName, String title, String barcode, Instant dueAt, int daysOverdue) {
@@ -39,7 +39,8 @@ public class ReportService {
 
     /** `Policy` of API.md: what the server is configured with, read only. */
     public record Policy(int loanDays, int maxLoans, int maxRenewals, int finePerDayVnd, long annualFeeBaseVnd,
-                         Map<Member.Discount, Integer> discountPercent, Map<String, Long> annualFeeVnd) {
+                         Map<Member.Discount, Integer> discountPercent, Map<String, Long> annualFeeVnd,
+                         int replacementDefaultVnd, int minorDamagePercent) {
     }
 
     private final JdbcClient jdbc;
@@ -60,7 +61,7 @@ public class ReportService {
         String where = " where (:status = 'ALL' or (:status = 'UNPAID' and f.paid_at is null) or (:status = 'PAID' and f.paid_at is not null))";
         long total = jdbc.sql("select count(*) from fine f" + where).param("status", status.name()).query(Long.class).single();
         List<FineRow> items = jdbc.sql("""
-                        select f.id, f.loan_id, f.member_id, m.full_name, t.title, f.amount_vnd, f.paid_at
+                        select f.id, f.loan_id, f.member_id, m.full_name, t.title, f.amount_vnd, f.paid_at, f.kind
                         from fine f left join member m on m.id = f.member_id
                           left join loan l on l.id = f.loan_id
                           left join copy c on c.id = l.copy_id
@@ -71,7 +72,7 @@ public class ReportService {
                 .param("status", status.name()).param("size", size).param("offset", (long) page * size)
                 .query((rs, n) -> new FineRow(rs.getObject("id", UUID.class), rs.getObject("loan_id", UUID.class),
                         rs.getObject("member_id", UUID.class), rs.getString("full_name"), rs.getString("title"),
-                        rs.getInt("amount_vnd"), instant(rs.getObject("paid_at", OffsetDateTime.class))))
+                        rs.getInt("amount_vnd"), instant(rs.getObject("paid_at", OffsetDateTime.class)), rs.getString("kind")))
                 .list();
         audit.log("FINES_VIEW", status.name(), "OK");
         return new PageDto<>(items, page, size, total);
@@ -136,7 +137,8 @@ public class ReportService {
         }
         ShelfTapProperties.Loan loan = props.loan();
         Map<Member.Discount, Integer> percent = new EnumMap<>(props.fees().discountPercent());
-        return new Policy(loan.days(), loan.maxLoans(), loan.maxRenewals(), loan.finePerDayVnd(), props.fees().annualBaseVnd(), percent, fees);
+        return new Policy(loan.days(), loan.maxLoans(), loan.maxRenewals(), loan.finePerDayVnd(), props.fees().annualBaseVnd(), percent, fees,
+                loan.replacementDefaultVnd(), loan.minorDamagePercent());
     }
 
     private static OffsetDateTime utc(Instant instant) {
