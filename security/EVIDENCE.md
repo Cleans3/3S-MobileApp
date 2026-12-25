@@ -634,7 +634,7 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 
 **Pay a fine from the balance**: status **VERIFIED**
 
-- **Mechanism:** Member pays only their own unpaid fine: member row locked first, then the fine row (since addendum 7, the order of every payment path, SEC-132); already paid answers 409 `CONFLICT`; insufficient balance leaves the fine unpaid; audited `FINE_PAY` (`OK_BALANCE`, denials included); the kiosk asks for confirmation first (client side)
+- **Mechanism:** Member pays only their own unpaid fine: member row locked first, then the fine row (since addendum 7, the order of every payment path, SEC-132); already paid answers 409 `CONFLICT`; insufficient balance leaves the fine unpaid; audited `FINE_PAY` (`OK_BALANCE`, denials included); the Android app calls this route; since 2026-12-25 the desktop kiosk pays through the bills instead (SEC-132)
 - **Code:** `server/src/main/java/shelftap/server/loan/FineService.java:47`, `server/src/main/java/shelftap/server/loan/FineService.java:66`, `server/src/main/java/shelftap/server/member/MeController.java:149`
 - **Tests (green in this audit):** `FineAndFeeCheckoutUnitTest#paysOwnFineFromBalance` (server); `FineAndFeeCheckoutUnitTest#rejectsAnotherMembersFine` (server); `FineAndFeeCheckoutUnitTest#rejectsAlreadyPaidFine` (server); `FineAndFeeCheckoutUnitTest#insufficientBalanceLeavesFineUnpaid` (server); `WalletFlowTest#payFineFromBalanceRulesAndAnnualFeeCollection` (server)
 - **Threat stopped / standard:** Paying another member's fine, double payment.
@@ -1027,7 +1027,7 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 
 **Kiosk session end: card removal, 60 s idle, wipe, logout, confirmation before paying**: status **IMPLEMENTED**
 
-- **Mechanism:** Session ends on card removal, **Kết thúc**, 60 s idle, card blocked or replaced; then `POST /api/auth/logout`, profile, photo, wallet and loan tables cleared, open dialogs closed; fine payment asks for confirmation. Idle time is paused only while the QR top-up dialog is open
+- **Mechanism:** Session ends on card removal, **Kết thúc**, 60 s idle, card blocked or replaced; then `POST /api/auth/logout`, profile, photo, wallet and loan tables cleared, open dialogs closed; paying the bills from the balance asks for confirmation. Idle time is paused only while the QR top-up dialog is open
 - **Code:** `desktop/src/main/java/shelftap/desktop/ui/KioskMemberController.java:54`, `desktop/src/main/java/shelftap/desktop/ui/KioskMemberController.java:218`, `desktop/src/main/java/shelftap/desktop/ui/KioskMemberController.java:318`, `desktop/src/main/java/shelftap/desktop/ui/KioskMemberController.java:185`, `desktop/src/main/java/shelftap/desktop/ui/KioskMemberController.java:466`
 - **Tests (green in this audit):** none
 - **Threat stopped / standard:** Next person at the kiosk sees or uses the previous member's session (ATM-style session design).
@@ -1661,7 +1661,7 @@ Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers) a
 
 ## Addendum 7 (2026-12-25): borrowing tickets, staff search, bills and payments
 
-Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers): 430 tests, 0 failed, 4 skipped. `path:line` references are at `3930033`; no server main code changed since. The staff web that calls these routes is in `web/`; the Android and desktop screens for them are not built.
+Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers): 430 tests, 0 failed, 4 skipped. `path:line` references are at `3930033`; no server main code changed since. The staff web that calls these routes is in `web/`; at that commit the Android and desktop screens were not built; they were added later the same day.
 
 ### SEC-129
 
@@ -1770,7 +1770,7 @@ Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers): 
 | Wallet is demo-grade: dev-only QR confirmation, nightly fee job on one node, the only refund is cash from the balance at the desk (no paid fee or fine can be reversed, nothing returns to a bank), only a per-request cap on librarian cash top-ups | SEC-42, SEC-40, SEC-43, SEC-78, SEC-132 | README; addendum 7 |
 | `idempotency_key` links a member to a self-checkout loan for 48 hours. (~~A closed reservation keeps the member and the title after history is turned off~~: closed by SEC-135.) | SEC-27, SEC-135 | Addendum 7, 8 |
 | One librarian alone decides a lost or damaged charge, 0 included; a copy found after the loan lost its member link is refunded by hand; the data export lists an open report only | SEC-133, SEC-134 | Addendum 8 |
-| The 60 s idle end and the fine-payment confirmation are desktop (client) behaviour; the server still checks every payment | SEC-76, SEC-41 | README |
+| The 60 s idle end and the bill-payment confirmation are desktop (client) behaviour; the server still checks every payment | SEC-76, SEC-41 | README |
 | Due-date reminders are re-set only when the app opens; after a reboot or a desk return one can be missing or fire once for a returned book | SEC-68 | README |
 | KEK = SHA-256(salt ‖ 6-digit PIN): someone who dumps the chip can brute-force 10^6 PINs offline; protection rests on chip tamper resistance and the 3-try limit | SEC-48 | `SPEC.md` §7; `card-spec.md:30` |
 | Plain card signing needs no PIN and works while the PIN is blocked (the PIN-bound command refuses until the PIN was verified); a relay of a live nonce is not prevented by the protocol | SEC-14, SEC-49, SEC-109 | Audit note; addendum 3 |
