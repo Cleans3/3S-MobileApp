@@ -87,8 +87,8 @@ object AuditData {
     )
 
     val reservations = listOf(
-        Reservation("r-1", "t-2", "Số đỏ", "2026-11-18T02:00:00Z", null, ReservationStatus.WAITING, ticketCode = "PM-000124"),
         Reservation("r-2", "t-6", "Nhà giả kim", "2026-11-10T02:00:00Z", "2026-11-21T02:00:00Z", ReservationStatus.READY, holdUntil = "2026-11-23T10:00:00Z", ticketCode = "PM-000123"),
+        Reservation("r-1", "t-2", "Số đỏ", "2026-11-18T02:00:00Z", null, ReservationStatus.WAITING, ticketCode = "PM-000124"),
     )
 
     private fun title(id: String, isbn: String, name: String, authors: List<String>, available: Int, subject: String? = null) =

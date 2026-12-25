@@ -118,6 +118,28 @@ class ShelfHoldTest {
     }
 
     @Test
+    fun theReadyOneLeadsTheListThenWaitingThenTheClosedOnes(): Unit = ApiHarness().use { h ->
+        val s = PathServer(h)
+        signedIn(h, s)
+        fun row(id: String, status: String) =
+            """{"reservationId":"$id","titleId":"t1","title":"Animal Farm","placedAt":"2026-12-16T03:00:00Z","status":"$status"}"""
+        val sent = listOf("c" to "CANCELLED", "w1" to "WAITING", "f" to "FULFILLED", "r1" to "READY", "w2" to "WAITING", "r2" to "READY", "e" to "EXPIRED")
+        s.bodies["/api/me/reservations"] = 200 to sent.joinToString(",", "[", "]") { (id, status) -> row(id, status) }
+        val vm = ReservationsViewModel(h.repo)
+        fun shown() = (vm.state.value.list as Load.Ready).value.map { it.reservationId }
+        val order = listOf("r1", "r2", "w1", "w2", "c", "f", "e")
+        vm.state.await { it.list is Load.Ready }
+        vm.fetches.awaitIdle()
+        assertEquals(order, shown())
+
+        // Asked again, a copy held in the meantime moves up.
+        s.bodies["/api/me/reservations"] = 200 to "[${row("c", "CANCELLED")},${row("w1", "READY")}]"
+        vm.refresh()
+        vm.fetches.awaitIdle()
+        assertEquals(listOf("w1", "c"), shown())
+    }
+
+    @Test
     fun aGuestPageAsksForNoReservations(): Unit = ApiHarness().use { h ->
         val s = PathServer(h)
         s.bodies["/api/titles/t1"] = 200 to title(available = 3)
