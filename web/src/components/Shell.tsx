@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import type { StaffMe } from '../api/types';
 import { staffRoleLabel } from '../lib/format';
-import { navigateTo, routeHref, type StaffRoute } from '../lib/router';
+import { navigateTo, navItems, routeHref, routeLabel, type StaffRoute } from '../lib/router';
 import { BrandIcon } from './Icons';
 
 interface ShellProps {
@@ -11,40 +11,41 @@ interface ShellProps {
   children: ReactNode;
 }
 
-const BASE_NAV: Array<{ route: StaffRoute; label: string }> = [
-  { route: 'members', label: 'Thành viên' },
-  { route: 'circulation', label: 'Mượn / trả' },
-  { route: 'catalog', label: 'Danh mục sách' },
-  { route: 'fines', label: 'Tiền phạt' },
-  { route: 'reports', label: 'Báo cáo' }
-];
-
 export function Shell({ me, route, onLogout, children }: ShellProps) {
-  const navItems = me.role === 'ADMIN'
-    ? [...BASE_NAV, { route: 'admin' as const, label: 'Quản trị' }, { route: 'log' as const, label: 'Nhật ký' }, { route: 'api' as const, label: 'API' }]
-    : BASE_NAV;
+  const header = useRef<HTMLElement>(null);
+
+  // The sticky info panel sits under the top bar, which wraps to two lines on a narrow window.
+  useEffect(() => {
+    const bar = header.current;
+    if (!bar) return;
+    const observer = new ResizeObserver(() =>
+      document.documentElement.style.setProperty('--topbar-h', `${bar.offsetHeight}px`)
+    );
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <div className="app-shell">
-      <header className="topbar">
+      <header className="topbar" ref={header}>
         <div className="brand">
           <BrandIcon />
           <span>ShelfTap</span>
         </div>
 
         <nav className="nav-links" aria-label="Điều hướng chính">
-          {navItems.map((item) => (
+          {navItems(me.role).map((item) => (
             <a
-              key={item.route}
-              href={routeHref(item.route)}
+              key={item}
+              href={routeHref(item)}
               className="nav-link"
-              aria-current={route === item.route ? 'page' : undefined}
+              aria-current={route === item ? 'page' : undefined}
               onClick={(e) => {
                 e.preventDefault();
-                navigateTo(item.route);
+                navigateTo(item);
               }}
             >
-              {item.label}
+              {routeLabel(item)}
             </a>
           ))}
         </nav>

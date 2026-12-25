@@ -20,7 +20,7 @@ describe('validation', () => {
         dateOfBirth: '2000-01-01',
         cccd: '012345678901',
         phone: '0912345678',
-        memberType: 'STUDENT',
+        discounts: ['STUDENT'],
         initialPassword: 'short-7'
       },
       '2026-12-15'

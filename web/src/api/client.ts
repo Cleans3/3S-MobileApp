@@ -26,14 +26,19 @@ import type {
   ReauthResult,
   RequestLogPage,
   ReturnResult,
-  HoldRow,
+  Bills,
+  DeskTitle,
+  Payment,
+  Ticket,
+  TicketCheck,
+  TicketCheckInput,
+  TicketQuery,
   SessionItem,
   StaffItem,
   StaffMe,
   StaffRole,
   TitleDetail,
   TitleInput,
-  TitleSummary,
   TokenPair,
   Wallet
 } from './types';
@@ -265,10 +270,6 @@ export class StaffApiClient {
     return this.requestVoid('DELETE', `/api/members/${assertUuid(memberId)}/sessions`);
   }
 
-  memberLoans(memberId: string): Promise<Loan[]> {
-    return this.requestJson('GET', `/api/members/${assertUuid(memberId)}/loans`);
-  }
-
   memberFines(memberId: string): Promise<Fine[]> {
     return this.requestJson('GET', `/api/members/${assertUuid(memberId)}/fines`);
   }
@@ -281,25 +282,63 @@ export class StaffApiClient {
     return this.requestJson('POST', `/api/members/${assertUuid(memberId)}/wallet/cash-topup`, { amountVnd });
   }
 
+  memberBills(memberId: string): Promise<Bills> {
+    return this.requestJson('GET', `/api/members/${assertUuid(memberId)}/bills`);
+  }
+
+  /** Fresh login: cash back from the balance. */
+  refundWallet(memberId: string, amountVnd: number): Promise<Wallet> {
+    return this.requestJson('POST', `/api/members/${assertUuid(memberId)}/wallet/refund`, { amountVnd });
+  }
+
+  memberPayments(memberId: string, page = 0, size = 20): Promise<Page<Payment>> {
+    return this.requestJson('GET', `/api/members/${assertUuid(memberId)}/payments?page=${page}&size=${size}`);
+  }
+
   setCardStatus(cardId: string, status: CardStatus): Promise<void> {
     return this.requestVoid('PUT', `/api/cards/${assertHex16(cardId)}/status`, { status });
   }
 
-  // ---- Desk circulation ----
+  // ---- Tickets ----
 
-  deskCheckout(memberId: string, tagId: string): Promise<Loan> {
-    return this.requestJson('POST', '/api/desk/loans', {
+  deskTickets(query: TicketQuery = {}): Promise<Page<Ticket>> {
+    const params = new URLSearchParams();
+    if (query.q?.trim()) params.set('q', query.q.trim());
+    params.set('status', query.status ?? 'OPEN');
+    if (query.memberId) params.set('memberId', assertUuid(query.memberId));
+    if (query.titleId) params.set('titleId', assertUuid(query.titleId));
+    params.set('page', String(query.page ?? 0));
+    params.set('size', String(Math.min(query.size ?? 20, 50)));
+    return this.requestJson('GET', `/api/desk/tickets?${params.toString()}`);
+  }
+
+  deskTicket(ticketId: string): Promise<Ticket> {
+    return this.requestJson('GET', `/api/desk/tickets/${assertUuid(ticketId)}`);
+  }
+
+  /** Every reason the member, copy or date would be refused; either side may be left out. */
+  checkTicket(input: TicketCheckInput): Promise<TicketCheck> {
+    return this.requestJson('POST', '/api/desk/tickets/check', input);
+  }
+
+  createTicket(memberId: string, copyId: string, dueDate?: string): Promise<Ticket> {
+    return this.requestJson('POST', '/api/desk/tickets', {
       memberId: assertUuid(memberId),
-      tagId: assertTagId(tagId)
+      copyId: assertUuid(copyId),
+      dueDate
     });
   }
 
-  deskReturn(tagId: string): Promise<ReturnResult> {
-    return this.requestJson('POST', '/api/desk/returns', { tagId: assertTagId(tagId) });
+  handOverTicket(ticketId: string, copyId?: string, dueDate?: string): Promise<Ticket> {
+    return this.requestJson('POST', `/api/desk/tickets/${assertUuid(ticketId)}/hand-over`, { copyId, dueDate });
   }
 
-  deskHolds(): Promise<HoldRow[]> {
-    return this.requestJson('GET', '/api/desk/holds');
+  returnTicket(ticketId: string): Promise<ReturnResult> {
+    return this.requestJson('POST', `/api/desk/tickets/${assertUuid(ticketId)}/return`);
+  }
+
+  cancelTicket(ticketId: string): Promise<void> {
+    return this.requestVoid('POST', `/api/desk/tickets/${assertUuid(ticketId)}/cancel`);
   }
 
   payFine(fineId: string): Promise<Fine> {
@@ -308,16 +347,13 @@ export class StaffApiClient {
 
   // ---- Catalog ----
 
-  searchTitles(q: string, page = 0, size = 50): Promise<Page<TitleSummary>> {
-    if (page < 0 || size < 1) {
-      throw new ApiError(400, 'VALIDATION_FAILED');
-    }
-    const params = new URLSearchParams({
-      q: q.trim(),
-      page: String(page),
-      size: String(Math.min(size, 50))
-    });
-    return this.requestJson('GET', `/api/titles?${params.toString()}`);
+  searchDeskTitles(q: string, page = 0, size = 20): Promise<Page<DeskTitle>> {
+    const params = new URLSearchParams({ q: q.trim(), page: String(page), size: String(Math.min(size, 50)) });
+    return this.requestJson('GET', `/api/desk/titles?${params.toString()}`);
+  }
+
+  titleDetail(titleId: string): Promise<TitleDetail> {
+    return this.requestJson('GET', `/api/titles/${assertUuid(titleId)}`);
   }
 
   createTitle(input: TitleInput): Promise<TitleDetail> {

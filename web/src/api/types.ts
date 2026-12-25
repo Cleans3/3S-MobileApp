@@ -1,10 +1,16 @@
+/** Deprecated server value derived from the biggest discount; the web shows `discounts`. */
 export type MemberType = 'STUDENT' | 'STAFF' | 'PUBLIC';
+export type Discount = 'STUDENT' | 'STAFF';
 export type MemberStatus = 'ACTIVE' | 'SUSPENDED';
 export type CardStatus = 'ACTIVE' | 'BLOCKED' | 'LOST' | 'REVOKED';
 export type CopyStatus = 'LENDABLE' | 'WITHDRAWN' | 'LOST';
 export type StaffRole = 'LIBRARIAN' | 'ADMIN';
 export type FineFilter = 'UNPAID' | 'PAID' | 'ALL';
-export type WalletTxKind = 'TOPUP_QR' | 'TOPUP_CASH' | 'ANNUAL_FEE' | 'FINE_PAYMENT';
+export type WalletTxKind = 'TOPUP_QR' | 'TOPUP_CASH' | 'ANNUAL_FEE' | 'FINE_PAYMENT' | 'REFUND_CASH';
+export type MemberMatch = 'PROFILE' | 'CARD' | 'LOAN' | 'RESERVATION';
+export type TitleMatch = 'TITLE' | 'COPY' | 'TICKET' | 'MEMBER';
+export type TicketStatus = 'WAITING' | 'READY' | 'BORROWED' | 'RETURNED' | 'CANCELLED' | 'EXPIRED';
+export type TicketFilter = 'OPEN' | 'WAITING' | 'READY' | 'BORROWED' | 'OVERDUE';
 
 export interface TokenPair {
   accessToken: string;
@@ -51,6 +57,10 @@ export interface MemberSummary {
   status: MemberStatus;
   cccdMasked: string | null;
   identityVerified: boolean;
+  discounts: Discount[];
+  /** Why the search matched this row; null for an empty query. */
+  matchedBy: MemberMatch | null;
+  matchedTicketId: string | null;
 }
 
 export interface MemberCard {
@@ -73,6 +83,9 @@ export interface MemberDetail {
   mustChangePassword: boolean;
   identityVerified: boolean;
   createdAt: string;
+  discounts: Discount[];
+  /** The one card that counts: ACTIVE or BLOCKED, else the newest. */
+  card: MemberCard | null;
   cards: MemberCard[];
 }
 
@@ -92,7 +105,7 @@ export interface NewMemberInput {
   dateOfBirth: string;
   cccd: string;
   phone: string;
-  memberType: MemberType;
+  discounts: Discount[];
   initialPassword: string;
 }
 
@@ -102,13 +115,13 @@ export interface MemberEditInput {
   dateOfBirth: string;
   cccd: string;
   phone: string;
-  memberType: MemberType;
+  discounts: Discount[];
 }
 
 export interface SessionItem {
   sessionId: string;
   deviceName: string | null;
-  method: 'PWD' | 'CARD';
+  method: 'PWD' | 'CARD' | 'CCCD';
   createdAt: string;
   lastUsedAt: string;
   current: boolean;
@@ -129,6 +142,7 @@ export interface Loan {
   overdueDays: number;
   /** The fine a return now would charge: an estimate, recorded as a Fine only at the return. */
   fineDueVnd: number;
+  ticketCode: string | null;
 }
 
 export interface Fine {
@@ -151,22 +165,6 @@ export interface HeldFor {
   memberId: string;
   fullName: string;
   holdUntil: string;
-}
-
-/** A copy on the holds shelf (`GET /api/desk/holds`). */
-export interface HoldRow {
-  reservationId: string;
-  titleId: string;
-  title: string;
-  copyId: string;
-  barcode: string;
-  shelf: string | null;
-  memberId: string;
-  fullName: string;
-  readyAt: string;
-  holdUntil: string;
-  /** A shelf hold: the copy is still on the open shelf at `shelf` until the desk fetches it. */
-  fromShelf: boolean;
 }
 
 /** One request of the server's request log (`GET /api/admin/request-log`). */
@@ -237,6 +235,8 @@ export interface CopyItem {
   shelf: string | null;
   status: CopyStatus;
   onLoan: boolean;
+  /** Kept for a READY reservation. */
+  held: boolean;
 }
 
 export interface NewCopyInput {
@@ -287,4 +287,100 @@ export interface Policy {
   maxRenewals: number;
   finePerDayVnd: number;
   annualFeeVnd: Record<MemberType, number>;
+  annualFeeBaseVnd: number;
+  discountPercent: Record<Discount, number>;
+}
+
+export interface Ticket {
+  ticketId: string;
+  code: string;
+  status: TicketStatus;
+  source: 'RESERVATION' | 'DESK' | 'SELF';
+  createdAt: string;
+  /** null on a closed ticket: staff never see reading history. */
+  memberId: string | null;
+  memberName: string | null;
+  titleId: string;
+  title: string;
+  coverUrl: string | null;
+  copyId: string | null;
+  barcode: string | null;
+  shelf: string | null;
+  reservationId: string | null;
+  loanId: string | null;
+  /** The held copy is still on the open shelf at `shelf`. */
+  fromShelf: boolean;
+  holdUntil: string | null;
+  outAt: string | null;
+  dueAt: string | null;
+  returnedAt: string | null;
+  renewals: number;
+  overdueDays: number;
+  fineDueVnd: number;
+}
+
+export interface TicketQuery {
+  q?: string;
+  status?: TicketFilter;
+  memberId?: string;
+  titleId?: string;
+  page?: number;
+  size?: number;
+}
+
+export interface TicketCheckInput {
+  memberId?: string;
+  copyId?: string;
+  ticketId?: string;
+  dueDate?: string;
+}
+
+export interface Problem {
+  code: string;
+  amountVnd: number | null;
+  count: number | null;
+  limit: number | null;
+  until: string | null;
+}
+
+export interface TicketCheck {
+  ok: boolean;
+  member: Problem[];
+  copy: Problem[];
+  date: Problem[];
+}
+
+export interface DeskTitle extends TitleSummary {
+  copiesTotal: number;
+  matchedBy: TitleMatch | null;
+  matchedCopyId: string | null;
+  matchedTicketId: string | null;
+}
+
+export interface Bill {
+  kind: 'ANNUAL_FEE' | 'FINE';
+  refId: string | null;
+  title: string | null;
+  amountVnd: number;
+  listPriceVnd: number | null;
+  discountPercent: number | null;
+  since: string;
+}
+
+export interface Bills {
+  items: Bill[];
+  totalVnd: number;
+  balanceVnd: number;
+  shortfallVnd: number;
+}
+
+export interface Payment {
+  at: string;
+  kind: 'TOPUP' | 'ANNUAL_FEE' | 'FINE' | 'REFUND';
+  method: 'QR' | 'CASH' | 'BALANCE';
+  /** always positive; `effect` says which way the balance moved */
+  amountVnd: number;
+  effect: 'CREDIT' | 'DEBIT' | 'NONE';
+  refId: string | null;
+  title: string | null;
 }

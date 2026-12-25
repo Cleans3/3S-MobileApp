@@ -33,6 +33,7 @@ const MESSAGES: Record<string, string> = {
   COPY_TAKEN: 'Vừa có người đặt trước cuốn sách này.',
   HOLD_LIMIT_REACHED: 'Thành viên đã giữ đủ số sách cho phép (tối đa 5 cuốn).',
   ACCOUNT_HAS_OPEN_ITEMS: 'Tài khoản còn sách đang mượn, tiền phạt hoặc số dư ví.',
+  IDENTITY_NOT_VERIFIED: 'Chưa xác minh danh tính: đối chiếu CCCD rồi lưu lại hồ sơ.',
   MEMBERSHIP_FEE_DUE: 'Phí thường niên đã đến hạn, vui lòng nạp tiền để tiếp tục mượn sách.',
   INSUFFICIENT_BALANCE: 'Số dư ví không đủ.',
   CONFLICT: 'Thao tác trùng hoặc xung đột với dữ liệu hiện có (đã tồn tại, đã xử lý trước đó hoặc đang được dùng).',

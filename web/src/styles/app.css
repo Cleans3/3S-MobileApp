@@ -10,7 +10,7 @@ html {
   line-height: 1.45;
   background: var(--surface);
   color: var(--ink);
-  scroll-padding-top: 4rem;
+  scroll-padding-top: calc(var(--topbar-h) + 12px);
 }
 
 body {
@@ -517,7 +517,7 @@ textarea {
 
 /* Native dialog */
 .dialog {
-  width: min(500px, calc(100vw - 24px));
+  width: min(560px, calc(100% - 24px));
   padding: 0;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
@@ -564,15 +564,6 @@ textarea {
   box-shadow: var(--shadow-md);
 }
 
-.hardware-note {
-  padding: 8px 11px;
-  border-radius: var(--radius-sm);
-  border: 1px dashed var(--border-strong);
-  background: var(--surface-muted);
-  color: var(--ink-muted);
-  font-size: 0.88rem;
-}
-
 .cover-thumb {
   width: 34px;
   height: 46px;
@@ -582,21 +573,180 @@ textarea {
   background: var(--surface-muted);
 }
 
-.details-box {
+/* Search, result list and split view */
+.search-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.search-bar .input {
+  flex: 1 1 260px;
+}
+
+.btn-create {
+  background: var(--success);
+  border-color: var(--success);
+  color: var(--accent-ink);
+}
+
+.btn.btn-create:hover:not(:disabled) {
+  background: var(--success);
+  filter: brightness(1.1);
+}
+
+.result-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 10px 12px;
   background: var(--surface-elevated);
 }
 
-.details-box summary {
-  cursor: pointer;
-  font-weight: 700;
-  list-style-position: inside;
+.result-list li + li {
+  border-top: 1px solid var(--border);
 }
 
-.details-box[open] summary {
-  margin-bottom: 10px;
+.result-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.result-row:hover {
+  background: var(--surface-muted);
+}
+
+.result-row[aria-current="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.split-view {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  scroll-margin-top: calc(var(--topbar-h) + 12px);
+}
+
+.info-panel {
+  position: sticky;
+  top: calc(var(--topbar-h) + 12px);
+  max-height: calc(100dvh - var(--topbar-h) - 24px);
+  overflow-y: auto;
+}
+
+/* Keeps the rows of the info panel at their own height when it scrolls. */
+.info-panel > * {
+  flex-shrink: 0;
+}
+
+.info-panel .kv-grid {
+  grid-template-columns: 110px minmax(0, 1fr);
+}
+
+.split-lists {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .split-view {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .info-panel {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+.toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.btn-toggle[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.btn-toggle[aria-pressed="true"]::before {
+  content: "✓" / "";
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.data-table tbody tr.highlight {
+  background: var(--warning-soft);
+}
+
+.data-table tbody tr.highlight td:first-child {
+  box-shadow: inset 3px 0 0 var(--warning);
+}
+
+.btn-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.problem-list {
+  margin: 0;
+  padding-left: 28px;
+}
+
+.kv-row {
+  display: contents;
+}
+
+.cover-large {
+  align-self: flex-start;
+  max-width: 140px;
+  max-height: 200px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
 }
 
 /* API docs page */
