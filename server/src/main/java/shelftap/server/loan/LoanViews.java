@@ -19,7 +19,7 @@ import java.util.UUID;
 @Component
 public class LoanViews {
     public record LoanDto(UUID loanId, UUID copyId, UUID titleId, String title, String barcode, Instant outAt,
-                          Instant dueAt, Instant returnedAt, int renewals, boolean renewable, int overdueDays, int fineDueVnd) {
+                          Instant dueAt, Instant returnedAt, int renewals, boolean renewable, String ticketCode, int overdueDays, int fineDueVnd) {
     }
 
     public record HistoryItem(UUID titleId, String title, Instant outAt, Instant returnedAt) {
@@ -27,7 +27,7 @@ public class LoanViews {
 
     /** `holdUntil` is set only while READY: pick the copy up before it (a shelf hold has the shorter window). */
     public record ReservationDto(UUID reservationId, UUID titleId, String title, Instant placedAt, Instant readyAt, String status,
-                                 boolean fromShelf, Instant holdUntil) {
+                                 boolean fromShelf, Instant holdUntil, String ticketCode) {
     }
 
     public record FineDto(UUID fineId, UUID loanId, int amountVnd, Instant paidAt) {
@@ -51,13 +51,15 @@ public class LoanViews {
     /** `renewable` mirrors LoanService.renew: still out, renewal left, not overdue, nobody else waiting for the title (a shelf hold is not waiting). */
     private static final String LOAN_SELECT = """
             select l.id, l.copy_id, t.id as title_id, t.title, c.barcode, l.out_at, l.due_at, l.returned_at, l.renewals,
+                   (select k.number from ticket k where k.loan_id = l.id) as ticket_number,
                    (l.returned_at is null and l.renewals < :maxRenewals and l.due_at >= :now and not exists (
                        select 1 from reservation r where r.title_id = t.id and r.member_id is distinct from l.member_id
                           and not r.from_shelf and r.status in ('WAITING', 'READY'))) as renewable
             from loan l join copy c on c.id = l.copy_id join title t on t.id = c.title_id\s""";
 
     private static final String RESERVATION_SELECT = """
-            select r.id, r.title_id, t.title, r.placed_at, r.ready_at, r.status, r.from_shelf
+            select r.id, r.title_id, t.title, r.placed_at, r.ready_at, r.status, r.from_shelf,
+                   (select k.number from ticket k where k.reservation_id = r.id) as ticket_number
             from reservation r join title t on t.id = r.title_id\s""";
 
     private final JdbcClient jdbc;
@@ -152,14 +154,26 @@ public class LoanViews {
         return new LoanDto(rs.getObject("id", UUID.class), rs.getObject("copy_id", UUID.class),
                 rs.getObject("title_id", UUID.class), rs.getString("title"), rs.getString("barcode"),
                 instant(rs, "out_at"), dueAt, returnedAt,
-                rs.getInt("renewals"), rs.getBoolean("renewable"), late, late * finePerDayVnd);
+                rs.getInt("renewals"), rs.getBoolean("renewable"), ticketCode(rs), late, late * finePerDayVnd);
     }
 
     private ReservationDto reservationRow(ResultSet rs, int n) throws SQLException {
         String status = rs.getString("status");
         return new ReservationDto(rs.getObject("id", UUID.class), rs.getObject("title_id", UUID.class),
                 rs.getString("title"), instant(rs, "placed_at"), instant(rs, "ready_at"), status,
-                rs.getBoolean("from_shelf"), "READY".equals(status) ? holdUntil(rs) : null);
+                rs.getBoolean("from_shelf"), "READY".equals(status) ? holdUntil(rs) : null, ticketCode(rs));
+    }
+
+    private static String ticketCode(ResultSet rs) throws SQLException {
+        long number = rs.getLong("ticket_number");
+        return rs.wasNull() ? null : TicketStore.code(number);
+    }
+
+    /** The desk's answer to a return: who the copy is now held for, so it goes on the holds shelf and not back among the open ones. */
+    public ReturnResultDto deskReturn(LoanService.ReturnedLoan returned) {
+        LoanDto loan = loan(returned.loanId()).orElseThrow();
+        HeldFor heldFor = heldFor(loan.copyId()).orElse(null);
+        return new ReturnResultDto(loan, returned.fine() == null ? null : FineDto.of(returned.fine()), heldFor != null, heldFor);
     }
 
     /** When a READY hold ends: `ready_at` plus the window of its kind. Needs the columns `ready_at` and `from_shelf`. */

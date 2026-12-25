@@ -48,11 +48,7 @@ class DeskController {
 
     @PostMapping("/desk/returns")
     LoanViews.ReturnResultDto checkIn(@Valid @RequestBody ReturnRequest request) {
-        LoanService.ReturnedLoan returned = loans.returnByTag(request.tagId(), null);
-        LoanViews.LoanDto loan = views.loan(returned.loanId()).orElseThrow();
-        // The desk is told who the copy is now held for, so it goes on the holds shelf and not back among the open shelves.
-        LoanViews.HeldFor heldFor = views.heldFor(loan.copyId()).orElse(null);
-        return new LoanViews.ReturnResultDto(loan, returned.fine() == null ? null : LoanViews.FineDto.of(returned.fine()), heldFor != null, heldFor);
+        return views.deskReturn(loans.returnByTag(request.tagId(), null));
     }
 
     @GetMapping("/desk/holds")

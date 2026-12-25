@@ -1,5 +1,6 @@
 package shelftap.server.loan;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +16,11 @@ import shelftap.server.web.ErrorCode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -35,6 +41,7 @@ public class LoanService {
     private final Retention retention;
     private final JdbcClient jdbc;
     private final AuditService audit;
+    private final TicketStore tickets;
     private final Clock clock;
     private final shelftap.server.config.LibraryCalendar calendar;
     private final ShelfTapProperties.Loan policy;
@@ -42,7 +49,8 @@ public class LoanService {
 
     LoanService(MemberRepository members, CopyRepository copies, LoanRepository loans, FineRepository fines,
                 ReservationRepository reservations, ReservationService reservationService, Retention retention, JdbcClient jdbc, AuditService audit,
-                Clock clock, ShelfTapProperties props, shelftap.server.config.LibraryCalendar calendar) {
+                Clock clock, ShelfTapProperties props, shelftap.server.config.LibraryCalendar calendar, TicketStore tickets) {
+        this.tickets = tickets;
         this.calendar = calendar;
         this.members = members;
         this.copies = copies;
@@ -58,25 +66,52 @@ public class LoanService {
         this.fees = props.fees();
     }
 
-    /**
-     * Self-checkout. Locks the member row, then the copy row (always in that order, so no deadlock): the limit
-     * check cannot be raced by two taps of one member, and two taps on one tag cannot both win.
-     */
-    @Transactional(noRollbackFor = ApiException.class) // the call below bypasses the proxy, so this overload needs its own
+    /** One reason a loan is refused (`Problem` of API.md). {@code detail} is the text of the refusal, not part of the answer. */
+    public record Problem(ErrorCode code, Long amountVnd, Integer count, Integer limit, LocalDate until, @JsonIgnore String detail) {
+        static Problem of(ErrorCode code, String detail) {
+            return new Problem(code, null, null, null, null, detail);
+        }
+    }
+
+    /** Desk checkout by tag. */
+    @Transactional(noRollbackFor = ApiException.class) // a denial commits its audit row
     public UUID checkout(UUID memberId, String tagId) {
-        return checkout(memberId, tagId, null);
+        return checkoutByTag(memberId, tagId, null, "DESK");
     }
 
     /**
-     * `idempotencyKey` (may be null): a retry with the same key and tag by the same member returns the loan the first call made.
-     * The member row is locked first, so two concurrent calls with one key run one after the other.
+     * Self-checkout (phone, kiosk). `idempotencyKey` (may be null): a retry with the same key and tag by the same member returns the
+     * loan the first call made. The member row is locked first, so two concurrent calls with one key run one after the other.
      */
     @Transactional(noRollbackFor = ApiException.class)
     public UUID checkout(UUID memberId, String tagId, String idempotencyKey) {
+        return checkoutByTag(memberId, tagId, idempotencyKey, "SELF");
+    }
+
+    /**
+     * Desk checkout of a copy picked from the catalog, with or without a tag. `dueDate` null = the normal loan period;
+     * `reservationId` (may be null) is the reservation the staff is handing over.
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public UUID checkoutAtDesk(UUID memberId, UUID copyId, LocalDate dueDate, UUID reservationId) {
+        dueDateProblem(dueDate).ifPresent(p -> {
+            throw new ApiException(p.code(), p.detail());
+        });
+        Member member = lockMember(memberId);
+        Copy copy = copies.lockById(copyId)
+                .orElseThrow(() -> deny("LOAN_OUT", copyId.toString(), ErrorCode.NOT_FOUND, "copy not found"));
+        return lend(member, copy, copyId.toString(), "DESK", dueDate, reservationId);
+    }
+
+    /**
+     * Locks the member row, then the copy row (always in that order, so no deadlock): the limit check cannot be raced by two taps
+     * of one member, and two taps on one tag cannot both win.
+     */
+    private UUID checkoutByTag(UUID memberId, String tagId, String idempotencyKey, String source) {
         if (!TAG_ID.matcher(tagId).matches()) {
             throw new ApiException(ErrorCode.VALIDATION_FAILED, "tagId must be 14 or 16 uppercase hex characters");
         }
-        Member member = members.lockById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
+        Member member = lockMember(memberId);
         if (idempotencyKey != null) {
             var earlier = jdbc.sql("select tag_id, loan_id from idempotency_key where member_id = :m and key = :k")
                     .param("m", memberId).param("k", idempotencyKey).query((rs, n) -> new String[]{rs.getString("tag_id"), rs.getString("loan_id")}).optional();
@@ -88,38 +123,98 @@ public class LoanService {
             }
         }
         Copy copy = copies.lockByTagId(tagId).orElseThrow(() -> deny("LOAN_OUT", tagId, ErrorCode.NOT_FOUND, "no book with this tag"));
+        UUID loanId = lend(member, copy, tagId, source, null, null);
+        if (idempotencyKey != null) {
+            loans.flush(); // the key row points at the loan: it has to be in the database first
+            jdbc.sql("insert into idempotency_key (member_id, key, tag_id, loan_id, created_at) values (:m, :k, :t, :l, :at)")
+                    .param("m", memberId).param("k", idempotencyKey).param("t", tagId).param("l", loanId)
+                    .param("at", LoanViews.odt(clock.instant())).update();
+        }
+        return loanId;
+    }
+
+    private Member lockMember(UUID memberId) {
+        return members.lockById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
+    }
+
+    /** The copy's own reason against lending it to this member ({@code memberId} null: to anybody). */
+    Optional<Problem> copyProblem(Copy copy, UUID memberId) {
         Loan open = loans.findFirstByCopyIdAndReturnedAtIsNull(copy.id).orElse(null);
-        if (open != null && memberId.equals(open.memberId)) {
-            throw deny("LOAN_OUT", tagId, ErrorCode.ALREADY_BORROWED_BY_YOU, "this copy is already on loan to you");
+        if (open != null && memberId != null && memberId.equals(open.memberId)) {
+            return Optional.of(Problem.of(ErrorCode.ALREADY_BORROWED_BY_YOU, "this copy is already on loan to you"));
         }
         if (copy.status != Copy.Status.LENDABLE || open != null) {
-            throw deny("LOAN_OUT", tagId, ErrorCode.COPY_NOT_AVAILABLE, "this copy is not available");
+            return Optional.of(Problem.of(ErrorCode.COPY_NOT_AVAILABLE, "this copy is not available"));
         }
+        return Optional.empty();
+    }
+
+    /** Every reason against lending anything to this member, in the order a checkout names them. */
+    List<Problem> memberProblems(Member member) {
+        List<Problem> problems = new ArrayList<>();
         if (member.status != Member.Status.ACTIVE) {
-            throw deny("LOAN_OUT", tagId, ErrorCode.FORBIDDEN, "membership suspended");
+            problems.add(Problem.of(ErrorCode.FORBIDDEN, "membership suspended"));
         }
         if (!member.identityVerified) {
-            throw deny("LOAN_OUT", tagId, ErrorCode.IDENTITY_NOT_VERIFIED, "the library desk must verify your identity first");
+            problems.add(Problem.of(ErrorCode.IDENTITY_NOT_VERIFIED, "the library desk must verify your identity first"));
         }
-        if (member.feePaidUntil != null && member.feePaidUntil.isBefore(calendar.today())
-                && fees.annualFor(member) > 0) {
-            throw deny("LOAN_OUT", tagId, ErrorCode.MEMBERSHIP_FEE_DUE, "annual fee is due; top up your wallet");
+        long fee = fees.annualFor(member);
+        if (member.feePaidUntil != null && member.feePaidUntil.isBefore(calendar.today()) && fee > 0) {
+            problems.add(new Problem(ErrorCode.MEMBERSHIP_FEE_DUE, fee, null, null, member.feePaidUntil,
+                    "annual fee is due; top up your wallet"));
         }
-        if (fines.existsByMemberIdAndPaidAtIsNull(memberId)) {
-            throw deny("LOAN_OUT", tagId, ErrorCode.UNPAID_FINE, "pay your fine at the desk first");
+        if (fines.existsByMemberIdAndPaidAtIsNull(member.id)) {
+            long owed = fines.findByMemberIdOrderByAssessedAtDesc(member.id).stream().filter(f -> f.paidAt == null).mapToLong(f -> f.amountVnd).sum();
+            problems.add(new Problem(ErrorCode.UNPAID_FINE, owed, null, null, null, "pay your fine at the desk first"));
         }
         // The fine of an overdue book is only recorded when it comes back, so the unpaid-fine check above does not see it yet.
-        if (loans.existsByMemberIdAndReturnedAtIsNullAndDueAtBefore(memberId, clock.instant())) {
-            throw deny("LOAN_OUT", tagId, ErrorCode.OVERDUE_LOAN, "return your overdue book first");
+        if (loans.existsByMemberIdAndReturnedAtIsNullAndDueAtBefore(member.id, clock.instant())) {
+            List<Loan> late = loans.findByMemberIdAndReturnedAtIsNullAndDueAtBeforeOrderByDueAt(member.id, clock.instant());
+            problems.add(new Problem(ErrorCode.OVERDUE_LOAN, null, late.size(), null,
+                    late.isEmpty() ? null : calendar.dateOf(late.getFirst().dueAt), "return your overdue book first"));
         }
-        if (loans.countByMemberIdAndReturnedAtIsNull(memberId) >= policy.maxLoans()) {
-            throw deny("LOAN_OUT", tagId, ErrorCode.LOAN_LIMIT_REACHED, "you have reached the loan limit");
+        long out = loans.countByMemberIdAndReturnedAtIsNull(member.id);
+        if (out >= policy.maxLoans()) {
+            problems.add(new Problem(ErrorCode.LOAN_LIMIT_REACHED, null, Math.toIntExact(out), policy.maxLoans(), null,
+                    "you have reached the loan limit"));
         }
-        // A copy held from the shelf for someone else, taken off the shelf by this member: the hold moves to another free copy if there is one.
+        return problems;
+    }
+
+    /** A copy held for someone else that cannot be swapped away (hold swap, SPEC.md §6.3). */
+    Optional<Problem> heldProblem(Copy copy, UUID memberId) {
+        return reservationService.blockingHold(copy, memberId).map(until ->
+                new Problem(ErrorCode.RESERVED_BY_OTHER, null, null, null, calendar.dateOf(until), "this copy is held for another member"));
+    }
+
+    /** A chosen due date runs from tomorrow to today + the loan period, in the library's calendar. */
+    Optional<Problem> dueDateProblem(LocalDate dueDate) {
+        if (dueDate == null) {
+            return Optional.empty();
+        }
+        LocalDate today = calendar.today();
+        LocalDate latest = today.plusDays(policy.days());
+        if (dueDate.isAfter(today) && !dueDate.isAfter(latest)) {
+            return Optional.empty();
+        }
+        return Optional.of(new Problem(ErrorCode.VALIDATION_FAILED, null, null, policy.days(), latest,
+                "dueDate must be after today and at most " + latest));
+    }
+
+    /** The one checkout: every caller has locked the member and the copy. */
+    private UUID lend(Member member, Copy copy, String auditTarget, String source, LocalDate dueDate, UUID reservationId) {
+        UUID memberId = member.id;
+        copyProblem(copy, memberId)
+                .or(() -> memberProblems(member).stream().findFirst())
+                .or(() -> heldProblem(copy, memberId))
+                .ifPresent(p -> {
+                    throw deny("LOAN_OUT", auditTarget, p.code(), p.detail());
+                });
+        // A copy held from the shelf for someone else, taken off the shelf by this member: the hold moves to another free copy.
         reservationService.swapShelfHold(copy, memberId);
         Reservation held = reservations.findByHeldCopyIdAndStatus(copy.id, Reservation.Status.READY).orElse(null);
-        if (held != null && !held.memberId.equals(memberId)) {
-            throw deny("LOAN_OUT", tagId, ErrorCode.RESERVED_BY_OTHER, "this copy is held for another member");
+        if (held != null && !held.memberId.equals(memberId)) { // the last free copy went while this ran
+            throw deny("LOAN_OUT", auditTarget, ErrorCode.RESERVED_BY_OTHER, "this copy is held for another member");
         }
 
         Instant now = clock.instant();
@@ -127,14 +222,18 @@ public class LoanService {
         loan.copyId = copy.id;
         loan.memberId = memberId;
         loan.outAt = now;
-        loan.dueAt = now.plus(Duration.ofDays(policy.days()));
+        loan.dueAt = now.plus(Duration.ofDays(dueDate == null ? policy.days() : ChronoUnit.DAYS.between(calendar.today(), dueDate)));
         loans.save(loan);
 
-        Reservation own = held != null ? held
-                : reservations.findFirstByTitleIdAndMemberIdAndStatus(copy.titleId, memberId, Reservation.Status.WAITING).orElse(null);
+        Reservation own = held;
+        if (own == null && reservationId != null) {
+            own = reservations.lockById(reservationId).filter(r -> r.isOpen() && r.memberId.equals(memberId)).orElse(null);
+        }
         if (own == null) {
-            // Borrowing another copy of a title whose copy is being held for this member: the reservation is served, and the held copy goes on.
-            own = reservations.findFirstByTitleIdAndMemberIdAndStatus(copy.titleId, memberId, Reservation.Status.READY).orElse(null);
+            own = reservations.findFirstByTitleIdAndMemberIdAndStatus(copy.titleId, memberId, Reservation.Status.WAITING)
+                    // Borrowing another copy of a title whose copy is held for this member: the reservation is served, the held copy goes on.
+                    .or(() -> reservations.findFirstByTitleIdAndMemberIdAndStatus(copy.titleId, memberId, Reservation.Status.READY))
+                    .orElse(null);
         }
         if (own != null) {
             UUID freedCopy = own.heldCopyId != null && !own.heldCopyId.equals(copy.id) ? own.heldCopyId : null;
@@ -145,11 +244,9 @@ public class LoanService {
                 copies.findById(freedCopy).ifPresent(reservationService::promoteNext);
             }
         }
-        if (idempotencyKey != null) {
-            loans.flush(); // the key row points at the loan: it has to be in the database first
-            jdbc.sql("insert into idempotency_key (member_id, key, tag_id, loan_id, created_at) values (:m, :k, :t, :l, :at)")
-                    .param("m", memberId).param("k", idempotencyKey).param("t", tagId).param("l", loan.id)
-                    .param("at", LoanViews.odt(now)).update();
+        loans.flush(); // the ticket row is SQL and points at the loan
+        if (own == null || !tickets.serve(own.id, loan.id)) {
+            tickets.open(source, copy.titleId, null, loan.id, now);
         }
         audit.log("LOAN_OUT", loan.id.toString(), "OK");
         return loan.id;
@@ -216,6 +313,7 @@ public class LoanService {
         if (!fined && !members.findById(memberId).orElseThrow().historyEnabled) {
             loan.memberId = null;
             retention.scrubAuditOf(loan.id);
+            tickets.forgetReservationTime(loan.id);
         }
         loans.save(loan);
         reservationService.promoteNext(copies.findById(loan.copyId).orElseThrow());
@@ -223,6 +321,18 @@ public class LoanService {
     }
 
     public record ReturnedLoan(UUID loanId, Fine fine) {
+    }
+
+    /** Check-in of a known loan (a ticket): CONFLICT when it is already back. Same lock order as {@link #returnByTag}. */
+    @Transactional
+    public ReturnedLoan returnLoan(UUID loanId) {
+        UUID copyId = jdbc.sql("select copy_id from loan where id = :id").param("id", loanId).query(UUID.class).single();
+        copies.lockById(copyId);
+        if (loans.lockById(loanId).orElseThrow().returnedAt != null) {
+            throw new ApiException(ErrorCode.CONFLICT, "this loan is already returned");
+        }
+        checkIn(loanId);
+        return new ReturnedLoan(loanId, fines.findByLoanId(loanId).orElse(null));
     }
 
     /**

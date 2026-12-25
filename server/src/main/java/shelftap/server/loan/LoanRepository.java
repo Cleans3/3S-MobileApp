@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,6 +23,8 @@ public interface LoanRepository extends JpaRepository<Loan, UUID> {
     boolean existsByMemberIdAndReturnedAtIsNullAndDueAtBefore(UUID memberId, Instant now);
 
     Optional<Loan> findFirstByCopyIdAndReturnedAtIsNull(UUID copyId);
+
+    List<Loan> findByMemberIdAndReturnedAtIsNullAndDueAtBeforeOrderByDueAt(UUID memberId, Instant now);
 
     @Query("select count(l) > 0 from Loan l, Copy c where c.id = l.copyId and l.memberId = :memberId "
             + "and c.titleId = :titleId and l.returnedAt is null")

@@ -14,5 +14,10 @@ public interface CopyRepository extends JpaRepository<Copy, UUID> {
     @Query("select c from Copy c where c.tagId = :tagId")
     Optional<Copy> lockByTagId(String tagId);
 
+    /** The same row lock by id, for the desk, which also lends copies without a tag. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Copy c where c.id = :id")
+    Optional<Copy> lockById(java.util.UUID id);
+
     Optional<Copy> findByTagId(String tagId);
 }

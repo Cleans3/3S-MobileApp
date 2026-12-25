@@ -60,7 +60,7 @@ public class Retention {
     private static final String READING_ACTIONS = "('LOAN_OUT', 'LOAN_RENEW', 'LOAN_RETURN', 'RESERVE', 'RESERVE_CANCEL')";
 
     /** Actions whose target is a member (or staff) id, or names one: the masked CCCD of a chip login. */
-    private static final String MEMBER_TARGET_ACTIONS = "('LOGIN', 'STAFF_LOGIN', 'PASSWORD_CHANGE', 'PRIVACY_CHANGE', 'MEMBER_REGISTER', 'MEMBER_STATUS', 'SESSION_REVOKE_OTHERS', 'SESSION_REVOKE_STAFF', 'CCCD_AUTH')";
+    private static final String MEMBER_TARGET_ACTIONS = "('LOGIN', 'STAFF_LOGIN', 'PASSWORD_CHANGE', 'PRIVACY_CHANGE', 'MEMBER_REGISTER', 'MEMBER_STATUS', 'SESSION_REVOKE_OTHERS', 'SESSION_REVOKE_STAFF', 'CCCD_AUTH', 'TICKETS_VIEW')";
 
     /** History off: the member's own borrowing and reserving rows lose who and where, refused attempts included. */
     @Transactional
@@ -114,6 +114,12 @@ public class Retention {
             scrub = scrub.param("member", memberId);
             unlink = unlink.param("member", memberId);
         }
+        JdbcClient.StatementSpec tickets = jdbc.sql("update ticket set created_at = loan.out_at from loan where loan.id = ticket.loan_id and "
+                + ELIGIBLE + scope).param("cutoff", LoanViews.odt(cutoff));
+        if (memberId != null) {
+            tickets = tickets.param("member", memberId);
+        }
+        tickets.update(); // a reservation's time on the ticket would still point at its member (TicketStore)
         detach.update();
         scrub.update(); // before the unlink: ELIGIBLE needs member_id to still be set
         return unlink.update();

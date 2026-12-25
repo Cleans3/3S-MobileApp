@@ -26,4 +26,8 @@ public class LibraryCalendar {
     public LocalDate today() {
         return LocalDate.now(clock.withZone(zone));
     }
+
+    public LocalDate dateOf(java.time.Instant instant) {
+        return LocalDate.ofInstant(instant, zone);
+    }
 }

@@ -98,7 +98,7 @@ class FineAndFeeCheckoutUnitTest {
         when(props.loan()).thenReturn(new ShelfTapProperties.Loan(14, 5, 1, 1000, Duration.ofDays(3), Duration.ofDays(2), 5));
         when(props.fees()).thenReturn(new ShelfTapProperties.Fees(100_000, Map.of()));
         LoanService loanService = new LoanService(members, copies, loans, fines, mock(ReservationRepository.class),
-                mock(ReservationService.class), mock(Retention.class), mock(org.springframework.jdbc.core.simple.JdbcClient.class), mock(AuditService.class), CLOCK, props, new shelftap.server.config.LibraryCalendar(CLOCK, java.time.ZoneId.of("Asia/Ho_Chi_Minh")));
+                mock(ReservationService.class), mock(Retention.class), mock(org.springframework.jdbc.core.simple.JdbcClient.class), mock(AuditService.class), CLOCK, props, new shelftap.server.config.LibraryCalendar(CLOCK, java.time.ZoneId.of("Asia/Ho_Chi_Minh")), mock(TicketStore.class));
 
         Member m = new Member();
         m.id = memberId;

@@ -19,6 +19,7 @@ create temp table k on commit drop as
 -- 1. The previous run, including fines the server assessed when a test loan was returned at the desk.
 delete from fine where id in (select id from k) or loan_id in (select id from k);
 delete from idempotency_key where loan_id in (select id from k);
+delete from ticket where loan_id in (select id from k); -- reservation tickets go with their reservation
 delete from loan where id in (select id from k);
 delete from reservation where id in (select id from k);
 
@@ -113,6 +114,14 @@ select id, title_id, member_id, placed_at,
        case when status = 'READY' then copy_id end, status, from_shelf
 from pr
 on conflict do nothing;
+
+-- Their borrowing tickets (rows written here skip the server, which makes them itself).
+insert into ticket (source, title_id, reservation_id, loan_id, created_at)
+select 'RESERVATION', r.title_id, r.id, null::uuid, r.placed_at from reservation r
+ where r.id in (select id from k) and r.status in ('WAITING', 'READY') and not exists (select 1 from ticket t where t.reservation_id = r.id)
+union all
+select 'DESK', c.title_id, null, l.id, l.out_at from loan l join copy c on c.id = l.copy_id
+ where l.id in (select id from k) and l.returned_at is null and not exists (select 1 from ticket t where t.loan_id = l.id);
 
 -- 7. What the demo uses, printed for the presenter.
 select s.name, t.title, c.barcode, c.tag_id, s.what from (values

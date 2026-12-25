@@ -40,7 +40,7 @@ class LibraryZoneCheckoutUnitTest {
         LoanService loans = new LoanService(members, copies, mock(LoanRepository.class), mock(FineRepository.class),
                 mock(ReservationRepository.class), mock(ReservationService.class), mock(Retention.class),
                 mock(org.springframework.jdbc.core.simple.JdbcClient.class), mock(AuditService.class), CLOCK, props,
-                new LibraryCalendar(CLOCK, ZoneId.of("Asia/Ho_Chi_Minh")));
+                new LibraryCalendar(CLOCK, ZoneId.of("Asia/Ho_Chi_Minh")), mock(TicketStore.class));
         Member m = new Member();
         m.id = UUID.randomUUID();
         m.status = Member.Status.ACTIVE;

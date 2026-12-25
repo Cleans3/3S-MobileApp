@@ -36,11 +36,29 @@ class RedesignMigrationTest {
                 }
             }
 
+            try (Connection c = DriverManager.getConnection(url, user, password); Statement s = c.createStatement()) {
+                s.execute("insert into title (id, isbn, title, authors, subjects) values (" + MEMBER.formatted(10) + ", '978', 'T', '{A}', '{S}')");
+                for (int n = 11; n <= 12; n++) {
+                    s.execute("insert into copy (id, title_id, barcode, status) values (" + MEMBER.formatted(n) + ", " + MEMBER.formatted(10)
+                            + ", 'B" + n + "', 'LENDABLE')");
+                }
+                s.execute("insert into loan (id, copy_id, member_id, out_at, due_at) values (" + MEMBER.formatted(21) + ", " + MEMBER.formatted(11)
+                        + ", " + MEMBER.formatted(1) + ", now() - interval '1 day', now() + interval '13 days')");
+                s.execute("insert into loan (id, copy_id, member_id, out_at, due_at, returned_at) values (" + MEMBER.formatted(22) + ", "
+                        + MEMBER.formatted(12) + ", " + MEMBER.formatted(1) + ", now() - interval '9 days', now(), now() - interval '8 days')");
+                s.execute("insert into reservation (id, title_id, member_id, placed_at, status) values (" + MEMBER.formatted(31) + ", "
+                        + MEMBER.formatted(10) + ", " + MEMBER.formatted(2) + ", now() - interval '2 days', 'WAITING')");
+                s.execute("insert into reservation (id, title_id, member_id, placed_at, status) values (" + MEMBER.formatted(32) + ", "
+                        + MEMBER.formatted(10) + ", " + MEMBER.formatted(3) + ", now(), 'CANCELLED')");
+            }
+
             Flyway.configure().dataSource(url, user, password).javaMigrations(new V10__encrypt_cccd(new PiiCipher(key))).load().migrate();
 
             try (Connection c = DriverManager.getConnection(url, user, password); Statement s = c.createStatement()) {
                 assertEquals(List.of("t|f", "f|t", "f|f"), rows(s, "select discount_student || '|' || discount_staff from member order by id")
                         .stream().map(v -> v.replace("true", "t").replace("false", "f")).toList());
+                // one ticket per open row, oldest first; nothing for a returned loan or a closed reservation
+                assertEquals(List.of("RESERVATION|1", "DESK|2"), rows(s, "select source || '|' || number from ticket order by number"));
             }
         }
     }

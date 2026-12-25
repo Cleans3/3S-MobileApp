@@ -55,7 +55,7 @@ class LoanServiceReturnUnitTest {
         service = new LoanService(members, copies, loans, fines, reservations, reservationService, mock(Retention.class),
                 mock(org.springframework.jdbc.core.simple.JdbcClient.class), audit,
                 Clock.fixed(NOW, ZoneOffset.UTC), props,
-                new shelftap.server.config.LibraryCalendar(Clock.fixed(NOW, ZoneOffset.UTC), java.time.ZoneId.of("Asia/Ho_Chi_Minh")));
+                new shelftap.server.config.LibraryCalendar(Clock.fixed(NOW, ZoneOffset.UTC), java.time.ZoneId.of("Asia/Ho_Chi_Minh")), mock(TicketStore.class));
     }
 
     @Test

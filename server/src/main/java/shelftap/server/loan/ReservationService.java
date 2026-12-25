@@ -18,6 +18,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static shelftap.server.loan.Reservation.Status.CANCELLED;
@@ -37,6 +38,7 @@ public class ReservationService {
     private final Clock clock;
     private final ShelfTapProperties props;
     private final JdbcClient jdbc;
+    private final TicketStore tickets;
 
     /** Copies of a title that nobody has: lendable, not out, not held. Locked, so two runs cannot hold the same copy twice. */
     private static final String FREE_COPIES = """
@@ -53,7 +55,8 @@ public class ReservationService {
             order by c.barcode, c.id""";
 
     ReservationService(ReservationRepository reservations, MemberRepository members, LoanRepository loans, CopyRepository copies,
-                       Catalog catalog, AuditService audit, Clock clock, ShelfTapProperties props, JdbcClient jdbc) {
+                       Catalog catalog, AuditService audit, Clock clock, ShelfTapProperties props, JdbcClient jdbc, TicketStore tickets) {
+        this.tickets = tickets;
         this.reservations = reservations;
         this.members = members;
         this.loans = loans;
@@ -95,7 +98,7 @@ public class ReservationService {
                 throw deny("RESERVE", titleId.toString(), ErrorCode.COPY_TAKEN, "someone has just reserved the last free copy");
             }
             reservation.status = WAITING;
-            reservations.save(reservation);
+            saveWithTicket(reservation);
             audit.log("RESERVE", titleId.toString(), "OK");
             return reservation.id;
         }
@@ -109,9 +112,33 @@ public class ReservationService {
         reservation.fromShelf = true;
         reservation.readyAt = reservation.placedAt;
         reservation.heldCopyId = free.get(0);
-        reservations.save(reservation);
+        saveWithTicket(reservation);
         audit.log("RESERVE", titleId.toString(), "OK_SHELF");
         return reservation.id;
+    }
+
+    private void saveWithTicket(Reservation reservation) {
+        reservations.saveAndFlush(reservation); // the ticket row is SQL and points at it
+        tickets.open("RESERVATION", reservation.titleId, reservation.id, null, reservation.placedAt);
+    }
+
+    /**
+     * Read only: until when this copy is held for someone other than {@code takerId} ({@code null}: for anybody) with no way round.
+     * A copy held from the shelf is no obstacle while the title has a free copy the hold can move to ({@link #swapShelfHold}).
+     */
+    public Optional<Instant> blockingHold(Copy copy, UUID takerId) {
+        return jdbc.sql("select member_id, from_shelf, ready_at from reservation where held_copy_id = :copy and status = 'READY'")
+                .param("copy", copy.id)
+                .query((rs, n) -> {
+                    boolean shelf = rs.getBoolean("from_shelf");
+                    if (rs.getObject("member_id", UUID.class).equals(takerId)
+                            || shelf && !jdbc.sql(FREE_COPIES_NOW).param("title", copy.titleId).query(UUID.class).list().isEmpty()) {
+                        return Optional.<Instant>empty();
+                    }
+                    Instant ready = rs.getTimestamp("ready_at").toInstant();
+                    return Optional.of(ready.plus(shelf ? props.loan().shelfHold() : props.loan().reservationHold()));
+                })
+                .optional().flatMap(held -> held);
     }
 
     /**
@@ -147,6 +174,7 @@ public class ReservationService {
     /** Someone else's reservation answers NOT_FOUND, exactly like an unknown id. */
     @Transactional(noRollbackFor = ApiException.class)
     public void cancel(UUID memberId, UUID reservationId) {
+        members.lockById(memberId); // first, so a cancel and a checkout or hand-over of this reservation run one after the other
         Reservation reservation = reservations.lockById(reservationId).filter(r -> r.memberId.equals(memberId)).orElse(null);
         if (reservation == null || (reservation.status != CANCELLED && !reservation.isOpen())) {
             throw deny("RESERVE_CANCEL", reservationId.toString(), ErrorCode.NOT_FOUND, "reservation not found");

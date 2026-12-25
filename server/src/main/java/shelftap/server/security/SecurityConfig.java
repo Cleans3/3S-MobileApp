@@ -93,6 +93,7 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/members", "/api/members/*",
                                 "/api/members/*/loans", "/api/members/*/fines", "/api/members/*/wallet", "/api/desk/holds").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/cards/*/public-key", "/api/cards/*/status").hasAnyRole("LIBRARIAN", "ADMIN")
+                        .requestMatchers("/api/desk/tickets", "/api/desk/tickets/**").hasAnyRole("LIBRARIAN", "ADMIN")
                         // Staff admin routes. GET /api/titles and /api/titles/* above stay public; the verbs below do not exist for the public.
                         .requestMatchers(HttpMethod.GET, "/api/staff/me").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/staff/reauth", "/api/staff/me/password").hasAnyRole("LIBRARIAN", "ADMIN")

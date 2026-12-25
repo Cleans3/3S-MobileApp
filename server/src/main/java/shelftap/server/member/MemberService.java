@@ -143,7 +143,7 @@ public class MemberService {
         return "*".repeat(cccd.length() - 4) + cccd.substring(cccd.length() - 4);
     }
 
-    static String escapeLike(String q) {
+    public static String escapeLike(String q) {
         return q.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 

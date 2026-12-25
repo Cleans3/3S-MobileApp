@@ -94,10 +94,12 @@ public class DevDemoData {
     private final ShelfTapProperties props;
     private final Clock clock;
     private final JsonMapper json;
+    private final shelftap.server.loan.TicketStore tickets;
 
     DevDemoData(JdbcClient jdbc, CopyRepository copies, MemberRepository members, LoanRepository loans, FineRepository fines,
                 ReservationRepository reservations, WalletTxRepository txs, TopupRepository topups, WalletService wallet,
-                ShelfTapProperties props, Clock clock, JsonMapper json) {
+                ShelfTapProperties props, Clock clock, JsonMapper json, shelftap.server.loan.TicketStore tickets) {
+        this.tickets = tickets;
         this.jdbc = jdbc;
         this.copies = copies;
         this.members = members;
@@ -119,6 +121,9 @@ public class DevDemoData {
         int covered = data.coverPatches().stream().mapToInt(p -> jdbc.sql("update title set cover_url = :u where title = :t and cover_url is null")
                 .param("u", p.coverUrl()).param("t", p.title()).update()).sum();
         boolean activity = seedActivity(data.titles());
+        if (activity) {
+            tickets.openMissing();
+        }
         log.info("dev demo data: {} titles added, {} covers set, activity {}", added, covered, activity ? "written" : "already there or accounts missing");
     }
 
