@@ -123,11 +123,12 @@ One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on t
 
 ### 6.1 Data model
 
-- `member` (profile, type, status, account login, `balance_vnd`, `fee_paid_until`)
+- `member` (profile, discount add-ons, status, account login, `balance_vnd`, `fee_paid_until`)
 - `card` (card ID, member, public key, admin key reference, status: active / blocked / lost / revoked, issued at)
 - `title` (ISBN, title, authors, subjects, cover) and `copy` (title, barcode, tag ID, shelf, status)
 - `loan` (copy, member, out at, due at, returned at, renewals)
 - `reservation` (title, member, placed at, ready at, held copy, from shelf, status)
+- `ticket` (number, source, title, and the reservation or the loan it belongs to)
 - `fine` (loan, amount, paid at)
 - `wallet_tx` (member, amount_vnd, kind, ref_id, balance_after, at)
 - `topup` (member, amount_vnd, status, created_at, expires_at, paid_at)
@@ -135,6 +136,8 @@ One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on t
 - `audit_log` (who, what, when, from which device)
 
 ### 6.2 Loan policy (defaults, set in config)
+
+Everybody is a member. `STUDENT` and `STAFF` are add-ons granted by staff that only discount the annual fee (base 100000 VND; 50 % and 100 %, the bigger one counts). Money exists for two charges, the annual fee and overdue fines: a member pays what they owe, and staff can pay a remaining balance back in cash.
 
 14-day loans, at most 5 at once, 1 renewal if nobody has reserved the title, overdue fine per day per book, no new loans while a fine is unpaid, a book is out past its due date, or the annual membership fee is past due. The fine of an overdue book is recorded when it comes back; until then the apps show it so far (days late × the daily fine).
 
@@ -144,6 +147,10 @@ One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on t
 - **A copy on the shelf** (one or more): a *shelf hold*. One copy is held for the member at once (`READY`); staff move it from the open shelf to the holds shelf, and the member picks it up within 48 hours or it goes back. The last copy can be held too. A member who confirmed a shelf copy that someone else took meanwhile is told so (`COPY_TAKEN`) instead of being queued unasked. A copy held for someone else cannot be borrowed off the shelf when no other copy is free.
 - **Hold swap:** a copy held from the shelf stays on the open shelf until staff fetch it. If another member taps that very copy to borrow it and the title still has a free copy, they borrow the copy in their hand and the hold moves to the free copy, keeping its pickup deadline (audit `RESERVE_SWAP`); the desk's holds list then shows the new barcode to fetch. With no free copy left the tap is refused (`RESERVED_BY_OTHER`). A queued reservation's held copy (already on the holds shelf) is never swapped.
 - Limits: one open reservation per member and title; at most 5 open shelf holds per member, and only for a member whose identity the desk has verified. A shelf hold does not stop another member renewing a loan of the title (nobody waits for that copy).
+
+### 6.4 Borrowing tickets
+
+A ticket (phiếu mượn, `PM-000123`) is the record a reservation or a loan carries; its status is derived from that reservation or loan. Reserving creates it; the checkout that serves the reservation keeps it. At the desk a librarian sees every reason a loan would be refused before lending, can lend a copy without an NFC tag, hand over, take back and cancel. A closed ticket is found only by its exact number and shows no member.
 
 ## 7. Privacy and security constraints
 
@@ -169,4 +176,5 @@ Members have a **server-side wallet** backed by an append-only transaction ledge
 - 2026-12-02: ví trên server, phí thường niên, nạp QR giả lập; kiosk là màn khởi động, không cần thủ thư.
 - 2026-12-16: giữ sách từ kệ khi còn ít nhất 2 bản (luôn chừa 1 bản trên kệ), tối đa 5 lượt giữ mỗi người và 2 bản mỗi đầu sách, hạn lấy 48 giờ, chỉ cho tài khoản đã xác minh (§6.3). Thay luật "còn bản trên kệ thì không đặt trước".
 - 2026-12-16: đang giữ sách quá hạn thì không mượn thêm được (`OVERDUE_LOAN`), trả xong mới mượn tiếp. Tiền phạt vẫn ghi lúc trả sách; trước đó app hiện số tạm tính.
+- 2026-12-25: một loại bạn đọc; sinh viên (giảm 50 %) và cán bộ (giảm 100 %) là ưu đãi phí thường niên. Phiếu mượn gắn với đặt trước và lượt mượn. Trả đúng khoản đang nợ; số dư còn lại rút được bằng tiền mặt.
 - 2026-12-24: bỏ luật chừa 1 bản trên kệ (còn bản nào cũng giữ được), mỗi người 1 lượt đặt cho mỗi đầu sách (§6.3).
