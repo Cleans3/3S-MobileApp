@@ -121,7 +121,7 @@ export interface MemberEditInput {
 export interface SessionItem {
   sessionId: string;
   deviceName: string | null;
-  method: 'PWD' | 'CARD';
+  method: 'PWD' | 'CARD' | 'CCCD';
   createdAt: string;
   lastUsedAt: string;
   current: boolean;
