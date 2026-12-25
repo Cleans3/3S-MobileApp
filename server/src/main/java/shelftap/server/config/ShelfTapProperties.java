@@ -101,7 +101,28 @@ public record ShelfTapProperties(
                        @DefaultValue("1000") int finePerDayVnd,
                        @DefaultValue("P3D") Duration reservationHold,
                        @DefaultValue("P2D") Duration shelfHold,
-                       @DefaultValue("5") int maxShelfHolds) {
+                       @DefaultValue("5") int maxShelfHolds,
+                       /** What a lost or badly damaged book costs when its title has no price of its own. */
+                       @DefaultValue("150000") int replacementDefaultVnd,
+                       /** Minor damage costs this part of the price. */
+                       @DefaultValue("30") int minorDamagePercent,
+                       /** A loan this long overdue is reported lost by the maintenance run, once. */
+                       @DefaultValue("P30D") Duration suspectLostAfter) {
+        public Loan {
+            if (replacementDefaultVnd < 1000 || replacementDefaultVnd > 10_000_000 || minorDamagePercent < 0 || minorDamagePercent > 100) {
+                throw new IllegalStateException("shelftap.loan: replacement-default-vnd is 1000..10000000 and minor-damage-percent 0..100");
+            }
+        }
+
+        /** What losing a book costs; {@code titlePrice} null = the title has none. */
+        public long replacementVnd(Integer titlePrice) {
+            return titlePrice == null ? replacementDefaultVnd : titlePrice;
+        }
+
+        /** Rounded to 1000. */
+        public long minorDamageVnd(long price) {
+            return Math.round(price * minorDamagePercent / 100_000.0) * 1000;
+        }
     }
 
     public record Auth(@DefaultValue("5") int maxFailedLogins,

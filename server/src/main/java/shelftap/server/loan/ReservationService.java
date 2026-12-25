@@ -187,6 +187,7 @@ public class ReservationService {
         reservation.heldCopyId = null;
         reservations.save(reservation);
         audit.log("RESERVE_CANCEL", reservationId.toString(), "OK");
+        forgetIfHistoryOff(reservation);
         if (held != null) {
             copies.findById(held).ifPresent(this::promoteNext);
         }
@@ -246,6 +247,7 @@ public class ReservationService {
                 }
                 reservations.save(held);
                 audit.log("RESERVE_RELEASE", held.id.toString(), "COPY_" + copy.status.name());
+                forgetIfHistoryOff(held);
             });
         }
         holdFreeCopies(copy.titleId);
@@ -276,10 +278,21 @@ public class ReservationService {
             reservation.heldCopyId = null;
             reservations.save(reservation);
             audit.log(Actor.SYSTEM, null, "RESERVE_EXPIRE", reservation.id.toString(), "OK");
+            forgetIfHistoryOff(reservation);
             copies.findById(held).ifPresent(this::promoteNext);
             expired++;
         }
         return expired;
+    }
+
+    /**
+     * A closed reservation is reading data: with history off it goes as it closes, and the ticket of a cancelled or expired one with
+     * it (database cascade). A fulfilled one must have handed its ticket to the loan first.
+     */
+    void forgetIfHistoryOff(Reservation reservation) {
+        if (!reservation.isOpen() && !members.findById(reservation.memberId).map(m -> m.historyEnabled).orElse(true)) {
+            reservations.delete(reservation);
+        }
     }
 
     private ApiException deny(String action, String target, ErrorCode code, String detail) {

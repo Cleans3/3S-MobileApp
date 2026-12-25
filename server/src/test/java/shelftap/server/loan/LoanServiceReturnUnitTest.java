@@ -51,11 +51,11 @@ class LoanServiceReturnUnitTest {
         reservationService = mock(ReservationService.class);
         audit = mock(AuditService.class);
         ShelfTapProperties props = mock(ShelfTapProperties.class);
-        when(props.loan()).thenReturn(new ShelfTapProperties.Loan(14, 5, 1, 1000, Duration.ofDays(3), Duration.ofDays(2), 5));
+        when(props.loan()).thenReturn(new ShelfTapProperties.Loan(14, 5, 1, 1000, Duration.ofDays(3), Duration.ofDays(2), 5, 150_000, 30, Duration.ofDays(30)));
         service = new LoanService(members, copies, loans, fines, reservations, reservationService, mock(Retention.class),
                 mock(org.springframework.jdbc.core.simple.JdbcClient.class), audit,
                 Clock.fixed(NOW, ZoneOffset.UTC), props,
-                new shelftap.server.config.LibraryCalendar(Clock.fixed(NOW, ZoneOffset.UTC), java.time.ZoneId.of("Asia/Ho_Chi_Minh")), mock(TicketStore.class));
+                new shelftap.server.config.LibraryCalendar(Clock.fixed(NOW, ZoneOffset.UTC), java.time.ZoneId.of("Asia/Ho_Chi_Minh")), mock(TicketStore.class), mock(LossStore.class));
     }
 
     @Test
@@ -114,7 +114,7 @@ class LoanServiceReturnUnitTest {
         when(loans.findFirstByCopyIdAndReturnedAtIsNull(copy.id)).thenReturn(Optional.of(open));
         when(loans.lockById(open.id)).thenReturn(Optional.of(open));
         when(members.findById(memberId)).thenReturn(Optional.of(member));
-        when(fines.findByLoanId(open.id)).thenReturn(Optional.empty());
+        when(fines.findByLoanIdAndKind(open.id, Fine.Kind.OVERDUE)).thenReturn(Optional.empty());
 
         LoanService.ReturnedLoan result = service.returnByTag(TAG, null);
 
@@ -150,7 +150,7 @@ class LoanServiceReturnUnitTest {
         when(loans.findFirstByCopyIdAndReturnedAtIsNull(copy.id)).thenReturn(Optional.of(open));
         when(loans.lockById(open.id)).thenReturn(Optional.of(open));
         when(members.findById(memberId)).thenReturn(Optional.of(member));
-        when(fines.findByLoanId(open.id)).thenReturn(Optional.of(accrued));
+        when(fines.findByLoanIdAndKind(open.id, Fine.Kind.OVERDUE)).thenReturn(Optional.of(accrued));
 
         LoanService.ReturnedLoan result = service.returnByTag(TAG, memberId);
 

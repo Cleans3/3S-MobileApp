@@ -47,7 +47,7 @@ class AppDbRoleTest extends IntegrationTest {
     @Test
     void itCanStillChangeRows() {
         for (String grant : new String[] {"loan:select", "loan:insert", "loan:update", "loan:delete", "audit_log:insert", "audit_log:update",
-                "wallet_tx:insert", "wallet_tx:select"}) {
+                "wallet_tx:insert", "wallet_tx:select", "loan_report:select", "loan_report:insert", "loan_report:update"}) {
             String[] g = grant.split(":");
             assertTrue(jdbc.sql("select has_table_privilege(current_user, :t, :p)").param("t", g[0]).param("p", g[1])
                     .query(Boolean.class).single(), grant);

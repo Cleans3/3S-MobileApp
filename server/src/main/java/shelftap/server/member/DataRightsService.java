@@ -33,7 +33,7 @@ public class DataRightsService {
                           List<Member.Discount> discounts, String status, boolean historyEnabled, Instant createdAt) {
     }
 
-    public record FineItem(UUID fineId, UUID loanId, int amountVnd, Instant assessedAt, Instant paidAt) {
+    public record FineItem(UUID fineId, UUID loanId, int amountVnd, Instant assessedAt, Instant paidAt, Fine.Kind kind) {
     }
 
     public record CardItem(String cardId, String status, Instant issuedAt) {
@@ -90,7 +90,7 @@ public class DataRightsService {
     public Export export(UUID memberId, UUID currentSession) {
         Member m = members.findById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
         List<FineItem> fineItems = fines.findByMemberIdOrderByAssessedAtDesc(memberId).stream()
-                .map((Fine f) -> new FineItem(f.id, f.loanId, f.amountVnd, f.assessedAt, f.paidAt)).toList();
+                .map((Fine f) -> new FineItem(f.id, f.loanId, f.amountVnd, f.assessedAt, f.paidAt, f.kind)).toList();
         List<CardItem> cards = jdbc.sql("select card_id, status, issued_at from card where member_id = :m order by issued_at")
                 .param("m", memberId)
                 .query((rs, n) -> new CardItem(rs.getString("card_id"), rs.getString("status"), rs.getObject("issued_at", OffsetDateTime.class).toInstant())).list();
@@ -107,7 +107,7 @@ public class DataRightsService {
         audit.log("DATA_EXPORT", memberId.toString(), "OK");
         return new Export(clock.instant(),
                 new Profile(m.id, m.fullName, m.email, m.dateOfBirth, m.phone, m.cccd, m.memberType().name(), m.discounts(), m.status.name(), m.historyEnabled, m.createdAt),
-                views.current(memberId), m.historyEnabled ? views.history(memberId) : List.of(), views.reservations(memberId), fineItems,
+                views.current(memberId), m.historyEnabled ? views.history(memberId) : List.of(), views.reservations(memberId, false), fineItems,
                 new WalletItem(m.balanceVnd, m.feePaidUntil, ledger, topups), sessions.list(memberId, currentSession), cards);
     }
 

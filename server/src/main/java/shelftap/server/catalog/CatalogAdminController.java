@@ -16,9 +16,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import shelftap.server.web.ApiException;
+import shelftap.server.web.ErrorCode;
+import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Staff-only (role check is in SecurityConfig). The public reads stay in {@link CatalogController}. */
@@ -29,7 +33,23 @@ class CatalogAdminController {
                       @NotBlank @Size(max = 300) String title,
                       @NotEmpty @Size(max = 20) List<@NotBlank @Size(max = 200) String> authors,
                       @NotNull @Size(max = 20) List<@NotBlank @Size(max = 100) String> subjects,
-                      @Size(max = 500) @Pattern(regexp = "https://\\S+") String coverUrl) {
+                      @Size(max = 500) @Pattern(regexp = "https://\\S+") String coverUrl,
+                      // a node, because an edit tells apart absent (keep the price) from JSON null (back to the default)
+                      JsonNode replacementPriceVnd) {
+        /** Null = absent, empty = JSON null. */
+        Optional<Integer> price() {
+            if (replacementPriceVnd == null) {
+                return null;
+            }
+            if (replacementPriceVnd.isNull()) {
+                return Optional.empty();
+            }
+            long vnd = replacementPriceVnd.isIntegralNumber() && replacementPriceVnd.canConvertToLong() ? replacementPriceVnd.asLong() : 0;
+            if (vnd < 1000 || vnd > 10_000_000) {
+                throw new ApiException(ErrorCode.VALIDATION_FAILED, "replacementPriceVnd: 1000 to 10000000");
+            }
+            return Optional.of((int) vnd);
+        }
         String normalisedIsbn() {
             return isbn.strip().toUpperCase(Locale.ROOT);
         }
@@ -63,12 +83,14 @@ class CatalogAdminController {
     @PostMapping("/titles")
     @ResponseStatus(HttpStatus.CREATED)
     Catalog.TitleDetail create(@Valid @RequestBody TitleInput t) {
-        return admin.createTitle(t.normalisedIsbn(), t.title().strip(), t.cleanAuthors(), t.cleanSubjects(), t.coverUrl());
+        return admin.createTitle(t.normalisedIsbn(), t.title().strip(), t.cleanAuthors(), t.cleanSubjects(), t.coverUrl(),
+                t.price() == null ? null : t.price().orElse(null));
     }
 
     @PutMapping("/titles/{titleId}")
     Catalog.TitleDetail edit(@PathVariable UUID titleId, @Valid @RequestBody TitleInput t) {
-        return admin.editTitle(titleId, t.normalisedIsbn(), t.title().strip(), t.cleanAuthors(), t.cleanSubjects(), t.coverUrl());
+        return admin.editTitle(titleId, t.normalisedIsbn(), t.title().strip(), t.cleanAuthors(), t.cleanSubjects(), t.coverUrl(),
+                t.price());
     }
 
     @DeleteMapping("/titles/{titleId}")
@@ -86,6 +108,11 @@ class CatalogAdminController {
     @ResponseStatus(HttpStatus.CREATED)
     CatalogAdmin.CopyItem addCopy(@PathVariable UUID titleId, @Valid @RequestBody NewCopy c) {
         return admin.createCopy(titleId, c.barcode().strip(), c.tagId(), blankToNull(c.shelf()));
+    }
+
+    @PostMapping("/desk/copies/{copyId}/found")
+    CatalogAdmin.Found found(@PathVariable UUID copyId) {
+        return admin.found(copyId);
     }
 
     @PutMapping("/copies/{copyId}")

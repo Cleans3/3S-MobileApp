@@ -19,7 +19,8 @@ import java.util.UUID;
 @Component
 public class LoanViews {
     public record LoanDto(UUID loanId, UUID copyId, UUID titleId, String title, String barcode, Instant outAt,
-                          Instant dueAt, Instant returnedAt, int renewals, boolean renewable, String ticketCode, int overdueDays, int fineDueVnd) {
+                          Instant dueAt, Instant returnedAt, int renewals, boolean renewable, String ticketCode, int overdueDays, int fineDueVnd,
+                          LossStore.Report report, long replacementVnd) {
     }
 
     public record HistoryItem(UUID titleId, String title, Instant outAt, Instant returnedAt) {
@@ -30,9 +31,9 @@ public class LoanViews {
                                  boolean fromShelf, Instant holdUntil, String ticketCode) {
     }
 
-    public record FineDto(UUID fineId, UUID loanId, int amountVnd, Instant paidAt) {
+    public record FineDto(UUID fineId, UUID loanId, int amountVnd, Instant paidAt, Fine.Kind kind) {
         public static FineDto of(Fine f) {
-            return new FineDto(f.id, f.loanId, f.amountVnd, f.paidAt);
+            return new FineDto(f.id, f.loanId, f.amountVnd, f.paidAt, f.kind);
         }
     }
 
@@ -48,14 +49,16 @@ public class LoanViews {
                           UUID memberId, String fullName, Instant readyAt, Instant holdUntil, boolean fromShelf) {
     }
 
-    /** `renewable` mirrors LoanService.renew: still out, renewal left, not overdue, nobody else waiting for the title (a shelf hold is not waiting). */
+    /** `renewable` mirrors LoanService.renew: still out, renewal left, not overdue, no open report, nobody else waiting for the title (a shelf hold is not waiting). */
     private static final String LOAN_SELECT = """
             select l.id, l.copy_id, t.id as title_id, t.title, c.barcode, l.out_at, l.due_at, l.returned_at, l.renewals,
                    (select k.number from ticket k where k.loan_id = l.id) as ticket_number,
-                   (l.returned_at is null and l.renewals < :maxRenewals and l.due_at >= :now and not exists (
+                   t.replacement_price_vnd, p.kind as report_kind, p.source as report_source, p.reported_at,
+                   (l.returned_at is null and l.renewals < :maxRenewals and l.due_at >= :now and p.id is null and not exists (
                        select 1 from reservation r where r.title_id = t.id and r.member_id is distinct from l.member_id
                           and not r.from_shelf and r.status in ('WAITING', 'READY'))) as renewable
-            from loan l join copy c on c.id = l.copy_id join title t on t.id = c.title_id\s""";
+            from loan l join copy c on c.id = l.copy_id join title t on t.id = c.title_id
+                 left join loan_report p on p.loan_id = l.id and p.status = 'OPEN'\s""";
 
     private static final String RESERVATION_SELECT = """
             select r.id, r.title_id, t.title, r.placed_at, r.ready_at, r.status, r.from_shelf,
@@ -66,6 +69,7 @@ public class LoanViews {
     private final Clock clock;
     private final int maxRenewals;
     private final int finePerDayVnd;
+    private final ShelfTapProperties.Loan policy;
     private final Duration hold;
     private final Duration shelfHold;
 
@@ -74,6 +78,7 @@ public class LoanViews {
         this.clock = clock;
         this.maxRenewals = props.loan().maxRenewals();
         this.finePerDayVnd = props.loan().finePerDayVnd();
+        this.policy = props.loan();
         this.hold = props.loan().reservationHold();
         this.shelfHold = props.loan().shelfHold();
     }
@@ -132,8 +137,10 @@ public class LoanViews {
                 .list();
     }
 
-    public List<ReservationDto> reservations(UUID memberId) {
-        return jdbc.sql(RESERVATION_SELECT + "where r.member_id = :member order by r.seq desc limit 200")
+    /** `openOnly`: WAITING and READY, what a session that may not read the history gets. */
+    public List<ReservationDto> reservations(UUID memberId, boolean openOnly) {
+        return jdbc.sql(RESERVATION_SELECT + "where r.member_id = :member "
+                        + (openOnly ? "and r.status in ('WAITING', 'READY') " : "") + "order by r.seq desc limit 200")
                 .param("member", memberId).query(this::reservationRow).list();
     }
 
@@ -154,7 +161,14 @@ public class LoanViews {
         return new LoanDto(rs.getObject("id", UUID.class), rs.getObject("copy_id", UUID.class),
                 rs.getObject("title_id", UUID.class), rs.getString("title"), rs.getString("barcode"),
                 instant(rs, "out_at"), dueAt, returnedAt,
-                rs.getInt("renewals"), rs.getBoolean("renewable"), ticketCode(rs), late, late * finePerDayVnd);
+                rs.getInt("renewals"), rs.getBoolean("renewable"), ticketCode(rs), late, late * finePerDayVnd,
+                report(rs), policy.replacementVnd(rs.getObject("replacement_price_vnd", Integer.class)));
+    }
+
+    /** The open report joined as `report_kind`, `report_source`, `reported_at`, or null. */
+    static LossStore.Report report(ResultSet rs) throws SQLException {
+        String kind = rs.getString("report_kind");
+        return kind == null ? null : new LossStore.Report(kind, rs.getString("report_source"), instant(rs, "reported_at"));
     }
 
     private ReservationDto reservationRow(ResultSet rs, int n) throws SQLException {

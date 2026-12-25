@@ -26,7 +26,8 @@ import java.util.concurrent.atomic.AtomicLong;
 public class RequestLogStore {
     /** `METHOD route` of the requests that are a member's reading: unidentified when history is off (see Retention). */
     public static final Set<String> READING = Set.of("POST /api/loans", "POST /api/loans/{loanId}/renew", "POST /api/me/returns",
-            "POST /api/reservations", "DELETE /api/reservations/{reservationId}");
+            "POST /api/reservations", "DELETE /api/reservations/{reservationId}",
+            "POST /api/me/loans/{loanId}/report", "DELETE /api/me/loans/{loanId}/report");
 
     record Entry(Instant at, String method, String route, int status, String errorCode, int durationMs, String actorType,
                  UUID actorId, String deviceId, UUID familyId, String ip) {

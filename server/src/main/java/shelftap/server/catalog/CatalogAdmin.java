@@ -6,6 +6,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import shelftap.server.audit.AuditService;
+import shelftap.server.loan.LossService;
 import shelftap.server.loan.ReservationService;
 import shelftap.server.web.ApiException;
 import shelftap.server.web.ErrorCode;
@@ -35,20 +36,25 @@ public class CatalogAdmin {
     private final Catalog catalog;
     private final AuditService audit;
     private final ReservationService reservations;
+    private final LossService losses;
 
-    CatalogAdmin(JdbcClient jdbc, Catalog catalog, AuditService audit, ReservationService reservations) {
+    CatalogAdmin(JdbcClient jdbc, Catalog catalog, AuditService audit, ReservationService reservations, LossService losses) {
+        this.losses = losses;
         this.jdbc = jdbc;
         this.catalog = catalog;
         this.audit = audit;
         this.reservations = reservations;
     }
 
+    /** `replacementPriceVnd` null = the default price. */
     @Transactional
-    public Catalog.TitleDetail createTitle(String isbn, String title, List<String> authors, List<String> subjects, String coverUrl) {
+    public Catalog.TitleDetail createTitle(String isbn, String title, List<String> authors, List<String> subjects, String coverUrl,
+                                           Integer replacementPriceVnd) {
         UUID id = UUID.randomUUID();
         try {
-            jdbc.sql("insert into title (id, isbn, title, authors, subjects, cover_url) "
-                            + "values (:id, :isbn, :title, cast(:authors as text[]), cast(:subjects as text[]), :cover)")
+            jdbc.sql("insert into title (id, isbn, title, authors, subjects, cover_url, replacement_price_vnd) "
+                            + "values (:id, :isbn, :title, cast(:authors as text[]), cast(:subjects as text[]), :cover, :price)")
+                    .param("price", replacementPriceVnd, Types.INTEGER)
                     .param("id", id).param("isbn", isbn).param("title", title)
                     .param("authors", authors.toArray(String[]::new)).param("subjects", subjects.toArray(String[]::new))
                     .param("cover", coverUrl, Types.VARCHAR).update();
@@ -59,12 +65,16 @@ public class CatalogAdmin {
         return detail(id);
     }
 
+    /** `replacementPriceVnd` null = keep the stored price; empty = back to the default. */
     @Transactional
-    public Catalog.TitleDetail editTitle(UUID titleId, String isbn, String title, List<String> authors, List<String> subjects, String coverUrl) {
+    public Catalog.TitleDetail editTitle(UUID titleId, String isbn, String title, List<String> authors, List<String> subjects, String coverUrl,
+                                         Optional<Integer> replacementPriceVnd) {
         int changed;
         try {
             changed = jdbc.sql("update title set isbn = :isbn, title = :title, authors = cast(:authors as text[]), "
-                            + "subjects = cast(:subjects as text[]), cover_url = :cover where id = :id")
+                            + "subjects = cast(:subjects as text[]), cover_url = :cover, replacement_price_vnd = "
+                            + (replacementPriceVnd == null ? "replacement_price_vnd" : ":price") + " where id = :id")
+                    .param("price", replacementPriceVnd == null ? null : replacementPriceVnd.orElse(null), Types.INTEGER)
                     .param("id", titleId).param("isbn", isbn).param("title", title)
                     .param("authors", authors.toArray(String[]::new)).param("subjects", subjects.toArray(String[]::new))
                     .param("cover", coverUrl, Types.VARCHAR).update();
@@ -122,10 +132,7 @@ public class CatalogAdmin {
     /** Row lock first: a checkout locks the same row by tag, so "not while on loan" cannot race a tap. */
     @Transactional
     public CopyItem editCopy(UUID copyId, String barcode, String tagId, String shelf, Copy.Status status) {
-        boolean found = jdbc.sql("select id from copy where id = :id for update").param("id", copyId).query(UUID.class).optional().isPresent();
-        if (!found) {
-            throw new ApiException(ErrorCode.NOT_FOUND, "copy not found");
-        }
+        String before = lockCopy(copyId);
         boolean onLoan = jdbc.sql("select exists (select 1 from loan where copy_id = :id and returned_at is null)")
                 .param("id", copyId).query(Boolean.class).single();
         if (onLoan && status != Copy.Status.LENDABLE) {
@@ -139,8 +146,34 @@ public class CatalogAdmin {
             throw new ApiException(ErrorCode.CONFLICT, "barcode or tagId: already used by another copy");
         }
         audit.log("COPY_EDIT", copyId.toString(), "OK");
+        if (before.equals("LOST") && status == Copy.Status.LENDABLE) {
+            losses.settleFound(copyId); // the same as "found again"
+        }
         reservations.copyChanged(copyId); // a withdrawn or lost held copy releases its hold; a copy lendable again is handed out
         return copy(copyId).orElseThrow();
+    }
+
+    /** `Found` of API.md. */
+    public record Found(CopyItem copy, long voidedVnd, long refundedVnd) {
+    }
+
+    /** A LOST copy turned up: lendable again, offered to the next reservation, and the charge for it undone (LossService). */
+    @Transactional
+    public Found found(UUID copyId) {
+        if (!lockCopy(copyId).equals("LOST")) {
+            throw new ApiException(ErrorCode.CONFLICT, "this copy is not lost");
+        }
+        jdbc.sql("update copy set status = 'LENDABLE' where id = :id").param("id", copyId).update();
+        LossService.Settled settled = losses.settleFound(copyId);
+        reservations.copyChanged(copyId);
+        return new Found(copy(copyId).orElseThrow(), settled.voidedVnd(), settled.refundedVnd());
+    }
+
+    /** Locks the borrower of a lost copy (if any), then the copy; returns its status, read under the lock. */
+    private String lockCopy(UUID copyId) {
+        losses.lockLostBorrower(copyId);
+        return jdbc.sql("select status from copy where id = :id for update").param("id", copyId).query(String.class).optional()
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "copy not found"));
     }
 
     private Optional<CopyItem> copy(UUID id) {

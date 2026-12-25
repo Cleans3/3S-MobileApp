@@ -22,7 +22,7 @@ public class Catalog {
     }
 
     public record TitleDetail(UUID titleId, String isbn, String title, List<String> authors, List<String> subjects,
-                              String coverUrl, int copiesAvailable, int copiesTotal) {
+                              String coverUrl, int copiesAvailable, int copiesTotal, Integer replacementPriceVnd) {
     }
 
     /** One book of the catalog copy the app keeps for offline search: a {@link TitleSummary} without availability, which changes too often. */
@@ -123,13 +123,14 @@ public class Catalog {
     }
 
     public Optional<TitleDetail> find(UUID titleId) {
-        return jdbc.sql("select t.id, t.isbn, t.title, t.authors, t.subjects, t.cover_url, "
+        return jdbc.sql("select t.id, t.isbn, t.title, t.authors, t.subjects, t.cover_url, t.replacement_price_vnd, "
                         + AVAILABLE + " as available, (select count(*) from copy c where c.title_id = t.id) as total "
                         + "from title t where t.id = :id")
                 .param("id", titleId)
                 .query((rs, n) -> new TitleDetail(rs.getObject("id", UUID.class), rs.getString("isbn"),
                         rs.getString("title"), strings(rs, "authors"), strings(rs, "subjects"),
-                        rs.getString("cover_url"), rs.getInt("available"), rs.getInt("total")))
+                        rs.getString("cover_url"), rs.getInt("available"), rs.getInt("total"),
+                        rs.getObject("replacement_price_vnd", Integer.class)))
                 .optional();
     }
 
