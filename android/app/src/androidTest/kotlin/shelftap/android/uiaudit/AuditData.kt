@@ -70,7 +70,7 @@ object AuditData {
         title("t-12", "9786041234673", "Lịch sử Việt Nam bằng tranh", listOf("Trần Bạch Đằng"), 1, "Lịch sử"),
     )
 
-    val me = Me("m-1", "Phạm Thị Thu Hường", EMAIL, "STUDENT", "ACTIVE", historyEnabled = true, mustChangePassword = false)
+    val me = Me("m-1", "Phạm Thị Thu Hường", EMAIL, "STUDENT", "ACTIVE", historyEnabled = true, mustChangePassword = false, discounts = listOf("STUDENT", "STAFF"))
 
     val loans = listOf(
         Loan("l-1", "c-1", "t-1", "Dế Mèn phiêu lưu ký", "BC000101", "2026-11-02T02:00:00Z", "2026-11-16T02:00:00Z", null, 1, false),
@@ -87,12 +87,17 @@ object AuditData {
     )
 
     val reservations = listOf(
-        Reservation("r-1", "t-2", "Số đỏ", "2026-11-18T02:00:00Z", null, ReservationStatus.WAITING),
-        Reservation("r-2", "t-6", "Nhà giả kim", "2026-11-10T02:00:00Z", "2026-11-21T02:00:00Z", ReservationStatus.READY),
+        Reservation("r-2", "t-6", "Nhà giả kim", "2026-11-10T02:00:00Z", "2026-11-21T02:00:00Z", ReservationStatus.READY, holdUntil = "2026-11-23T10:00:00Z", ticketCode = "PM-000123"),
+        Reservation("r-1", "t-2", "Số đỏ", "2026-11-18T02:00:00Z", null, ReservationStatus.WAITING, ticketCode = "PM-000124"),
     )
 
     private fun title(id: String, isbn: String, name: String, authors: List<String>, available: Int, subject: String? = null) =
         TitleSummary(id, isbn, name, authors, listOf(subject ?: SUBJECTS[(id.filter { it.isDigit() }.toIntOrNull() ?: 0) % SUBJECTS.size]), null, available)
+
+    /** What the fakes say about money and loans; the money pass of the tour changes these, the plain tour keeps the defaults. */
+    var myBills = Bills()
+    var myLoans = loans
+    var myFines = fines
 
     object ApiFake : ShelfTapApi {
         override suspend fun titles(q: String, page: Int, size: Int): Page<TitleSummary> {
@@ -110,8 +115,8 @@ object AuditData {
         override suspend fun sendPasswordCode() = CodeSent()
         override suspend fun changePassword(body: ChangePasswordRequest) = Unit
         override suspend fun setPrivacy(body: PrivacyRequest): Me = me.copy(historyEnabled = body.historyEnabled)
-        override suspend fun loans(): List<Loan> = loans
-        override suspend fun fines(): List<Fine> = fines
+        override suspend fun loans(): List<Loan> = myLoans
+        override suspend fun fines(): List<Fine> = myFines
         override suspend fun history(): List<HistoryItem> = history
         override suspend fun reservations(): List<Reservation> = reservations
         override suspend fun checkout(body: LoanRequest, idempotencyKey: String): Loan = loans.first()
@@ -128,12 +133,16 @@ object AuditData {
             balanceVnd = 100_000,
             feePaidUntil = "2027-11-01",
             annualFeeVnd = 50_000,
-            transactions = listOf(WalletTx("tx-1", 100_000, WalletTxKind.TOPUP_QR, null, 100_000, "2026-11-15T02:00:00Z")),
+            transactions = listOf(
+                WalletTx("tx-1", 100_000, WalletTxKind.TOPUP_QR, null, 100_000, "2026-11-15T02:00:00Z"),
+                WalletTx("tx-2", 120_000, WalletTxKind.CHARGE_REFUND, null, 170_000, "2026-11-14T02:00:00Z"),
+                WalletTx("tx-3", -120_000, WalletTxKind.REFUND_CASH, null, 50_000, "2026-11-13T02:00:00Z"),
+            ),
         )
-        override suspend fun createTopup(body: TopupRequest): Topup = (body.amountVnd ?: 0).let {
-            Topup("tp-1", it, "SHELFTAP-TOPUP|tp-1|$it", TopupStatus.PENDING, "2026-11-28T03:00:00Z", null)
+        override suspend fun createTopup(body: TopupRequest): Topup = (body.amountVnd ?: myBills.shortfallVnd).let {
+            Topup("tp-1", it, "SHELFTAP-TOPUP|tp-1|$it", TopupStatus.PENDING, "2026-11-28T03:00:00Z", null, settle = body.settle == true)
         }
-        override suspend fun bills(): Bills = Bills()
+        override suspend fun bills(): Bills = myBills
         override suspend fun payBills(): Bills = Bills()
         override suspend fun report(loanId: String, body: ReportRequest): Loan = loans.first { it.loanId == loanId }
         override suspend fun withdrawReport(loanId: String) = Unit

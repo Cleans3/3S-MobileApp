@@ -64,6 +64,15 @@ import shelftap.android.ui.theme.rememberRiseIn
 import shelftap.android.ui.theme.riseIn
 import shelftap.android.ui.theme.shelfTap
 
+/** READY first (the member at the desk needs its code), then WAITING, then the closed ones. Stable: the server's order holds within each. */
+internal fun readyFirst(list: List<Reservation>): List<Reservation> = list.sortedBy {
+    when (it.status) {
+        ReservationStatus.READY -> 0
+        ReservationStatus.WAITING -> 1
+        else -> 2
+    }
+}
+
 class ReservationsViewModel(
     private val repo: Repository,
     private val offlineCovers: suspend (Collection<String>) -> Map<String, String> = { emptyMap() },
@@ -87,7 +96,7 @@ class ReservationsViewModel(
     fun load() {
         _state.value = ListState()
         fetches.restart {
-            val list = try { Load.Ready(repo.reservations()) } catch (e: ApiException) { e.toFailed() }
+            val list = try { Load.Ready(readyFirst(repo.reservations())) } catch (e: ApiException) { e.toFailed() }
             _state.update { it.copy(list = list) }
             if (list is Load.Ready) resolveCovers(list.value)
         }
@@ -105,7 +114,7 @@ class ReservationsViewModel(
         }
         fetches.again(pulled) {
             try {
-                val list = repo.reservations()
+                val list = readyFirst(repo.reservations())
                 _state.update { it.copy(list = Load.Ready(list), error = null, errorOffline = false) }
                 resolveCovers(list)
             } catch (e: ApiException) {
@@ -369,7 +378,7 @@ private fun StatusChip(label: String, onTeal: Boolean) {
 
 /** A pill with an outline (44 dp tall), as the board's "Hủy đặt trước" and "Giữ lại". */
 @Composable
-private fun OutlinePill(
+internal fun OutlinePill(
     label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
     ink: Color = MaterialTheme.shelfTap.ink, edge: Color = MaterialTheme.shelfTap.ink.copy(alpha = OUTLINE_ALPHA), container: Color = Color.Transparent,
 ) {

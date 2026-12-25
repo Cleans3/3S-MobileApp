@@ -10,6 +10,17 @@ import android.graphics.RenderNode
 import android.hardware.HardwareBuffer
 import android.media.ImageReader
 import android.view.View
+import android.view.inspector.WindowInspector
+import androidx.compose.ui.test.performScrollToIndex
+import shelftap.android.api.Bill
+import shelftap.android.api.BillKind
+import shelftap.android.api.Bills
+import shelftap.android.api.Fine
+import shelftap.android.api.FineKind
+import shelftap.android.api.LoanReport
+import shelftap.android.api.ReportKind
+import shelftap.android.api.ReportSource
+import shelftap.android.ui.formatVnd
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
@@ -71,6 +82,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckPreset
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType
@@ -379,6 +391,118 @@ class UiAuditTest {
     }
 
     /**
+     * The money and loan states the plain tour does not reach: what is owed (short, covered, nothing), the report of a lost or damaged book,
+     * the ticket codes and the fee discounts. Long pages are shot at the top and again a swipe further down. Run on narrow windows:
+     * `adb shell am instrument -w -e class <this class>#moneyTour -e uiAudit <label> -e uiMoney 1 -e config <name> shelftap.android.test/androidx.test.runner.AndroidJUnitRunner`.
+     */
+    @Test
+    @SdkSuppress(minSdkVersion = 29) // WindowInspector
+    fun moneyTour() {
+        assumeTrue("pass -e uiMoney 1 (and uiAudit <label>) to shoot the money and loan states", args.getString("uiMoney") != null)
+        val app = instrumentation.targetContext.applicationContext as ShelfTapApp
+        val session = installFakes(app.container)
+        runBlocking { app.container.themeStore.setForcedEffect(args.getString("tier")) }
+        runBlocking { session.restore() }
+        val longTitle = AuditData.titles[3].title
+        val (late, other) = AuditData.loans
+        AuditData.myLoans = listOf(
+            late.copy(ticketCode = "PM-000101", replacementVnd = 120_000, report = LoanReport(ReportKind.LOST, ReportSource.MEMBER)),
+            other.copy(ticketCode = "PM-000402", replacementVnd = 250_000),
+            other.copy(loanId = "l-3", title = AuditData.titles[4].title, ticketCode = "PM-000403", replacementVnd = 90_000, report = LoanReport(ReportKind.DAMAGED, ReportSource.SYSTEM)),
+        )
+        AuditData.myFines = AuditData.fines + Fine("f-2", "l-gone", 250_000, null, FineKind.LOST)
+        val fee = Bill(BillKind.ANNUAL_FEE, amountVnd = 25_000, listPriceVnd = 50_000, discountPercent = 50, since = "2026-11-01")
+        val lost = Bill(BillKind.FINE, "f-2", longTitle, 250_000, since = "2026-11-20", fineKind = FineKind.LOST)
+        val overdue = Bill(BillKind.FINE, "f-1", late.title, 18_000, since = "2026-11-17", fineKind = FineKind.OVERDUE)
+        AuditData.myBills = Bills(listOf(fee, lost, overdue), totalVnd = 293_000, balanceVnd = 100_000, shortfallVnd = 193_000)
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var activity: MainActivity
+            scenario.onActivity { activity = it }
+            waitFor(str(R.string.welcome_guest))
+            runBlocking { session.login(AuditData.EMAIL, "audit-only") }
+            waitFor(str(R.string.catalog_theme))
+
+            tab(R.string.tab_loans); waitFor(late.title)
+            auditPages("loans", activity, pages = 3)
+            press(str(R.string.loans_report))
+            waitFor(str(R.string.loans_report_note))
+            compose.onNodeWithText(str(R.string.loans_report_lost)).performClick()
+            windowsShot("report-dialog", activity)
+            compose.onNodeWithText(str(R.string.action_cancel)).performClick()
+
+            tab(R.string.tab_wallet); waitFor(str(R.string.bills_title))
+            auditPages("wallet-short", activity, pages = 3)
+            toTop()
+            press(str(R.string.bills_settle, formatVnd(193_000)))
+            waitFor(str(R.string.wallet_topup_pending))
+            auditPages("wallet-settle", activity)
+            toTop()
+            press(str(R.string.action_cancel))
+
+            AuditData.myBills = Bills(listOf(fee, overdue), totalVnd = 43_000, balanceVnd = 100_000)
+            tab(R.string.tab_loans); tab(R.string.tab_wallet); waitFor(str(R.string.bills_pay_balance))
+            toTop()
+            audit("wallet-covered", activity)
+            press(str(R.string.bills_pay_balance))
+            waitFor(str(R.string.bills_confirm_title))
+            windowsShot("wallet-confirm", activity)
+            compose.onNodeWithText(str(R.string.action_cancel)).performClick()
+
+            AuditData.myBills = Bills(balanceVnd = 100_000)
+            tab(R.string.tab_loans); tab(R.string.tab_wallet); waitFor(str(R.string.bills_none))
+            auditPages("wallet-none", activity)
+
+            tab(R.string.tab_reservations); waitFor(AuditData.reservations.first().title)
+            auditPages("reservations", activity)
+            tab(R.string.tab_account); waitFor(AuditData.me.fullName)
+            audit("account", activity)
+        }
+    }
+
+    private fun toTop() {
+        runCatching { compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToIndex(0) }
+        compose.waitForIdle()
+    }
+
+    /** The top of a list and then [pages] - 1 swipes down it. */
+    private fun auditPages(screen: String, activity: MainActivity, pages: Int = 2) {
+        toTop()
+        for (page in 1..pages) {
+            if (page > 1) compose.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp() }
+            audit("$screen-$page", activity)
+        }
+    }
+
+    /** A button by its words, scrolled to first when the list has not composed it yet. */
+    private fun press(text: String) {
+        val button = hasText(text) and hasClickAction()
+        runCatching { compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(button) }
+        compose.onAllNodes(button).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+    }
+
+    /** Every window of the app (a dialog is one of its own) drawn in-process onto one picture, the ones above the activity dimmed behind. */
+    private fun windowsShot(name: String, activity: MainActivity) {
+        compose.waitForIdle()
+        instrumentation.runOnMainSync {
+            val decor = activity.window.decorView
+            val bitmap = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            for (window in WindowInspector.getGlobalWindowViews()) {
+                if (window !== decor) canvas.drawColor(0x66000000)
+                val at = IntArray(2).also { window.getLocationOnScreen(it) }
+                canvas.save()
+                canvas.translate(at[0].toFloat(), at[1].toFloat())
+                window.draw(canvas)
+                canvas.restore()
+            }
+            File(outDir, config).mkdirs()
+            File(outDir, "$config/$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    /**
      * A composable drawn on its own over the whole window (the self-checkout states cannot be reached on an emulator without NFC),
      * captured by the GPU renderer as `<config>/<name>-hw.png`, then removed. The frame clock is advanced by hand so that endless
      * animations (the rings) do not keep the test from going idle.
@@ -642,6 +766,10 @@ class UiAuditTest {
         val vault = AuditVault()
         val session = SessionManager(AuditData.AuthApiFake, vault, { "device-audit" }, { "ok" })
         val repository = Repository(AuditData.ApiFake, session)
+        // The money pass changes these and the process is shared with the other tests: every run starts from the defaults.
+        AuditData.myBills = Bills()
+        AuditData.myLoans = AuditData.loans
+        AuditData.myFines = AuditData.fines
         setField(container, "vault", vault)
         setField(container, "session", session)
         setField(container, "repository", repository)

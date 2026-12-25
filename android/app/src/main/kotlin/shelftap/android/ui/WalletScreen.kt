@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -518,14 +519,13 @@ private fun TopupSection(
                 placeholder = WalletViewModel.DEFAULT_AMOUNT_VND.toString(),
             )
             ErrorText(state.amountError ?: state.topupError)
-            PillAction(
-                label = stringResource(if (state.creatingTopup) R.string.wallet_topup_creating else R.string.wallet_topup_create),
-                onClick = onCreate,
-                // One main button on the page: while something is owed, that is the one in the bills.
-                container = if (secondary) c.surface else c.primary,
-                ink = if (secondary) c.ink else c.onPrimary,
-                enabled = !state.moneyBusy,
-            )
+            val create = stringResource(if (state.creatingTopup) R.string.wallet_topup_creating else R.string.wallet_topup_create)
+            // One main button on the page: while something is owed, that is the one in the bills, and this one is only outlined.
+            if (secondary) {
+                OutlinePill(create, onCreate, Modifier.fillMaxWidth(), enabled = !state.moneyBusy, ink = if (state.moneyBusy) c.ink2 else c.ink)
+            } else {
+                PillAction(create, onCreate, container = c.primary, ink = c.onPrimary, enabled = !state.moneyBusy)
+            }
         } else {
             TopupActiveCard(topup = topup, error = state.topupError, onNewTopup = onDismiss)
         }
@@ -612,7 +612,7 @@ private fun BillRow(bill: Bill) {
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs / 2)) {
             Text(stringResource(billLabel(bill)), style = MaterialTheme.typography.titleSmall)
-            bill.title?.let { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 2) }
+            bill.title?.let { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             val discount = bill.discountPercent
             val list = bill.listPriceVnd
             if (discount != null && list != null) {

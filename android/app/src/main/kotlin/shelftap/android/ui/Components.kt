@@ -43,6 +43,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -216,7 +217,11 @@ fun StatTile(
 ) {
     Column(modifier.clip(RoundedCornerShape(Radius.stat)).background(container).padding(Spacing.m + Spacing.xs / 2), verticalArrangement = Arrangement.spacedBy(Spacing.xs / 2)) {
         Text(label, style = ShelfTapText.statLabel, color = labelColor)
-        Text(value, style = ShelfTapText.statValue, color = valueColor)
+        // One line, made smaller in a narrow tile: a date or an amount broken in two reads as another number.
+        Text(
+            value, style = ShelfTapText.statValue, color = valueColor, maxLines = 1, softWrap = false,
+            autoSize = TextAutoSize.StepBased(minFontSize = ShelfTapText.statLabel.fontSize, maxFontSize = ShelfTapText.statValue.fontSize),
+        )
     }
 }
 

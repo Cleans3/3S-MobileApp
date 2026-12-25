@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -557,10 +558,12 @@ private fun LoanCodeAndReport(loan: Loan) {
 @Composable
 private fun ReportButton(loan: Loan, onReport: () -> Unit, onWithdraw: () -> Unit) {
     val report = loan.report
+    // Outlined, so it reads as a button and stays second to the card's main one, on the same left edge.
+    val outlined = Modifier.padding(top = Spacing.xs)
     if (report == null) {
-        if (loan.replacementVnd > 0) TextAction(stringResource(R.string.loans_report), onReport)
+        if (loan.replacementVnd > 0) OutlinePill(stringResource(R.string.loans_report), onReport, outlined)
     } else if (report.source == ReportSource.MEMBER) {
-        TextAction(stringResource(R.string.loans_report_found), onWithdraw)
+        OutlinePill(stringResource(R.string.loans_report_found), onWithdraw, outlined)
     }
 }
 
@@ -634,7 +637,7 @@ private fun LoanCard(
     ) {
         TextCover(loan.title, Modifier.size(GlassSize.loanCoverWidth, GlassSize.loanCoverHeight), RoundedCornerShape(Spacing.m))
         Column(Modifier.weight(1f).heightIn(min = GlassSize.loanCoverHeight), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(loan.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+            Text(loan.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (overdue) {
                 // Overdue is said in words and with an icon, not only by the colour of the edge.
                 val late = days?.let { -it }?.takeIf { it > 0 }
