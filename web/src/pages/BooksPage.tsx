@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { api } from '../api/client';
 import { ApiError, toUserErrorMessage } from '../api/errors';
-import type { CopyItem, CopyStatus, DeskTitle, TitleDetail, TitleInput } from '../api/types';
+import type { CopyFound, CopyItem, CopyStatus, DeskTitle, TitleDetail, TitleInput } from '../api/types';
 import { ConfirmDialog, type ConfirmState } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { ProblemsModal } from '../components/ProblemsModal';
@@ -9,7 +9,7 @@ import { LoadError, ResultList, SearchBar, useSearch } from '../components/Searc
 import { DataTable, ListPanel, SplitView } from '../components/SplitView';
 import { TicketListPanel } from '../components/TicketListPanel';
 import { BookCover } from '../components/BookCover';
-import { copyStateLabel, copyStatusLabel, isFreeCopy } from '../lib/format';
+import { copyStateLabel, copyStatusLabel, formatVnd, isFreeCopy, parseVnd } from '../lib/format';
 import { openNewTicket, whyNoFreeCopy } from '../lib/transfer';
 import { useEntryQuery } from '../lib/useEntryQuery';
 import { notify } from '../lib/toast';
@@ -105,6 +105,7 @@ export default function BooksPage() {
 function TitleView({ selection, onDeleted }: { selection: Selection; onDeleted: (title: string) => void }) {
   const { id, lists, copyId, ticketId } = selection;
   const detail = useLive(`title|${id}`, () => api.titleDetail(id));
+  const policy = useLive('policy', () => api.policy());
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [editing, setEditing] = useState(false);
   const [problems, setProblems] = useState<string[] | null>(null);
@@ -177,6 +178,12 @@ function TitleView({ selection, onDeleted }: { selection: Selection; onDeleted: 
         <dd className="tabular">
           {title.copiesAvailable}/{title.copiesTotal} bản
         </dd>
+        <dt>Giá đền sách</dt>
+        <dd className="tabular">
+          {title.replacementPriceVnd !== null
+            ? formatVnd(title.replacementPriceVnd)
+            : `Mặc định${policy.data ? ` (${formatVnd(policy.data.replacementDefaultVnd)})` : ''}`}
+        </dd>
       </dl>
       <div className="row">
         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void newTicket()}>
@@ -245,9 +252,38 @@ interface CopiesPanelProps {
   onTicket: (copy: CopyItem) => void;
 }
 
+/** What "Đã tìm thấy" did to the lost-book charge. */
+function foundMessage(res: CopyFound): string {
+  const done = `Đã đưa bản ${res.copy.barcode} trở lại cho mượn.`;
+  if (res.refundedVnd > 0) return `${done} Đã hoàn ${formatVnd(res.refundedVnd)} tiền đền vào số dư của bạn đọc.`;
+  if (res.voidedVnd > 0) return `${done} Đã huỷ khoản đền chưa thu ${formatVnd(res.voidedVnd)}.`;
+  return `${done} Không có khoản đền nào để huỷ hay hoàn tự động: nếu bạn đọc đã trả tiền đền, hãy hoàn tay.`;
+}
+
 function CopiesPanel({ titleId, highlightId, busy, onTicket }: CopiesPanelProps) {
   const live = useLive(`copies|${titleId}`, () => api.titleCopies(titleId));
   const [form, setForm] = useState<{ copy?: CopyItem } | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [finding, setFinding] = useState(false);
+
+  function found(c: CopyItem) {
+    setConfirm({
+      title: 'Đã tìm thấy sách',
+      body: `Bản ${c.barcode} đã tìm thấy? Bản này cho mượn lại, khoản đền mất sách được huỷ hoặc hoàn vào số dư.`,
+      confirmLabel: 'Đã tìm thấy',
+      onConfirm: async () => {
+        setFinding(true);
+        try {
+          notify({ kind: 'ok', text: foundMessage(await api.copyFound(c.copyId)) });
+          refreshAll();
+        } catch (err) {
+          notify({ kind: 'error', text: toUserErrorMessage(err) });
+        } finally {
+          setFinding(false);
+        }
+      }
+    });
+  }
 
   return (
     <ListPanel title="Bản sao" live={live}>
@@ -273,6 +309,11 @@ function CopiesPanel({ titleId, highlightId, busy, onTicket }: CopiesPanelProps)
                         Tạo phiếu
                       </button>
                     ) : null}
+                    {c.status === 'LOST' ? (
+                      <button type="button" className="btn btn-sm" disabled={finding} onClick={() => found(c)}>
+                        Đã tìm thấy
+                      </button>
+                    ) : null}
                   </div>
                 </td>
               </tr>
@@ -291,6 +332,7 @@ function CopiesPanel({ titleId, highlightId, busy, onTicket }: CopiesPanelProps)
               onSaved={(text) => notify({ kind: 'ok', text })}
             />
           ) : null}
+          <ConfirmDialog request={confirm} busy={finding} onClose={() => setConfirm(null)} />
         </>
       )}
     </ListPanel>
@@ -399,6 +441,8 @@ function TitleForm({ title, onSaved, onClose }: TitleFormProps) {
   const [authors, setAuthors] = useState(title?.authors.join('; ') ?? '');
   const [subjects, setSubjects] = useState(title?.subjects.join('; ') ?? '');
   const [coverUrl, setCoverUrl] = useState(title?.coverUrl ?? '');
+  const [price, setPrice] = useState(title?.replacementPriceVnd?.toString() ?? '');
+  const policy = useLive('policy', () => api.policy());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -409,7 +453,9 @@ function TitleForm({ title, onSaved, onClose }: TitleFormProps) {
       title: name.trim(),
       authors: splitSemicolonList(authors),
       subjects: splitSemicolonList(subjects),
-      coverUrl: coverUrl.trim() || null
+      coverUrl: coverUrl.trim() || null,
+      // Empty = the default price; text that is no amount fails the range check.
+      replacementPriceVnd: price.trim() ? (parseVnd(price) ?? -1) : null
     };
     const problems = validateTitleInput(input);
     if (problems.length > 0) {
@@ -446,6 +492,12 @@ function TitleForm({ title, onSaved, onClose }: TitleFormProps) {
         {field('title-authors', 'Tác giả (cách nhau bằng ;)', authors, setAuthors)}
         {field('title-subjects', 'Chủ đề (cách nhau bằng ;)', subjects, setSubjects)}
         {field('title-cover', 'Ảnh bìa (https://, tùy chọn)', coverUrl, setCoverUrl, 'url')}
+        {field(
+          'title-price',
+          `Giá đền sách (VND, để trống = mặc định${policy.data ? ` ${formatVnd(policy.data.replacementDefaultVnd)}` : ''})`,
+          price,
+          setPrice
+        )}
         {error ? (
           <div className="banner banner-error" role="alert">
             {error}

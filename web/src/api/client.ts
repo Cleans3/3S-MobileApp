@@ -6,6 +6,7 @@ import type {
   ActiveRow,
   CardStatus,
   CopyEditInput,
+  CopyFound,
   CopyItem,
   Fine,
   FineFilter,
@@ -25,6 +26,8 @@ import type {
   PopularRow,
   ReauthResult,
   RequestLogPage,
+  ResolveOutcome,
+  ResolveResult,
   ReturnResult,
   Bills,
   DeskTitle,
@@ -337,6 +340,11 @@ export class StaffApiClient {
     return this.requestJson('POST', `/api/desk/tickets/${assertUuid(ticketId)}/return`);
   }
 
+  /** The librarian's one decision on a lost or damaged book; chargeVnd absent = the suggested amount. */
+  resolveTicket(ticketId: string, outcome: ResolveOutcome, chargeVnd?: number): Promise<ResolveResult> {
+    return this.requestJson('POST', `/api/desk/tickets/${assertUuid(ticketId)}/resolve`, { outcome, chargeVnd });
+  }
+
   cancelTicket(ticketId: string): Promise<void> {
     return this.requestVoid('POST', `/api/desk/tickets/${assertUuid(ticketId)}/cancel`);
   }
@@ -386,6 +394,11 @@ export class StaffApiClient {
       shelf: input.shelf ? input.shelf.trim() : null,
       status: input.status
     });
+  }
+
+  /** A LOST copy is back: lendable again, its lost-book charge voided or refunded. */
+  copyFound(copyId: string): Promise<CopyFound> {
+    return this.requestJson('POST', `/api/desk/copies/${assertUuid(copyId)}/found`);
   }
 
   // ---- Fines & Reports ----

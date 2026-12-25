@@ -271,6 +271,11 @@ export default function AdminPage({ me, onOwnSessionEnded }: AdminPageProps) {
             <dd>{policy.maxRenewals} lần</dd>
             <dt>Tiền phạt</dt>
             <dd>{formatVnd(policy.finePerDayVnd)} mỗi ngày quá hạn</dd>
+            <dt>Mất / hỏng sách</dt>
+            <dd className="stack-sm">
+              <span>Giá đền mặc định: {formatVnd(policy.replacementDefaultVnd)} (mất hoặc hỏng nặng)</span>
+              <span>Hỏng nhẹ: {policy.minorDamagePercent}% giá đền</span>
+            </dd>
             <dt>Phí thường niên</dt>
             <dd className="stack-sm">
               <span>Mức cơ bản: {formatVnd(policy.annualFeeBaseVnd)}/năm</span>

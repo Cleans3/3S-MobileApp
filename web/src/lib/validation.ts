@@ -14,6 +14,9 @@ export const MEMBER_PASSWORD_MIN = 8;
 export const MEMBER_PASSWORD_MAX = 128;
 export const MIN_CASH_TOPUP_VND = 10_000;
 export const MAX_CASH_TOPUP_VND = 2_000_000;
+export const MIN_REPLACEMENT_VND = 1_000;
+/** Upper bound of a title's replacement price and of a lost/damaged charge. */
+export const MAX_CHARGE_VND = 10_000_000;
 
 function utf8ByteLength(text: string): number {
   return new TextEncoder().encode(text).length;
@@ -97,6 +100,11 @@ export function validateTitleInput(input: TitleInput): string[] {
     errors.push('Cần từ 1 đến 20 tác giả (cách nhau bằng dấu ;).');
   } else if (input.authors.some((a) => a.length > 200)) {
     errors.push('Tên mỗi tác giả tối đa 200 ký tự.');
+  }
+
+  const price = input.replacementPriceVnd;
+  if (price !== undefined && price !== null && (price < MIN_REPLACEMENT_VND || price > MAX_CHARGE_VND)) {
+    errors.push('Giá đền sách từ 1.000 đ đến 10.000.000 đ, hoặc để trống để dùng mức mặc định.');
   }
 
   if (input.subjects.length > 20 || input.subjects.some((s) => s.length > 100)) {

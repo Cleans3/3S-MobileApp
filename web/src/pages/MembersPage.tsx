@@ -14,6 +14,7 @@ import { TicketListPanel } from '../components/TicketListPanel';
 import {
   cardStatusLabel,
   discountLabel,
+  fineKindLabel,
   formatDate,
   formatDateTime,
   formatVnd,
@@ -344,7 +345,7 @@ function BillRows({ bills }: { bills: Bills }) {
           {bills.items.map((b, i) => (
             <div key={b.refId ?? i} className="kv-row">
               <dt>
-                {b.kind === 'ANNUAL_FEE' ? 'Phí thường niên' : `Phạt: ${b.title ?? 'sách đã trả'}`}
+                {b.kind === 'ANNUAL_FEE' ? 'Phí thường niên' : `Phạt ${fineKindLabel(b.fineKind).toLowerCase()}: ${b.title ?? 'sách đã trả'}`}
                 {b.discountPercent ? ` (giảm ${b.discountPercent}%)` : ''}
               </dt>
               <dd className="tabular">{formatVnd(b.amountVnd)}</dd>
@@ -458,10 +459,11 @@ function FinesPanel({ memberId, memberName }: { memberId: string; memberName: st
     <ListPanel title="Tiền phạt" live={live}>
       {(fines) => (
         <>
-          <DataTable head={['Sách', 'Số tiền', 'Trạng thái', 'Thao tác']} empty="Không có khoản phạt nào.">
+          <DataTable head={['Sách', 'Loại', 'Số tiền', 'Trạng thái', 'Thao tác']} empty="Không có khoản phạt nào.">
             {fines.map((f) => (
               <tr key={f.fineId}>
                 <td>{f.title}</td>
+                <td>{fineKindLabel(f.kind)}</td>
                 <td className="cell-num">{formatVnd(f.amountVnd)}</td>
                 <td>
                   {f.paidAt ? (

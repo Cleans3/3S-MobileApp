@@ -6,11 +6,14 @@ export type CardStatus = 'ACTIVE' | 'BLOCKED' | 'LOST' | 'REVOKED';
 export type CopyStatus = 'LENDABLE' | 'WITHDRAWN' | 'LOST';
 export type StaffRole = 'LIBRARIAN' | 'ADMIN';
 export type FineFilter = 'UNPAID' | 'PAID' | 'ALL';
-export type WalletTxKind = 'TOPUP_QR' | 'TOPUP_CASH' | 'ANNUAL_FEE' | 'FINE_PAYMENT' | 'REFUND_CASH';
+export type WalletTxKind = 'TOPUP_QR' | 'TOPUP_CASH' | 'ANNUAL_FEE' | 'FINE_PAYMENT' | 'REFUND_CASH' | 'CHARGE_REFUND';
+export type FineKind = 'OVERDUE' | 'LOST' | 'DAMAGED';
+export type ResolveOutcome = 'LOST' | 'DAMAGED_MAJOR' | 'DAMAGED_MINOR' | 'DISMISS';
 export type MemberMatch = 'PROFILE' | 'CARD' | 'LOAN' | 'RESERVATION';
 export type TitleMatch = 'TITLE' | 'COPY' | 'TICKET' | 'MEMBER';
-export type TicketStatus = 'WAITING' | 'READY' | 'BORROWED' | 'RETURNED' | 'CANCELLED' | 'EXPIRED';
-export type TicketFilter = 'OPEN' | 'WAITING' | 'READY' | 'BORROWED' | 'OVERDUE';
+export type TicketStatus = 'WAITING' | 'READY' | 'BORROWED' | 'RETURNED' | 'CANCELLED' | 'EXPIRED' | 'LOST';
+/** REPORTED: borrowed tickets with an open lost/damaged report, oldest report first. */
+export type TicketFilter = 'OPEN' | 'WAITING' | 'READY' | 'BORROWED' | 'OVERDUE' | 'REPORTED';
 
 export interface TokenPair {
   accessToken: string;
@@ -148,8 +151,39 @@ export interface Loan {
 export interface Fine {
   fineId: string;
   loanId: string;
+  kind: FineKind;
   amountVnd: number;
   paidAt: string | null;
+}
+
+/** A member's or the system's report that a borrowed book is lost or damaged. */
+export interface LoanReport {
+  kind: 'LOST' | 'DAMAGED';
+  source: 'MEMBER' | 'SYSTEM';
+  reportedAt: string;
+}
+
+/** The suggested charge of each outcome; only while the book is out. */
+export interface Charges {
+  lostVnd: number;
+  majorVnd: number;
+  minorVnd: number;
+}
+
+export interface ResolveResult {
+  ticket: Ticket;
+  charge: Fine | null;
+  overdueFine: Fine | null;
+  held: boolean;
+  heldFor: HeldFor | null;
+}
+
+export interface CopyFound {
+  copy: CopyItem;
+  /** An unpaid lost-book charge that was deleted. */
+  voidedVnd: number;
+  /** A paid one credited back to the member's balance; 0 when the loan is no longer linked to the member. */
+  refundedVnd: number;
 }
 
 export interface ReturnResult {
@@ -217,6 +251,8 @@ export interface TitleSummary {
 
 export interface TitleDetail extends TitleSummary {
   copiesTotal: number;
+  /** null = the policy's replacementDefaultVnd */
+  replacementPriceVnd: number | null;
 }
 
 export interface TitleInput {
@@ -225,6 +261,8 @@ export interface TitleInput {
   authors: string[];
   subjects: string[];
   coverUrl: string | null;
+  /** null = the default price; absent in a PUT keeps the stored one. */
+  replacementPriceVnd?: number | null;
 }
 
 export interface CopyItem {
@@ -251,6 +289,7 @@ export interface CopyEditInput extends NewCopyInput {
 
 export interface FineRow {
   fineId: string;
+  kind: FineKind;
   loanId: string | null;
   memberId: string | null;
   fullName: string | null;
@@ -289,6 +328,8 @@ export interface Policy {
   annualFeeVnd: Record<MemberType, number>;
   annualFeeBaseVnd: number;
   discountPercent: Record<Discount, number>;
+  replacementDefaultVnd: number;
+  minorDamagePercent: number;
 }
 
 export interface Ticket {
@@ -317,6 +358,8 @@ export interface Ticket {
   renewals: number;
   overdueDays: number;
   fineDueVnd: number;
+  report: LoanReport | null;
+  charges: Charges | null;
 }
 
 export interface TicketQuery {
@@ -352,6 +395,7 @@ export interface TicketCheck {
 
 export interface DeskTitle extends TitleSummary {
   copiesTotal: number;
+  replacementPriceVnd: number | null;
   matchedBy: TitleMatch | null;
   matchedCopyId: string | null;
   matchedTicketId: string | null;
@@ -359,6 +403,7 @@ export interface DeskTitle extends TitleSummary {
 
 export interface Bill {
   kind: 'ANNUAL_FEE' | 'FINE';
+  fineKind: FineKind | null;
   refId: string | null;
   title: string | null;
   amountVnd: number;
@@ -381,6 +426,7 @@ export interface Payment {
   /** always positive; `effect` says which way the balance moved */
   amountVnd: number;
   effect: 'CREDIT' | 'DEBIT' | 'NONE';
+  fineKind: FineKind | null;
   refId: string | null;
   title: string | null;
 }

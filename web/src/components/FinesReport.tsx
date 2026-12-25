@@ -4,7 +4,7 @@ import { toUserErrorMessage } from '../api/errors';
 import type { FineFilter, FineRow, Page } from '../api/types';
 import { ConfirmDialog, type ConfirmState } from '../components/ConfirmDialog';
 import { StatusBanner, type StatusMessage } from '../components/StatusBanner';
-import { formatDateTime, formatVnd } from '../lib/format';
+import { fineKindLabel, formatDateTime, formatVnd } from '../lib/format';
 
 const PAGE_SIZE = 20;
 
@@ -92,6 +92,7 @@ export function FinesReport() {
             <tr>
               <th>Thành viên</th>
               <th>Tên sách</th>
+              <th>Loại</th>
               <th className="cell-num">Số tiền</th>
               <th>Trạng thái</th>
               <th>Thao tác</th>
@@ -100,7 +101,7 @@ export function FinesReport() {
           <tbody>
             {!data || data.items.length === 0 ? (
               <tr>
-                <td colSpan={5} className="muted">
+                <td colSpan={6} className="muted">
                   {busy ? 'Đang tải…' : 'Không có dữ liệu.'}
                 </td>
               </tr>
@@ -109,6 +110,7 @@ export function FinesReport() {
                 <tr key={row.fineId}>
                   <td>{row.fullName ?? '(thành viên đã xóa dữ liệu)'}</td>
                   <td>{row.title ?? '—'}</td>
+                  <td>{fineKindLabel(row.kind)}</td>
                   <td className="cell-num">{formatVnd(row.amountVnd)}</td>
                   <td>
                     {row.paidAt ? (

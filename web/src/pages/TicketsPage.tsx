@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { api } from '../api/client';
 import { toUserErrorMessage } from '../api/errors';
-import type { ReturnResult, Ticket } from '../api/types';
+import type { Fine, Page, ResolveOutcome, ResolveResult, ReturnResult, Ticket } from '../api/types';
 import { BookCover } from '../components/BookCover';
 import { ConfirmDialog, type ConfirmState } from '../components/ConfirmDialog';
+import { ResolveModal } from '../components/ResolveModal';
 import { LoadError, ResultList, SearchBar, useSearch } from '../components/SearchBar';
 import { DataTable, ListPanel, SplitView } from '../components/SplitView';
 import type { StatusMessage } from '../components/StatusBanner';
@@ -12,18 +13,21 @@ import { TicketListPanel, ticketDates } from '../components/TicketListPanel';
 import {
   copyStateLabel,
   discountLabel,
+  fineKindLabel,
   formatDate,
   formatDateTime,
   formatVnd,
   memberStatusLabel,
   overdueNote,
+  reportKindLabel,
+  reportSourceLabel,
   ticketSourceLabel,
   ticketStatusLabel
 } from '../lib/format';
 import { navigateTo } from '../lib/router';
 import { useEntryQuery } from '../lib/useEntryQuery';
 import { notify } from '../lib/toast';
-import { refreshAll, useLive } from '../lib/useLive';
+import { type Live, refreshAll, useLive } from '../lib/useLive';
 import type { TicketList } from '../lib/views';
 
 const LISTS: { key: TicketList; label: string }[] = [
@@ -49,8 +53,10 @@ export default function TicketsPage() {
     setSelected(t.ticketId);
   }
   const search = useSearch((q, page, size) => api.deskTickets({ q, page, size }), choose);
-  // The desk's work list, shown until something is searched for.
-  const ready = useLive(search.query === null ? 'ready' : null, () => api.deskTickets({ status: 'READY', size: 50 }));
+  // The desk's work lists, shown until something is searched for.
+  const idle = search.query === null;
+  const ready = useLive(idle ? 'ready' : null, () => api.deskTickets({ status: 'READY', size: 50 }));
+  const reported = useLive(idle ? 'reported' : null, () => api.deskTickets({ status: 'REPORTED', size: 50 }));
 
   return (
     <div className="stack-md">
@@ -71,27 +77,25 @@ export default function TicketsPage() {
         onChoose={choose}
         render={(t) => <TicketRow ticket={t} />}
       />
-      {search.query === null ? (
-        <ListPanel title="Chờ lấy" live={ready}>
-          {({ items, total }) =>
-            items.length === 0 ? (
-              <p className="muted">Không có sách nào đang chờ lấy.</p>
-            ) : (
-              <>
-                <ul className="result-list">
-                  {items.map((t) => (
-                    <li key={t.ticketId}>
-                      <button type="button" className="result-row" aria-current={selected === t.ticketId} onClick={() => choose(t)}>
-                        <TicketRow ticket={t} />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {total > items.length ? <p className="muted">Còn {total - items.length} phiếu nữa chưa hiện.</p> : null}
-              </>
-            )
-          }
-        </ListPanel>
+      {idle ? (
+        <div className="two-col">
+          <WorkList
+            title="Chờ lấy"
+            live={ready}
+            empty="Không có sách nào đang chờ lấy."
+            selected={selected}
+            onChoose={choose}
+            render={(t) => <TicketRow ticket={t} />}
+          />
+          <WorkList
+            title={`Cần xác nhận${reported.data ? ` (${reported.data.total})` : ''}`}
+            live={reported}
+            empty="Không có báo mất hay hỏng nào chờ xác nhận."
+            selected={selected}
+            onChoose={choose}
+            render={(t) => <ReportRow ticket={t} />}
+          />
+        </div>
       ) : null}
 
       {selected ? <TicketView key={selected} ticketId={selected} onOpen={setSelected} /> : null}
@@ -107,6 +111,60 @@ export default function TicketsPage() {
         />
       ) : null}
     </div>
+  );
+}
+
+interface WorkListProps {
+  title: string;
+  live: Live<Page<Ticket>>;
+  empty: string;
+  selected: string | null;
+  onChoose: (t: Ticket) => void;
+  render: (t: Ticket) => ReactNode;
+}
+
+function WorkList({ title, live, empty, selected, onChoose, render }: WorkListProps) {
+  return (
+    <ListPanel title={title} live={live}>
+      {({ items, total }) =>
+        items.length === 0 ? (
+          <p className="muted">{empty}</p>
+        ) : (
+          <>
+            <ul className="result-list">
+              {items.map((t) => (
+                <li key={t.ticketId}>
+                  <button type="button" className="result-row" aria-current={selected === t.ticketId} onClick={() => onChoose(t)}>
+                    {render(t)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {total > items.length ? <p className="muted">Còn {total - items.length} phiếu nữa chưa hiện.</p> : null}
+          </>
+        )
+      }
+    </ListPanel>
+  );
+}
+
+/** A row of the "Cần xác nhận" list: who has the book, what was reported, by whom and since when. */
+function ReportRow({ ticket: t }: { ticket: Ticket }) {
+  return (
+    <>
+      <strong>
+        <span className="mono">{t.code}</span> · {t.title}
+      </strong>
+      <span className="muted">
+        {t.memberName}
+        {t.report ? ` · ${reportSourceLabel(t.report, t.overdueDays)} · từ ${formatDate(t.report.reportedAt)}` : ''}
+      </span>
+      {t.report ? (
+        <span className="badges">
+          <span className="badge badge-danger">{reportKindLabel(t.report.kind)}</span>
+        </span>
+      ) : null}
+    </>
   );
 }
 
@@ -128,6 +186,7 @@ function TicketRow({ ticket: t }: { ticket: Ticket }) {
           {ticketStatusLabel(t.status)}
         </span>
         {t.overdueDays > 0 ? <span className="badge badge-danger">Quá hạn {t.overdueDays} ngày</span> : null}
+        {t.report ? <span className="badge badge-danger">Báo {reportKindLabel(t.report.kind).toLowerCase()}</span> : null}
       </span>
     </>
   );
@@ -147,11 +206,35 @@ function returnMessage(res: ReturnResult): StatusMessage {
     : { kind: 'ok', text: `Đã trả sách đúng hạn: ${res.loan.title} (${res.loan.barcode}). Không ai chờ: xếp lại kệ.` };
 }
 
+const RESOLVED: Record<ResolveOutcome, string> = {
+  LOST: 'Đã ghi nhận mất sách',
+  DAMAGED_MAJOR: 'Đã ghi nhận hỏng nặng, bản sao rút khỏi kho',
+  DAMAGED_MINOR: 'Đã ghi nhận hỏng nhẹ, nhận lại sách',
+  DISMISS: 'Đã đóng báo cáo, bạn đọc tiếp tục mượn'
+};
+
+function resolveMessage(res: ResolveResult, outcome: ResolveOutcome): StatusMessage {
+  const owed = [res.charge, res.overdueFine]
+    .filter((f): f is Fine => f !== null && f.amountVnd > 0)
+    .map((f) => `${fineKindLabel(f.kind).toLowerCase()} ${formatVnd(f.amountVnd)}`);
+  const money = owed.length > 0 ? ` Phải trả (trong app hoặc tại quầy): ${owed.join(', ')}.` : outcome === 'DISMISS' ? '' : ' Không thu tiền.';
+  const done = `${RESOLVED[outcome]}: phiếu ${res.ticket.code}.${money}`;
+  // Said first: the copy must not go back on the open shelf.
+  if (res.heldFor) {
+    return {
+      kind: 'info',
+      text: `Bản này đang được giữ cho ${res.heldFor.fullName} (đặt trước) đến ${formatDate(res.heldFor.holdUntil)}: hãy để lên kệ sách đặt trước, không xếp lại kệ. ${done}`
+    };
+  }
+  return { kind: owed.length > 0 ? 'error' : 'ok', text: done };
+}
+
 function TicketView({ ticketId, onOpen }: { ticketId: string; onOpen: (ticketId: string) => void }) {
   const live = useLive(`ticket|${ticketId}`, () => api.deskTicket(ticketId));
-  const [fine, setFine] = useState<ReturnResult['fine']>(null);
+  const [fines, setFines] = useState<Fine[]>([]);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [handingOver, setHandingOver] = useState(false);
+  const [resolving, setResolving] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function act(action: () => Promise<StatusMessage>) {
@@ -189,18 +272,20 @@ function TicketView({ ticketId, onOpen }: { ticketId: string; onOpen: (ticketId:
   const giveBack = () =>
     act(async () => {
       const res = await api.returnTicket(ticketId);
-      setFine(res.fine);
+      setFines(res.fine ? [res.fine] : []);
       return returnMessage(res);
     });
 
-  function payFine(fineId: string, amount: number) {
+  function payFine(fine: Fine) {
+    const amount = fine.amountVnd;
     setConfirm({
       title: 'Ghi nhận thu tiền phạt',
-      body: `Ghi nhận đã thu khoản phạt ${formatVnd(amount)}?`,
+      body: `Ghi nhận đã thu khoản ${fineKindLabel(fine.kind).toLowerCase()} ${formatVnd(amount)}?`,
       confirmLabel: 'Xác nhận đã thu',
       onConfirm: () =>
         act(async () => {
-          setFine(await api.payFine(fineId));
+          const paid = await api.payFine(fine.fineId);
+          setFines((all) => all.map((f) => (f.fineId === paid.fineId ? paid : f)));
           return { kind: 'ok', text: `Đã ghi nhận thu tiền phạt ${formatVnd(amount)}.` };
         })
     });
@@ -253,6 +338,14 @@ function TicketView({ ticketId, onOpen }: { ticketId: string; onOpen: (ticketId:
             <dd className="tabular">{formatDateTime(ticket.returnedAt)}</dd>
           </>
         ) : null}
+        {ticket.report ? (
+          <>
+            <dt>Báo {reportKindLabel(ticket.report.kind).toLowerCase()}</dt>
+            <dd className="text-danger">
+              {reportSourceLabel(ticket.report, ticket.overdueDays)} · từ {formatDateTime(ticket.report.reportedAt)}
+            </dd>
+          </>
+        ) : null}
       </dl>
       <div className="row">
         {open ? (
@@ -266,16 +359,23 @@ function TicketView({ ticketId, onOpen }: { ticketId: string; onOpen: (ticketId:
           </>
         ) : null}
         {ticket.status === 'BORROWED' ? (
-          <button type="button" className="btn btn-primary" disabled={busy} aria-busy={busy} onClick={() => void giveBack()}>
-            Nhận trả
-          </button>
+          <>
+            <button type="button" className="btn btn-primary" disabled={busy} aria-busy={busy} onClick={() => void giveBack()}>
+              Nhận trả
+            </button>
+            <button type="button" className={`btn ${ticket.report ? 'btn-danger' : ''}`} disabled={busy} onClick={() => setResolving(true)}>
+              Mất / hỏng
+            </button>
+          </>
         ) : null}
       </div>
-      {fine && !fine.paidAt ? (
-        <button type="button" className="btn" disabled={busy} onClick={() => payFine(fine.fineId, fine.amountVnd)}>
-          Ghi nhận đã thu tiền phạt {formatVnd(fine.amountVnd)}
-        </button>
-      ) : null}
+      {fines
+        .filter((f) => !f.paidAt)
+        .map((f) => (
+          <button key={f.fineId} type="button" className="btn" disabled={busy} onClick={() => payFine(f)}>
+            Ghi nhận đã thu {fineKindLabel(f.kind).toLowerCase()} {formatVnd(f.amountVnd)}
+          </button>
+        ))}
     </>
   );
 
@@ -294,6 +394,16 @@ function TicketView({ ticketId, onOpen }: { ticketId: string; onOpen: (ticketId:
           ticket={ticket}
           onClose={() => setHandingOver(false)}
           onDone={(t) => notify({ kind: 'ok', text: `Đã giao sách, hạn trả ${formatDate(t.dueAt)}.` })}
+        />
+      ) : null}
+      {resolving ? (
+        <ResolveModal
+          ticket={ticket}
+          onClose={() => setResolving(false)}
+          onDone={(res, outcome) => {
+            setFines([res.charge, res.overdueFine].filter((f): f is Fine => f !== null));
+            notify(resolveMessage(res, outcome));
+          }}
         />
       ) : null}
       <ConfirmDialog request={confirm} busy={busy} onClose={() => setConfirm(null)} />

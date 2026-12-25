@@ -1,4 +1,4 @@
-import type { CardStatus, CopyItem, CopyStatus, Discount, Payment, StaffRole, Ticket, TicketStatus, WalletTxKind } from '../api/types';
+import type { CardStatus, CopyItem, CopyStatus, Discount, FineKind, LoanReport, Payment, StaffRole, Ticket, TicketStatus } from '../api/types';
 
 const vndFormatter = new Intl.NumberFormat('vi-VN');
 
@@ -101,17 +101,45 @@ export function ticketStatusLabel(status: TicketStatus | string): string {
       return 'Đã huỷ';
     case 'EXPIRED':
       return 'Hết hạn giữ';
+    case 'LOST':
+      return 'Mất sách';
     default:
       return status;
   }
+}
+
+/** What a fine is for; an older server sends no kind, which can only be an overdue fine. */
+export function fineKindLabel(kind: FineKind | string | null | undefined): string {
+  switch (kind ?? 'OVERDUE') {
+    case 'OVERDUE':
+      return 'Quá hạn';
+    case 'LOST':
+      return 'Mất sách';
+    case 'DAMAGED':
+      return 'Hỏng sách';
+    default:
+      return kind ?? '';
+  }
+}
+
+export function reportKindLabel(kind: LoanReport['kind']): string {
+  return kind === 'LOST' ? 'Mất' : 'Hỏng';
+}
+
+/** Who opened a report: the member, or the maintenance run after a long overdue (the days are the loan's now). */
+export function reportSourceLabel(report: LoanReport, overdueDays: number): string {
+  return report.source === 'MEMBER' ? 'Bạn đọc' : `Hệ thống: quá hạn ${overdueDays} ngày`;
 }
 
 export function ticketSourceLabel(source: Ticket['source']): string {
   return source === 'RESERVATION' ? 'Đặt trước' : source === 'SELF' ? 'Tự mượn' : 'Tại quầy';
 }
 
-export function paymentLabel(payment: Pick<Payment, 'kind' | 'method'>): string {
-  const kind = { TOPUP: 'Nạp ví', ANNUAL_FEE: 'Phí thường niên', FINE: 'Tiền phạt', REFUND: 'Hoàn tiền' }[payment.kind];
+export function paymentLabel(payment: Pick<Payment, 'kind' | 'method'> & { fineKind?: Payment['fineKind'] }): string {
+  const kind =
+    payment.kind === 'FINE'
+      ? `Tiền phạt ${fineKindLabel(payment.fineKind).toLowerCase()}`
+      : { TOPUP: 'Nạp ví', ANNUAL_FEE: 'Phí thường niên', REFUND: 'Hoàn tiền' }[payment.kind];
   const method = { QR: 'QR', CASH: 'tiền mặt', BALANCE: 'từ số dư' }[payment.method];
   return `${kind ?? payment.kind} · ${method ?? payment.method}`;
 }
