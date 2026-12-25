@@ -1661,7 +1661,7 @@ Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers) a
 
 ## Addendum 7 (2026-12-25): borrowing tickets, staff search, bills and payments
 
-Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers) at `3930033`: 427 tests, 0 failed, 4 skipped. `path:line` references are at that commit. The staff web that calls these routes is in `web/`; the Android and desktop screens for them are not built.
+Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers): 430 tests, 0 failed, 4 skipped. `path:line` references are at `3930033`; no server main code changed since. The staff web that calls these routes is in `web/`; the Android and desktop screens for them are not built.
 
 ### SEC-129
 
@@ -1669,11 +1669,11 @@ Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers) a
 
 - **Mechanism:** A ticket (`PM-000123`) is the record a reservation or a loan carries. The `ticket` table has no member column: the status and the member come from the reservation or the loan. Only `LIBRARIAN` and `ADMIN` reach `/api/desk/tickets/**`. A returned, cancelled or expired ticket answers with `memberId` and `memberName` null, is found only by its exact code, and never through the member filter. When a loan loses its member, `ticket.created_at` is overwritten with the loan's `out_at`, so a reservation time does not point back at the member.
 - **Code:** `server/src/main/java/shelftap/server/loan/TicketViews.java:85`, `server/src/main/java/shelftap/server/loan/TicketDesk.java`, `server/src/main/java/shelftap/server/loan/LoanService.java:316`, `server/src/main/java/shelftap/server/loan/Retention.java:117`, `server/src/main/java/shelftap/server/security/SecurityConfig.java:96`, `server/src/main/resources/db/migration/V21__ticket.sql`
-- **Tests (green in addendum 7):** `TicketTest#aReservationCarriesItsTicketIntoTheLoanAndOnlyTheCodeFindsItOnceClosed`, `TicketTest#aReturnedLoanCannotBeTracedThroughItsTicket`, `TicketTest#ticketsAreStaffOnlyAndAnUnknownFilterIsRefused`
+- **Tests (green in addendum 7):** `TicketTest#aReservationCarriesItsTicketIntoTheLoanAndOnlyTheCodeFindsItOnceClosed`, `TicketTest#aReturnedLoanCannotBeTracedThroughItsTicket`, `TicketTest#ticketsAreStaffOnlyAndAnUnknownFilterIsRefused`, `TicketTest#turningHistoryOffLaterTakesTheReservationTimeOffTheTicket`, `TicketTest#theRetentionRunTakesTheReservationTimeOffTheTicket`
 - **Threat stopped / standard:** Staff reading what a member used to borrow (Law 91/2025/QH15 Điều 3 khoản 2 and 3).
 - **Reason chosen (source):** `TODO.md` item 17: "staff never see reading history"; `server/API.md` "Tickets".
 - **How it works:** Ticket reads are audited `TICKETS_VIEW`; `TICKET_CREATE`, `TICKET_HANDOVER` and `TICKET_CANCEL` record changes. No test asserts these four audit rows.
-- **Note:** The new `created_at` is tested on a return with history off (`LoanService.java:316`). `Retention.anonymise` does the same for stored loans (`Retention.java:117`), and no test checks the ticket after that path.
+- **Note:** The new `created_at` is tested on a return with history off (`LoanService.java:316`) and, for loans already returned (`Retention.java:117`), on turning history off later and on the 365-day retention run. The fulfilled reservation itself keeps member and title (Known limits).
 
 ### SEC-130
 
@@ -1705,11 +1705,11 @@ Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers) a
 
 - **Mechanism:** A member reads their own bills (annual fee and overdue fines) and pays all of them from the balance (`POST /api/me/bills/pay`, password or card-PIN session, all or nothing) or tops up exactly the shortfall (`settle`); confirming twice credits once. Staff read bills and payment history (audited) and pay part or all of the balance back in cash: the refund needs a password login at most 5 minutes old, cannot exceed the balance, and writes a `REFUND_CASH` ledger row and `WALLET_REFUND`. A payment from the balance locks the member row, then the fine. Card sessions are exempt from the password-change gate on the two member routes, as on the other wallet routes.
 - **Code:** `server/src/main/java/shelftap/server/wallet/BillService.java:110`, `server/src/main/java/shelftap/server/wallet/TopupService.java:73`, `server/src/main/java/shelftap/server/wallet/WalletService.java:102`, `server/src/main/java/shelftap/server/member/MeController.java:216`, `server/src/main/java/shelftap/server/security/StaffStepUpFilter.java`, `server/src/main/java/shelftap/server/security/PasswordChangeGateFilter.java`, `server/src/main/resources/db/migration/V23__bills.sql`
-- **Tests (green in addendum 7):** `BillTest#payingFromTheBalanceIsAllOrNothingAndTheRestCanBeTakenBackInCash`, `BillTest#settlingPaysExactlyWhatIsOwedAndConfirmingTwiceCreditsOnce`
+- **Tests (green in addendum 7):** `BillTest#payingFromTheBalanceIsAllOrNothingAndTheRestCanBeTakenBackInCash`, `BillTest#settlingPaysExactlyWhatIsOwedAndConfirmingTwiceCreditsOnce`, `CardLoginTest#aCardSessionReadsTheBillsButCannotPayThem`
 - **Threat stopped / standard:** Paying more than is owed, a double credit, cash leaving on a left-open staff session, a member refunding themselves.
 - **Reason chosen (source):** `TODO.md` item 19; `server/API.md` (bills, refund).
-- **How it works:** The tests cover all or nothing, the exact settle amount, confirming twice, a refund above the balance, a member token (403) and an old staff login (`STEP_UP_REQUIRED`).
-- **Note:** No test refuses a card-tap session on `bills/pay`, checks the gate exemption or the `WALLET_REFUND`, `MEMBER_BILLS_VIEW` and `MEMBER_PAYMENTS_VIEW` rows, or races two payments. No paid fee or fine can be refunded and nothing returns to a bank. One librarian refunds alone: no second approver and no daily cap (S12).
+- **How it works:** The tests cover all or nothing, the exact settle amount, confirming twice, a refund above the balance, a member token (403), an old staff login (`STEP_UP_REQUIRED`) and a card-tap session, which passes the password-change gate to read the bills and is refused at `bills/pay` (`STEP_UP_REQUIRED`).
+- **Note:** No test checks the `WALLET_REFUND`, `MEMBER_BILLS_VIEW` and `MEMBER_PAYMENTS_VIEW` rows or races two payments. No paid fee or fine can be refunded and nothing returns to a bank. One librarian refunds alone: no second approver and no daily cap (S12).
 
 ## Known limits and gaps
 
@@ -1728,7 +1728,7 @@ Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers) a
 | Biometric lock never run on a phone with an enrolled fingerprint | SEC-55 | README |
 | A plain card login (the Android NFC login) proves possession only: history and privacy need a password login and it cannot spend. The kiosk's CARD_PIN login proves the PIN (SEC-109) as far as the card is honest | SEC-13, SEC-109, SEC-110 | README; addendum 3 |
 | Wallet is demo-grade: dev-only QR confirmation, nightly fee job on one node, the only refund is cash from the balance at the desk (no paid fee or fine can be reversed, nothing returns to a bank), only a per-request cap on librarian cash top-ups | SEC-42, SEC-40, SEC-43, SEC-78, SEC-132 | README; addendum 7 |
-| A closed reservation (fulfilled, cancelled or expired) keeps the member and the title after history is turned off. No staff route names the member, but the member's own `GET /api/me/reservations` (a card-tap session included) and data export list it, and only erasure deletes it. `idempotency_key` also links a member to a self-checkout loan for 48 hours | SEC-27, SEC-129 | Addendum 7; `Retention.java`, `LoanViews.java:135` |
+| A closed reservation (fulfilled, cancelled or expired) keeps the member and the title after history is turned off. No staff route names the member, but the member's own `GET /api/me/reservations` (a card-tap session included) and data export list it, and only erasure deletes it. `idempotency_key` also links a member to a self-checkout loan for 48 hours | SEC-27, SEC-129 | Addendum 7; `Retention.java`, `LoanViews.java:135`; `TODO.md` item 21 |
 | The 60 s idle end and the fine-payment confirmation are desktop (client) behaviour; the server still checks every payment | SEC-76, SEC-41 | README |
 | Due-date reminders are re-set only when the app opens; after a reboot or a desk return one can be missing or fire once for a returned book | SEC-68 | README |
 | KEK = SHA-256(salt ‖ 6-digit PIN): someone who dumps the chip can brute-force 10^6 PINs offline; protection rests on chip tamper resistance and the 3-try limit | SEC-48 | `SPEC.md` §7; `card-spec.md:30` |

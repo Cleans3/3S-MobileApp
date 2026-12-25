@@ -109,6 +109,22 @@ class CardLoginTest extends IntegrationTest {
     }
 
     @Test
+    void aCardSessionReadsTheBillsButCannotPayThem() throws Exception {
+        UUID memberId = registerMember(); // still on the one-time password: a card session passes that gate on the bills routes
+        Session viaCard = cardSession(issueCard(memberId, true));
+        jdbc.sql("update member set fee_paid_until = :d, balance_vnd = 100000 where id = :id")
+                .param("d", java.time.LocalDate.now(clock).minusDays(2)).param("id", memberId).update();
+
+        Res bills = get("/api/me/bills", viaCard.access());
+        assertEquals(200, bills.status());
+        assertEquals(1, bills.body().get("items").size());
+        Res refused = post("/api/me/bills/pay", null, viaCard.access());
+        assertEquals(403, refused.status());
+        assertEquals("STEP_UP_REQUIRED", refused.code());
+        assertEquals(100_000, jdbc.sql("select balance_vnd from member where id = :id").param("id", memberId).query(Long.class).single());
+    }
+
+    @Test
     void aCardSessionLendsButCannotReadHistoryOrChangePrivacy() throws Exception {
         Account member = newMember();
         Session viaCard = cardSession(issueCard(member.id(), true));

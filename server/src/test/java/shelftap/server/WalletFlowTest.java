@@ -122,8 +122,9 @@ class WalletFlowTest extends IntegrationTest {
         assertEquals(20_000, get("/api/me/wallet", s.access()).body().get("balanceVnd").asLong());
         assertEquals("CONFLICT", post(pay, null, s.access()).code());
 
-        // A year and a day later the PUBLIC fee (100000) is due: checkout is blocked until enough money arrives.
-        clock.advance(Duration.ofDays(366));
+        // More than a year later the PUBLIC fee (100000) is due: checkout is blocked until enough money arrives.
+        // 367 days: a paid year that holds 29 February is 366 days long, and the shared clock may already be in one.
+        clock.advance(Duration.ofDays(367));
         s = login(member);
         TitleFixture book = newTitle(1);
         assertEquals("MEMBERSHIP_FEE_DUE", post("/api/loans", Map.of("tagId", book.tagIds().get(0)), s.access()).code());

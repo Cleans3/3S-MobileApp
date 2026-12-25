@@ -174,3 +174,11 @@ Goal: a member taps their chip CCCD to sign in without typing the CAN (the last 
 
 - Today: a copy on loan cannot be marked lost (409 `CONFLICT`, `server/API.md` `PUT /api/copies`) and nothing is charged.
 - Open: a price per title, or one flat amount?
+
+## 21. Closed reservations keep member and title after history is off
+
+**Not started.**
+
+- Today: a fulfilled, cancelled or expired reservation row keeps the member and the title when history is turned off, and after the retention period. Only erasure deletes it.
+- Read path: `GET /api/me/reservations` returns them to any member session with no step-up, so a card tap lists past reserved titles although the reading history itself needs a password. The data export lists them too. No staff route names the member.
+- Open: hide closed reservations from card sessions, or delete or unlink them when history is off and by the retention run?

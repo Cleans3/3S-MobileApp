@@ -1,6 +1,8 @@
 package shelftap.server;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import shelftap.server.loan.Retention;
 import tools.jackson.databind.JsonNode;
 
 import java.time.Duration;
@@ -22,6 +24,8 @@ import static shelftap.server.member.Staff.Role.LIBRARIAN;
 
 /** server/API.md "Tickets": the record a reservation or a loan carries, what the desk does with it, and what it may not reveal. */
 class TicketTest extends IntegrationTest {
+    @Autowired
+    Retention retention;
 
     private Session staff() throws Exception {
         return staffLogin(newStaff(LIBRARIAN));
@@ -157,6 +161,57 @@ class TicketTest extends IntegrationTest {
         assertEquals(204, post("/api/me/erasure", Map.of("password", account.password()), login(account).access()).status());
         assertEquals("NOT_FOUND", get("/api/desk/tickets/" + openTicket, desk.access()).code());
         assertEquals("RETURNED", get("/api/desk/tickets/" + ticketId, desk.access()).body().get("status").asString());
+    }
+
+    /** A returned ticket born from a reservation, its member keeping history: the reservation time is still on it. */
+    private UUID returnedReservationTicket(Account account) throws Exception {
+        Session desk = staff();
+        TitleFixture book = newTitle(1);
+        reserve(login(account), book.titleId());
+        String ticket = one(desk, "memberId=" + account.id()).get("ticketId").asString();
+        clock.advance(Duration.ofMinutes(3));
+        assertEquals(200, post("/api/desk/tickets/" + ticket + "/hand-over", Map.of(), desk.access()).status());
+        assertEquals(200, post("/api/desk/tickets/" + ticket + "/return", null, desk.access()).status());
+        UUID id = UUID.fromString(ticket);
+        assertEquals(1, reservationsAtTheTicketsTime(id, account), "kept while the member keeps history");
+        return id;
+    }
+
+    private long reservationsAtTheTicketsTime(UUID ticket, Account account) {
+        return jdbc.sql("select count(*) from ticket k join reservation r on r.title_id = k.title_id and r.placed_at = k.created_at"
+                + " where k.id = :id and r.member_id = :m").param("id", ticket).param("m", account.id()).query(Long.class).single();
+    }
+
+    private void assertNothingLeadsToTheMember(UUID ticket, Account account) throws Exception {
+        assertEquals(1, jdbc.sql("select count(*) from ticket k join loan l on l.id = k.loan_id where k.id = :id and l.member_id is null"
+                + " and k.created_at = l.out_at").param("id", ticket).query(Long.class).single());
+        assertEquals(0, reservationsAtTheTicketsTime(ticket, account), "the ticket's time no longer matches the reservation");
+        Session desk = staff();
+        JsonNode closed = get("/api/desk/tickets/" + ticket, desk.access()).body();
+        assertTrue(closed.get("memberId").isNull() && closed.get("memberName").isNull(), closed::toString);
+        String code = closed.get("code").asString();
+        assertTrue(one(desk, "q=" + code).get("memberId").isNull());
+        assertEquals(0, tickets(desk, "q=" + code + "&memberId=" + account.id()).size());
+        Res found = get("/api/members?q=" + code, desk.access());
+        assertEquals(200, found.status(), () -> found.body().toString());
+        assertEquals(0, found.body().get("items").size(), () -> found.body().toString());
+    }
+
+    @Test
+    void turningHistoryOffLaterTakesTheReservationTimeOffTheTicket() throws Exception {
+        Account account = newMember();
+        UUID ticket = returnedReservationTicket(account);
+        assertEquals(200, put("/api/me/privacy", Map.of("historyEnabled", false), login(account).access()).status());
+        assertNothingLeadsToTheMember(ticket, account);
+    }
+
+    @Test
+    void theRetentionRunTakesTheReservationTimeOffTheTicket() throws Exception {
+        Account account = newMember();
+        UUID ticket = returnedReservationTicket(account);
+        clock.advance(Duration.ofDays(366));
+        retention.run();
+        assertNothingLeadsToTheMember(ticket, account);
     }
 
     @Test
