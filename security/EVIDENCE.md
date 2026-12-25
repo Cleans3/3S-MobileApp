@@ -479,7 +479,7 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 - **Reason chosen (source):** Code comment `ShelfTapProperties.java:74`: "De-identification (Law 91/2025/QH15 Điều 2 khoản 11): returned loans lose their member link after this long." (It named Decree 13/2023, which expired on 2026-01-01; replaced under SEC-83.) Why 365 days: not documented.
 - **How it works:** `Retention.anonymise` sets `loan.member_id = null` for returned loans past the cutoff (hourly scheduled run `@Scheduled`, plus `run()` in tests) and detaches paid fines.
 - **Note:** LEGAL BASIS CHANGED (audit finding F-1): the earlier README, `CLAUDE.md` and `SPEC.md` cite Decree 13/2023. That decree expired on 2026-01-01 (NĐ 356/2025/NĐ-CP Điều 42 khoản 2). Current basis: Law 91/2025/QH15 and NĐ 356/2025/NĐ-CP. Reading history is assessed against NĐ 356/2025 Điều 4 khoản 1 (sensitive personal data) and protected under khoản 2; the clause-by-clause analysis is in `security/phan-tich-du-lieu-ma-hoa.md` §2. The stale citations in code, UI and spec were replaced (SEC-83).
-- **Since addendum 7:** a ticket loses its reservation time with the loan's member link (SEC-129). Closed reservations are not touched (Known limits).
+- **Since addendum 7:** a ticket loses its reservation time with the loan's member link (SEC-129). Closed reservations are deleted since addendum 8 (SEC-135).
 
 ### SEC-28
 
@@ -1673,7 +1673,7 @@ Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers): 
 - **Threat stopped / standard:** Staff reading what a member used to borrow (Law 91/2025/QH15 Điều 3 khoản 2 and 3).
 - **Reason chosen (source):** `TODO.md` item 17: "staff never see reading history"; `server/API.md` "Tickets".
 - **How it works:** Ticket reads are audited `TICKETS_VIEW`; `TICKET_CREATE`, `TICKET_HANDOVER` and `TICKET_CANCEL` record changes. No test asserts these four audit rows.
-- **Note:** The new `created_at` is tested on a return with history off (`LoanService.java:316`) and, for loans already returned (`Retention.java:117`), on turning history off later and on the 365-day retention run. The fulfilled reservation itself keeps member and title (Known limits).
+- **Note:** The new `created_at` is tested on a return with history off (`LoanService.java:316`) and, for loans already returned (`Retention.java:117`), on turning history off later and on the 365-day retention run. Since addendum 8 the fulfilled reservation itself is deleted with history off and by the retention run (SEC-135).
 
 ### SEC-130
 
@@ -1711,6 +1711,46 @@ Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers): 
 - **How it works:** The tests cover all or nothing, the exact settle amount, confirming twice, a refund above the balance, a member token (403), an old staff login (`STEP_UP_REQUIRED`) and a card-tap session, which passes the password-change gate to read the bills and is refused at `bills/pay` (`STEP_UP_REQUIRED`).
 - **Note:** No test checks the `WALLET_REFUND`, `MEMBER_BILLS_VIEW` and `MEMBER_PAYMENTS_VIEW` rows or races two payments. No paid fee or fine can be refunded and nothing returns to a bank. One librarian refunds alone: no second approver and no daily cap (S12).
 
+## Addendum 8 (2026-12-25): lost and damaged books, closed reservations
+
+Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers): 445 tests, 0 failed, 4 skipped. `path:line` references are at `9fbe09e`. These rows cover the server; the Android, web and desktop screens are built separately and are not evidence here.
+
+### SEC-133
+
+**A report charges nothing; one librarian decision charges once**: status **VERIFIED**
+
+- **Mechanism:** A member can report only their own open loan (someone else's answers 404) and cannot withdraw a report the server opened. A report (`loan_report`, no member column, no free text) changes no money. Only `LIBRARIAN` and `ADMIN` reach `resolve`; it locks the copy, then the loan, so of two desks the second finds the loan closed (409), and a unique index allows one fine per loan and kind. The decision is a return through the same code: the member link stays only while something is owed. The member is mailed the decision and the amounts after the commit, never the book's title; a mail that fails undoes nothing.
+- **Code:** `server/src/main/java/shelftap/server/loan/LossService.java:87`, `server/src/main/java/shelftap/server/loan/LossService.java:119`, `server/src/main/java/shelftap/server/loan/LoanService.java:318`, `server/src/main/java/shelftap/server/account/AccountMails.java:139`, `server/src/main/resources/db/migration/V24__lost_damaged.sql`
+- **Tests (green in addendum 8):** `LossTest#aReportWaitsForTheDeskAndOnlyItsOwnerCanMakeOrWithdrawIt`, `LossTest#twoDesksAtOnceChargeOnceAndTheMemberIsMailedWithoutTheTitle`, `LossTest#aMailThatFailsDoesNotUndoTheDecision`, `LossTest#aLoanWithAnOverdueFineAndAChargeShowsBothEverywhere`, `LossTest#theMaintenanceRunReportsALongOverdueLoanOnceForever`, `LossTest#aCardSessionMayReportLikeItMayRenewEvenOnAOneTimePassword`
+- **Threat stopped / standard:** A member charged by a tap or a clock, charged twice, or reporting another member's book.
+- **Reason chosen (source):** `SPEC.md` §6.5; `server/API.md` "Lost and damaged books".
+- **How it works:** The amounts come from the server (the title's price or the default); the librarian may change the charge within 0 to 10000000 VND. Report audit rows and request-log rows are reading actions: retention and "history off" clear their actor, IP and device.
+- **Note:** One librarian decides and can set the charge to 0 alone; the audit row (`TICKET_RESOLVE`) says the outcome, not the amount, which is in `fine`. A card tap can open or withdraw a report, as it can renew.
+
+### SEC-134
+
+**A copy found again is refunded once, and leads to no member after unlinking**: status **VERIFIED**
+
+- **Mechanism:** `POST /api/desk/copies/{copyId}/found` (and `PUT` from `LOST` to `LENDABLE`) is staff only and locks the borrower, then the copy. An unpaid `LOST` charge is deleted; a paid one is credited as `CHARGE_REFUND`, at most once per fine (unique index on the ledger). The borrower is taken only from the copy's last loan, and only while it still names one: after retention or "history off" unlinked it, the answer is 0 and no ledger row is written.
+- **Code:** `server/src/main/java/shelftap/server/loan/LossService.java:193`, `server/src/main/java/shelftap/server/catalog/CatalogAdmin.java:162`, `server/src/main/resources/db/migration/V24__lost_damaged.sql`
+- **Tests (green in addendum 8):** `LossTest#aCopyFoundTwiceIsRefundedOnce`, `LossTest#findingAnUnpaidLostCopyVoidsTheChargeAndKeepsTheOverdueFine`, `LossTest#afterTheLoanIsUnlinkedFindingTheCopyRevealsNothing`, `RedesignMigrationTest` (V24 on a filled database)
+- **Threat stopped / standard:** A double refund; the found book used to learn who had it (Law 91/2025/QH15 Điều 3 khoản 2 and 3).
+- **Reason chosen (source):** `server/API.md` "Found again": privacy wins over the automatic refund.
+- **How it works:** The money goes to the member's balance, from where the desk can pay it back in cash (SEC-132).
+- **Note:** KNOWN LIMIT: for an unlinked loan the desk has to refund by hand, from the member's own receipt.
+
+### SEC-135
+
+**Closed reservations go with the reading history**: status **VERIFIED**
+
+- **Mechanism:** With history off, a member's fulfilled, cancelled and expired reservations are deleted at the switch and then each one as it closes; the retention run deletes every closed one older than the retention period. The ticket of a cancelled or expired one goes with it, a fulfilled one's ticket stays with the loan. `GET /api/me/reservations` gives a session without a password login of the last 15 minutes (a card tap included) only `WAITING` and `READY`.
+- **Code:** `server/src/main/java/shelftap/server/loan/Retention.java:135`, `server/src/main/java/shelftap/server/loan/ReservationService.java:292`, `server/src/main/java/shelftap/server/member/MeController.java:209`
+- **Tests (green in addendum 8):** `LossTest#closedReservationsGoWithHistoryOffAndACardTapSeesOnlyOpenOnes`, `LossTest#theRetentionRunDeletesOldClosedReservations`, `LossTest#withHistoryOffAReportLosesItsActorOnceTheLoanEnds`
+- **Threat stopped / standard:** A stolen card or an old session listing what a member wanted to read; reading data kept past its purpose (Law 91/2025/QH15 Điều 3 khoản 3, Điều 14).
+- **Reason chosen (source):** `TODO.md` item 21.
+- **How it works:** The deletes run inside the same transaction as the switch, the close or the maintenance run.
+- **Note:** `idempotency_key` still links a member to a self-checkout loan for 48 hours.
+
 ## Known limits and gaps
 
 | Limit | SEC | Source |
@@ -1728,7 +1768,8 @@ Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers): 
 | Biometric lock never run on a phone with an enrolled fingerprint | SEC-55 | README |
 | A plain card login (the Android NFC login) proves possession only: history and privacy need a password login and it cannot spend. The kiosk's CARD_PIN login proves the PIN (SEC-109) as far as the card is honest | SEC-13, SEC-109, SEC-110 | README; addendum 3 |
 | Wallet is demo-grade: dev-only QR confirmation, nightly fee job on one node, the only refund is cash from the balance at the desk (no paid fee or fine can be reversed, nothing returns to a bank), only a per-request cap on librarian cash top-ups | SEC-42, SEC-40, SEC-43, SEC-78, SEC-132 | README; addendum 7 |
-| A closed reservation (fulfilled, cancelled or expired) keeps the member and the title after history is turned off. No staff route names the member, but the member's own `GET /api/me/reservations` (a card-tap session included) and data export list it, and only erasure deletes it. `idempotency_key` also links a member to a self-checkout loan for 48 hours | SEC-27, SEC-129 | Addendum 7; `Retention.java`, `LoanViews.java:135`; `TODO.md` item 21 |
+| `idempotency_key` links a member to a self-checkout loan for 48 hours. (~~A closed reservation keeps the member and the title after history is turned off~~: closed by SEC-135.) | SEC-27, SEC-135 | Addendum 7, 8 |
+| One librarian alone decides a lost or damaged charge, 0 included; a copy found after the loan lost its member link is refunded by hand; the data export lists an open report only | SEC-133, SEC-134 | Addendum 8 |
 | The 60 s idle end and the fine-payment confirmation are desktop (client) behaviour; the server still checks every payment | SEC-76, SEC-41 | README |
 | Due-date reminders are re-set only when the app opens; after a reboot or a desk return one can be missing or fire once for a returned book | SEC-68 | README |
 | KEK = SHA-256(salt ‖ 6-digit PIN): someone who dumps the chip can brute-force 10^6 PINs offline; protection rests on chip tamper resistance and the 3-try limit | SEC-48 | `SPEC.md` §7; `card-spec.md:30` |

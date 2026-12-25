@@ -1,6 +1,6 @@
 # TODO
 
-Collected 2026-12-23. Items 1-9 are done. Items 10-20 were added 2026-12-25. Of 10-15 none is started, and their order is a proposal the user has not decided. Items 16-19 are in progress, and 20 is not started. Items marked **Open** wait on a decision.
+Collected 2026-12-23. Items 1-9 are done. Items 10-20 were added 2026-12-25. Of 10-15 none is started, and their order is a proposal the user has not decided. Items 16-21 are in progress. Items marked **Open** wait on a decision.
 
 ## 1. CCCD login with trusted accounts
 
@@ -170,15 +170,15 @@ Goal: a member taps their chip CCCD to sign in without typing the CAN (the last 
 
 ## 20. Charge for a lost or damaged book
 
-**Not started.**
+**Server done 2026-12-25, not deployed.** Left: Android (report, withdraw, bill labels), staff web (the work list, the decision, "found again", title price) and desktop (fine kinds). They are being built and are not done.
 
-- Today: a copy on loan cannot be marked lost (409 `CONFLICT`, `server/API.md` `PUT /api/copies`) and nothing is charged.
-- Open: a price per title, or one flat amount?
+- A member reports a book lost or damaged, or the server does for a loan more than 30 days overdue. A report charges nothing: the librarian picks one outcome with the amount filled in (`SPEC.md` §6.5, `server/API.md` "Lost and damaged books").
+- The charge is a fine of kind `LOST` or `DAMAGED`. A price per title, else 150000 VND; slight damage costs 30 % of it.
+- A copy found again drops an unpaid charge or puts a paid one back on the balance, once. After the loan lost its member link the desk refunds by hand.
 
 ## 21. Closed reservations keep member and title after history is off
 
-**Not started.**
+**Server done 2026-12-25, not deployed.** No client change is needed for the fix itself.
 
-- Today: a fulfilled, cancelled or expired reservation row keeps the member and the title when history is turned off, and after the retention period. Only erasure deletes it.
-- Read path: `GET /api/me/reservations` returns them to any member session with no step-up, so a card tap lists past reserved titles although the reading history itself needs a password. The data export lists them too. No staff route names the member.
-- Open: hide closed reservations from card sessions, or delete or unlink them when history is off and by the retention run?
+- With history off, closed reservations are deleted (at the switch and as each one closes); the retention run deletes old ones (SEC-135).
+- `GET /api/me/reservations` gives a session without a fresh password login (a card tap) only the open ones.
