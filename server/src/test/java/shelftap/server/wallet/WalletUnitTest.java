@@ -49,7 +49,7 @@ class WalletUnitTest {
         topupRepo = mock(TopupRepository.class);
         AuditService audit = mock(AuditService.class);
         ShelfTapProperties props = mock(ShelfTapProperties.class);
-        when(props.fees()).thenReturn(new ShelfTapProperties.Fees(Map.of(Member.Type.PUBLIC, 100_000L)));
+        when(props.fees()).thenReturn(new ShelfTapProperties.Fees(100_000, Map.of()));
         when(props.wallet()).thenReturn(new ShelfTapProperties.Wallet(5_000_000L));
         when(props.libraryZone()).thenReturn(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
         wallet = new WalletService(members, txs, audit, props, CLOCK);
@@ -58,7 +58,6 @@ class WalletUnitTest {
 
         member = new Member();
         member.id = UUID.randomUUID();
-        member.memberType = Member.Type.PUBLIC;
         member.balanceVnd = 0;
         member.feePaidUntil = LocalDate.of(2027, 6, 1);
         when(members.lockById(member.id)).thenReturn(Optional.of(member));

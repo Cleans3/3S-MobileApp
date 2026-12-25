@@ -7,6 +7,7 @@ import shelftap.server.member.Member;
 
 import java.time.Duration;
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -155,21 +156,32 @@ public record ShelfTapProperties(
     public record RequestLog(@DefaultValue("P30D") Duration retention) {
     }
 
-    /** Annual membership fees per member type (VND/year). */
-    public record Fees(Map<Member.Type, Long> annual) {
+    /** Annual membership fee (VND/year): one base fee less the member's biggest discount, in percent. */
+    public record Fees(@DefaultValue("100000") long annualBaseVnd, Map<Member.Discount, Integer> discountPercent) {
         public Fees {
-            Map<Member.Type, Long> merged = new EnumMap<>(Member.Type.class);
-            merged.put(Member.Type.STUDENT, 50_000L);
-            merged.put(Member.Type.STAFF, 0L);
-            merged.put(Member.Type.PUBLIC, 100_000L);
-            if (annual != null) {
-                merged.putAll(annual);
+            Map<Member.Discount, Integer> merged = new EnumMap<>(Member.Discount.class);
+            merged.put(Member.Discount.STUDENT, 50);
+            merged.put(Member.Discount.STAFF, 100);
+            if (discountPercent != null) {
+                merged.putAll(discountPercent);
             }
-            annual = Map.copyOf(merged);
+            if (annualBaseVnd < 0 || merged.values().stream().anyMatch(v -> v < 0 || v > 100)) {
+                throw new IllegalStateException("shelftap.fees: the base fee cannot be negative and a discount is 0..100 percent");
+            }
+            discountPercent = Map.copyOf(merged);
         }
 
-        public long annualFor(Member.Type type) {
-            return type == null ? 0L : annual.getOrDefault(type, 0L);
+        /** The biggest of the discounts; they never add up. */
+        public int percentFor(Collection<Member.Discount> discounts) {
+            return discounts.stream().mapToInt(d -> discountPercent.get(d)).max().orElse(0);
+        }
+
+        public long annualFor(Collection<Member.Discount> discounts) {
+            return annualBaseVnd * (100 - percentFor(discounts)) / 100;
+        }
+
+        public long annualFor(Member member) {
+            return annualFor(member.discounts());
         }
     }
 }

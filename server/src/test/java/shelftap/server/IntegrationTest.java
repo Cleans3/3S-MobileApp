@@ -207,7 +207,6 @@ abstract class IntegrationTest {
         m.dateOfBirth = LocalDate.of(2000, 1, 1);
         m.cccd = String.valueOf(100_000_000_000L + Math.abs(RANDOM.nextLong() % 899_999_999_999L));
         m.phone = "0900000000";
-        m.memberType = Member.Type.PUBLIC;
         m.status = status;
         m.passwordHash = passwords.hash(PASSWORD);
         m.mustChangePassword = mustChangePassword;

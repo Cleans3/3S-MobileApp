@@ -1,0 +1,57 @@
+package shelftap.server.member;
+
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import java.security.SecureRandom;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+/** V20 and later on a database that already holds members and circulation rows (the integration tests start from an empty one). */
+class RedesignMigrationTest {
+    private static final String MEMBER = "'00000000-0000-0000-0000-0000000000%02d'";
+
+    @Test
+    void aDatabaseFilledAtV19KeepsEveryMembersFee() throws Exception {
+        byte[] key = new byte[32];
+        new SecureRandom().nextBytes(key);
+        try (PostgreSQLContainer db = new PostgreSQLContainer("postgres:17-alpine")) {
+            db.start();
+            String url = db.getJdbcUrl(), user = db.getUsername(), password = db.getPassword();
+            Flyway.configure().dataSource(url, user, password).javaMigrations(new V10__encrypt_cccd(new PiiCipher(key))).target("19").load().migrate();
+            try (Connection c = DriverManager.getConnection(url, user, password); Statement s = c.createStatement()) {
+                int n = 0;
+                for (String type : List.of("STUDENT", "STAFF", "PUBLIC")) {
+                    n++;
+                    s.execute("insert into member (id, full_name, email, member_type, status, password_hash, must_change_password,"
+                            + " history_enabled, created_at, fee_paid_until) values (" + MEMBER.formatted(n) + ", 'M" + n + "', 'm" + n
+                            + "@test.example', '" + type + "', 'ACTIVE', 'x', false, true, now(), date '2030-01-01')");
+                }
+            }
+
+            Flyway.configure().dataSource(url, user, password).javaMigrations(new V10__encrypt_cccd(new PiiCipher(key))).load().migrate();
+
+            try (Connection c = DriverManager.getConnection(url, user, password); Statement s = c.createStatement()) {
+                assertEquals(List.of("t|f", "f|t", "f|f"), rows(s, "select discount_student || '|' || discount_staff from member order by id")
+                        .stream().map(v -> v.replace("true", "t").replace("false", "f")).toList());
+            }
+        }
+    }
+
+    private static List<String> rows(Statement s, String sql) throws Exception {
+        List<String> out = new ArrayList<>();
+        try (ResultSet r = s.executeQuery(sql)) {
+            while (r.next()) {
+                out.add(r.getString(1));
+            }
+        }
+        return out;
+    }
+}

@@ -102,7 +102,7 @@ public class LoanService {
             throw deny("LOAN_OUT", tagId, ErrorCode.IDENTITY_NOT_VERIFIED, "the library desk must verify your identity first");
         }
         if (member.feePaidUntil != null && member.feePaidUntil.isBefore(calendar.today())
-                && fees.annualFor(member.memberType) > 0) {
+                && fees.annualFor(member) > 0) {
             throw deny("LOAN_OUT", tagId, ErrorCode.MEMBERSHIP_FEE_DUE, "annual fee is due; top up your wallet");
         }
         if (fines.existsByMemberIdAndPaidAtIsNull(memberId)) {

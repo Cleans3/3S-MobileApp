@@ -94,7 +94,6 @@ class DevSeed implements ApplicationRunner {
             member.dateOfBirth = LocalDate.of(2000, 1, 1);
             member.cccd = "000000000001";
             member.phone = "0900000001";
-            member.memberType = Member.Type.PUBLIC;
             member.status = Member.Status.ACTIVE;
             member.passwordHash = passwords.hash(memberPassword);
             member.mustChangePassword = false;
@@ -118,7 +117,7 @@ class DevSeed implements ApplicationRunner {
             member.dateOfBirth = s.dateOfBirth();
             member.cccd = s.cccd();
             member.phone = s.phone();
-            member.memberType = s.type();
+            member.setDiscounts(Member.Discount.of(s.type()));
             member.status = Member.Status.ACTIVE;
             member.passwordHash = passwords.hash(memberPassword);
             member.mustChangePassword = false;
@@ -132,7 +131,6 @@ class DevSeed implements ApplicationRunner {
             Member member = new Member();
             member.fullName = "Hoàng Thị Mới";
             member.email = SELF_REGISTERED_EMAIL;
-            member.memberType = Member.Type.PUBLIC;
             member.status = Member.Status.ACTIVE;
             member.passwordHash = passwords.hash(memberPassword);
             member.mustChangePassword = false;

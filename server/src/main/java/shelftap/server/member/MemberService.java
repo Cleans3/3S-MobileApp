@@ -22,22 +22,23 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class MemberService {
     /** `MemberSummary` of API.md: what a search list shows, national ID masked. */
-    public record MemberSummary(UUID memberId, String fullName, String email, String memberType, String status, String cccdMasked,
-                                boolean identityVerified) {
+    public record MemberSummary(UUID memberId, String fullName, String email, String memberType, List<Member.Discount> discounts, String status,
+                                String cccdMasked, boolean identityVerified) {
         static MemberSummary of(Member m) {
-            return new MemberSummary(m.id, m.fullName, m.email, m.memberType.name(), m.status.name(),
+            return new MemberSummary(m.id, m.fullName, m.email, m.memberType().name(), m.discounts(), m.status.name(),
                     m.cccd == null ? null : maskCccd(m.cccd), m.identityVerified);
         }
     }
 
     /** `MemberDetail` of API.md: the full record the desk writes into the card profile. No password hash, no history. */
     public record MemberDetail(UUID memberId, String fullName, String email, LocalDate dateOfBirth, String cccd, String phone,
-                               String memberType, String status, boolean mustChangePassword, Instant createdAt,
+                               String memberType, List<Member.Discount> discounts, String status, boolean mustChangePassword, Instant createdAt,
                                List<MemberCard> cards, boolean identityVerified) {
     }
 
@@ -95,7 +96,7 @@ public class MemberService {
 
     private MemberDetail toDetail(Member m) {
         List<MemberCard> memberCards = cards.findByMemberIdOrderByIssuedAtDesc(m.id).stream().map(MemberCard::of).toList();
-        return new MemberDetail(m.id, m.fullName, m.email, m.dateOfBirth, m.cccd, m.phone, m.memberType.name(), m.status.name(),
+        return new MemberDetail(m.id, m.fullName, m.email, m.dateOfBirth, m.cccd, m.phone, m.memberType().name(), m.discounts(), m.status.name(),
                 m.mustChangePassword, m.createdAt, memberCards, m.identityVerified);
     }
 
@@ -105,7 +106,7 @@ public class MemberService {
      */
     @Transactional
     public MemberDetail update(UUID memberId, String fullName, String email, LocalDate dateOfBirth, String cccd, String phone,
-                               Member.Type type) {
+                               Set<Member.Discount> discounts) {
         Member m = members.lockById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
         String mail = email.strip();
         if (members.emailTakenByOther(mail, memberId) || members.existsByCccdIdxAndIdNot(pii.index(cccd), memberId)) {
@@ -116,7 +117,7 @@ public class MemberService {
         m.dateOfBirth = dateOfBirth;
         m.cccd = cccd;
         m.phone = phone;
-        m.memberType = type;
+        m.setDiscounts(discounts);
         m.identityVerified = true; // the desk saved the profile it checked against the ID
         try {
             members.saveAndFlush(m);
@@ -149,7 +150,7 @@ public class MemberService {
     /** Staff registers a member; the account starts with a one-time password the member must replace at first login. */
     @Transactional
     public UUID register(String fullName, String email, LocalDate dateOfBirth, String cccd, String phone,
-                         Member.Type type, String initialPassword) {
+                         Set<Member.Discount> discounts, String initialPassword) {
         if (members.emailTaken(email) || members.existsByCccdIdx(pii.index(cccd))) {
             throw new ApiException(ErrorCode.VALIDATION_FAILED, "email or cccd: already registered");
         }
@@ -159,7 +160,7 @@ public class MemberService {
         member.dateOfBirth = dateOfBirth;
         member.cccd = cccd;
         member.phone = phone;
-        member.memberType = type;
+        member.setDiscounts(discounts);
         member.status = Member.Status.ACTIVE;
         member.identityVerified = true;
         String refusal = PasswordPolicy.refusal(initialPassword, email, fullName);

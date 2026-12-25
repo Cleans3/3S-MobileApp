@@ -33,14 +33,14 @@ public class FeeService {
         this.calendar = calendar;
     }
 
-    public long annualFeeFor(Member.Type type) {
-        return fees.annualFor(type);
+    public long annualFeeFor(Member member) {
+        return fees.annualFor(member);
     }
 
     public boolean isFeeDue(Member member) {
         LocalDate today = calendar.today();
         return member.feePaidUntil != null && member.feePaidUntil.isBefore(today)
-                && annualFeeFor(member.memberType) > 0;
+                && annualFeeFor(member) > 0;
     }
 
     /**
@@ -57,7 +57,7 @@ public class FeeService {
         if (m.feePaidUntil == null || !m.feePaidUntil.isBefore(today)) {
             return false;
         }
-        long fee = annualFeeFor(m.memberType);
+        long fee = annualFeeFor(m);
         if (fee <= 0) {
             m.feePaidUntil = advanceOneYear(m.feePaidUntil, today);
             members.save(m);

@@ -70,7 +70,7 @@ class CccdAtRestTest extends IntegrationTest {
         body.put("dateOfBirth", a.dateOfBirth.toString());
         body.put("cccd", fresh);
         body.put("phone", a.phone);
-        body.put("memberType", a.memberType.name());
+        body.put("memberType", a.memberType().name());
         assertEquals(200, put("/api/members/" + a.id, body, staffer.access()).status());
         byte[] idx = jdbc.sql("select cccd_idx from member where id = :id").param("id", a.id).query(byte[].class).single();
         assertArrayEquals(pii.index(fresh), idx, "the index follows an edited CCCD");

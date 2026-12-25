@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,7 +38,8 @@ public class ReportService {
     }
 
     /** `Policy` of API.md: what the server is configured with, read only. */
-    public record Policy(int loanDays, int maxLoans, int maxRenewals, int finePerDayVnd, Map<String, Long> annualFeeVnd) {
+    public record Policy(int loanDays, int maxLoans, int maxRenewals, int finePerDayVnd, long annualFeeBaseVnd,
+                         Map<Member.Discount, Integer> discountPercent, Map<String, Long> annualFeeVnd) {
     }
 
     private final JdbcClient jdbc;
@@ -130,10 +132,11 @@ public class ReportService {
     public Policy policy() {
         Map<String, Long> fees = new LinkedHashMap<>();
         for (Member.Type type : Member.Type.values()) {
-            fees.put(type.name(), props.fees().annualFor(type));
+            fees.put(type.name(), props.fees().annualFor(Member.Discount.of(type)));
         }
         ShelfTapProperties.Loan loan = props.loan();
-        return new Policy(loan.days(), loan.maxLoans(), loan.maxRenewals(), loan.finePerDayVnd(), fees);
+        Map<Member.Discount, Integer> percent = new EnumMap<>(props.fees().discountPercent());
+        return new Policy(loan.days(), loan.maxLoans(), loan.maxRenewals(), loan.finePerDayVnd(), props.fees().annualBaseVnd(), percent, fees);
     }
 
     private static OffsetDateTime utc(Instant instant) {

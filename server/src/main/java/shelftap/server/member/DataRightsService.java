@@ -29,7 +29,7 @@ import java.util.UUID;
 @Service
 public class DataRightsService {
     public record Profile(UUID memberId, String fullName, String email, LocalDate dateOfBirth, String phone, String cccd, String memberType,
-                          String status, boolean historyEnabled, Instant createdAt) {
+                          List<Member.Discount> discounts, String status, boolean historyEnabled, Instant createdAt) {
     }
 
     public record FineItem(UUID fineId, UUID loanId, int amountVnd, Instant assessedAt, Instant paidAt) {
@@ -104,7 +104,7 @@ public class DataRightsService {
                         instantOrNull(rs.getObject("paid_at", OffsetDateTime.class)))).list();
         audit.log("DATA_EXPORT", memberId.toString(), "OK");
         return new Export(clock.instant(),
-                new Profile(m.id, m.fullName, m.email, m.dateOfBirth, m.phone, m.cccd, m.memberType.name(), m.status.name(), m.historyEnabled, m.createdAt),
+                new Profile(m.id, m.fullName, m.email, m.dateOfBirth, m.phone, m.cccd, m.memberType().name(), m.discounts(), m.status.name(), m.historyEnabled, m.createdAt),
                 views.current(memberId), m.historyEnabled ? views.history(memberId) : List.of(), views.reservations(memberId), fineItems,
                 new WalletItem(m.balanceVnd, m.feePaidUntil, ledger, topups), sessions.list(memberId, currentSession), cards);
     }

@@ -29,6 +29,7 @@ import shelftap.server.auth.SessionService;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /** Staff-only (role check is in SecurityConfig). */
@@ -43,7 +44,8 @@ class MemberController {
                            @NotNull @Past LocalDate dateOfBirth,
                            @NotBlank @Pattern(regexp = "\\d{12}") String cccd,
                            @NotBlank @Pattern(regexp = "\\+?\\d{8,15}") String phone,
-                           @NotNull Member.Type memberType,
+                           List<Member.@NotNull Discount> discounts,
+                           Member.Type memberType,
                            @NotBlank @Size(min = 8, max = 128) String initialPassword) {
     }
 
@@ -52,7 +54,8 @@ class MemberController {
                          @NotNull @Past LocalDate dateOfBirth,
                          @NotBlank @Pattern(regexp = "\\d{12}") String cccd,
                          @NotBlank @Pattern(regexp = "\\+?\\d{8,15}") String phone,
-                         @NotNull Member.Type memberType) {
+                         List<Member.@NotNull Discount> discounts,
+                         Member.Type memberType) {
     }
 
     record PasswordRequest(@NotBlank @Size(max = 128) String password) {
@@ -81,9 +84,20 @@ class MemberController {
         this.fines = fines;
     }
 
+    /** `discounts` wins; a client that predates it sends `memberType` only. */
+    private static Set<Member.Discount> discounts(List<Member.Discount> discounts, Member.Type memberType) {
+        if (discounts != null) {
+            return Set.copyOf(discounts);
+        }
+        if (memberType == null) {
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, "discounts or memberType is required");
+        }
+        return Member.Discount.of(memberType);
+    }
+
     @PutMapping("/{memberId}")
     MemberService.MemberDetail update(@PathVariable UUID memberId, @Valid @RequestBody UpdateRequest r) {
-        return members.update(memberId, r.fullName(), r.email(), r.dateOfBirth(), r.cccd(), r.phone(), r.memberType());
+        return members.update(memberId, r.fullName(), r.email(), r.dateOfBirth(), r.cccd(), r.phone(), discounts(r.discounts(), r.memberType()));
     }
 
     /** ADMIN only (SecurityConfig), fresh login (StaffStepUpFilter). */
@@ -120,7 +134,8 @@ class MemberController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     Registered register(@Valid @RequestBody RegisterRequest r) {
-        UUID id = members.register(r.fullName(), r.email(), r.dateOfBirth(), r.cccd(), r.phone(), r.memberType(), r.initialPassword());
+        UUID id = members.register(r.fullName(), r.email(), r.dateOfBirth(), r.cccd(), r.phone(), discounts(r.discounts(), r.memberType()),
+                r.initialPassword());
         // After the commit: a mail that fails is reported (emailSent false), it never undoes the account.
         return new Registered(id, mails.memberCreated(r.email().strip(), r.fullName().strip(), r.initialPassword()));
     }

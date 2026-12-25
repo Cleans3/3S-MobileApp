@@ -77,7 +77,7 @@ shelftap:
   # Base of the links in mails, for example https://library.example (no path). Empty = web-origin.
   public-url: ${SHELFTAP_PUBLIC_URL:}
   fees:
-    annual:
-      STUDENT: 50000
-      STAFF: 0
-      PUBLIC: 100000
+    annual-base-vnd: 100000
+    discount-percent:
+      STUDENT: 50
+      STAFF: 100

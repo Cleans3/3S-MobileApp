@@ -97,7 +97,7 @@ public class WalletService {
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
         List<WalletTxDto> recent = txs.findTop20ByMemberIdOrderByAtDescIdDesc(memberId).stream()
                 .map(WalletTxDto::of).toList();
-        return new WalletDto(m.balanceVnd, m.feePaidUntil, fees.annualFor(m.memberType), recent);
+        return new WalletDto(m.balanceVnd, m.feePaidUntil, fees.annualFor(m), recent);
     }
 
     @Transactional
@@ -107,7 +107,7 @@ public class WalletService {
         return dto;
     }
 
-    public long annualFeeFor(Member.Type type) {
-        return fees.annualFor(type);
+    public long annualFeeFor(Member member) {
+        return fees.annualFor(member);
     }
 }

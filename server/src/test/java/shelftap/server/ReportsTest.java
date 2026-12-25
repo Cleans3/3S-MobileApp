@@ -229,7 +229,7 @@ class ReportsTest extends IntegrationTest {
         assertEquals("ACTIVE", res.body().get("status").asString());
         Member stored = members.findById(member.id()).orElseThrow();
         assertEquals("Renamed Person", stored.fullName);
-        assertEquals(Member.Type.STUDENT, stored.memberType);
+        assertEquals(Member.Type.STUDENT, stored.memberType());
         assertEquals(1, jdbc.sql("select count(*) from audit_log where action = 'MEMBER_EDIT' and target = :t")
                 .param("t", member.id().toString()).query(Long.class).single());
         // saving the same values again (own email and CCCD) is not a conflict

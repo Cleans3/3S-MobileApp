@@ -87,7 +87,7 @@ class DevSeedDemoDataTest {
 
     @Test
     void oneMemberLooksSelfRegistered() {
-        assertEquals(1, jdbc.sql("select count(*) from member where email = 'moi.dangky@shelftap.test' and identity_verified = false and member_type = 'PUBLIC'"
+        assertEquals(1, jdbc.sql("select count(*) from member where email = 'moi.dangky@shelftap.test' and identity_verified = false and not discount_student and not discount_staff"
                 + " and date_of_birth is null and cccd_enc is null and phone is null and fee_paid_until <= :today")
                 .param("today", calendar.today()).query(Long.class).single());
         assertEquals(1, count("select count(*) from member where identity_verified = false"), "the others were verified at the desk");

@@ -107,7 +107,6 @@ public class RegistrationService {
         Member m = new Member();
         m.fullName = name;
         m.email = row.email();
-        m.memberType = Member.Type.PUBLIC;
         m.status = Member.Status.ACTIVE;
         m.passwordHash = passwords.hash(password);
         m.mustChangePassword = false;

@@ -136,14 +136,13 @@ class WalletTransactionUnitTest {
         WalletTxRepository txs = mock(WalletTxRepository.class);
         AuditService audit = mock(AuditService.class);
         ShelfTapProperties props = mock(ShelfTapProperties.class);
-        when(props.fees()).thenReturn(new ShelfTapProperties.Fees(Map.of()));
+        when(props.fees()).thenReturn(new ShelfTapProperties.Fees(100_000, Map.of()));
         when(txs.save(any())).thenAnswer(i -> i.getArgument(0));
         wallet = proxied(new WalletService(members, txs, audit, props, CLOCK));
         fees = proxied(new FeeService(members, wallet, audit, props, new shelftap.server.config.LibraryCalendar(CLOCK, java.time.ZoneId.of("Asia/Ho_Chi_Minh"))));
 
         member = new Member();
         member.id = UUID.randomUUID();
-        member.memberType = Member.Type.PUBLIC;
         member.balanceVnd = 1_000;
         member.feePaidUntil = LocalDate.of(2026, 11, 1);
         when(members.lockById(member.id)).thenAnswer(i -> {

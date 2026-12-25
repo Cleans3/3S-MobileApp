@@ -30,7 +30,7 @@ update reservation set status = 'CANCELLED', held_copy_id = null
 where member_id = (select member_id from v) and status in ('WAITING', 'READY');
 
 -- Identity not verified yet, annual fee (STUDENT 50 000 VND) due since yesterday, active, history on.
-update member set member_type = 'STUDENT', identity_verified = false, status = 'ACTIVE', history_enabled = true,
+update member set discount_student = true, discount_staff = false, identity_verified = false, status = 'ACTIVE', history_enabled = true,
                   fee_paid_until = (now() at time zone 'Asia/Ho_Chi_Minh')::date - 1
 where id = (select member_id from v);
 
@@ -133,6 +133,6 @@ select s.name, t.title, c.barcode, c.tag_id, s.what from (values
 join copy c on c.barcode = s.barcode join title t on t.id = c.title_id order by s.name;
 select f.amount_vnd, t.title from fine f join loan l on l.id = f.loan_id join copy c on c.id = l.copy_id join title t on t.id = c.title_id
 where f.member_id = (select member_id from v) and f.paid_at is null order by f.amount_vnd desc;
-select member_type, identity_verified, fee_paid_until, balance_vnd from member where id = (select member_id from v);
+select discount_student, identity_verified, fee_paid_until, balance_vnd from member where id = (select member_id from v);
 
 commit;

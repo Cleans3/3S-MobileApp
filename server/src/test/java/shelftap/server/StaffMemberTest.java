@@ -37,7 +37,7 @@ class StaffMemberTest extends IntegrationTest {
         m.dateOfBirth = LocalDate.of(2001, 2, 3);
         m.cccd = cccd;
         m.phone = phone;
-        m.memberType = Member.Type.STUDENT;
+        m.discountStudent = true;
         m.status = Member.Status.ACTIVE;
         m.passwordHash = passwords.hash(PASSWORD);
         m.mustChangePassword = false;

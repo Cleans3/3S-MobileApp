@@ -342,7 +342,7 @@ public class DevDemoData {
          */
         void ledger(Member m, long target, int feeDays) {
             List<Ev> all = new ArrayList<>(debits.getOrDefault(m.id, List.of()));
-            long fee = wallet.annualFeeFor(m.memberType);
+            long fee = wallet.annualFeeFor(m);
             if (fee > 0) {
                 all.add(new Ev(ago(feeDays), WalletTx.Kind.ANNUAL_FEE, -fee, null));
             }
