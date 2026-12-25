@@ -192,6 +192,21 @@ class TicketTest extends IntegrationTest {
     }
 
     @Test
+    void checkRefusesASuspendedMemberAndTheListFiltersByStatusMemberAndTitle() throws Exception {
+        Session desk = staff();
+        Account account = newMember();
+        TitleFixture book = newTitle(2);
+        assertEquals(201, post("/api/desk/tickets", Map.of("memberId", account.id(), "copyId", book.copyIds().get(0)), desk.access()).status());
+        assertEquals(1, tickets(desk, "status=BORROWED&size=50&memberId=" + account.id()).size());
+        assertEquals(1, tickets(desk, "status=BORROWED&size=50&titleId=" + book.titleId()).size());
+        assertEquals(0, tickets(desk, "status=READY&titleId=" + book.titleId()).size());
+
+        assertEquals(204, put("/api/members/" + account.id() + "/status", Map.of("status", "SUSPENDED"), desk.access()).status());
+        Res check = post("/api/desk/tickets/check", Map.of("memberId", account.id()), desk.access());
+        assertEquals(List.of("FORBIDDEN"), codes(check.body().get("member")), () -> check.body().toString());
+    }
+
+    @Test
     void theDeskLendsAnUntaggedCopyForAChosenPeriod() throws Exception {
         Session desk = staff();
         Account account = newMember();

@@ -38,6 +38,14 @@ class MemberDiscountTest extends IntegrationTest {
         assertFee(member, staff, body, "STUDENT", 50_000);
 
         body.remove("memberType");
+        Map<String, Object> added = profile(member);
+        added.remove("memberType");
+        added.put("cccd", String.format("%012d", java.util.concurrent.ThreadLocalRandom.current().nextLong(1_000_000_000_000L)));
+        added.put("initialPassword", "correct horse battery 9");
+        added.put("email", "new-" + member.email());
+        added.put("discounts", List.of("STUDENT"));
+        Res created = post("/api/members", added, staff.access());
+        assertEquals(201, created.status(), () -> created.body().toString());
         assertEquals("VALIDATION_FAILED", put("/api/members/" + member.id(), body, staff.access()).code());
         body.put("discounts", java.util.Arrays.asList((Object) null));
         assertEquals("VALIDATION_FAILED", put("/api/members/" + member.id(), body, staff.access()).code());

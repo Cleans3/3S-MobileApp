@@ -101,6 +101,7 @@ Ticket          { ticketId, code ("PM-000123"), status: WAITING | READY | BORROW
 Problem         { code (an error code), amountVnd (int|null), count (int|null), limit (int|null), until (date|null) }
 TicketCheck     { ok (bool: all three lists are empty), member [Problem], copy [Problem], date [Problem] }
 Bill            { kind: ANNUAL_FEE | FINE, refId (UUID|null: the fine id), title (string|null: the book of a fine), amountVnd, listPriceVnd (int|null), discountPercent (int|null), since (date) }
+                  (listPriceVnd and discountPercent are null unless a discount applies, and always null on a fine)
 Bills           { items [Bill] (the annual fee first, then fines oldest first), totalVnd, balanceVnd, shortfallVnd }
 Payment         { at, kind: TOPUP | ANNUAL_FEE | FINE | REFUND, method: QR | CASH | BALANCE, amountVnd (always positive), effect: CREDIT | DEBIT | NONE (on the balance), refId (UUID|null), title (string|null: the book of a fine, null once the loan is anonymised) }
 ```
