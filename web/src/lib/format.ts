@@ -1,4 +1,4 @@
-import type { CardStatus, CopyStatus, MemberType, StaffRole, WalletTxKind } from '../api/types';
+import type { CardStatus, CopyItem, CopyStatus, Discount, Payment, StaffRole, Ticket, TicketStatus, WalletTxKind } from '../api/types';
 
 const vndFormatter = new Intl.NumberFormat('vi-VN');
 
@@ -45,12 +45,6 @@ export function formatDateTime(value: string | null | undefined): string {
   return `${d}/${m}/${y} ${hh}:${mm}`;
 }
 
-export function isOverdue(isoInstant: string | null | undefined): boolean {
-  if (!isoInstant) return false;
-  const t = Date.parse(isoInstant);
-  return !Number.isNaN(t) && t < Date.now();
-}
-
 /** An open overdue loan's line: days late and the fine so far (recorded only when the book comes back). Null when not overdue. */
 export function overdueNote(loan: { overdueDays?: number; fineDueVnd?: number }): string | null {
   if (!loan.overdueDays) return null;
@@ -65,17 +59,67 @@ export function todayIsoDate(): string {
   return `${y}-${m}-${d}`;
 }
 
-export function memberTypeLabel(type: MemberType | string): string {
-  switch (type) {
+/** `yyyy-MM-dd` plus whole days. */
+export function addDays(isoDate: string, days: number): string {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** Whether a copy can be handed to anyone right now. */
+export function isFreeCopy(copy: Pick<CopyItem, 'status' | 'onLoan' | 'held'>): boolean {
+  return copy.status === 'LENDABLE' && !copy.onLoan && !copy.held;
+}
+
+export function copyStateLabel(copy: Pick<CopyItem, 'status' | 'onLoan' | 'held'>): string {
+  if (copy.status !== 'LENDABLE') return copyStatusLabel(copy.status);
+  return copy.onLoan ? 'Đang mượn' : copy.held ? 'Đang giữ chờ lấy' : 'Rảnh';
+}
+
+export function discountLabel(discount: Discount | string): string {
+  switch (discount) {
     case 'STUDENT':
       return 'Sinh viên';
     case 'STAFF':
       return 'Cán bộ';
-    case 'PUBLIC':
-      return 'Bạn đọc ngoài';
     default:
-      return type;
+      return discount;
   }
+}
+
+export function ticketStatusLabel(status: TicketStatus | string): string {
+  switch (status) {
+    case 'WAITING':
+      return 'Đang chờ sách';
+    case 'READY':
+      return 'Chờ lấy';
+    case 'BORROWED':
+      return 'Đang mượn';
+    case 'RETURNED':
+      return 'Đã trả';
+    case 'CANCELLED':
+      return 'Đã huỷ';
+    case 'EXPIRED':
+      return 'Hết hạn giữ';
+    default:
+      return status;
+  }
+}
+
+export function ticketSourceLabel(source: Ticket['source']): string {
+  return source === 'RESERVATION' ? 'Đặt trước' : source === 'SELF' ? 'Tự mượn' : 'Tại quầy';
+}
+
+export function paymentLabel(payment: Pick<Payment, 'kind' | 'method'>): string {
+  const kind = { TOPUP: 'Nạp ví', ANNUAL_FEE: 'Phí thường niên', FINE: 'Tiền phạt', REFUND: 'Hoàn tiền' }[payment.kind];
+  const method = { QR: 'QR', CASH: 'tiền mặt', BALANCE: 'từ số dư' }[payment.method];
+  return `${kind ?? payment.kind} · ${method ?? payment.method}`;
+}
+
+/** +x when the balance grew, −x when it shrank, plain for money that never touched it. */
+export function paymentAmount(payment: Pick<Payment, 'amountVnd' | 'effect'>): string {
+  const sign = payment.effect === 'CREDIT' ? '+' : payment.effect === 'DEBIT' ? '−' : '';
+  return sign + formatVnd(payment.amountVnd);
 }
 
 export function memberStatusLabel(status: string): string {
@@ -118,20 +162,5 @@ export function staffRoleLabel(role: StaffRole | string): string {
       return 'Thủ thư';
     default:
       return role;
-  }
-}
-
-export function walletKindLabel(kind: WalletTxKind | string): string {
-  switch (kind) {
-    case 'TOPUP_QR':
-      return 'Nạp tiền bằng QR';
-    case 'TOPUP_CASH':
-      return 'Nạp tiền mặt';
-    case 'ANNUAL_FEE':
-      return 'Phí thường niên';
-    case 'FINE_PAYMENT':
-      return 'Trả tiền phạt';
-    default:
-      return kind;
   }
 }

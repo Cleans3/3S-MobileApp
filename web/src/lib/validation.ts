@@ -50,10 +50,6 @@ export function validateMemberEdit(input: MemberEditInput, todayIso: string): st
   } else if (phone.length > 15) {
     errors.push('Số điện thoại quá dài để ghi lên thẻ (tối đa 15 ký tự, kể cả dấu +).');
   }
-
-  if (!['STUDENT', 'STAFF', 'PUBLIC'].includes(input.memberType)) {
-    errors.push('Chưa chọn loại thành viên.');
-  }
   return errors;
 }
 

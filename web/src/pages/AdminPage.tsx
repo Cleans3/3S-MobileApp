@@ -4,7 +4,7 @@ import { ApiError, toUserErrorMessage } from '../api/errors';
 import type { Policy, StaffItem, StaffMe, StaffRole } from '../api/types';
 import { GeneratedPasswordField, PasswordResult, usePasswordField } from '../components/GeneratedPasswordField';
 import { StatusBanner, type StatusMessage } from '../components/StatusBanner';
-import { formatDateTime, formatVnd, orDash, staffRoleLabel } from '../lib/format';
+import { formatDateTime, discountLabel, formatVnd, orDash, staffRoleLabel } from '../lib/format';
 import {
   ADMIN_SET_PASSWORD_MAX,
   STAFF_PASSWORD_MAX,
@@ -273,9 +273,12 @@ export default function AdminPage({ me, onOwnSessionEnded }: AdminPageProps) {
             <dd>{formatVnd(policy.finePerDayVnd)} mỗi ngày quá hạn</dd>
             <dt>Phí thường niên</dt>
             <dd className="stack-sm">
-              <span>Sinh viên: {formatVnd(policy.annualFeeVnd.STUDENT)}/năm</span>
-              <span>Cán bộ: {formatVnd(policy.annualFeeVnd.STAFF)}/năm</span>
-              <span>Bạn đọc ngoài: {formatVnd(policy.annualFeeVnd.PUBLIC)}/năm</span>
+              <span>Mức cơ bản: {formatVnd(policy.annualFeeBaseVnd)}/năm</span>
+              {(['STUDENT', 'STAFF'] as const).map((d) => (
+                <span key={d}>
+                  {discountLabel(d)}: {formatVnd(policy.annualFeeVnd[d])}/năm (giảm {policy.discountPercent[d]}%)
+                </span>
+              ))}
             </dd>
           </dl>
         ) : (
