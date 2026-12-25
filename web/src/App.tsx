@@ -1,17 +1,16 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api/client';
 import { toUserErrorMessage } from './api/errors';
-import type { MemberSummary, StaffMe } from './api/types';
+import type { StaffMe } from './api/types';
 import { Shell } from './components/Shell';
 import { StepUpModal } from './components/StepUpModal';
-import { navigateTo, parseRoute, routeTitle, type StaffRoute } from './lib/router';
+import { allowedRoute, parseRoute, routeHref, routeTitle, type StaffRoute } from './lib/router';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const PasswordChangePage = lazy(() => import('./pages/PasswordChangePage'));
 const MembersPage = lazy(() => import('./pages/MembersPage'));
-const CirculationPage = lazy(() => import('./pages/CirculationPage'));
-const CatalogPage = lazy(() => import('./pages/CatalogPage'));
-const FinesPage = lazy(() => import('./pages/FinesPage'));
+const BooksPage = lazy(() => import('./pages/BooksPage'));
+const TicketsPage = lazy(() => import('./pages/TicketsPage'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 const ApiDocsPage = lazy(() => import('./pages/ApiDocsPage'));
@@ -22,7 +21,6 @@ export function App() {
   const [me, setMe] = useState<StaffMe | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [route, setRoute] = useState<StaffRoute>(() => parseRoute(window.location.pathname));
-  const [selectedMember, setSelectedMember] = useState<MemberSummary | null>(null);
 
   const [stepUpOpen, setStepUpOpen] = useState(false);
   const stepUpResolveRef = useRef<((ok: boolean) => void) | null>(null);
@@ -36,14 +34,12 @@ export function App() {
   const handleLogout = useCallback(async () => {
     await api.logout();
     setMe(null);
-    setSelectedMember(null);
   }, []);
 
   useEffect(() => {
     api.setHandlers({
       onSessionExpired: () => {
         setMe(null);
-        setSelectedMember(null);
         setAuthNotice('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
       },
       onPasswordChangeRequired: () => {
@@ -86,9 +82,11 @@ export function App() {
 
   useEffect(() => {
     if (me && !me.mustChangePassword) {
-      document.title = routeTitle(route);
-      if ((route === 'admin' || route === 'log') && me.role !== 'ADMIN') {
-        navigateTo('members');
+      const page = allowedRoute(route, me.role);
+      document.title = routeTitle(page);
+      // Old and forbidden addresses are rewritten to the page shown.
+      if (window.location.pathname !== routeHref(page)) {
+        window.history.replaceState(null, '', routeHref(page) + window.location.search);
       }
     } else if (me?.mustChangePassword) {
       document.title = 'Đổi mật khẩu — ShelfTap';
@@ -133,21 +131,18 @@ export function App() {
     );
   }
 
+  const page = allowedRoute(route, me.role);
+
   return (
     <>
-      <Shell me={me} route={route} onLogout={() => void handleLogout()}>
+      <Shell me={me} route={page} onLogout={() => void handleLogout()}>
         <Suspense fallback={<p className="muted">Đang tải…</p>}>
-          {route === 'members' ? (
-            <MembersPage selectedMember={selectedMember} onSelectMember={setSelectedMember} canDelete={me.role === 'ADMIN'} />
-          ) : null}
-          {route === 'circulation' ? (
-            <CirculationPage selectedMember={selectedMember} onSelectMember={setSelectedMember} />
-          ) : null}
-          {route === 'catalog' ? <CatalogPage /> : null}
-          {route === 'fines' ? <FinesPage /> : null}
-          {route === 'reports' ? <ReportsPage /> : null}
-          {route === 'log' && me.role === 'ADMIN' ? <LogPage /> : null}
-          {route === 'admin' && me.role === 'ADMIN' ? (
+          {page === 'members' ? <MembersPage canDelete={me.role === 'ADMIN'} /> : null}
+          {page === 'books' ? <BooksPage /> : null}
+          {page === 'tickets' ? <TicketsPage /> : null}
+          {page === 'reports' ? <ReportsPage /> : null}
+          {page === 'log' ? <LogPage /> : null}
+          {page === 'admin' ? (
             <AdminPage
               me={me}
               onOwnSessionEnded={async () => {
@@ -156,16 +151,8 @@ export function App() {
               }}
             />
           ) : null}
-          {route === 'api' ? (
-            me.role === 'ADMIN' ? (
-              <ApiDocsPage />
-            ) : (
-              <div className="banner banner-error" role="alert">
-                Bạn không có quyền xem trang này.
-              </div>
-            )
-          ) : null}
-          {route === 'password' ? (
+          {page === 'api' ? <ApiDocsPage /> : null}
+          {page === 'password' ? (
             <PasswordChangePage
               forced={false}
               username={me.username}

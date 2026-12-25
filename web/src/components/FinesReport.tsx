@@ -8,7 +8,8 @@ import { formatDateTime, formatVnd } from '../lib/format';
 
 const PAGE_SIZE = 20;
 
-export default function FinesPage() {
+/** The library-wide fines list, a section of the reports page. */
+export function FinesReport() {
   const [filter, setFilter] = useState<FineFilter>('UNPAID');
   const [page, setPage] = useState(0);
   const [data, setData] = useState<Page<FineRow> | null>(null);
@@ -59,31 +60,28 @@ export default function FinesPage() {
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
 
   return (
-    <div className="panel stack-md">
-      <div className="page-header">
-        <h1 className="page-title">Tiền phạt</h1>
-        <div className="row">
-          <label className="field-label" htmlFor="fines-filter">
-            Trạng thái
-          </label>
-          <select
-            id="fines-filter"
-            className="select"
-            value={filter}
-            disabled={busy}
-            onChange={(e) => {
-              setFilter(e.target.value as FineFilter);
-              setPage(0);
-            }}
-          >
-            <option value="UNPAID">Chưa thu</option>
-            <option value="PAID">Đã thu</option>
-            <option value="ALL">Tất cả</option>
-          </select>
-          <button type="button" className="btn" disabled={busy} onClick={() => void load(filter, page)}>
-            Tải lại
-          </button>
-        </div>
+    <section className="stack-sm">
+      <div className="row">
+        <label className="field-label" htmlFor="fines-filter">
+          Trạng thái
+        </label>
+        <select
+          id="fines-filter"
+          className="select"
+          value={filter}
+          disabled={busy}
+          onChange={(e) => {
+            setFilter(e.target.value as FineFilter);
+            setPage(0);
+          }}
+        >
+          <option value="UNPAID">Chưa thu</option>
+          <option value="PAID">Đã thu</option>
+          <option value="ALL">Tất cả</option>
+        </select>
+        <button type="button" className="btn" disabled={busy} onClick={() => void load(filter, page)}>
+          Tải lại
+        </button>
       </div>
 
       <StatusBanner status={status} />
@@ -153,6 +151,6 @@ export default function FinesPage() {
       </div>
 
       <ConfirmDialog request={confirmState} busy={busy} onClose={() => setConfirmState(null)} />
-    </div>
+    </section>
   );
 }

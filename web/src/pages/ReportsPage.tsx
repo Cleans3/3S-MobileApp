@@ -2,11 +2,12 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { toUserErrorMessage } from '../api/errors';
 import type { ActiveRow, OverdueRow, PopularRow } from '../api/types';
+import { FinesReport } from '../components/FinesReport';
 import { StatusBanner, type StatusMessage } from '../components/StatusBanner';
 import { formatDate } from '../lib/format';
 import { parsePositiveRangeInt } from '../lib/validation';
 
-type ReportTab = 'overdue' | 'popular' | 'active';
+type ReportTab = 'overdue' | 'popular' | 'active' | 'fines';
 
 const MAX_DAYS = 365;
 const MAX_LIMIT = 100;
@@ -130,7 +131,12 @@ export default function ReportsPage() {
         >
           Thành viên mượn nhiều
         </button>
+        <button type="button" role="tab" aria-selected={tab === 'fines'} className="tab-btn" onClick={() => setTab('fines')}>
+          Tiền phạt
+        </button>
       </div>
+
+      {tab === 'fines' ? <FinesReport /> : null}
 
       {tab === 'overdue' ? (
         <section className="stack-sm">
