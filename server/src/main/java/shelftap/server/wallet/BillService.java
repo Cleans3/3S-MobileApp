@@ -145,7 +145,9 @@ public class BillService {
         member(memberId);
         long total = jdbc.sql("select count(*) " + PAYMENTS).param("m", memberId).query(Long.class).single();
         List<Payment> items = jdbc.sql("select p.at, p.kind, p.method, p.amount_vnd, p.effect, p.ref_id, t.title " + PAYMENTS
-                        + " order by p.at desc, p.id limit :size offset :offset")
+                        // within one second as in WalletTxRepository.SAME_SECOND, on this list's own kind names
+                        + " order by p.at desc, case p.kind when 'REFUND' then 0 when 'FINE' then 1 when 'ANNUAL_FEE' then 2 else 3 end, p.id"
+                        + " limit :size offset :offset")
                 .param("m", memberId).param("size", size).param("offset", (long) page * size)
                 .query((rs, n) -> new Payment(rs.getObject("at", OffsetDateTime.class).toInstant(), rs.getString("kind"), rs.getString("method"),
                         rs.getLong("amount_vnd"), rs.getString("effect"), rs.getObject("ref_id", UUID.class), rs.getString("title")))

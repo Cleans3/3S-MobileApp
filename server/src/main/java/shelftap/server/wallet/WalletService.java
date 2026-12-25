@@ -108,7 +108,7 @@ public class WalletService {
     public WalletDto walletFor(UUID memberId) {
         Member m = members.findById(memberId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
-        List<WalletTxDto> recent = txs.findTop20ByMemberIdOrderByAtDescIdDesc(memberId).stream()
+        List<WalletTxDto> recent = txs.recent(memberId).stream()
                 .map(WalletTxDto::of).toList();
         return new WalletDto(m.balanceVnd, m.feePaidUntil, fees.annualFor(m), recent);
     }

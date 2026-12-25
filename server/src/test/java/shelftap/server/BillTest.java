@@ -84,6 +84,33 @@ class BillTest extends IntegrationTest {
         assertEquals(List.of("ANNUAL_FEE BALANCE DEBIT 50000", "FINE BALANCE DEBIT 3000", "TOPUP QR CREDIT 53000"), history(desk, account));
     }
 
+    private static List<String> kinds(JsonNode rows) {
+        List<String> kinds = new ArrayList<>();
+        rows.forEach(r -> kinds.add(r.get("kind").asString()));
+        return kinds;
+    }
+
+    /** The test clock stands still here, as one second does for a real payment: every row below has the same time. */
+    @Test
+    void rowsOfTheSameSecondReadInTheOrderTheMoneyMoved() throws Exception {
+        Session desk = staffLogin(newStaff(LIBRARIAN));
+        Account account = newMember();
+        fine(desk, account, 3);
+        oweFee(account);
+        Res order = post("/api/me/topups", Map.of("settle", true), login(account).access());
+        topups.confirm(account.id(), UUID.fromString(order.body().get("topupId").asString()));
+        String wallet = "/api/members/" + account.id() + "/wallet";
+        assertEquals(200, post(wallet + "/cash-topup", Map.of("amountVnd", 20000), desk.access()).status());
+        assertEquals(200, post(wallet + "/refund", Map.of("amountVnd", 20000), desk.access()).status());
+
+        assertEquals(List.of("REFUND", "FINE", "ANNUAL_FEE", "TOPUP", "TOPUP"),
+                kinds(get("/api/members/" + account.id() + "/payments", desk.access()).body().get("items")));
+        List<String> newestFirst = kinds(get(wallet, desk.access()).body().get("transactions"));
+        assertEquals(List.of("REFUND_CASH", "FINE_PAYMENT", "ANNUAL_FEE"), newestFirst.subList(0, 3), newestFirst::toString);
+        List<String> oldestFirst = kinds(get("/api/me/export", login(account).access()).body().get("wallet").get("transactions"));
+        assertEquals(newestFirst.reversed(), oldestFirst);
+    }
+
     @Test
     void payingFromTheBalanceIsAllOrNothingAndTheRestCanBeTakenBackInCash() throws Exception {
         Account librarian = newStaff(LIBRARIAN);

@@ -12,6 +12,7 @@ import shelftap.server.loan.FineRepository;
 import shelftap.server.loan.LoanRepository;
 import shelftap.server.loan.LoanViews;
 import shelftap.server.loan.ReservationService;
+import shelftap.server.wallet.WalletTxRepository;
 import shelftap.server.loan.Retention;
 import shelftap.server.security.Passwords;
 import shelftap.server.web.ApiException;
@@ -93,7 +94,8 @@ public class DataRightsService {
         List<CardItem> cards = jdbc.sql("select card_id, status, issued_at from card where member_id = :m order by issued_at")
                 .param("m", memberId)
                 .query((rs, n) -> new CardItem(rs.getString("card_id"), rs.getString("status"), rs.getObject("issued_at", OffsetDateTime.class).toInstant())).list();
-        List<WalletTxItem> ledger = jdbc.sql("select id, amount_vnd, kind, ref_id, balance_after, at from wallet_tx where member_id = :m order by at, id")
+        List<WalletTxItem> ledger = jdbc.sql("select id, amount_vnd, kind, ref_id, balance_after, at from wallet_tx where member_id = :m order by at, "
+                        + WalletTxRepository.SAME_SECOND + " desc, id desc")
                 .param("m", memberId)
                 .query((rs, n) -> new WalletTxItem(rs.getObject("id", UUID.class), rs.getLong("amount_vnd"), rs.getString("kind"),
                         rs.getObject("ref_id", UUID.class), rs.getLong("balance_after"), rs.getObject("at", OffsetDateTime.class).toInstant())).list();
