@@ -122,6 +122,7 @@ public class DevDemoData {
                 .param("u", p.coverUrl()).param("t", p.title()).update()).sum();
         boolean activity = seedActivity(data.titles());
         if (activity) {
+            loans.flush(); // openMissing reads the rows with SQL
             tickets.openMissing();
         }
         log.info("dev demo data: {} titles added, {} covers set, activity {}", added, covered, activity ? "written" : "already there or accounts missing");

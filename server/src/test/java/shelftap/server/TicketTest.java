@@ -113,6 +113,7 @@ class TicketTest extends IntegrationTest {
 
         Res back = post("/api/desk/tickets/" + ticketId + "/return", null, desk.access());
         assertEquals(200, back.status(), () -> back.body().toString());
+        assertTrue(!back.body().get("loan").get("returnedAt").isNull(), () -> back.body().toString());
         assertEquals("CONFLICT", post("/api/desk/tickets/" + ticketId + "/return", null, desk.access()).code());
         assertEquals("CONFLICT", post("/api/desk/tickets/" + ticketId + "/cancel", null, desk.access()).code());
         assertEquals("CONFLICT", post("/api/desk/tickets/" + ticketId + "/hand-over", Map.of(), desk.access()).code());

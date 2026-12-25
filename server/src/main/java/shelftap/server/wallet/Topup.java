@@ -27,4 +27,6 @@ public class Topup {
     public Instant createdAt;
     public Instant expiresAt;
     public Instant paidAt;
+    /** A settlement of the bills: when paid, the server collects the fee and the fines from it. */
+    public boolean settle;
 }

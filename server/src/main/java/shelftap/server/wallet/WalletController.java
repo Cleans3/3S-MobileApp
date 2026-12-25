@@ -7,6 +7,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import shelftap.server.web.ApiException;
+import shelftap.server.web.ErrorCode;
+import shelftap.server.web.PageDto;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
@@ -18,10 +22,15 @@ class WalletController {
     record CashTopupRequest(@NotNull Long amountVnd) {
     }
 
+    private static final int MAX_SIZE = 50;
+
     private final WalletService wallet;
     private final TopupService topups;
 
-    WalletController(WalletService wallet, TopupService topups) {
+    private final BillService bills;
+
+    WalletController(WalletService wallet, TopupService topups, BillService bills) {
+        this.bills = bills;
         this.wallet = wallet;
         this.topups = topups;
     }
@@ -29,6 +38,25 @@ class WalletController {
     @GetMapping("/{memberId}/wallet")
     WalletService.WalletDto memberWallet(@PathVariable UUID memberId) {
         return wallet.staffWalletFor(memberId);
+    }
+
+    @PostMapping("/{memberId}/wallet/refund")
+    WalletService.WalletDto refund(@PathVariable UUID memberId, @Valid @RequestBody CashTopupRequest request) {
+        return wallet.refundCash(memberId, request.amountVnd());
+    }
+
+    @GetMapping("/{memberId}/bills")
+    BillService.Bills bills(@PathVariable UUID memberId) {
+        return bills.staffBillsFor(memberId);
+    }
+
+    @GetMapping("/{memberId}/payments")
+    PageDto<BillService.Payment> payments(@PathVariable UUID memberId, @RequestParam(defaultValue = "0") int page,
+                                          @RequestParam(defaultValue = "20") int size) {
+        if (page < 0 || size < 1 || (long) page * Math.min(size, MAX_SIZE) > Integer.MAX_VALUE) {
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, "page or size out of range");
+        }
+        return bills.payments(memberId, page, Math.min(size, MAX_SIZE));
     }
 
     @PostMapping("/{memberId}/wallet/cash-topup")

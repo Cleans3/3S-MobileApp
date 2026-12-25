@@ -46,6 +46,10 @@ class RedesignMigrationTest {
                         + ", " + MEMBER.formatted(1) + ", now() - interval '1 day', now() + interval '13 days')");
                 s.execute("insert into loan (id, copy_id, member_id, out_at, due_at, returned_at) values (" + MEMBER.formatted(22) + ", "
                         + MEMBER.formatted(12) + ", " + MEMBER.formatted(1) + ", now() - interval '9 days', now(), now() - interval '8 days')");
+                s.execute("insert into wallet_tx (id, member_id, amount_vnd, kind, balance_after, at) values (" + MEMBER.formatted(41) + ", "
+                        + MEMBER.formatted(1) + ", 20000, 'TOPUP_CASH', 20000, now())");
+                s.execute("insert into topup (id, member_id, amount_vnd, status, created_at, expires_at) values (" + MEMBER.formatted(42) + ", "
+                        + MEMBER.formatted(1) + ", 20000, 'PENDING', now(), now() + interval '10 minutes')");
                 s.execute("insert into reservation (id, title_id, member_id, placed_at, status) values (" + MEMBER.formatted(31) + ", "
                         + MEMBER.formatted(10) + ", " + MEMBER.formatted(2) + ", now() - interval '2 days', 'WAITING')");
                 s.execute("insert into reservation (id, title_id, member_id, placed_at, status) values (" + MEMBER.formatted(32) + ", "
@@ -59,6 +63,9 @@ class RedesignMigrationTest {
                         .stream().map(v -> v.replace("true", "t").replace("false", "f")).toList());
                 // one ticket per open row, oldest first; nothing for a returned loan or a closed reservation
                 assertEquals(List.of("RESERVATION|1", "DESK|2"), rows(s, "select source || '|' || number from ticket order by number"));
+                assertEquals(List.of("f"), rows(s, "select settle from topup"));
+                s.execute("insert into wallet_tx (id, member_id, amount_vnd, kind, balance_after, at) values (" + MEMBER.formatted(43) + ", "
+                        + MEMBER.formatted(1) + ", -20000, 'REFUND_CASH', 0, now())");
             }
         }
     }

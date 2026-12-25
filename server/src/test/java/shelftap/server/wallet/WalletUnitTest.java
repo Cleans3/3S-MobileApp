@@ -54,7 +54,7 @@ class WalletUnitTest {
         when(props.libraryZone()).thenReturn(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
         wallet = new WalletService(members, txs, audit, props, CLOCK);
         fees = new FeeService(members, wallet, audit, props, new shelftap.server.config.LibraryCalendar(CLOCK, java.time.ZoneId.of("Asia/Ho_Chi_Minh")));
-        topups = new TopupService(topupRepo, members, wallet, fees, audit, CLOCK, props);
+        topups = new TopupService(topupRepo, members, wallet, fees, audit, CLOCK, props, mock(BillService.class));
 
         member = new Member();
         member.id = UUID.randomUUID();

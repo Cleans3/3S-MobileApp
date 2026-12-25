@@ -89,9 +89,9 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/members/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/members/*/password").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/members", "/api/cards", "/api/cards/*/admin-response",
-                                "/api/desk/loans", "/api/desk/returns", "/api/fines/*/pay", "/api/members/*/wallet/cash-topup").hasAnyRole("LIBRARIAN", "ADMIN")
+                                "/api/desk/loans", "/api/desk/returns", "/api/fines/*/pay", "/api/members/*/wallet/cash-topup", "/api/members/*/wallet/refund").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/members", "/api/members/*",
-                                "/api/members/*/loans", "/api/members/*/fines", "/api/members/*/wallet", "/api/desk/holds", "/api/desk/titles").hasAnyRole("LIBRARIAN", "ADMIN")
+                                "/api/members/*/loans", "/api/members/*/fines", "/api/members/*/wallet", "/api/members/*/bills", "/api/members/*/payments", "/api/desk/holds", "/api/desk/titles").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/cards/*/public-key", "/api/cards/*/status").hasAnyRole("LIBRARIAN", "ADMIN")
                         .requestMatchers("/api/desk/tickets", "/api/desk/tickets/**").hasAnyRole("LIBRARIAN", "ADMIN")
                         // Staff admin routes. GET /api/titles and /api/titles/* above stay public; the verbs below do not exist for the public.

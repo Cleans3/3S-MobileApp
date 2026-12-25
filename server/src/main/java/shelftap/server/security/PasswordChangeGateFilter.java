@@ -75,11 +75,11 @@ public class PasswordChangeGateFilter extends OncePerRequestFilter {
         if ("GET".equals(method)) {
             return path.equals("/api/me") || path.equals("/api/me/loans")
                     || path.equals("/api/me/fines") || path.equals("/api/me/history")
-                      || path.equals("/api/me/wallet") || TOPUP_PATH.matcher(path).matches();
+                      || path.equals("/api/me/wallet") || path.equals("/api/me/bills") || TOPUP_PATH.matcher(path).matches();
         }
         if ("POST".equals(method)) {
             return path.equals("/api/loans") || path.equals("/api/me/returns")
-                      || path.equals("/api/me/topups") || path.equals("/api/me/card/blocked")
+                      || path.equals("/api/me/topups") || path.equals("/api/me/bills/pay") || path.equals("/api/me/card/blocked")
                       || PAY_BALANCE_PATH.matcher(path).matches()
                     || RENEW_PATH.matcher(path).matches();
         }

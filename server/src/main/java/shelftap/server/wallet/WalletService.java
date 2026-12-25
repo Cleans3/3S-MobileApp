@@ -92,6 +92,19 @@ public class WalletService {
         return txs.save(tx);
     }
 
+    /** Locks the member row. Whatever touches a member's money and fines takes this first, then the fine. */
+    public void lock(UUID memberId) {
+        members.lockById(memberId);
+    }
+
+    /** Staff pay part or all of the balance back in cash. */
+    @Transactional(noRollbackFor = ApiException.class)
+    public WalletDto refundCash(UUID memberId, long amountVnd) {
+        debit(memberId, amountVnd, WalletTx.Kind.REFUND_CASH, null);
+        audit.log("WALLET_REFUND", memberId.toString(), "OK");
+        return walletFor(memberId);
+    }
+
     public WalletDto walletFor(UUID memberId) {
         Member m = members.findById(memberId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));

@@ -332,6 +332,7 @@ public class LoanService {
             throw new ApiException(ErrorCode.CONFLICT, "this loan is already returned");
         }
         checkIn(loanId);
+        loans.flush(); // the caller reads the loan and the hold it freed with SQL, in this same transaction
         return new ReturnedLoan(loanId, fines.findByLoanId(loanId).orElse(null));
     }
 

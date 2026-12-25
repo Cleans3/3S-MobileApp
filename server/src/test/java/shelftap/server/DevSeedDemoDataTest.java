@@ -86,6 +86,13 @@ class DevSeedDemoDataTest {
     }
 
     @Test
+    void everythingOpenHasItsTicket() {
+        assertEquals(0, count("select count(*) from loan l where l.returned_at is null and not exists (select 1 from ticket k where k.loan_id = l.id)"));
+        assertEquals(0, count("select count(*) from reservation r where r.status in ('WAITING', 'READY')"
+                + " and not exists (select 1 from ticket k where k.reservation_id = r.id)"));
+    }
+
+    @Test
     void oneMemberLooksSelfRegistered() {
         assertEquals(1, jdbc.sql("select count(*) from member where email = 'moi.dangky@shelftap.test' and identity_verified = false and not discount_student and not discount_staff"
                 + " and date_of_birth is null and cccd_enc is null and phone is null and fee_paid_until <= :today")

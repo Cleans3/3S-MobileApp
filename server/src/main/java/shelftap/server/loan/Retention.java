@@ -60,7 +60,7 @@ public class Retention {
     private static final String READING_ACTIONS = "('LOAN_OUT', 'LOAN_RENEW', 'LOAN_RETURN', 'RESERVE', 'RESERVE_CANCEL')";
 
     /** Actions whose target is a member (or staff) id, or names one: the masked CCCD of a chip login. */
-    private static final String MEMBER_TARGET_ACTIONS = "('LOGIN', 'STAFF_LOGIN', 'PASSWORD_CHANGE', 'PRIVACY_CHANGE', 'MEMBER_REGISTER', 'MEMBER_STATUS', 'SESSION_REVOKE_OTHERS', 'SESSION_REVOKE_STAFF', 'CCCD_AUTH', 'TICKETS_VIEW')";
+    private static final String MEMBER_TARGET_ACTIONS = "('LOGIN', 'STAFF_LOGIN', 'PASSWORD_CHANGE', 'PRIVACY_CHANGE', 'MEMBER_REGISTER', 'MEMBER_STATUS', 'SESSION_REVOKE_OTHERS', 'SESSION_REVOKE_STAFF', 'CCCD_AUTH', 'TICKETS_VIEW', 'MEMBER_BILLS_VIEW', 'MEMBER_PAYMENTS_VIEW', 'WALLET_REFUND', 'BILLS_PAY')";
 
     /** History off: the member's own borrowing and reserving rows lose who and where, refused attempts included. */
     @Transactional

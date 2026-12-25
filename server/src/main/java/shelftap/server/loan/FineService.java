@@ -42,9 +42,10 @@ public class FineService {
         return fine;
     }
 
-    /** Member pays own unpaid fine from the wallet. Fine row is locked first, then the member row (inside debit). */
+    /** Member pays own unpaid fine from the wallet. Member row is locked first, then the fine row. */
     @Transactional(noRollbackFor = ApiException.class)
     public Fine payFromBalance(UUID memberId, UUID fineId) {
+        wallet.lock(memberId);
         Fine fine = fines.lockById(fineId).filter(f -> memberId.equals(f.memberId)).orElseThrow(() -> {
             audit.log("FINE_PAY", fineId.toString(), "NOT_FOUND");
             return new ApiException(ErrorCode.NOT_FOUND, "fine not found");

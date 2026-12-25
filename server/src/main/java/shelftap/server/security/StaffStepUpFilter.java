@@ -21,13 +21,13 @@ import java.util.regex.Pattern;
 
 /**
  * Staff actions that create access, move money or bind a card to a person need a password login no older than
- * {@code shelftap.auth.staff-step-up-age} (5 minutes): staff accounts and passwords, card issue and key registration, cash top-up.
+ * {@code shelftap.auth.staff-step-up-age} (5 minutes): staff accounts and passwords, card issue and key registration, cash top-up and cash refund.
  * The token's {@code auth_time} must be that recent, else 403 STEP_UP_REQUIRED and the client calls POST /api/staff/reauth.
  * One filter in front of the routes, not a call in each controller, so a new route cannot forget it by accident (add it here).
  */
 public class StaffStepUpFilter extends OncePerRequestFilter {
     private static final Pattern POST_ROUTES = Pattern.compile(
-            "/api/staff|/api/staff/(?!me/)[^/]+/password|/api/cards|/api/members/[^/]+/(?:wallet/cash-topup|password)");
+            "/api/staff|/api/staff/(?!me/)[^/]+/password|/api/cards|/api/members/[^/]+/(?:wallet/cash-topup|wallet/refund|password)");
     private static final Pattern PUT_ROUTES = Pattern.compile("/api/staff/[^/]+|/api/cards/[^/]+/public-key");
     private static final Pattern DELETE_ROUTES = Pattern.compile("/api/members/[^/]+");
 

@@ -22,6 +22,9 @@ import shelftap.server.card.CardService;
 import shelftap.server.loan.FineRepository;
 import shelftap.server.loan.FineService;
 import shelftap.server.wallet.TopupService;
+import shelftap.server.wallet.BillService;
+import shelftap.server.web.ApiException;
+import shelftap.server.web.ErrorCode;
 import shelftap.server.wallet.WalletService;
 import shelftap.server.loan.LoanService;
 import shelftap.server.loan.LoanViews;
@@ -56,7 +59,8 @@ class MeController {
     record ErasureRequest(@NotBlank @Size(max = 128) String password) {
     }
 
-    record TopupRequest(@NotNull Long amountVnd) {
+    /** Exactly one of the two. */
+    record TopupRequest(Long amountVnd, Boolean settle) {
     }
 
     record ReturnRequest(@NotBlank @Size(max = 16) String tagId) {
@@ -70,6 +74,7 @@ class MeController {
     private final FineRepository fines;
     private final WalletService wallet;
     private final TopupService topups;
+    private final BillService bills;
     private final FineService fineService;
     private final CardService cards;
     private final Clock clock;
@@ -78,7 +83,8 @@ class MeController {
 
     MeController(MemberService members, AuthService auth, SessionService sessions, LoanService loans, LoanViews views, FineRepository fines,
                  WalletService wallet, TopupService topups, FineService fineService, CardService cards, Clock clock, ShelfTapProperties props,
-                 DataRightsService dataRights) {
+                 DataRightsService dataRights, BillService bills) {
+        this.bills = bills;
         this.members = members;
         this.auth = auth;
         this.sessions = sessions;
@@ -200,10 +206,25 @@ class MeController {
         return wallet.walletFor(Caller.from(jwt).id());
     }
 
+    @GetMapping("/bills")
+    BillService.Bills bills(@AuthenticationPrincipal Jwt jwt) {
+        return bills.billsFor(Caller.from(jwt).id());
+    }
+
+    @PostMapping("/bills/pay")
+    BillService.Bills payBills(@AuthenticationPrincipal Jwt jwt) {
+        return bills.payAll(Caller.from(jwt).requireMoneyAuth().id());
+    }
+
     @PostMapping("/topups")
     @ResponseStatus(HttpStatus.CREATED)
     TopupService.TopupDto createTopup(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody TopupRequest request) {
-        return topups.create(Caller.from(jwt).requireMoneyAuth().id(), request.amountVnd());
+        UUID memberId = Caller.from(jwt).requireMoneyAuth().id();
+        boolean settle = Boolean.TRUE.equals(request.settle());
+        if (settle == (request.amountVnd() != null)) {
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, "send either amountVnd or settle");
+        }
+        return settle ? topups.createSettle(memberId) : topups.create(memberId, request.amountVnd());
     }
 
     @GetMapping("/topups/{topupId}")

@@ -24,11 +24,11 @@ public class TopupService {
     public static final Duration TOPUP_TTL = Duration.ofMinutes(10);
 
     public record TopupDto(UUID topupId, long amountVnd, String qrPayload, String status,
-                           Instant expiresAt, Instant paidAt) {
+                           Instant expiresAt, Instant paidAt, boolean settle) {
         static TopupDto of(Topup t, Instant now) {
             Topup.Status effective = t.status == Topup.Status.PENDING && now.isAfter(t.expiresAt)
                     ? Topup.Status.EXPIRED : t.status;
-            return new TopupDto(t.id, t.amountVnd, TopupService.qrPayload(t.id, t.amountVnd), effective.name(), t.expiresAt, t.paidAt);
+            return new TopupDto(t.id, t.amountVnd, TopupService.qrPayload(t.id, t.amountVnd), effective.name(), t.expiresAt, t.paidAt, t.settle);
         }
     }
 
@@ -37,12 +37,14 @@ public class TopupService {
     private final WalletService wallet;
     private final FeeService fees;
     private final AuditService audit;
+    private final BillService bills;
     private final Clock clock;
     private final long devDailyCap;
     private final java.time.ZoneId zone;
 
     TopupService(TopupRepository topups, MemberRepository members, WalletService wallet,
-                 FeeService fees, AuditService audit, Clock clock, ShelfTapProperties props) {
+                 FeeService fees, AuditService audit, Clock clock, ShelfTapProperties props, BillService bills) {
+        this.bills = bills;
         this.devDailyCap = props.wallet().devTopupDailyCap();
         this.zone = props.libraryZone();
         this.topups = topups;
@@ -63,10 +65,25 @@ public class TopupService {
         if (!members.existsById(memberId)) {
             throw new ApiException(ErrorCode.NOT_FOUND, "member not found");
         }
+        return order(memberId, amountVnd, false);
+    }
+
+    /** A top-up of exactly what the balance is short of; the limits of a free amount do not apply. */
+    @Transactional
+    public TopupDto createSettle(UUID memberId) {
+        long shortfall = bills.billsFor(memberId).shortfallVnd();
+        if (shortfall <= 0) {
+            throw new ApiException(ErrorCode.CONFLICT, "nothing is short");
+        }
+        return order(memberId, shortfall, true);
+    }
+
+    private TopupDto order(UUID memberId, long amountVnd, boolean settle) {
         Instant now = clock.instant();
         Topup t = new Topup();
         t.memberId = memberId;
         t.amountVnd = amountVnd;
+        t.settle = settle;
         t.status = Topup.Status.PENDING;
         t.createdAt = now;
         t.expiresAt = now.plus(TOPUP_TTL);
@@ -112,7 +129,11 @@ public class TopupService {
         t.paidAt = now;
         topups.save(t);
         audit.logOrSystem("WALLET_QR_TOPUP", topupId.toString(), "OK");
-        fees.chargeIfDue(t.memberId);
+        if (t.settle) {
+            bills.collect(t.memberId);
+        } else {
+            fees.chargeIfDue(t.memberId);
+        }
         return TopupDto.of(t, now);
     }
 
