@@ -426,7 +426,7 @@
     <string name="loans_pay_confirm_action">Nộp phạt</string>
     <string name="loans_pay_done">Đã nộp khoản phạt %1$s.</string>
     <string name="loans_unpaid_fine_card">Khoản phạt chưa nộp</string>
-    <string name="loans_fine_amount">Tiền phạt: %1$s</string>
+    <string name="loans_fine_amount">%1$s: %2$s</string>
 
     <!-- Cập nhật ứng dụng -->
     <string name="account_version">Phiên bản %1$s</string>
@@ -519,4 +519,37 @@
     <string name="cccd_remove_ask">Gỡ %1$s khỏi máy này?</string>
     <string name="cccd_remove_body">Máy sẽ xóa số CAN đã lưu của tài khoản này. Muốn dùng CCCD lại, hãy đăng nhập bằng email và mật khẩu một lần.</string>
     <string name="cccd_remove_confirm">Gỡ</string>
+    <string name="action_done">Xong</string>
+    <string name="ticket_code">Mã phiếu: %1$s</string>
+    <string name="res_give_code">Đưa mã này cho thủ thư</string>
+    <string name="discount_student">Sinh viên</string>
+    <string name="discount_staff">Cán bộ</string>
+    <string name="bills_title">Cần thanh toán</string>
+    <string name="bills_none">Bạn không nợ khoản nào.</string>
+    <string name="bills_total">Tổng cộng</string>
+    <string name="bills_pay_balance">Trả hết từ số dư</string>
+    <string name="bills_settle">Nạp đúng %1$s để trả</string>
+    <string name="bills_confirm_title">Trả hết từ số dư?</string>
+    <string name="bills_confirm_body">Số tiền phải trả: %1$s\nSố dư ví hiện tại: %2$s</string>
+    <string name="bills_confirm_action">Trả hết</string>
+    <string name="bills_paid">Đã trả %1$s.</string>
+    <string name="bill_annual_fee">Phí thành viên hằng năm</string>
+    <string name="bill_other">Khoản khác</string>
+    <string name="bill_discount">Giá gốc %1$s · giảm %2$d%%</string>
+    <string name="bill_since">Từ %1$s</string>
+    <string name="fine_overdue">Phạt quá hạn</string>
+    <string name="fine_lost">Mất sách</string>
+    <string name="fine_damaged">Hỏng sách</string>
+    <string name="wallet_settle_paid">Đã nhận %1$s để trả các khoản nợ.</string>
+    <string name="wallet_tx_refund_cash">Hoàn tiền mặt tại quầy</string>
+    <string name="wallet_tx_charge_refund">Hoàn tiền mất sách (đã tìm lại)</string>
+    <string name="loans_report">Báo mất / hỏng</string>
+    <string name="loans_report_lost">Mất</string>
+    <string name="loans_report_damaged">Hỏng</string>
+    <string name="loans_report_max">Chi phí tối đa: %1$s</string>
+    <string name="loans_report_note">Thủ thư sẽ xác nhận trước khi tính tiền.</string>
+    <string name="loans_report_send">Gửi báo cáo</string>
+    <string name="loans_reported_lost">Đã báo mất · Chờ thủ thư xác nhận</string>
+    <string name="loans_reported_damaged">Đã báo hỏng · Chờ thủ thư xác nhận</string>
+    <string name="loans_report_found">Tôi đã tìm thấy</string>
 </resources>

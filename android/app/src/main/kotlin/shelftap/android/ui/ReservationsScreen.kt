@@ -178,8 +178,8 @@ private const val OUTLINE_ALPHA = 0.2f
 /**
  * The member's reservations, built to the board `Reservations`: a book that is ready to collect gets a deep teal card, the others a
  * glass card with a "Waiting" chip; cancelling asks first inside the card ("Keep it" / "Cancel reservation") and, once the server
- * answered, the card gives way to a one-line notice. Not shown, because the API has no such data: the author, the day the book is held
- * until ("giữ đến ..."), and a promise to notify.
+ * answered, the card gives way to a one-line notice. A ready card also shows the ticket code to give the librarian. Not shown,
+ * because the API has no such data: the author, and a promise to notify.
  */
 @Composable
 fun ReservationsScreen() {
@@ -316,6 +316,16 @@ private fun ReservationCard(
                     else -> null
                 }
                 if (line != null) Text(line, style = MaterialTheme.typography.bodyMedium, color = sub)
+                if (r.status == ReservationStatus.WAITING) r.ticketCode?.let {
+                    Text(stringResource(R.string.ticket_code, it), style = MaterialTheme.typography.bodySmall, color = sub)
+                }
+            }
+        }
+        // Ready: the code the librarian asks for, large, with the hold end in the line above.
+        if (ready && r.ticketCode != null) {
+            Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(r.ticketCode, style = MaterialTheme.typography.headlineLarge, color = ink, textAlign = TextAlign.Center)
+                Text(stringResource(R.string.res_give_code), style = MaterialTheme.typography.bodyMedium, color = sub, textAlign = TextAlign.Center)
             }
         }
         if (open) {

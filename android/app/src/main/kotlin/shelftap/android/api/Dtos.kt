@@ -129,6 +129,8 @@ data class Me(
     val passwordChangedAt: String? = null,
     /** When the 10-day rule next lets this member change the password; null = now. */
     val nextPasswordChangeAt: String? = null,
+    /** Fee add-ons the desk granted: STUDENT, STAFF. A name this app does not know is not shown. */
+    val discounts: List<String> = emptyList(),
 )
 
 @Serializable
@@ -190,15 +192,62 @@ data class Loan(
     val overdueDays: Int = 0,
     /** The fine a return now would charge: an estimate from the server, recorded as a [Fine] only when the book comes back. */
     val fineDueVnd: Long = 0,
+    /** The borrowing ticket ("PM-000123") the member shows the librarian; null from an older server. */
+    val ticketCode: String? = null,
+    /** A lost or damaged report a librarian has not decided yet. */
+    val report: LoanReport? = null,
+    /** What losing this book costs; 0 from an older server, which also has no report route. */
+    val replacementVnd: Long = 0,
 )
 
-/** A fine for an overdue loan; `paidAt` is null while it is unpaid. Payable from wallet balance or at the desk. */
 @Serializable
-data class Fine(val fineId: String, val loanId: String, val amountVnd: Long, val paidAt: String? = null)
+enum class ReportKind { LOST, DAMAGED }
+
+/** SYSTEM is the server's own report on a long overdue loan; the member cannot withdraw it. */
+@Serializable
+enum class ReportSource { MEMBER, SYSTEM }
+
+@Serializable
+data class LoanReport(val kind: ReportKind = ReportKind.LOST, val source: ReportSource = ReportSource.SYSTEM, val reportedAt: String? = null)
+
+@Serializable
+data class ReportRequest(val kind: ReportKind)
+
+@Serializable
+enum class FineKind { OVERDUE, LOST, DAMAGED }
+
+/** A charge on a loan (late, lost or damaged); `paidAt` is null while it is unpaid. Payable from wallet balance or at the desk. */
+@Serializable
+data class Fine(val fineId: String, val loanId: String, val amountVnd: Long, val paidAt: String? = null, val kind: FineKind = FineKind.OVERDUE) {
+    override fun toString() = "Fine($fineId, $kind)"
+}
+
+@Serializable
+enum class BillKind { ANNUAL_FEE, FINE, OTHER }
+
+/** One thing the member owes now. The discount fields are set only on a discounted annual fee. */
+@Serializable
+data class Bill(
+    val kind: BillKind = BillKind.OTHER,
+    val refId: String? = null,
+    val title: String? = null,
+    val amountVnd: Long,
+    val listPriceVnd: Long? = null,
+    val discountPercent: Int? = null,
+    val since: String? = null,
+    val fineKind: FineKind? = null,
+) {
+    override fun toString() = "Bill($kind)"
+}
+
+@Serializable
+data class Bills(val items: List<Bill> = emptyList(), val totalVnd: Long = 0, val balanceVnd: Long = 0, val shortfallVnd: Long = 0) {
+    override fun toString() = "Bills(***)"
+}
 
 /** OTHER stands for a kind this app does not know yet (a newer server): the row still shows, with a neutral name. */
 @Serializable
-enum class WalletTxKind { TOPUP_QR, TOPUP_CASH, ANNUAL_FEE, FINE_PAYMENT, OTHER }
+enum class WalletTxKind { TOPUP_QR, TOPUP_CASH, ANNUAL_FEE, FINE_PAYMENT, REFUND_CASH, CHARGE_REFUND, OTHER }
 
 @Serializable
 data class WalletTx(
@@ -225,7 +274,7 @@ data class Wallet(
 }
 
 @Serializable
-data class TopupRequest(val amountVnd: Long)
+data class TopupRequest(val amountVnd: Long? = null, val settle: Boolean? = null)
 
 @Serializable
 enum class TopupStatus { PENDING, PAID, EXPIRED }
@@ -238,6 +287,8 @@ data class Topup(
     val status: TopupStatus,
     val expiresAt: String,
     val paidAt: String? = null,
+    /** Pays the bills: the server collects them when the top-up is paid. */
+    val settle: Boolean = false,
 )
 
 @Serializable
@@ -258,4 +309,6 @@ data class Reservation(
     val fromShelf: Boolean = false,
     /** While READY: collect the copy before this instant. */
     val holdUntil: String? = null,
+    /** The borrowing ticket the member gives the librarian; null once served, or from an older server. */
+    val ticketCode: String? = null,
 )

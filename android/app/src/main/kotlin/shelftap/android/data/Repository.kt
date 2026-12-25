@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import shelftap.android.api.ApiException
+import shelftap.android.api.Bills
 import shelftap.android.api.ChangePasswordRequest
 import shelftap.android.api.CodeSent
 import shelftap.android.api.ErasureRequest
@@ -16,6 +17,8 @@ import shelftap.android.api.Me
 import shelftap.android.api.Page
 import shelftap.android.api.PrivacyRequest
 import shelftap.android.api.Reservation
+import shelftap.android.api.ReportKind
+import shelftap.android.api.ReportRequest
 import shelftap.android.api.ReservationRequest
 import shelftap.android.api.SessionItem
 import shelftap.android.api.ShelfTapApi
@@ -131,6 +134,24 @@ class Repository(private val api: ShelfTapApi, private val session: SessionManag
     suspend fun wallet(): Wallet = call { api.wallet() }
 
     suspend fun createTopup(amountVnd: Long): Topup = call { api.createTopup(TopupRequest(amountVnd)) }
+
+    /** A top-up of exactly what the balance is short, which pays the bills when it is paid. */
+    suspend fun createSettleTopup(): Topup = call { api.createTopup(TopupRequest(settle = true)) }
+
+    /** What the member owes now, or null on a server without bills. */
+    suspend fun bills(): Bills? =
+        try {
+            call { api.bills() }
+        } catch (e: ApiException.Http) {
+            if (e.status != 404) throw e
+            null
+        }
+
+    suspend fun payBills(): Bills = call { api.payBills() }
+
+    suspend fun report(loanId: String, kind: ReportKind): Loan = call { api.report(loanId, ReportRequest(kind)) }
+
+    suspend fun withdrawReport(loanId: String) = call { api.withdrawReport(loanId) }
 
     suspend fun topup(topupId: String): Topup = call { api.topup(topupId) }
 

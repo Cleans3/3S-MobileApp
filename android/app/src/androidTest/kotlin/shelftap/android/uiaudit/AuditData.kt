@@ -33,6 +33,8 @@ import shelftap.android.api.TitleSummary
 import shelftap.android.api.TokenPair
 import shelftap.android.api.Topup
 import shelftap.android.api.TopupRequest
+import shelftap.android.api.Bills
+import shelftap.android.api.ReportRequest
 import shelftap.android.api.TopupStatus
 import shelftap.android.api.Wallet
 import shelftap.android.api.WalletTx
@@ -128,9 +130,13 @@ object AuditData {
             annualFeeVnd = 50_000,
             transactions = listOf(WalletTx("tx-1", 100_000, WalletTxKind.TOPUP_QR, null, 100_000, "2026-11-15T02:00:00Z")),
         )
-        override suspend fun createTopup(body: TopupRequest): Topup = Topup(
-            "tp-1", body.amountVnd, "SHELFTAP-TOPUP|tp-1|${body.amountVnd}", TopupStatus.PENDING, "2026-11-28T03:00:00Z", null,
-        )
+        override suspend fun createTopup(body: TopupRequest): Topup = (body.amountVnd ?: 0).let {
+            Topup("tp-1", it, "SHELFTAP-TOPUP|tp-1|$it", TopupStatus.PENDING, "2026-11-28T03:00:00Z", null)
+        }
+        override suspend fun bills(): Bills = Bills()
+        override suspend fun payBills(): Bills = Bills()
+        override suspend fun report(loanId: String, body: ReportRequest): Loan = loans.first { it.loanId == loanId }
+        override suspend fun withdrawReport(loanId: String) = Unit
         override suspend fun topup(topupId: String): Topup = Topup(
             topupId, 100_000, "SHELFTAP-TOPUP|$topupId|100000", TopupStatus.PENDING, "2026-11-28T03:00:00Z", null,
         )
