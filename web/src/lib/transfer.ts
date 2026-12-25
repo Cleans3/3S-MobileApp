@@ -1,6 +1,7 @@
 import { api } from '../api/client';
+import type { CopyItem } from '../api/types';
 import { navigateTo } from './router';
-import { problemText } from './problems';
+import { noFreeCopyReasons, problemText } from './problems';
 
 /**
  * "Tạo phiếu mượn" from a member or a book: checks the known side first. With problems the caller stays on its
@@ -15,4 +16,10 @@ export async function openNewTicket(query: { memberId?: string; titleId?: string
   }
   navigateTo('tickets', { new: '1', ...query });
   return null;
+}
+
+/** The lines that say why none of a title's copies can be lent; asks for the loans' due dates when some are out. */
+export async function whyNoFreeCopy(titleId: string, copies: CopyItem[]): Promise<string[]> {
+  const loans = copies.some((c) => c.onLoan) ? await api.deskTickets({ titleId, status: 'BORROWED', size: 50 }) : null;
+  return noFreeCopyReasons(copies, loans?.items.map((t) => t.dueAt) ?? []);
 }

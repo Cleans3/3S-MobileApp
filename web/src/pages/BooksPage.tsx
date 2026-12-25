@@ -7,12 +7,12 @@ import { Modal } from '../components/Modal';
 import { ProblemsModal } from '../components/ProblemsModal';
 import { LoadError, ResultList, SearchBar, useSearch } from '../components/SearchBar';
 import { DataTable, ListPanel, SplitView } from '../components/SplitView';
-import { StatusBanner, type StatusMessage } from '../components/StatusBanner';
 import { TicketListPanel } from '../components/TicketListPanel';
 import { BookCover } from '../components/BookCover';
 import { copyStateLabel, copyStatusLabel, isFreeCopy } from '../lib/format';
-import { openNewTicket } from '../lib/transfer';
+import { openNewTicket, whyNoFreeCopy } from '../lib/transfer';
 import { useEntryQuery } from '../lib/useEntryQuery';
+import { notify } from '../lib/toast';
 import { refreshAll, useLive } from '../lib/useLive';
 import { normalizeTagOrNull, splitSemicolonList, validateCopyInput, validateTitleInput } from '../lib/validation';
 import { bookLists, type BookList } from '../lib/views';
@@ -38,10 +38,9 @@ export default function BooksPage() {
   const entry = useEntryQuery().get('titleId');
   const [selected, setSelected] = useState<Selection | null>(entry ? plain(entry) : null);
   const [creating, setCreating] = useState(false);
-  const [notice, setNotice] = useState<StatusMessage | null>(null);
 
   function choose(t: DeskTitle) {
-    setNotice(null);
+    notify(null);
     setSelected({ id: t.titleId, lists: bookLists(t.matchedBy), copyId: t.matchedCopyId, ticketId: t.matchedTicketId });
   }
   const search = useSearch((q, page, size) => api.searchDeskTitles(q, page, size), choose);
@@ -56,7 +55,6 @@ export default function BooksPage() {
         onSearch={search.submit}
         onCreate={() => setCreating(true)}
       />
-      <StatusBanner status={notice} />
       <ResultList
         search={search}
         noun="đầu sách"
@@ -86,7 +84,7 @@ export default function BooksPage() {
           selection={selected}
           onDeleted={(name) => {
             setSelected(null);
-            setNotice({ kind: 'ok', text: `Đã xóa đầu sách ${name}.` });
+            notify({ kind: 'ok', text: `Đã xóa đầu sách ${name}.` });
           }}
         />
       ) : null}
@@ -95,7 +93,7 @@ export default function BooksPage() {
         <TitleForm
           onClose={() => setCreating(false)}
           onSaved={(saved) => {
-            setNotice({ kind: 'ok', text: `Đã thêm đầu sách ${saved.title}.` });
+            notify({ kind: 'ok', text: `Đã thêm đầu sách ${saved.title}.` });
             setSelected(plain(saved.titleId));
           }}
         />
@@ -107,7 +105,6 @@ export default function BooksPage() {
 function TitleView({ selection, onDeleted }: { selection: Selection; onDeleted: (title: string) => void }) {
   const { id, lists, copyId, ticketId } = selection;
   const detail = useLive(`title|${id}`, () => api.titleDetail(id));
-  const [status, setStatus] = useState<StatusMessage | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [editing, setEditing] = useState(false);
   const [problems, setProblems] = useState<string[] | null>(null);
@@ -119,16 +116,17 @@ function TitleView({ selection, onDeleted }: { selection: Selection; onDeleted: 
     try {
       let one = copy?.copyId;
       if (!one) {
-        const free = (await api.titleCopies(id)).filter(isFreeCopy);
+        const copies = await api.titleCopies(id);
+        const free = copies.filter(isFreeCopy);
         if (free.length === 0) {
-          setProblems(['Không còn bản sao nào rảnh. Bản đang giữ chỉ giao từ phiếu đặt trước.']);
+          setProblems(await whyNoFreeCopy(id, copies));
           return;
         }
         if (free.length === 1) one = free[0]?.copyId;
       }
       setProblems(await openNewTicket(one ? { titleId: id, copyId: one } : { titleId: id }));
     } catch (err) {
-      setStatus({ kind: 'error', text: toUserErrorMessage(err) });
+      notify({ kind: 'error', text: toUserErrorMessage(err) });
     } finally {
       setBusy(false);
     }
@@ -153,7 +151,7 @@ function TitleView({ selection, onDeleted }: { selection: Selection; onDeleted: 
           refreshAll();
         } catch (err) {
           const inUse = err instanceof ApiError && err.code === 'CONFLICT';
-          setStatus({
+          notify({
             kind: 'error',
             text: inUse ? 'Không xóa được: đầu sách còn bản sao hoặc đặt trước.' : toUserErrorMessage(err)
           });
@@ -191,7 +189,6 @@ function TitleView({ selection, onDeleted }: { selection: Selection; onDeleted: 
           Xóa đầu sách
         </button>
       </div>
-      <StatusBanner status={status} />
     </>
   );
 
@@ -232,7 +229,7 @@ function TitleView({ selection, onDeleted }: { selection: Selection; onDeleted: 
         <TitleForm
           title={title}
           onClose={() => setEditing(false)}
-          onSaved={(saved) => setStatus({ kind: 'ok', text: `Đã cập nhật đầu sách ${saved.title}.` })}
+          onSaved={(saved) => notify({ kind: 'ok', text: `Đã cập nhật đầu sách ${saved.title}.` })}
         />
       ) : null}
       {problems ? <ProblemsModal problems={problems} onClose={() => setProblems(null)} /> : null}
@@ -251,7 +248,6 @@ interface CopiesPanelProps {
 function CopiesPanel({ titleId, highlightId, busy, onTicket }: CopiesPanelProps) {
   const live = useLive(`copies|${titleId}`, () => api.titleCopies(titleId));
   const [form, setForm] = useState<{ copy?: CopyItem } | null>(null);
-  const [status, setStatus] = useState<StatusMessage | null>(null);
 
   return (
     <ListPanel title="Bản sao" live={live}>
@@ -287,13 +283,12 @@ function CopiesPanel({ titleId, highlightId, busy, onTicket }: CopiesPanelProps)
               Thêm bản sao
             </button>
           </div>
-          <StatusBanner status={status} />
           {form ? (
             <CopyForm
               titleId={titleId}
               copy={form.copy}
               onClose={() => setForm(null)}
-              onSaved={(text) => setStatus({ kind: 'ok', text })}
+              onSaved={(text) => notify({ kind: 'ok', text })}
             />
           ) : null}
         </>

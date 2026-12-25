@@ -6,7 +6,7 @@ import { BookCover } from '../components/BookCover';
 import { ConfirmDialog, type ConfirmState } from '../components/ConfirmDialog';
 import { LoadError, ResultList, SearchBar, useSearch } from '../components/SearchBar';
 import { DataTable, ListPanel, SplitView } from '../components/SplitView';
-import { StatusBanner, type StatusMessage } from '../components/StatusBanner';
+import type { StatusMessage } from '../components/StatusBanner';
 import { TicketForm } from '../components/TicketForm';
 import { TicketListPanel, ticketDates } from '../components/TicketListPanel';
 import {
@@ -22,6 +22,7 @@ import {
 } from '../lib/format';
 import { navigateTo } from '../lib/router';
 import { useEntryQuery } from '../lib/useEntryQuery';
+import { notify } from '../lib/toast';
 import { refreshAll, useLive } from '../lib/useLive';
 import type { TicketList } from '../lib/views';
 
@@ -42,10 +43,9 @@ export default function TicketsPage() {
         }
       : null
   );
-  const [notice, setNotice] = useState<StatusMessage | null>(null);
 
   function choose(t: Ticket) {
-    setNotice(null);
+    notify(null);
     setSelected(t.ticketId);
   }
   const search = useSearch((q, page, size) => api.deskTickets({ q, page, size }), choose);
@@ -63,7 +63,6 @@ export default function TicketsPage() {
         onClear={search.clear}
         onCreate={() => setCreating({})}
       />
-      <StatusBanner status={notice} />
       <ResultList
         search={search}
         noun="phiếu"
@@ -103,7 +102,7 @@ export default function TicketsPage() {
           onClose={() => setCreating(null)}
           onDone={(t) => {
             setSelected(t.ticketId);
-            setNotice({ kind: 'ok', text: `Đã giao "${t.title}" cho ${t.memberName}, hạn trả ${formatDate(t.dueAt)}.` });
+            notify({ kind: 'ok', text: `Đã giao "${t.title}" cho ${t.memberName}, hạn trả ${formatDate(t.dueAt)}.` });
           }}
         />
       ) : null}
@@ -150,7 +149,6 @@ function returnMessage(res: ReturnResult): StatusMessage {
 
 function TicketView({ ticketId, onOpen }: { ticketId: string; onOpen: (ticketId: string) => void }) {
   const live = useLive(`ticket|${ticketId}`, () => api.deskTicket(ticketId));
-  const [status, setStatus] = useState<StatusMessage | null>(null);
   const [fine, setFine] = useState<ReturnResult['fine']>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [handingOver, setHandingOver] = useState(false);
@@ -159,10 +157,10 @@ function TicketView({ ticketId, onOpen }: { ticketId: string; onOpen: (ticketId:
   async function act(action: () => Promise<StatusMessage>) {
     setBusy(true);
     try {
-      setStatus(await action());
+      notify(await action());
       refreshAll();
     } catch (err) {
-      setStatus({ kind: 'error', text: toUserErrorMessage(err) });
+      notify({ kind: 'error', text: toUserErrorMessage(err) });
     } finally {
       setBusy(false);
     }
@@ -273,7 +271,6 @@ function TicketView({ ticketId, onOpen }: { ticketId: string; onOpen: (ticketId:
           </button>
         ) : null}
       </div>
-      <StatusBanner status={status} />
       {fine && !fine.paidAt ? (
         <button type="button" className="btn" disabled={busy} onClick={() => payFine(fine.fineId, fine.amountVnd)}>
           Ghi nhận đã thu tiền phạt {formatVnd(fine.amountVnd)}
@@ -296,7 +293,7 @@ function TicketView({ ticketId, onOpen }: { ticketId: string; onOpen: (ticketId:
         <TicketForm
           ticket={ticket}
           onClose={() => setHandingOver(false)}
-          onDone={(t) => setStatus({ kind: 'ok', text: `Đã giao sách, hạn trả ${formatDate(t.dueAt)}.` })}
+          onDone={(t) => notify({ kind: 'ok', text: `Đã giao sách, hạn trả ${formatDate(t.dueAt)}.` })}
         />
       ) : null}
       <ConfirmDialog request={confirm} busy={busy} onClose={() => setConfirm(null)} />

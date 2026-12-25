@@ -2,12 +2,12 @@ import { type FormEvent, useState } from 'react';
 import { api } from '../api/client';
 import { toUserErrorMessage } from '../api/errors';
 import { formatDate, formatDateTime, formatVnd, parseVnd, paymentAmount, paymentLabel, todayIsoDate } from '../lib/format';
+import { notify } from '../lib/toast';
 import { refreshAll, useLive } from '../lib/useLive';
 import { MAX_CASH_TOPUP_VND, MIN_CASH_TOPUP_VND } from '../lib/validation';
 import { ConfirmDialog, type ConfirmState } from './ConfirmDialog';
 import { Pager } from './SearchBar';
 import { DataTable, ListPanel } from './SplitView';
-import { StatusBanner, type StatusMessage } from './StatusBanner';
 
 const PAGE = 10;
 
@@ -16,7 +16,6 @@ export function PaymentsPanel({ memberId, memberName }: { memberId: string; memb
   const [page, setPage] = useState(0);
   const wallet = useLive(`wallet|${memberId}`, () => api.memberWallet(memberId));
   const payments = useLive(`payments|${memberId}|${page}`, () => api.memberPayments(memberId, page, PAGE));
-  const [status, setStatus] = useState<StatusMessage | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -31,13 +30,13 @@ export function PaymentsPanel({ memberId, memberName }: { memberId: string; memb
         setBusy(true);
         try {
           const updated = await (refund ? api.refundWallet(memberId, amount) : api.cashTopup(memberId, amount));
-          setStatus({
+          notify({
             kind: 'ok',
             text: `Đã ${refund ? 'hoàn' : 'nạp'} ${formatVnd(amount)}. Số dư mới ${formatVnd(updated.balanceVnd)}.`
           });
           refreshAll();
         } catch (err) {
-          setStatus({ kind: 'error', text: toUserErrorMessage(err) });
+          notify({ kind: 'error', text: toUserErrorMessage(err) });
         } finally {
           setBusy(false);
         }
@@ -74,7 +73,6 @@ export function PaymentsPanel({ memberId, memberName }: { memberId: string; memb
               onAmount={(amount) => ask(amount, true)}
             />
           ) : null}
-          <StatusBanner status={status} />
           {payments.error ? <p className="text-danger">{payments.error}</p> : null}
           {payments.data ? (
             <>
