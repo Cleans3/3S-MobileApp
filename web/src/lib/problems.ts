@@ -1,5 +1,5 @@
 import { messageForErrorCode } from '../api/errors';
-import type { Problem } from '../api/types';
+import type { CopyItem, Problem } from '../api/types';
 import { formatDate, formatVnd } from './format';
 
 /** One line of plain Vietnamese for a reason the ticket check gives, with the amount or date it carries. */
@@ -32,4 +32,21 @@ export function problemText({ code, amountVnd, count, limit, until }: Problem): 
     default:
       return messageForErrorCode(code);
   }
+}
+
+/** Why a title with no free copy has none, with numbers. `dueDates` are those of its loans. */
+export function noFreeCopyReasons(copies: Pick<CopyItem, 'status' | 'onLoan' | 'held'>[], dueDates: (string | null)[]): string[] {
+  if (copies.length === 0) return ['Đầu sách này chưa có bản sao nào.'];
+  const lendable = copies.filter((c) => c.status === 'LENDABLE');
+  const onLoan = lendable.filter((c) => c.onLoan).length;
+  const held = lendable.filter((c) => !c.onLoan && c.held).length;
+  const withdrawn = copies.filter((c) => c.status === 'WITHDRAWN').length;
+  const lost = copies.filter((c) => c.status === 'LOST').length;
+  const earliest = dueDates.filter((d): d is string => d !== null).sort()[0];
+  return [
+    onLoan ? `${onLoan} bản đang mượn${earliest ? `, hạn trả sớm nhất ${formatDate(earliest)}` : ''}.` : null,
+    held ? `${held} bản đang giữ cho người đặt trước: giao từ phiếu đặt trước.` : null,
+    withdrawn ? `${withdrawn} bản đã rút khỏi kho.` : null,
+    lost ? `${lost} bản đã mất.` : null
+  ].filter((line): line is string => line !== null);
 }

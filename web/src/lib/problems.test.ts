@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Problem } from '../api/types';
 import { addDays, copyStateLabel, paymentAmount } from './format';
-import { problemText } from './problems';
+import { noFreeCopyReasons, problemText } from './problems';
 
 const problem = (code: string, extra: Partial<Problem> = {}): Problem => ({
   code,
@@ -28,6 +28,28 @@ describe('problem texts', () => {
     expect(problemText(problem('FORBIDDEN'))).toBe('Tài khoản đang bị tạm khóa.');
     expect(problemText(problem('IDENTITY_NOT_VERIFIED'))).toContain('CCCD');
     expect(problemText(problem('SOMETHING_NEW'))).toBe('Đã có lỗi xảy ra. Vui lòng thử lại.');
+  });
+});
+
+describe('no free copy', () => {
+  const copy = (status: 'LENDABLE' | 'WITHDRAWN' | 'LOST', onLoan = false, held = false) => ({ status, onLoan, held });
+
+  it('counts what keeps the copies away, with the earliest due date', () => {
+    expect(
+      noFreeCopyReasons(
+        [copy('LENDABLE', true), copy('LENDABLE', true), copy('LENDABLE', false, true), copy('WITHDRAWN'), copy('LOST')],
+        ['2027-01-07', '2026-12-18', null]
+      )
+    ).toEqual([
+      '2 bản đang mượn, hạn trả sớm nhất 18/12/2026.',
+      '1 bản đang giữ cho người đặt trước: giao từ phiếu đặt trước.',
+      '1 bản đã rút khỏi kho.',
+      '1 bản đã mất.'
+    ]);
+  });
+
+  it('says when a title has no copy at all', () => {
+    expect(noFreeCopyReasons([], [])).toEqual(['Đầu sách này chưa có bản sao nào.']);
   });
 });
 

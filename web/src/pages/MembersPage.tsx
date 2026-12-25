@@ -10,7 +10,6 @@ import { PaymentsPanel } from '../components/PaymentsPanel';
 import { ProblemsModal } from '../components/ProblemsModal';
 import { LoadError, ResultList, SearchBar, useSearch } from '../components/SearchBar';
 import { DataTable, ListPanel, SplitView } from '../components/SplitView';
-import { StatusBanner, type StatusMessage } from '../components/StatusBanner';
 import { TicketListPanel } from '../components/TicketListPanel';
 import {
   cardStatusLabel,
@@ -22,6 +21,7 @@ import {
 } from '../lib/format';
 import { openNewTicket } from '../lib/transfer';
 import { useEntryQuery } from '../lib/useEntryQuery';
+import { notify } from '../lib/toast';
 import { refreshAll, useLive } from '../lib/useLive';
 import { ADMIN_SET_PASSWORD_MAX, validateAdminSetPassword } from '../lib/validation';
 import { memberLists, type MemberList } from '../lib/views';
@@ -48,10 +48,9 @@ export default function MembersPage({ canDelete = false }: { canDelete?: boolean
     entry ? { id: entry, lists: memberLists(null), ticketId: null } : null
   );
   const [creating, setCreating] = useState(false);
-  const [notice, setNotice] = useState<StatusMessage | null>(null);
 
   function choose(member: MemberSummary) {
-    setNotice(null);
+    notify(null);
     setSelected({ id: member.memberId, lists: memberLists(member.matchedBy), ticketId: member.matchedTicketId });
   }
   const search = useSearch((q, page, size) => api.searchMembers(q, page, size), choose);
@@ -66,7 +65,6 @@ export default function MembersPage({ canDelete = false }: { canDelete?: boolean
         onSearch={search.submit}
         onCreate={() => setCreating(true)}
       />
-      <StatusBanner status={notice} />
       <ResultList
         search={search}
         noun="thành viên"
@@ -100,7 +98,7 @@ export default function MembersPage({ canDelete = false }: { canDelete?: boolean
           canDelete={canDelete}
           onDeleted={(name) => {
             setSelected(null);
-            setNotice({ kind: 'ok', text: `Đã xóa tài khoản ${name}.` });
+            notify({ kind: 'ok', text: `Đã xóa tài khoản ${name}.` });
           }}
         />
       ) : null}
@@ -109,7 +107,7 @@ export default function MembersPage({ canDelete = false }: { canDelete?: boolean
         <MemberForm
           onClose={() => setCreating(false)}
           onSaved={(id, text) => {
-            setNotice({ kind: 'ok', text });
+            notify({ kind: 'ok', text });
             setSelected({ id, lists: memberLists(null), ticketId: null });
           }}
         />
@@ -127,7 +125,6 @@ interface MemberViewProps {
 function MemberView({ selection: { id, lists, ticketId }, canDelete, onDeleted }: MemberViewProps) {
   const detail = useLive(`member|${id}`, () => api.memberDetail(id));
   const bills = useLive(`bills|${id}`, () => api.memberBills(id));
-  const [status, setStatus] = useState<StatusMessage | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [modal, setModal] = useState<'edit' | 'password' | null>(null);
   const [problems, setProblems] = useState<string[] | null>(null);
@@ -137,10 +134,10 @@ function MemberView({ selection: { id, lists, ticketId }, canDelete, onDeleted }
     setBusy(true);
     try {
       await action();
-      setStatus({ kind: 'ok', text: done });
+      notify({ kind: 'ok', text: done });
       refreshAll();
     } catch (err) {
-      setStatus({ kind: 'error', text: toUserErrorMessage(err) });
+      notify({ kind: 'error', text: toUserErrorMessage(err) });
     } finally {
       setBusy(false);
     }
@@ -151,7 +148,7 @@ function MemberView({ selection: { id, lists, ticketId }, canDelete, onDeleted }
     try {
       setProblems(await openNewTicket({ memberId: id }));
     } catch (err) {
-      setStatus({ kind: 'error', text: toUserErrorMessage(err) });
+      notify({ kind: 'error', text: toUserErrorMessage(err) });
     } finally {
       setBusy(false);
     }
@@ -202,7 +199,7 @@ function MemberView({ selection: { id, lists, ticketId }, canDelete, onDeleted }
           onDeleted(m.fullName);
           refreshAll();
         } catch (err) {
-          setStatus({ kind: 'error', text: toUserErrorMessage(err) });
+          notify({ kind: 'error', text: toUserErrorMessage(err) });
           setBusy(false);
         }
       }
@@ -243,20 +240,6 @@ function MemberView({ selection: { id, lists, ticketId }, canDelete, onDeleted }
           </>
         ) : null}
       </div>
-      <StatusBanner status={status} />
-      {detail.error ? <LoadError message={detail.error} onRetry={detail.reload} /> : null}
-      <dl className="kv-grid">
-        <dt>Email</dt>
-        <dd>{member.email}</dd>
-        <MemberProfileRows detail={member} />
-        <dt>Ngày tạo</dt>
-        <dd className="tabular">{formatDate(member.createdAt)}</dd>
-      </dl>
-
-      <h3 className="field-label">Còn phải trả</h3>
-      {bills.error ? <LoadError message={bills.error} onRetry={bills.reload} /> : null}
-      {bills.data ? <BillRows bills={bills.data} /> : bills.error ? null : <p className="muted">Đang tải…</p>}
-
       <h3 className="field-label">Thẻ thành viên</h3>
       {card ? (
         <>
@@ -279,9 +262,22 @@ function MemberView({ selection: { id, lists, ticketId }, canDelete, onDeleted }
           ) : null}
         </>
       ) : (
-        <p className="muted">Chưa có thẻ.</p>
+        <p>Thành viên chưa có thẻ.</p>
       )}
       <p className="muted">Phát hành và đọc thẻ trên ứng dụng desktop.</p>
+
+      {detail.error ? <LoadError message={detail.error} onRetry={detail.reload} /> : null}
+      <dl className="kv-grid">
+        <dt>Email</dt>
+        <dd>{member.email}</dd>
+        <MemberProfileRows detail={member} />
+        <dt>Ngày tạo</dt>
+        <dd className="tabular">{formatDate(member.createdAt)}</dd>
+      </dl>
+
+      <h3 className="field-label">Còn phải trả</h3>
+      {bills.error ? <LoadError message={bills.error} onRetry={bills.reload} /> : null}
+      {bills.data ? <BillRows bills={bills.data} /> : bills.error ? null : <p className="muted">Đang tải…</p>}
     </>
   );
 
@@ -323,13 +319,13 @@ function MemberView({ selection: { id, lists, ticketId }, canDelete, onDeleted }
         }}
       />
       {modal === 'edit' ? (
-        <MemberForm member={member} onClose={() => setModal(null)} onSaved={(_, text) => setStatus({ kind: 'ok', text })} />
+        <MemberForm member={member} onClose={() => setModal(null)} onSaved={(_, text) => notify({ kind: 'ok', text })} />
       ) : null}
       {modal === 'password' ? (
         <PasswordModal
           member={member}
           onClose={() => setModal(null)}
-          onDone={(text) => setStatus({ kind: 'ok', text })}
+          onDone={(text) => notify({ kind: 'ok', text })}
         />
       ) : null}
       {problems ? <ProblemsModal problems={problems} onClose={() => setProblems(null)} /> : null}
@@ -372,7 +368,6 @@ function BillRows({ bills }: { bills: Bills }) {
 function SessionsPanel({ memberId, memberName }: { memberId: string; memberName: string }) {
   const live = useLive(`sessions|${memberId}`, () => api.memberSessions(memberId));
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
-  const [status, setStatus] = useState<StatusMessage | null>(null);
   const [busy, setBusy] = useState(false);
 
   function revoke() {
@@ -385,10 +380,10 @@ function SessionsPanel({ memberId, memberName }: { memberId: string; memberName:
         setBusy(true);
         try {
           await api.revokeMemberSessions(memberId);
-          setStatus({ kind: 'ok', text: 'Đã thu hồi mọi phiên đăng nhập.' });
+          notify({ kind: 'ok', text: 'Đã thu hồi mọi phiên đăng nhập.' });
           refreshAll();
         } catch (err) {
-          setStatus({ kind: 'error', text: toUserErrorMessage(err) });
+          notify({ kind: 'error', text: toUserErrorMessage(err) });
         } finally {
           setBusy(false);
         }
@@ -417,7 +412,6 @@ function SessionsPanel({ memberId, memberName }: { memberId: string; memberName:
               </button>
             </div>
           ) : null}
-          <StatusBanner status={status} />
           <ConfirmDialog request={confirm} busy={busy} onClose={() => setConfirm(null)} />
         </>
       )}
@@ -426,9 +420,18 @@ function SessionsPanel({ memberId, memberName }: { memberId: string; memberName:
 }
 
 function FinesPanel({ memberId, memberName }: { memberId: string; memberName: string }) {
-  const live = useLive(`fines|${memberId}`, () => api.memberFines(memberId));
+  const live = useLive(`fines|${memberId}`, async () => {
+    // A fine carries no title: the unpaid ones have it in the bills, the paid ones in the payments.
+    // ponytail: the 50 newest payments; page through them if older paid fines must be named.
+    const [fines, bills, payments] = await Promise.all([
+      api.memberFines(memberId),
+      api.memberBills(memberId),
+      api.memberPayments(memberId, 0, 50)
+    ]);
+    const titles = new Map([...bills.items, ...payments.items].map((row) => [row.refId, row.title]));
+    return fines.map((fine) => ({ ...fine, title: titles.get(fine.fineId) ?? 'Không còn thông tin' }));
+  });
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
-  const [status, setStatus] = useState<StatusMessage | null>(null);
   const [busy, setBusy] = useState(false);
 
   function pay(fineId: string, amount: number) {
@@ -440,10 +443,10 @@ function FinesPanel({ memberId, memberName }: { memberId: string; memberName: st
         setBusy(true);
         try {
           await api.payFine(fineId);
-          setStatus({ kind: 'ok', text: `Đã ghi nhận thu tiền phạt ${formatVnd(amount)}.` });
+          notify({ kind: 'ok', text: `Đã ghi nhận thu tiền phạt ${formatVnd(amount)}.` });
           refreshAll();
         } catch (err) {
-          setStatus({ kind: 'error', text: toUserErrorMessage(err) });
+          notify({ kind: 'error', text: toUserErrorMessage(err) });
         } finally {
           setBusy(false);
         }
@@ -455,9 +458,10 @@ function FinesPanel({ memberId, memberName }: { memberId: string; memberName: st
     <ListPanel title="Tiền phạt" live={live}>
       {(fines) => (
         <>
-          <DataTable head={['Số tiền', 'Trạng thái', 'Thao tác']} empty="Không có khoản phạt nào.">
+          <DataTable head={['Sách', 'Số tiền', 'Trạng thái', 'Thao tác']} empty="Không có khoản phạt nào.">
             {fines.map((f) => (
               <tr key={f.fineId}>
+                <td>{f.title}</td>
                 <td className="cell-num">{formatVnd(f.amountVnd)}</td>
                 <td>
                   {f.paidAt ? (
@@ -476,7 +480,6 @@ function FinesPanel({ memberId, memberName }: { memberId: string; memberName: st
               </tr>
             ))}
           </DataTable>
-          <StatusBanner status={status} />
           <ConfirmDialog request={confirm} busy={busy} onClose={() => setConfirm(null)} />
         </>
       )}

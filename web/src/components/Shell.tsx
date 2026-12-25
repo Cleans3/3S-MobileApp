@@ -2,7 +2,9 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import type { StaffMe } from '../api/types';
 import { staffRoleLabel } from '../lib/format';
 import { navigateTo, navItems, routeHref, routeLabel, type StaffRoute } from '../lib/router';
+import { notify } from '../lib/toast';
 import { BrandIcon } from './Icons';
+import { Toast } from './StatusBanner';
 
 interface ShellProps {
   me: StaffMe;
@@ -24,6 +26,9 @@ export function Shell({ me, route, onLogout, children }: ShellProps) {
     observer.observe(bar);
     return () => observer.disconnect();
   }, []);
+
+  // A message belongs to the page it was raised on.
+  useEffect(() => notify(null), [route]);
 
   return (
     <div className="app-shell">
@@ -74,6 +79,7 @@ export function Shell({ me, route, onLogout, children }: ShellProps) {
       <main className="main-area" tabIndex={-1}>
         {children}
       </main>
+      <Toast />
     </div>
   );
 }

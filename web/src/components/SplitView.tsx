@@ -19,8 +19,10 @@ export function SplitView<K extends string>({ info, lists, initial, render }: Sp
   const [open, setOpen] = useState<ReadonlySet<K>>(() => new Set(initial));
   const ref = useRef<HTMLDivElement>(null);
 
+  // The search bar stays in view unless this would open (almost) below the fold.
   useEffect(() => {
-    ref.current?.scrollIntoView({ block: 'nearest' });
+    const view = ref.current;
+    if (view && view.getBoundingClientRect().top > window.innerHeight - 200) view.scrollIntoView({ block: 'start' });
   }, []);
 
   return (

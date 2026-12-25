@@ -1,9 +1,10 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { toUserErrorMessage } from '../api/errors';
-import type { CopyItem, DeskTitle, MemberSummary, Ticket } from '../api/types';
+import type { DeskTitle, MemberSummary, Ticket } from '../api/types';
 import { addDays, copyStateLabel, formatDate, isFreeCopy, todayIsoDate } from '../lib/format';
 import { problemText } from '../lib/problems';
+import { whyNoFreeCopy } from '../lib/transfer';
 import { refreshAll, useLive } from '../lib/useLive';
 import { Modal } from './Modal';
 import { ProblemList } from './ProblemsModal';
@@ -275,17 +276,19 @@ function CopyChoice({ titleId, matchedCopyId, copyId, onPick, onChangeTitle }: C
   const copies = useLive(`picked-copies|${titleId}`, () => api.titleCopies(titleId));
   const [autoDone, setAutoDone] = useState(false);
 
-  // The scanned copy, or the only free one, is picked for the staff.
+  // The scanned copy, or else the first free one, is picked for the staff.
   useEffect(() => {
     if (!copies.data || autoDone) return;
     setAutoDone(true);
     if (copyId) return;
-    const free = copies.data.filter(isFreeCopy);
-    const auto = matchedCopyId ?? (free.length === 1 ? free[0]?.copyId : undefined);
+    const auto = matchedCopyId ?? copies.data.find(isFreeCopy)?.copyId;
     if (auto) onPick(auto);
   }, [copies.data]);
 
-  const offered = (list: CopyItem[]) => list.filter((c) => c.status === 'LENDABLE' || c.copyId === matchedCopyId);
+  const chosen = copies.data?.find((c) => c.copyId === copyId);
+  const others = copies.data?.filter((c) => isFreeCopy(c) && c.copyId !== copyId) ?? [];
+  const nothingFree = copies.data && !chosen && others.length === 0 ? copies.data : null;
+  const why = useLive(nothingFree ? `why|${titleId}` : null, () => whyNoFreeCopy(titleId, nothingFree ?? []));
 
   return (
     <>
@@ -298,25 +301,23 @@ function CopyChoice({ titleId, matchedCopyId, copyId, onPick, onChangeTitle }: C
         ) : null}
       </div>
       {copies.error ? <LoadError message={copies.error} onRetry={copies.reload} /> : null}
-      {copies.data ? (
-        offered(copies.data).length === 0 ? (
-          <p className="muted">Đầu sách này không có bản nào cho mượn.</p>
-        ) : (
-          <div className="row" role="group" aria-label="Chọn bản sao">
-            {offered(copies.data).map((c) => (
-              <button
-                key={c.copyId}
-                type="button"
-                className="btn btn-sm btn-toggle"
-                aria-pressed={c.copyId === copyId}
-                onClick={() => onPick(c.copyId)}
-              >
-                <span className="mono">{c.barcode}</span> · {copyStateLabel(c)}
-              </button>
-            ))}
-          </div>
-        )
+      {chosen ? (
+        <p className="chosen-copy">
+          Bản đã chọn: <strong className="mono">{chosen.barcode}</strong>
+          {chosen.shelf ? ` · kệ ${chosen.shelf}` : ''} · {copyStateLabel(chosen)}
+        </p>
       ) : null}
+      {others.length > 0 ? (
+        <div className="row copy-list" role="group" aria-label={chosen ? 'Đổi sang bản rảnh khác' : 'Chọn bản sao'}>
+          {others.map((c) => (
+            <button key={c.copyId} type="button" className="btn btn-sm mono" onClick={() => onPick(c.copyId)}>
+              {c.barcode}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {why.data ? <ProblemList problems={why.data} /> : null}
+      {why.error ? <LoadError message={why.error} onRetry={why.reload} /> : null}
     </>
   );
 }
