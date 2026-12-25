@@ -17,7 +17,8 @@ describe('problem texts', () => {
     expect(problemText(problem('UNPAID_FINE', { amountVnd: 12000 }))).toBe('Còn nợ tiền phạt 12.000 đ.');
     expect(problemText(problem('MEMBERSHIP_FEE_DUE', { amountVnd: 50000 }))).toBe('Chưa đóng phí thường niên 50.000 đ.');
     expect(problemText(problem('LOAN_LIMIT_REACHED', { count: 5, limit: 5 }))).toBe('Đã mượn 5/5 cuốn, đủ số tối đa.');
-    expect(problemText(problem('OVERDUE_LOAN', { count: 2 }))).toContain('2 cuốn quá hạn');
+    expect(problemText(problem('OVERDUE_LOAN', { count: 2, until: '2026-12-01' }))).toContain('2 cuốn quá hạn (hạn sớm nhất 01/12/2026)');
+    expect(problemText(problem('MEMBERSHIP_FEE_DUE', { amountVnd: 50000, until: '2026-12-01' }))).toContain('(hết hạn 01/12/2026)');
     expect(problemText(problem('OVERDUE_LOAN'))).toBe('Đang giữ cuốn quá hạn: trả trước rồi mới mượn tiếp.');
     expect(problemText(problem('RESERVED_BY_OTHER', { until: '2027-01-03' }))).toContain('03/01/2027');
     expect(problemText(problem('VALIDATION_FAILED', { until: '2027-01-08' }))).toContain('muộn nhất 08/01/2027');

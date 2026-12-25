@@ -10,13 +10,13 @@ export function problemText({ code, amountVnd, count, limit, until }: Problem): 
     case 'UNPAID_FINE':
       return `Còn nợ tiền phạt${money}.`;
     case 'OVERDUE_LOAN':
-      return `Đang giữ ${count ?? ''} cuốn quá hạn: trả trước rồi mới mượn tiếp.`.replace('  ', ' ');
+      return `Đang giữ ${count === null ? '' : `${count} `}cuốn quá hạn${date ? ` (hạn sớm nhất ${date})` : ''}: trả trước rồi mới mượn tiếp.`;
     case 'LOAN_LIMIT_REACHED':
       return count === null || limit === null
         ? 'Đã mượn đủ số sách tối đa.'
         : `Đã mượn ${count}/${limit} cuốn, đủ số tối đa.`;
     case 'MEMBERSHIP_FEE_DUE':
-      return `Chưa đóng phí thường niên${money}.`;
+      return `Chưa đóng phí thường niên${money}${date ? ` (hết hạn ${date})` : ''}.`;
     case 'FORBIDDEN':
       return 'Tài khoản đang bị tạm khóa.';
     case 'ALREADY_BORROWED_BY_YOU':
