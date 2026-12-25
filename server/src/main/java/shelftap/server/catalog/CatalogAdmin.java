@@ -22,12 +22,13 @@ import java.util.UUID;
 @Service
 public class CatalogAdmin {
     /** `CopyItem` of API.md. */
-    public record CopyItem(UUID copyId, UUID titleId, String barcode, String tagId, String shelf, String status, boolean onLoan) {
+    public record CopyItem(UUID copyId, UUID titleId, String barcode, String tagId, String shelf, String status, boolean onLoan, boolean held) {
     }
 
     private static final String COPY_SELECT = """
             select c.id, c.title_id, c.barcode, c.tag_id, c.shelf, c.status,
-                   exists (select 1 from loan l where l.copy_id = c.id and l.returned_at is null) as on_loan
+                   exists (select 1 from loan l where l.copy_id = c.id and l.returned_at is null) as on_loan,
+                   exists (select 1 from reservation r where r.held_copy_id = c.id and r.status = 'READY') as held
             from copy c\s""";
 
     private final JdbcClient jdbc;
@@ -98,7 +99,7 @@ public class CatalogAdmin {
         requireTitle(titleId);
         return jdbc.sql(COPY_SELECT + "where c.title_id = :id order by c.barcode, c.id").param("id", titleId)
                 .query((rs, n) -> new CopyItem(rs.getObject("id", UUID.class), rs.getObject("title_id", UUID.class), rs.getString("barcode"),
-                        rs.getString("tag_id"), rs.getString("shelf"), rs.getString("status"), rs.getBoolean("on_loan")))
+                        rs.getString("tag_id"), rs.getString("shelf"), rs.getString("status"), rs.getBoolean("on_loan"), rs.getBoolean("held")))
                 .list();
     }
 
@@ -145,7 +146,7 @@ public class CatalogAdmin {
     private Optional<CopyItem> copy(UUID id) {
         return jdbc.sql(COPY_SELECT + "where c.id = :id").param("id", id)
                 .query((rs, n) -> new CopyItem(rs.getObject("id", UUID.class), rs.getObject("title_id", UUID.class), rs.getString("barcode"),
-                        rs.getString("tag_id"), rs.getString("shelf"), rs.getString("status"), rs.getBoolean("on_loan")))
+                        rs.getString("tag_id"), rs.getString("shelf"), rs.getString("status"), rs.getBoolean("on_loan"), rs.getBoolean("held")))
                 .optional();
     }
 

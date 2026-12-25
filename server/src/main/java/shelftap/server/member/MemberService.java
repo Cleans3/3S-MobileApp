@@ -2,8 +2,6 @@ package shelftap.server.member;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import shelftap.server.account.EmailCodes;
 import shelftap.server.audit.AuditService;
 import shelftap.server.auth.LockoutService;
@@ -15,7 +13,6 @@ import shelftap.server.security.PasswordPolicy;
 import shelftap.server.security.Passwords;
 import shelftap.server.web.ApiException;
 import shelftap.server.web.ErrorCode;
-import shelftap.server.web.PageDto;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -29,17 +26,17 @@ import java.util.UUID;
 public class MemberService {
     /** `MemberSummary` of API.md: what a search list shows, national ID masked. */
     public record MemberSummary(UUID memberId, String fullName, String email, String memberType, List<Member.Discount> discounts, String status,
-                                String cccdMasked, boolean identityVerified) {
-        static MemberSummary of(Member m) {
+                                String cccdMasked, boolean identityVerified, String matchedBy, UUID matchedTicketId) {
+        static MemberSummary of(Member m, String matchedBy, UUID matchedTicketId) {
             return new MemberSummary(m.id, m.fullName, m.email, m.memberType().name(), m.discounts(), m.status.name(),
-                    m.cccd == null ? null : maskCccd(m.cccd), m.identityVerified);
+                    m.cccd == null ? null : maskCccd(m.cccd), m.identityVerified, matchedBy, matchedTicketId);
         }
     }
 
     /** `MemberDetail` of API.md: the full record the desk writes into the card profile. No password hash, no history. */
     public record MemberDetail(UUID memberId, String fullName, String email, LocalDate dateOfBirth, String cccd, String phone,
                                String memberType, List<Member.Discount> discounts, String status, boolean mustChangePassword, Instant createdAt,
-                               List<MemberCard> cards, boolean identityVerified) {
+                               MemberCard card, List<MemberCard> cards, boolean identityVerified) {
     }
 
     /** `MemberCard` of API.md. The key itself is never returned, only whether one is registered. */
@@ -79,13 +76,6 @@ public class MemberService {
         return members.findById(memberId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "member not found"));
     }
 
-    /** Staff search: part of name or email, or a whole phone number or CCCD. Ordered by name, then id so pages are stable. */
-    public PageDto<MemberSummary> search(String q, int page, int size) {
-        String pattern = "%" + escapeLike(q.toLowerCase(Locale.ROOT)) + "%";
-        var result = members.search(q, pattern, pii.index(q), PageRequest.of(page, size, Sort.by("fullName", "id")));
-        return new PageDto<>(result.getContent().stream().map(MemberSummary::of).toList(), page, size, result.getTotalElements());
-    }
-
     /** Staff reads one member's full record with every card. The read is audited: it exposes the national ID (Law 91/2025/QH15, Decree 356/2025/NĐ-CP). */
     @Transactional
     public MemberDetail detail(UUID memberId) {
@@ -96,8 +86,11 @@ public class MemberService {
 
     private MemberDetail toDetail(Member m) {
         List<MemberCard> memberCards = cards.findByMemberIdOrderByIssuedAtDesc(m.id).stream().map(MemberCard::of).toList();
+        // The one card that counts: ACTIVE or BLOCKED (issuing revokes the others), else the newest.
+        MemberCard current = memberCards.stream().filter(c -> c.status().equals("ACTIVE") || c.status().equals("BLOCKED")).findFirst()
+                .orElse(memberCards.isEmpty() ? null : memberCards.getFirst());
         return new MemberDetail(m.id, m.fullName, m.email, m.dateOfBirth, m.cccd, m.phone, m.memberType().name(), m.discounts(), m.status.name(),
-                m.mustChangePassword, m.createdAt, memberCards, m.identityVerified);
+                m.mustChangePassword, m.createdAt, current, memberCards, m.identityVerified);
     }
 
     /**

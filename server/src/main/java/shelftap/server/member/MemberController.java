@@ -67,6 +67,7 @@ class MemberController {
     record StatusRequest(@NotNull Member.Status status) {
     }
 
+    private final MemberSearch search;
     private final MemberService members;
     private final SessionService sessions;
     private final LoanViews views;
@@ -74,8 +75,9 @@ class MemberController {
     private final AccountMails mails;
     private final DataRightsService dataRights;
 
-    MemberController(MemberService members, SessionService sessions, LoanViews views, FineRepository fines, AccountMails mails,
+    MemberController(MemberSearch search, MemberService members, SessionService sessions, LoanViews views, FineRepository fines, AccountMails mails,
                      DataRightsService dataRights) {
+        this.search = search;
         this.mails = mails;
         this.dataRights = dataRights;
         this.members = members;
@@ -149,7 +151,7 @@ class MemberController {
         if (page < 0 || size < 1 || q.length() > MAX_QUERY || (long) page * capped > Integer.MAX_VALUE) {
             throw new ApiException(ErrorCode.VALIDATION_FAILED, "page, size or q out of range");
         }
-        return members.search(q.strip(), page, capped);
+        return search.search(q.strip(), page, capped);
     }
 
     @GetMapping("/{memberId}")

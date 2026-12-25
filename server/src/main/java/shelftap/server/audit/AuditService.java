@@ -10,6 +10,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -72,7 +73,15 @@ public class AuditService {
         write(actor, deviceId == null ? null : deviceId.toString(), action, target, outcome);
     }
 
+    /** How long a read stands for the same read again: pages that refresh themselves must not flood the log. */
+    private static final Duration VIEW_REPEAT = Duration.ofMinutes(5);
+
     private void write(Actor actor, String deviceId, String action, String target, String outcome) {
+        // Only reads end in _VIEW: a row about a change is never skipped.
+        if (action.endsWith("_VIEW") && repo.existsByActorIdAndActionAndTargetAndOutcomeAndAtAfter(
+                actor.id(), action, target, outcome, clock.instant().minus(VIEW_REPEAT))) {
+            return;
+        }
         AuditLog row = new AuditLog();
         row.at = clock.instant();
         row.actorType = actor.type();

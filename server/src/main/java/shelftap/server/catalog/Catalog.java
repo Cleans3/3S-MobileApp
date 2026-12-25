@@ -37,7 +37,7 @@ public class Catalog {
     private static final Pattern COMBINING_MARKS = Pattern.compile("\\p{Mn}+");
 
     /** Lendable, not out, and not held for a reservation. */
-    private static final String AVAILABLE = """
+    static final String AVAILABLE = """
             (select count(*) from copy c where c.title_id = t.id and c.status = 'LENDABLE'
                and not exists (select 1 from loan l where l.copy_id = c.id and l.returned_at is null)
                and not exists (select 1 from reservation r where r.held_copy_id = c.id and r.status = 'READY'))""";
