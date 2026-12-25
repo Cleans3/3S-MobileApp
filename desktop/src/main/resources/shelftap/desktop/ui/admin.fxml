@@ -50,7 +50,7 @@
             <Label fx:id="maxRenewals" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
             <Label text="Tiền phạt" GridPane.rowIndex="3"/>
             <Label fx:id="finePerDay" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
-            <Label text="Phí thường niên" GridPane.rowIndex="4"/>
+            <Label text="Phí thường niên" GridPane.rowIndex="4" GridPane.valignment="TOP"/>
             <VBox GridPane.rowIndex="4" GridPane.columnIndex="1" spacing="2">
                 <Label fx:id="feeBase"/>
                 <Label fx:id="feeStudent"/>

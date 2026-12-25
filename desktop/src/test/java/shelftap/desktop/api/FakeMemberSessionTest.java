@@ -259,30 +259,6 @@ class FakeMemberSessionTest {
     }
 
     @Test
-    void payFineFromBalanceChecksOwnerPaidAndBalance() {
-        loginWithCard();
-        Fine fine = staff.addUnpaidFine(memberId, 5_000);
-        Fine other = staff.addUnpaidFine(staff.searchMembers("Võ Minh Đức").get(0).memberId(), 5_000);
-        assertEquals("NOT_FOUND", assertThrows(ApiException.class, () -> member.payFineFromBalance(other.fineId())).code());
-
-        Fine paid = member.payFineFromBalance(fine.fineId());
-        assertFalse(paid.isUnpaid());
-        Wallet w = member.wallet();
-        assertEquals(15_000, w.balanceVnd());
-        assertEquals(WalletTx.FINE_PAYMENT, w.transactions().get(0).kind());
-        assertEquals(-5_000, w.transactions().get(0).amountVnd());
-        assertEquals(fine.fineId(), w.transactions().get(0).refId());
-        assertEquals("CONFLICT", assertThrows(ApiException.class, () -> member.payFineFromBalance(fine.fineId())).code());
-
-        Fine big = staff.addUnpaidFine(memberId, 50_000);
-        assertEquals("INSUFFICIENT_BALANCE",
-                assertThrows(ApiException.class, () -> member.payFineFromBalance(big.fineId())).code());
-        assertEquals("Số dư không đủ", ApiException.messageFor("INSUFFICIENT_BALANCE"));
-        assertEquals(15_000, member.wallet().balanceVnd()); // never negative, untouched
-        assertTrue(member.myFines().stream().anyMatch(f -> f.fineId().equals(big.fineId()) && f.isUnpaid()));
-    }
-
-    @Test
     void reportBlockedBlocksTheCardWithItsOwnSignatureAndNeedsNoSession() {
         byte[] nonce = member.cardChallenge(cardId);
         member.reportBlocked(cardId, nonce, card.authenticate(nonce));

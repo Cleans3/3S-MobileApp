@@ -29,13 +29,14 @@
             <Button fx:id="searchButton" text="Tìm" onAction="#onSearch"/>
         </HBox>
         <TableView fx:id="table" VBox.vgrow="ALWAYS">
+            <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS"/></columnResizePolicy>
             <columns>
-                <TableColumn fx:id="nameCol" text="Họ tên" prefWidth="170"/>
+                <TableColumn fx:id="nameCol" text="Họ tên" prefWidth="170" minWidth="150"/>
                 <TableColumn fx:id="emailCol" text="Email" prefWidth="180"/>
-                <TableColumn fx:id="typeCol" text="Ưu đãi" prefWidth="120"/>
-                <TableColumn fx:id="statusCol" text="Trạng thái" prefWidth="80"/>
-                <TableColumn fx:id="cccdCol" text="CCCD" prefWidth="105"/>
-                <TableColumn fx:id="identityCol" text="Danh tính" prefWidth="150"/>
+                <TableColumn fx:id="typeCol" text="Ưu đãi" prefWidth="125" minWidth="115"/>
+                <TableColumn fx:id="statusCol" text="Trạng thái" prefWidth="85" minWidth="85"/>
+                <TableColumn fx:id="cccdCol" text="CCCD" prefWidth="100" minWidth="100"/>
+                <TableColumn fx:id="identityCol" text="Danh tính" prefWidth="115" minWidth="105"/>
             </columns>
             <placeholder><Label text="Chưa có kết quả. Bấm Tìm (để trống để xem tất cả)."/></placeholder>
         </TableView>
@@ -75,11 +76,12 @@
             </HBox>
             <Label text="Thẻ đã phát hành" styleClass="section"/>
             <TableView fx:id="cardsTable" prefHeight="120">
+                <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS"/></columnResizePolicy>
                 <columns>
                     <TableColumn fx:id="cardIdCol" text="Số thẻ" prefWidth="150"/>
                     <TableColumn fx:id="cardStatusCol" text="Trạng thái" prefWidth="90"/>
-                    <TableColumn fx:id="cardIssuedCol" text="Ngày phát hành" prefWidth="130"/>
-                    <TableColumn fx:id="cardKeyCol" text="Khóa công khai" prefWidth="100"/>
+                    <TableColumn fx:id="cardIssuedCol" text="Ngày phát hành" prefWidth="130" minWidth="120"/>
+                    <TableColumn fx:id="cardKeyCol" text="Khóa công khai" prefWidth="120" minWidth="115"/>
                 </columns>
                 <placeholder><Label text="Chưa có thẻ"/></placeholder>
             </TableView>
@@ -90,25 +92,27 @@
 
             <Label text="Sách đang mượn" styleClass="section"/>
             <TableView fx:id="loansTable" prefHeight="135">
+                <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS"/></columnResizePolicy>
                 <columns>
-                    <TableColumn fx:id="loanCodeCol" text="Phiếu" prefWidth="90"/>
-                    <TableColumn fx:id="loanTitleCol" text="Tên sách" prefWidth="180"/>
-                    <TableColumn fx:id="loanBarcodeCol" text="Mã vạch" prefWidth="95"/>
-                    <TableColumn fx:id="loanOutCol" text="Ngày mượn" prefWidth="90"/>
-                    <TableColumn fx:id="loanDueCol" text="Hạn trả" prefWidth="90"/>
+                    <TableColumn fx:id="loanCodeCol" text="Phiếu" prefWidth="85" minWidth="82"/>
+                    <TableColumn fx:id="loanTitleCol" text="Tên sách" prefWidth="160"/>
+                    <TableColumn fx:id="loanBarcodeCol" text="Mã vạch" prefWidth="150"/>
+                    <TableColumn fx:id="loanOutCol" text="Ngày mượn" prefWidth="85" minWidth="82"/>
+                    <TableColumn fx:id="loanDueCol" text="Hạn trả" prefWidth="85" minWidth="82"/>
                 </columns>
                 <placeholder><Label text="Không có sách đang mượn"/></placeholder>
             </TableView>
 
             <HBox spacing="10" alignment="CENTER_LEFT">
-                <Label text="Tiền phạt chưa trả" styleClass="section"/>
+                <Label text="Tiền phạt" styleClass="section"/>
                 <Label fx:id="fineTotalLabel" text="Tiền phạt chưa trả: 0 đ" styleClass="fine-clear"/>
             </HBox>
             <TableView fx:id="finesTable" prefHeight="125">
+                <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS"/></columnResizePolicy>
                 <columns>
-                    <TableColumn fx:id="fineAmountCol" text="Số tiền" prefWidth="110"/>
-                    <TableColumn fx:id="fineStatusCol" text="Trạng thái" prefWidth="170"/>
-                    <TableColumn fx:id="fineActionCol" text="Thao tác" prefWidth="140"/>
+                    <TableColumn fx:id="fineAmountCol" text="Số tiền" prefWidth="210" minWidth="200"/>
+                    <TableColumn fx:id="fineStatusCol" text="Trạng thái" prefWidth="175"/>
+                    <TableColumn fx:id="fineActionCol" text="Thao tác" prefWidth="100"/>
                 </columns>
                 <placeholder><Label text="Không có khoản phạt"/></placeholder>
             </TableView>
