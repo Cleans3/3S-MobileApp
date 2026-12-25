@@ -97,7 +97,7 @@ class HttpLibraryApiTest {
         loggedIn("A1", "R1", 900);
         server.on("GET /api/members", r -> Response.json(200, """
                 {"items":[{"memberId":"%s","fullName":"Nguyễn Văn An","email":"an@x.test","memberType":"STUDENT",
-                 "status":"ACTIVE","cccdMasked":"********0101","identityVerified":true,"extra":"ignored"}],"page":0,"size":20,"total":1}"""
+                 "status":"ACTIVE","cccdMasked":"********0101","identityVerified":true,"discounts":["STUDENT"],"extra":"ignored"}],"page":0,"size":20,"total":1}"""
                 .formatted(MEMBER_ID)));
 
         List<MemberSummary> found = api.searchMembers("Văn An");
@@ -106,7 +106,7 @@ class HttpLibraryApiTest {
         assertEquals("A1", marker(req));
         assertTrue(req.header("Authorization").startsWith("Bearer ey"));
         assertEquals("q=V%C4%83n+An&page=0&size=20", req.query());
-        assertEquals(List.of(new MemberSummary(MEMBER_ID, "Nguyễn Văn An", "an@x.test", "STUDENT", "ACTIVE", "********0101", true)), found);
+        assertEquals(List.of(new MemberSummary(MEMBER_ID, "Nguyễn Văn An", "an@x.test", "STUDENT", "ACTIVE", "********0101", true, List.of("STUDENT"))), found);
     }
 
     @Test
@@ -282,7 +282,7 @@ class HttpLibraryApiTest {
         server.on("POST /api/cards", r -> new Response(500, "text/html", "<html>oops</html>"));
         server.on("GET /api/members/" + MEMBER_ID, r -> Response.problem(500, "INTERNAL_ERROR"));
 
-        NewMember m = new NewMember("A", "a@x.test", LocalDate.of(2000, 1, 1), "079204000101", "0912000101", "STUDENT", "initial-password-15");
+        NewMember m = new NewMember("A", "a@x.test", LocalDate.of(2000, 1, 1), "079204000101", "0912000101", java.util.List.of("STUDENT"), "initial-password-15");
         assertEquals("VALIDATION_FAILED", assertThrows(ApiException.class, () -> api.createMember(m)).code());
         ApiException blocked = assertThrows(ApiException.class, () -> api.adminResponse(CARD_ID, new byte[16]));
         assertEquals("CARD_NOT_ACTIVE", blocked.code());
@@ -316,7 +316,7 @@ class HttpLibraryApiTest {
         server.on("POST /api/members", r -> Response.json(201, "{\"memberId\":\"" + MEMBER_ID + "\",\"emailSent\":true}"));
 
         CreatedMember created = api.createMember(new NewMember("Nguyễn Văn An", "an@x.test", LocalDate.of(2004, 5, 17),
-                "079204000101", "0912000101", "STUDENT", "initial-password-15"));
+                "079204000101", "0912000101", java.util.List.of("STUDENT"), "initial-password-15"));
 
         assertEquals(MEMBER_ID, created.memberId());
         assertTrue(created.emailSent());
@@ -324,6 +324,7 @@ class HttpLibraryApiTest {
         assertEquals("2004-05-17", body.get("dateOfBirth").asText());
         assertEquals("initial-password-15", body.get("initialPassword").asText());
         assertEquals("Nguyễn Văn An", body.get("fullName").asText());
+        assertEquals("STUDENT", body.get("discounts").get(0).asText());
         assertEquals(7, body.size());
     }
 
@@ -569,6 +570,8 @@ class HttpLibraryApiTest {
         assertTrue(body.get("coverUrl").isNull());
 
         api.updateTitle(TITLE_ID, in);
+        JsonNode put = JSON.readTree(server.requests("PUT /api/titles/" + TITLE_ID).get(0).body());
+        assertFalse(put.has("replacementPriceVnd"), "an absent price keeps the stored one; null would reset it");
         api.deleteTitle(TITLE_ID);
         assertEquals(1, server.requests("PUT /api/titles/" + TITLE_ID).size());
         assertEquals(1, server.requests("DELETE /api/titles/" + TITLE_ID).size());
@@ -610,16 +613,17 @@ class HttpLibraryApiTest {
         server.on("PUT /api/members/" + MEMBER_ID, r -> Response.json(200, memberDetailJson()));
 
         MemberDetail d = api.updateMember(MEMBER_ID, new MemberEdit("Nguyễn Văn An", "an@x.test",
-                LocalDate.of(2004, 5, 17), "079204000101", "0912000101", "STUDENT"));
+                LocalDate.of(2004, 5, 17), "079204000101", "0912000101", java.util.List.of("STUDENT")));
 
         JsonNode body = JSON.readTree(server.requests("PUT /api/members/" + MEMBER_ID).get(0).body());
         assertEquals("2004-05-17", body.get("dateOfBirth").asText());
+        assertEquals("STUDENT", body.get("discounts").get(0).asText());
         assertEquals(6, body.size());
         assertEquals("STUDENT", d.memberType());
 
         server.on("PUT /api/members/" + MEMBER_ID, r -> Response.problem(409, "CONFLICT"));
         assertEquals("CONFLICT", assertThrows(ApiException.class, () -> api.updateMember(MEMBER_ID,
-                new MemberEdit("A", "a@x.test", LocalDate.of(2000, 1, 1), "079204000101", "0912000101", "STUDENT"))).code());
+                new MemberEdit("A", "a@x.test", LocalDate.of(2000, 1, 1), "079204000101", "0912000101", java.util.List.of("STUDENT")))).code());
     }
 
     @Test
@@ -675,7 +679,8 @@ class HttpLibraryApiTest {
         String staff = "{\"staffId\":\"" + STAFF_ID + "\",\"username\":\"lib2\",\"role\":\"LIBRARIAN\","
                 + "\"active\":true,\"createdAt\":\"2026-12-01T00:00:00Z\"}";
         server.on("GET /api/policy", r -> Response.json(200, "{\"loanDays\":14,\"maxLoans\":5,\"maxRenewals\":1,"
-                + "\"finePerDayVnd\":1000,\"annualFeeVnd\":{\"STUDENT\":50000,\"STAFF\":0,\"PUBLIC\":100000}}"));
+                + "\"finePerDayVnd\":1000,\"annualFeeBaseVnd\":100000,\"discountPercent\":{\"STUDENT\":50,\"STAFF\":100},"
+                + "\"annualFeeVnd\":{\"STUDENT\":50000,\"STAFF\":0,\"PUBLIC\":100000}}"));
         server.on("GET /api/staff", r -> Response.json(200, "[" + staff + "]"));
         server.on("POST /api/staff", r -> Response.json(201, staff));
         server.on("PUT /api/staff/" + STAFF_ID, r -> Response.json(200, staff.replace("true", "false")));
@@ -684,6 +689,8 @@ class HttpLibraryApiTest {
         Policy p = api.policy();
         assertEquals(14, p.loanDays());
         assertEquals(100_000L, p.annualFeeVnd().get("PUBLIC"));
+        assertEquals(100_000L, p.annualFeeBaseVnd());
+        assertEquals(50, p.discountPercent().get("STUDENT"));
 
         assertEquals("lib2", api.staff().get(0).username());
         api.createStaff("lib2", "x@x.test", "a-long-enough-password", "LIBRARIAN");
@@ -981,4 +988,37 @@ class HttpLibraryApiTest {
             return now;
         }
     }
+    @Test
+    void ticketsHandOverAndTheDecisionUseTheContractShapes() throws Exception {
+        loggedIn("A1", "R1", 900);
+        String ticketId = "60000000-0000-4000-8000-000000000001";
+        String ticket = """
+                {"report":{"kind":"DAMAGED","source":"MEMBER","reportedAt":"2026-12-01T10:00:00Z"},
+                 "charges":{"lostVnd":150000,"majorVnd":150000,"minorVnd":45000},"ticketId":"%s","code":"PM-000123",
+                 "status":"BORROWED","source":"DESK","loanId":"30000000-0000-4000-8000-000000000001","title":"Truyện Kiều"}"""
+                .formatted(ticketId);
+        server.on("GET /api/desk/tickets", r -> Response.json(200, "{\"items\":[" + ticket + "],\"page\":0,\"size\":50,\"total\":1}"));
+        server.on("POST /api/desk/tickets/" + ticketId + "/hand-over", r -> Response.json(200, ticket));
+        server.on("POST /api/desk/tickets/" + ticketId + "/resolve", r -> Response.json(200, "{\"ticket\":" + ticket
+                + ",\"charge\":{\"fineId\":\"f\",\"loanId\":\"l\",\"amountVnd\":45000,\"paidAt\":null,\"kind\":\"DAMAGED\"},"
+                + "\"overdueFine\":null,\"held\":true,\"heldFor\":{\"reservationId\":\"r\",\"memberId\":\"m\","
+                + "\"fullName\":\"Trần Thị Bình\",\"holdUntil\":\"2026-12-04T10:00:00Z\"}}"));
+
+        Ticket found = api.deskTickets(MEMBER_ID, "BORROWED").get(0);
+        assertEquals("status=BORROWED&memberId=" + MEMBER_ID + "&size=50",
+                server.requests("GET /api/desk/tickets").get(0).query());
+        assertEquals(45_000, found.charges().minorVnd());
+        assertEquals("PM-000123", api.handOver(ticketId).code());
+
+        ResolveResult r = api.resolveTicket(ticketId, "DAMAGED_MINOR", null);
+        api.resolveTicket(ticketId, "DAMAGED_MINOR", 0L);
+        assertEquals("DAMAGED", r.charge().kind());
+        assertEquals("Trần Thị Bình", r.heldFor().fullName());
+        var posts = server.requests("POST /api/desk/tickets/" + ticketId + "/resolve");
+        JsonNode suggested = JSON.readTree(posts.get(0).body());
+        assertEquals(1, suggested.size(), "the suggested amount is not sent back");
+        assertEquals("DAMAGED_MINOR", suggested.get("outcome").asText());
+        assertEquals(0, JSON.readTree(posts.get(1).body()).get("chargeVnd").asLong(), "0 = no charge is sent");
+    }
+
 }

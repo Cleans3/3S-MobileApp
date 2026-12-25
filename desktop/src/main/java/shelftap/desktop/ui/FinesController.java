@@ -49,7 +49,7 @@ public class FinesController {
         });
         Ui.col(memberCol, f -> f.fullName() == null ? "(thành viên đã xóa dữ liệu)" : f.fullName());
         Ui.col(titleCol, f -> f.title() == null ? "—" : f.title()); // null once the loan is anonymised
-        Ui.col(amountCol, f -> Ui.vnd(f.amountVnd()));
+        Ui.col(amountCol, f -> Ui.fineAmount(f.amountVnd(), f.kind()));
         Ui.col(statusCol, f -> f.isUnpaid() ? "Chưa thu" : "Đã thu (" + Ui.dateTime(f.paidAt()) + ")");
         actionCol.setCellValueFactory(cd -> new ReadOnlyObjectWrapper<>(cd.getValue()));
         actionCol.setCellFactory(c -> new TableCell<>() {

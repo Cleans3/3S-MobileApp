@@ -55,7 +55,8 @@
         <Label text="Sách đang mượn" styleClass="section"/>
         <TableView fx:id="loansTable" prefHeight="160">
             <columns>
-                <TableColumn fx:id="loanTitleCol" text="Tên sách" prefWidth="280"/>
+                <TableColumn fx:id="loanCodeCol" text="Phiếu" prefWidth="90"/>
+                <TableColumn fx:id="loanTitleCol" text="Tên sách" prefWidth="240"/>
                 <TableColumn fx:id="loanBarcodeCol" text="Mã vạch" prefWidth="120"/>
                 <TableColumn fx:id="loanOutCol" text="Ngày mượn" prefWidth="120"/>
                 <TableColumn fx:id="loanDueCol" text="Hạn trả" prefWidth="120"/>

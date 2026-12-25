@@ -21,7 +21,7 @@ public final class MemberForm {
     /** Vietnamese problems with the form, empty if it can be sent. {@code today} is for the date-of-birth check. */
     public static List<String> problems(NewMember m, LocalDate today) {
         List<String> out = new ArrayList<>(problems(new MemberEdit(m.fullName(), m.email(), m.dateOfBirth(), m.cccd(),
-                m.phone(), m.memberType()), today));
+                m.phone(), m.discounts()), today));
         String pw = m.initialPassword();
         if (pw == null || pw.length() < StaffForm.PASSWORD_MIN || pw.length() > StaffForm.PASSWORD_MAX) {
             // The server also runs the password policy (400 PASSWORD_TOO_WEAK for a common one): its message is shown as is.
@@ -59,8 +59,8 @@ public final class MemberForm {
             // The server takes "+" and 15 digits, but the card's phone field (card-spec §6, tag 05) holds 15 characters.
             out.add("Số điện thoại quá dài để ghi lên thẻ (tối đa 15 ký tự, kể cả dấu +).");
         }
-        if (m.memberType() == null || !LibraryApi.MEMBER_TYPES.contains(m.memberType())) {
-            out.add("Chưa chọn loại thành viên.");
+        if (m.discounts() == null || !LibraryApi.DISCOUNTS.containsAll(m.discounts())) {
+            out.add("Ưu đãi không hợp lệ.");
         }
         return out;
     }

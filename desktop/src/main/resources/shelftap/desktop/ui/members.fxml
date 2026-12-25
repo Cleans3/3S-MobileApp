@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.scene.control.CheckBox?>
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.ComboBox?>
@@ -31,7 +32,7 @@
             <columns>
                 <TableColumn fx:id="nameCol" text="Họ tên" prefWidth="170"/>
                 <TableColumn fx:id="emailCol" text="Email" prefWidth="180"/>
-                <TableColumn fx:id="typeCol" text="Loại" prefWidth="95"/>
+                <TableColumn fx:id="typeCol" text="Ưu đãi" prefWidth="120"/>
                 <TableColumn fx:id="statusCol" text="Trạng thái" prefWidth="80"/>
                 <TableColumn fx:id="cccdCol" text="CCCD" prefWidth="105"/>
                 <TableColumn fx:id="identityCol" text="Danh tính" prefWidth="150"/>
@@ -59,7 +60,7 @@
                 <Label fx:id="dCccd" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
                 <Label text="Số điện thoại" GridPane.rowIndex="4"/>
                 <Label fx:id="dPhone" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
-                <Label text="Loại" GridPane.rowIndex="5"/>
+                <Label text="Ưu đãi" GridPane.rowIndex="5"/>
                 <Label fx:id="dType" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
                 <Label text="Trạng thái" GridPane.rowIndex="6"/>
                 <Label fx:id="dStatus" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
@@ -90,7 +91,8 @@
             <Label text="Sách đang mượn" styleClass="section"/>
             <TableView fx:id="loansTable" prefHeight="135">
                 <columns>
-                    <TableColumn fx:id="loanTitleCol" text="Tên sách" prefWidth="200"/>
+                    <TableColumn fx:id="loanCodeCol" text="Phiếu" prefWidth="90"/>
+                    <TableColumn fx:id="loanTitleCol" text="Tên sách" prefWidth="180"/>
                     <TableColumn fx:id="loanBarcodeCol" text="Mã vạch" prefWidth="95"/>
                     <TableColumn fx:id="loanOutCol" text="Ngày mượn" prefWidth="90"/>
                     <TableColumn fx:id="loanDueCol" text="Hạn trả" prefWidth="90"/>
@@ -132,8 +134,11 @@
                         <TextField fx:id="fCccd" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
                         <Label text="Số điện thoại" GridPane.rowIndex="4"/>
                         <TextField fx:id="fPhone" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
-                        <Label text="Loại thành viên" GridPane.rowIndex="5"/>
-                        <ComboBox fx:id="fType" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+                        <Label text="Ưu đãi phí" GridPane.rowIndex="5"/>
+                        <HBox spacing="12" GridPane.rowIndex="5" GridPane.columnIndex="1">
+                            <CheckBox fx:id="fStudent" text="Sinh viên"/>
+                            <CheckBox fx:id="fStaff" text="Cán bộ"/>
+                        </HBox>
                         <Label text="Mật khẩu ban đầu" GridPane.rowIndex="6"/>
                         <HBox fx:id="fPasswordHost" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
                     </GridPane>

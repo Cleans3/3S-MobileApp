@@ -27,7 +27,7 @@
         <columns>
             <TableColumn fx:id="memberCol" text="Thành viên" prefWidth="200"/>
             <TableColumn fx:id="titleCol" text="Tên sách" prefWidth="260"/>
-            <TableColumn fx:id="amountCol" text="Số tiền" prefWidth="100"/>
+            <TableColumn fx:id="amountCol" text="Số tiền" minWidth="170" prefWidth="100"/>
             <TableColumn fx:id="statusCol" text="Trạng thái" prefWidth="190"/>
             <TableColumn fx:id="actionCol" text="Thao tác" prefWidth="150"/>
         </columns>

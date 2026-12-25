@@ -19,6 +19,7 @@ import javafx.util.Duration;
 import shelftap.desktop.api.Topup;
 
 import java.time.Instant;
+import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
 /**
@@ -37,6 +38,8 @@ public final class TopupDialog {
     private final TextField customField = new TextField();
     private final Label message = new Label();
     private final VBox pickBox = new VBox(10);
+    private final VBox quickBox = new VBox(10);
+    private final Label pickTitle = new Label("Chọn số tiền cần nạp");
     private final VBox qrBox = new VBox(10);
     private final ImageView qrView = new ImageView();
     private final Label amountLabel = new Label();
@@ -74,6 +77,16 @@ public final class TopupDialog {
         return d;
     }
 
+    /** The same dialog for "Nạp đúng X đ để trả": the server picks the amount (what is short) and then pays the bills. */
+    public static TopupDialog openSettle(AppContext ctx, Window owner, Consumer<Topup> onPaid, Runnable onClosed) {
+        TopupDialog d = open(ctx, owner, onPaid, onClosed);
+        d.quickBox.setVisible(false);
+        d.quickBox.setManaged(false);
+        d.pickTitle.setText("Nạp đúng số tiền còn thiếu");
+        d.request(d.ctx.memberSession()::createSettleTopup);
+        return d;
+    }
+
     /** Closes the dialog and stops its timers (also used when the kiosk session ends). */
     public void close() {
         stage.close();
@@ -81,8 +94,7 @@ public final class TopupDialog {
     }
 
     private void build() {
-        Label title = new Label("Chọn số tiền cần nạp");
-        title.getStyleClass().add("section");
+        pickTitle.getStyleClass().add("section");
         FlowPane quick = new FlowPane(8, 8);
         for (long amount : QUICK_AMOUNTS) {
             Button b = new Button(Ui.vnd(amount));
@@ -101,7 +113,8 @@ public final class TopupDialog {
         Button cancelButton = new Button("Hủy");
         cancelButton.setCancelButton(true);
         cancelButton.setOnAction(e -> close());
-        pickBox.getChildren().addAll(title, quick, custom, cancelButton);
+        quickBox.getChildren().addAll(quick, custom);
+        pickBox.getChildren().addAll(pickTitle, quickBox, cancelButton);
 
         qrView.setPreserveRatio(true);
         amountLabel.getStyleClass().add("title");
@@ -144,8 +157,12 @@ public final class TopupDialog {
             Ui.status(message, "Số tiền nạp từ 10.000 đ đến 2.000.000 đ.", false);
             return;
         }
+        request(() -> ctx.memberSession().createTopup(amountVnd));
+    }
+
+    private void request(Callable<Topup> create) {
         Ui.status(message, "Đang tạo mã QR...", true);
-        ctx.run(() -> ctx.memberSession().createTopup(amountVnd), t -> {
+        ctx.run(create, t -> {
             if (finished) {
                 return;
             }

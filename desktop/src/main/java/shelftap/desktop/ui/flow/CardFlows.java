@@ -421,7 +421,7 @@ public final class CardFlows {
         out.add(diff("Ngày sinh", onCard, expected, Profile::dateOfBirth));
         out.add(diff("CCCD", onCard, expected, Profile::cccd));
         out.add(diff("Số điện thoại", onCard, expected, Profile::phone));
-        out.add(diff("Loại thành viên", onCard, expected, p -> p.memberType() == null ? null : memberTypeLabel(p.memberType().name())));
+        out.add(diff("Ưu đãi", onCard, expected, p -> p.memberType() == null ? null : memberTypeLabel(p.memberType().name())));
         out.add(diff("Hạn thẻ", onCard, expected, Profile::cardExpiry));
         return out;
     }
@@ -461,9 +461,15 @@ public final class CardFlows {
         return switch (apiType) {
             case "STUDENT" -> "Sinh viên";
             case "STAFF" -> "Cán bộ";
-            case "PUBLIC" -> "Bạn đọc ngoài";
+            case "PUBLIC" -> "Không ưu đãi";
             default -> apiType;
         };
+    }
+
+    /** The member's fee discounts, "—" when there is none. */
+    public static String discountsLabel(java.util.List<String> discounts) {
+        return discounts == null || discounts.isEmpty() ? "—"
+                : discounts.stream().map(CardFlows::memberTypeLabel).collect(java.util.stream.Collectors.joining(", "));
     }
 
     /** Vietnamese label of an API card status. */

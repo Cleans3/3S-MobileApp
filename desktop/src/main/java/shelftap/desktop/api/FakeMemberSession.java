@@ -55,6 +55,34 @@ public final class FakeMemberSession implements MemberSession {
     }
 
     @Override
+    public List<Reservation> myReservations() {
+        return backend.reservationsFor(requireMember());
+    }
+
+    @Override
+    public Bills bills() {
+        return backend.billsFor(requireMember());
+    }
+
+    @Override
+    public Bills payBills() {
+        String member = requireMember();
+        if (!pinBound()) {
+            throw new ApiException(403, "STEP_UP_REQUIRED");
+        }
+        return backend.payBillsFor(member);
+    }
+
+    @Override
+    public Topup createSettleTopup() {
+        String member = requireMember();
+        if (!pinBound()) {
+            throw new ApiException(403, "STEP_UP_REQUIRED");
+        }
+        return backend.createSettleTopupFor(member);
+    }
+
+    @Override
     public Loan borrow(String tagId) {
         return backend.checkoutFor(requireMember(), tagId);
     }

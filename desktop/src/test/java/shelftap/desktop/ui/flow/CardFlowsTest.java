@@ -327,7 +327,7 @@ class CardFlowsTest {
     @Test
     void memberFormMirrorsServerRules() {
         var ok = new shelftap.desktop.api.NewMember("Đỗ Thị Hoa", "hoa@shelftap.test", LocalDate.of(2001, 2, 3),
-                "079301000999", "0912000999", "STUDENT", "mat-khau-ban-dau");
+                "079301000999", "0912000999", java.util.List.of("STUDENT"), "mat-khau-ban-dau");
         assertTrue(MemberForm.problems(ok, LocalDate.now(CLOCK)).isEmpty());
         String id = api.createMember(ok).memberId();
         assertNotNull(id);
@@ -337,7 +337,7 @@ class CardFlowsTest {
 
         // The server takes "+" and 15 digits, the card's phone field only 15 characters.
         var longPhone = new shelftap.desktop.api.NewMember("Đỗ Thị Hoa", "hoa2@shelftap.test", LocalDate.of(2001, 2, 3),
-                "079301000998", "+849120009981234", "STUDENT", "mat-khau-ban-dau");
+                "079301000998", "+849120009981234", java.util.List.of("STUDENT"), "mat-khau-ban-dau");
         assertEquals(1, MemberForm.problems(longPhone, LocalDate.now(CLOCK)).size());
     }
 

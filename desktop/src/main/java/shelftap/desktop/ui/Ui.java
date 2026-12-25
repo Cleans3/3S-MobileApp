@@ -227,8 +227,29 @@ public final class Ui {
             case "TOPUP_CASH" -> "Nạp tiền mặt";
             case "ANNUAL_FEE" -> "Phí thường niên";
             case "FINE_PAYMENT" -> "Trả tiền phạt";
+            case "REFUND_CASH" -> "Hoàn tiền mặt";
+            case "CHARGE_REFUND" -> "Hoàn tiền đền sách";
             default -> kind;
         };
+    }
+
+    /** Vietnamese name of a fine's kind; empty from a server that does not send one. */
+    public static String fineKindLabel(String kind) {
+        if (kind == null) {
+            return "";
+        }
+        return switch (kind) {
+            case "OVERDUE" -> "Quá hạn";
+            case "LOST" -> "Mất sách";
+            case "DAMAGED" -> "Hỏng sách";
+            default -> kind;
+        };
+    }
+
+    /** "150.000 đ · Mất sách": the amount and what it is for. */
+    public static String fineAmount(long amountVnd, String kind) {
+        String label = fineKindLabel(kind);
+        return label.isEmpty() ? vnd(amountVnd) : vnd(amountVnd) + " · " + label;
     }
 
     /** "Phí thường niên: đã đóng đến dd/MM/yyyy (Y đ/năm)", or the overdue wording; used by kiosk and desk. */

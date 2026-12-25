@@ -53,6 +53,7 @@ public class ProfileController {
     @FXML private TableColumn<Loan, String> loanBarcodeCol;
     @FXML private TableColumn<Loan, String> loanOutCol;
     @FXML private TableColumn<Loan, String> loanDueCol;
+    @FXML private TableColumn<Loan, String> loanCodeCol;
 
     @FXML private Label fineTotalLabel;
     @FXML private TableView<Fine> finesTable;
@@ -107,6 +108,7 @@ public class ProfileController {
         col(loanBarcodeCol, l -> l.barcode() == null ? "" : l.barcode());
         col(loanOutCol, l -> Ui.date(l.outAt()));
         col(loanDueCol, Ui::due);
+        col(loanCodeCol, l -> Ui.orDash(l.ticketCode()));
         loansTable.setRowFactory(tv -> new TableRow<>() {
             @Override
             protected void updateItem(Loan loan, boolean empty) {
@@ -118,7 +120,7 @@ public class ProfileController {
             }
         });
 
-        col(fineAmountCol, f -> Ui.vnd(f.amountVnd()));
+        col(fineAmountCol, f -> Ui.fineAmount(f.amountVnd(), f.kind()));
         col(fineStatusCol, f -> f.isUnpaid() ? "Chưa thu" : "Đã thu (" + Ui.dateTime(f.paidAt()) + ")");
         fineActionCol.setCellValueFactory(cd -> new ReadOnlyObjectWrapper<>(cd.getValue()));
         fineActionCol.setCellFactory(c -> new TableCell<>() {

@@ -11,8 +11,9 @@ import java.util.List;
  */
 public record MemberDetail(String memberId, String fullName, String email, LocalDate dateOfBirth, String cccd,
                            String phone, String memberType, String status, boolean mustChangePassword,
-                           Instant createdAt, List<MemberCard> cards, boolean identityVerified) {
+                           Instant createdAt, List<MemberCard> cards, boolean identityVerified, List<String> discounts) {
     public MemberDetail {
+        discounts = discounts == null ? List.of() : List.copyOf(discounts);
         cards = cards == null ? List.of() : List.copyOf(cards);
     }
 }

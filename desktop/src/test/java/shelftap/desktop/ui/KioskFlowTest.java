@@ -238,7 +238,40 @@ class KioskFlowTest {
         Label balance = (Label) member.lookup("#balanceLabel");
         await("wallet block", () -> balance.getText().equals("Số dư: 20.000 đ"));
         assertEquals(20_000, api.balanceOf(memberId));
-        await("fine row", () -> ((javafx.scene.control.TableView<?>) member.lookup("#finesTable")).getItems().size() == 1);
+        await("bill row", () -> ((javafx.scene.control.TableView<?>) member.lookup("#billsTable")).getItems().size() == 1);
+        assertEquals("Nạp đúng 30.000 đ để trả", ((Button) member.lookup("#payBillsButton")).getText());
+    }
+
+    @Test
+    void theSettleButtonTopsUpExactlyWhatIsShortAndTheBillsAreThenPaid() throws Exception {
+        api.addUnpaidFine(memberId, 50_000); // the balance is 20 000
+        card.setPresent(true);
+        String cardId = CardFlows.serverCardId(card.status());
+        card.verifyPin(PIN);
+        byte[] nonce = ctx.memberSession().cardChallenge(cardId);
+        ctx.memberSession().cardAuth(cardId, nonce, card.authenticatePin(nonce), true);
+        Parent member = show("kiosk-member.fxml");
+        Button pay = (Button) member.lookup("#payBillsButton");
+        await("settle button", () -> pay.getText().equals("Nạp đúng 30.000 đ để trả"));
+
+        onFx(() -> {
+            pay.fire();
+            return null;
+        });
+        await("QR dialog", () -> Stage.getWindows().stream().anyMatch(w -> w != stage && w.isShowing()));
+        Stage dialog = onFx(() -> Stage.getWindows().stream().filter(w -> w != stage && w.isShowing())
+                .map(w -> (Stage) w).findFirst().orElseThrow());
+        Parent dialogRoot = onFx(() -> dialog.getScene().getRoot());
+        await("QR for the shortfall", () -> dialogRoot.lookupAll(".label").stream()
+                .anyMatch(n -> n instanceof Label l && "Số tiền: 30.000 đ".equals(l.getText())));
+        onFx(() -> {
+            findButton(dialogRoot, "Giả lập đã chuyển khoản").fire();
+            return null;
+        });
+        await("bills paid", () -> ((javafx.scene.control.TableView<?>) member.lookup("#billsTable")).getItems().isEmpty()
+                && !pay.isVisible());
+        assertEquals(0, api.balanceOf(memberId));
+        assertEquals("Không có khoản nào cần thanh toán.", ((Label) member.lookup("#dueLabel")).getText());
     }
 
     @Test

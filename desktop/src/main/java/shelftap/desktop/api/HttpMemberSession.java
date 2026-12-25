@@ -120,6 +120,27 @@ public final class HttpMemberSession implements MemberSession {
     }
 
     @Override
+    public List<Reservation> myReservations() {
+        return read(expect(authed("GET", "/api/me/reservations", null), 200), new TypeReference<List<Reservation>>() {
+        });
+    }
+
+    @Override
+    public Bills bills() {
+        return read(expect(authed("GET", "/api/me/bills", null), 200), Bills.class);
+    }
+
+    @Override
+    public Bills payBills() {
+        return read(expect(authed("POST", "/api/me/bills/pay", null), 200), Bills.class);
+    }
+
+    @Override
+    public Topup createSettleTopup() {
+        return read(expect(authed("POST", "/api/me/topups", Map.of("settle", true)), 201), Topup.class);
+    }
+
+    @Override
     public Loan borrow(String tagId) {
         return read(expect(authed("POST", "/api/loans", Map.of("tagId", HttpLibraryApi.tagId(tagId))), 201), Loan.class);
     }

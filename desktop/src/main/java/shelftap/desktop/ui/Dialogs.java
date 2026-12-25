@@ -6,10 +6,14 @@ import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
+import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
+import javafx.scene.control.RadioButton;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 import shelftap.desktop.api.CopyInput;
 import shelftap.desktop.api.CopyItem;
@@ -17,6 +21,7 @@ import shelftap.desktop.api.LibraryApi;
 import shelftap.desktop.api.MemberDetail;
 import shelftap.desktop.api.MemberEdit;
 import shelftap.desktop.api.StaffItem;
+import shelftap.desktop.api.Ticket;
 import shelftap.desktop.api.TitleInput;
 import shelftap.desktop.ui.flow.CardFlows;
 import shelftap.desktop.ui.flow.CatalogForm;
@@ -25,9 +30,11 @@ import shelftap.desktop.ui.flow.StaffForm;
 import shelftap.desktop.ui.flow.StaffLogin;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /** The modal forms of the librarian screens. Each returns the validated input, or empty when cancelled. */
 final class Dialogs {
@@ -100,14 +107,68 @@ final class Dialogs {
         TextField cccd = d.row("CCCD (12 số)", new TextField(m.cccd()));
         Ui.digitsOnly(cccd, 12);
         TextField phone = d.row("Số điện thoại", new TextField(m.phone()));
-        ComboBox<String> type = d.row("Loại thành viên",
-                new ComboBox<>(FXCollections.observableArrayList(LibraryApi.MEMBER_TYPES)));
-        type.setConverter(labelConverter(CardFlows::memberTypeLabel));
-        type.setValue(m.memberType());
+        CheckBox student = new CheckBox(CardFlows.memberTypeLabel("STUDENT"));
+        student.setSelected(m.discounts().contains("STUDENT"));
+        CheckBox staff = new CheckBox(CardFlows.memberTypeLabel("STAFF"));
+        staff.setSelected(m.discounts().contains("STAFF"));
+        d.row("Ưu đãi phí", new HBox(12, student, staff));
         return d.show(() -> new MemberEdit(name.getText().strip(), email.getText().strip(),
                         dob.getConverter().fromString(dob.getEditor().getText()), cccd.getText(), phone.getText().strip(),
-                        type.getValue()),
+                        discounts(student, staff)),
                 e -> MemberForm.problems(e, LocalDate.now()));
+    }
+
+    /** The two discount boxes as the {@code discounts} of API.md. */
+    static List<String> discounts(CheckBox student, CheckBox staff) {
+        List<String> out = new ArrayList<>();
+        if (student.isSelected()) {
+            out.add("STUDENT");
+        }
+        if (staff.isSelected()) {
+            out.add("STAFF");
+        }
+        return out;
+    }
+
+    /** The librarian's decision on a lost or damaged book, filled in from the report; empty when cancelled. */
+    static Optional<LossDecision.Choice> resolve(Ticket t) {
+        FormDialog<LossDecision.Choice> d = new FormDialog<>("Mất / hỏng: " + t.title());
+        if (t.report() != null) {
+            d.note("Báo " + ("LOST".equals(t.report().kind()) ? "mất" : "hỏng") + " bởi "
+                    + ("SYSTEM".equals(t.report().source()) ? "hệ thống (quá hạn lâu)" : "bạn đọc")
+                    + " ngày " + Ui.date(t.report().reportedAt()) + ".");
+        }
+        ToggleGroup group = new ToggleGroup();
+        VBox options = new VBox(4);
+        TextField amount = new TextField();
+        Label effect = new Label();
+        effect.setWrapText(true);
+        Runnable fill = () -> {
+            String outcome = group.getSelectedToggle() == null ? null : (String) group.getSelectedToggle().getUserData();
+            Long suggested = LossDecision.suggested(t.charges(), outcome);
+            amount.setText(suggested == null ? "" : suggested.toString());
+            amount.setDisable(outcome == null || "DISMISS".equals(outcome));
+            effect.setText(LossDecision.effect(outcome));
+        };
+        for (String outcome : LossDecision.outcomes(t.report())) {
+            RadioButton b = new RadioButton(LossDecision.label(outcome));
+            b.setId("outcome-" + outcome);
+            b.setUserData(outcome);
+            b.setToggleGroup(group);
+            b.setSelected(outcome.equals(LossDecision.preselected(t.report())));
+            options.getChildren().add(b);
+        }
+        group.selectedToggleProperty().addListener((obs, o, n) -> fill.run());
+        fill.run();
+        d.row("Kết quả", options);
+        amount.setId("chargeField");
+        d.row("Số tiền thu (đ)", amount);
+        d.row("Sẽ làm gì", effect);
+        d.note("Phạt quá hạn (nếu có) được ghi riêng.");
+        Supplier<String> picked = () -> group.getSelectedToggle() == null ? null
+                : (String) group.getSelectedToggle().getUserData();
+        return d.show(() -> LossDecision.choice(picked.get(), amount.getText(), t.charges()),
+                c -> LossDecision.problems(c.outcome(), amount.getText()));
     }
 
     static Optional<NewStaff> newStaff() {

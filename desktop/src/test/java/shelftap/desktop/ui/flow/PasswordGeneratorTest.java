@@ -31,7 +31,7 @@ class PasswordGeneratorTest {
             assertTrue(pw.chars().anyMatch(Character::isDigit), pw);
             assertEquals(null, StaffForm.passwordProblem(pw));
             assertTrue(MemberForm.problems(new shelftap.desktop.api.NewMember("A B", "a@x.test",
-                    java.time.LocalDate.of(2000, 1, 1), "012345678901", "0912345678", "STUDENT", pw),
+                    java.time.LocalDate.of(2000, 1, 1), "012345678901", "0912345678", java.util.List.of("STUDENT"), pw),
                     java.time.LocalDate.of(2026, 12, 16)).isEmpty(), pw);
         }
     }

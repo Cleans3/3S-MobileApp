@@ -51,13 +51,28 @@
             <Label text="Sách đang mượn" styleClass="section"/>
             <TableView fx:id="loansTable" prefHeight="185">
                 <columns>
-                    <TableColumn fx:id="loanTitleCol" text="Tên sách" prefWidth="220"/>
+                    <TableColumn fx:id="loanCodeCol" text="Phiếu" prefWidth="90"/>
+                    <TableColumn fx:id="loanTitleCol" text="Tên sách" prefWidth="200"/>
                     <TableColumn fx:id="loanBarcodeCol" text="Mã vạch" prefWidth="100"/>
                     <TableColumn fx:id="loanOutCol" text="Ngày mượn" prefWidth="95"/>
                     <TableColumn fx:id="loanDueCol" text="Hạn trả" prefWidth="95"/>
                 </columns>
                 <placeholder><Label text="Không có sách đang mượn."/></placeholder>
             </TableView>
+            <Button fx:id="lossButton" text="Mất / hỏng" onAction="#onLoss"/>
+
+            <Label text="Đặt trước đã sẵn sàng" styleClass="section"/>
+            <TableView fx:id="readyTable" prefHeight="110">
+                <columns>
+                    <TableColumn fx:id="readyCodeCol" text="Phiếu" prefWidth="90"/>
+                    <TableColumn fx:id="readyTitleCol" text="Tên sách" prefWidth="200"/>
+                    <TableColumn fx:id="readyBarcodeCol" text="Mã vạch" prefWidth="100"/>
+                    <TableColumn fx:id="readyUntilCol" text="Giữ đến" prefWidth="120"/>
+                </columns>
+                <placeholder><Label text="Không có sách nào đang giữ cho thành viên này."/></placeholder>
+            </TableView>
+            <Button fx:id="handOverButton" text="Giao sách" onAction="#onHandOver"/>
+            <Label fx:id="loanMessage" wrapText="true"/>
         </VBox>
     </ScrollPane>
 

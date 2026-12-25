@@ -12,7 +12,6 @@ import shelftap.desktop.ui.flow.CardFlows;
 import shelftap.desktop.ui.flow.StaffForm;
 
 import java.util.List;
-import java.util.Map;
 
 /** Admin tab (ADMIN only): staff accounts (create, role/active, password reset) and the read-only loan policy. */
 public class AdminController {
@@ -35,9 +34,9 @@ public class AdminController {
     @FXML private Label maxLoans;
     @FXML private Label maxRenewals;
     @FXML private Label finePerDay;
+    @FXML private Label feeBase;
     @FXML private Label feeStudent;
     @FXML private Label feeStaff;
-    @FXML private Label feePublic;
     @FXML private Label policyMessage;
 
     public AdminController(AppContext ctx) {
@@ -79,16 +78,15 @@ public class AdminController {
         maxLoans.setText(p.maxLoans() + " cuốn");
         maxRenewals.setText(p.maxRenewals() + " lần");
         finePerDay.setText(Ui.vnd(p.finePerDayVnd()) + " mỗi ngày quá hạn");
-        Map<String, Long> fees = p.annualFeeVnd();
-        feeStudent.setText(fee(fees, "STUDENT"));
-        feeStaff.setText(fee(fees, "STAFF"));
-        feePublic.setText(fee(fees, "PUBLIC"));
+        feeBase.setText("Mức gốc: " + Ui.vnd(p.annualFeeBaseVnd()) + " mỗi năm");
+        feeStudent.setText(discount(p, "STUDENT"));
+        feeStaff.setText(discount(p, "STAFF"));
         Ui.status(policyMessage, "Chỉ xem. Quy định được đặt trong cấu hình máy chủ.", true);
     }
 
-    private static String fee(Map<String, Long> fees, String type) {
-        Long v = fees.get(type);
-        return CardFlows.memberTypeLabel(type) + ": " + (v == null ? "–" : Ui.vnd(v) + " mỗi năm");
+    private static String discount(Policy p, String type) {
+        Integer percent = p.discountPercent().get(type);
+        return CardFlows.memberTypeLabel(type) + " giảm: " + (percent == null ? "–" : percent + "%");
     }
 
     @FXML
