@@ -1,1033 +1,544 @@
-import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import { api } from '../api/client';
 import { toUserErrorMessage } from '../api/errors';
-import type {
-  Fine,
-  Loan,
-  MemberCard,
-  MemberDetail,
-  MemberEditInput,
-  MemberSummary,
-  MemberType,
-  NewMemberInput,
-  Page,
-  SessionItem,
-  Wallet
-} from '../api/types';
+import type { Bills, MemberDetail, MemberSummary } from '../api/types';
 import { ConfirmDialog, type ConfirmState } from '../components/ConfirmDialog';
-import { GeneratedPasswordField, PasswordResult, usePasswordField } from '../components/GeneratedPasswordField';
+import { MemberForm } from '../components/MemberForm';
 import { IdentityBadge, MemberProfileRows } from '../components/MemberProfileRows';
+import { Modal } from '../components/Modal';
+import { PaymentsPanel } from '../components/PaymentsPanel';
+import { ProblemsModal } from '../components/ProblemsModal';
+import { LoadError, ResultList, SearchBar, useSearch } from '../components/SearchBar';
+import { DataTable, ListPanel, SplitView } from '../components/SplitView';
 import { StatusBanner, type StatusMessage } from '../components/StatusBanner';
-import { WalletPanel } from '../components/WalletPanel';
+import { TicketListPanel } from '../components/TicketListPanel';
 import {
   cardStatusLabel,
+  discountLabel,
   formatDate,
   formatDateTime,
   formatVnd,
-  isOverdue,
-  overdueNote,
-  memberStatusLabel,
-  memberTypeLabel,
-  orDash,
-  todayIsoDate
+  memberStatusLabel
 } from '../lib/format';
-import { navigateTo } from '../lib/router';
-import {
-  ADMIN_SET_PASSWORD_MAX,
-  MEMBER_PASSWORD_MAX,
-  MEMBER_PASSWORD_MIN,
-  validateAdminSetPassword,
-  validateMemberEdit,
-  validateNewMember
-} from '../lib/validation';
+import { openNewTicket } from '../lib/transfer';
+import { useEntryQuery } from '../lib/useEntryQuery';
+import { refreshAll, useLive } from '../lib/useLive';
+import { ADMIN_SET_PASSWORD_MAX, validateAdminSetPassword } from '../lib/validation';
+import { memberLists, type MemberList } from '../lib/views';
 
-interface CreatedNotice {
-  fullName: string;
-  memberId: string;
-  email: string;
-  password: string;
-  emailSent: boolean;
+const LISTS: { key: MemberList; label: string }[] = [
+  { key: 'loans', label: 'Sách đang mượn' },
+  { key: 'reservations', label: 'Đặt trước' },
+  { key: 'sessions', label: 'Phiên đăng nhập' },
+  { key: 'fines', label: 'Tiền phạt' },
+  { key: 'payments', label: 'Lịch sử thanh toán' }
+];
+
+const MATCH_HINT = { CARD: 'khớp thẻ', LOAN: 'khớp sách đang mượn', RESERVATION: 'khớp sách đặt trước', PROFILE: null };
+
+interface Selection {
+  id: string;
+  lists: MemberList[];
+  ticketId: string | null;
 }
 
-interface MembersPageProps {
-  selectedMember: MemberSummary | null;
-  onSelectMember: (member: MemberSummary | null) => void;
-  /** ADMIN only: shows the delete-account button. */
-  canDelete?: boolean;
-}
+export default function MembersPage({ canDelete = false }: { canDelete?: boolean }) {
+  const entry = useEntryQuery().get('memberId');
+  const [selected, setSelected] = useState<Selection | null>(
+    entry ? { id: entry, lists: memberLists(null), ticketId: null } : null
+  );
+  const [creating, setCreating] = useState(false);
+  const [notice, setNotice] = useState<StatusMessage | null>(null);
 
-interface FullDetail {
-  detail: MemberDetail;
-  loans: Loan[];
-  fines: Fine[];
-  wallet: Wallet;
-  sessions: SessionItem[];
-}
-
-const PAGE_SIZE = 20;
-
-export default function MembersPage({ selectedMember, onSelectMember, canDelete = false }: MembersPageProps) {
-  const [query, setQuery] = useState('');
-  const [page, setPage] = useState(0);
-  const [results, setResults] = useState<Page<MemberSummary> | null>(null);
-  const [searchStatus, setSearchStatus] = useState<StatusMessage | null>(null);
-  const [searchBusy, setSearchBusy] = useState(false);
-
-  const [full, setFull] = useState<FullDetail | null>(null);
-  const [detailStatus, setDetailStatus] = useState<StatusMessage | null>(null);
-  const [detailBusy, setDetailBusy] = useState(false);
-  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
-  const [newPassword, setNewPassword] = useState('');
-
-  // Edit modal state
-  const editDialogRef = useRef<HTMLDialogElement>(null);
-  const [editOpen, setEditOpen] = useState(false);
-  const [editForm, setEditForm] = useState<MemberEditInput>({
-    fullName: '',
-    email: '',
-    dateOfBirth: '',
-    cccd: '',
-    phone: '',
-    memberType: 'STUDENT'
-  });
-  const [editError, setEditError] = useState<string | null>(null);
-  const [editBusy, setEditBusy] = useState(false);
-
-  // Registration form state
-  const [regForm, setRegForm] = useState<NewMemberInput>({
-    fullName: '',
-    email: '',
-    dateOfBirth: '',
-    cccd: '',
-    phone: '',
-    memberType: 'STUDENT',
-    initialPassword: ''
-  });
-  const regPassword = usePasswordField();
-  const [createdNotice, setCreatedNotice] = useState<CreatedNotice | null>(null);
-  const [regStatus, setRegStatus] = useState<StatusMessage | null>(null);
-  const [regBusy, setRegBusy] = useState(false);
-
-  const runSearch = useCallback(async (q: string, p: number) => {
-    setSearchBusy(true);
-    try {
-      const res = await api.searchMembers(q, p, PAGE_SIZE);
-      setResults(res);
-      setSearchStatus({
-        kind: res.items.length === 0 ? 'info' : 'ok',
-        text: res.items.length === 0
-          ? 'Không tìm thấy thành viên nào.'
-          : `Tìm thấy ${res.total} thành viên.`
-      });
-      if (res.items.length === 1 && res.items[0]) {
-        onSelectMember(res.items[0]);
-      }
-    } catch (err) {
-      setSearchStatus({ kind: 'error', text: toUserErrorMessage(err) });
-    } finally {
-      setSearchBusy(false);
-    }
-  }, [onSelectMember]);
-
-  const loadMemberDetail = useCallback(async (memberId: string) => {
-    setNewPassword('');
-    setDetailBusy(true);
-    try {
-      const [detail, loans, fines, wallet, sessions] = await Promise.all([
-        api.memberDetail(memberId),
-        api.memberLoans(memberId),
-        api.memberFines(memberId),
-        api.memberWallet(memberId),
-        api.memberSessions(memberId)
-      ]);
-      setFull({ detail, loans, fines, wallet, sessions });
-    } catch (err) {
-      setFull(null);
-      setDetailStatus({ kind: 'error', text: toUserErrorMessage(err) });
-    } finally {
-      setDetailBusy(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (selectedMember) {
-      void loadMemberDetail(selectedMember.memberId);
-    } else {
-      setFull(null);
-    }
-  }, [selectedMember, loadMemberDetail]);
-
-  useEffect(() => {
-    const dialog = editDialogRef.current;
-    if (!dialog) return;
-    if (editOpen && !dialog.open) dialog.showModal();
-    else if (!editOpen && dialog.open) dialog.close();
-  }, [editOpen]);
-
-  function handleSearchSubmit(e: FormEvent) {
-    e.preventDefault();
-    setPage(0);
-    void runSearch(query, 0);
+  function choose(member: MemberSummary) {
+    setNotice(null);
+    setSelected({ id: member.memberId, lists: memberLists(member.matchedBy), ticketId: member.matchedTicketId });
   }
+  const search = useSearch((q, page, size) => api.searchMembers(q, page, size), choose);
 
-  function openEditModal(d: MemberDetail) {
-    setEditForm({
-      fullName: d.fullName,
-      email: d.email,
-      dateOfBirth: d.dateOfBirth ?? '',
-      cccd: d.cccd ?? '',
-      phone: d.phone ?? '',
-      memberType: d.memberType
-    });
-    setEditError(null);
-    setEditOpen(true);
-  }
+  return (
+    <div className="stack-md">
+      <h1 className="page-title">Thành viên</h1>
+      <SearchBar
+        label="Tìm thành viên"
+        placeholder="Tên, email, SĐT, CCCD, số thẻ, mã phiếu hoặc mã sách"
+        createLabel="Thêm thành viên"
+        onSearch={search.submit}
+        onCreate={() => setCreating(true)}
+      />
+      <StatusBanner status={notice} />
+      <ResultList
+        search={search}
+        noun="thành viên"
+        itemKey={(m) => m.memberId}
+        selectedKey={selected?.id ?? null}
+        onChoose={choose}
+        render={(m) => (
+          <>
+            <strong>{m.fullName}</strong>
+            <span className="muted">
+              {m.email} · <span className="mono">{m.cccdMasked ?? '—'}</span>
+            </span>
+            <span className="badges">
+              {m.status === 'SUSPENDED' ? <span className="badge badge-danger">{memberStatusLabel(m.status)}</span> : null}
+              {m.discounts.map((d) => (
+                <span key={d} className="badge badge-neutral">
+                  {discountLabel(d)}
+                </span>
+              ))}
+              <IdentityBadge verified={m.identityVerified} />
+              {m.matchedBy && MATCH_HINT[m.matchedBy] ? <span className="badge badge-warn">{MATCH_HINT[m.matchedBy]}</span> : null}
+            </span>
+          </>
+        )}
+      />
 
-  async function handleEditSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!full) return;
-    const cleaned: MemberEditInput = {
-      ...editForm,
-      fullName: editForm.fullName.trim(),
-      email: editForm.email.trim(),
-      cccd: editForm.cccd.trim(),
-      phone: editForm.phone.trim()
-    };
-    const probs = validateMemberEdit(cleaned, todayIsoDate());
-    if (probs.length > 0) {
-      setEditError(probs.join(' '));
-      return;
-    }
-    setEditBusy(true);
-    setEditError(null);
+      {selected ? (
+        <MemberView
+          key={`${selected.id}|${selected.ticketId}|${selected.lists.join()}`}
+          selection={selected}
+          canDelete={canDelete}
+          onDeleted={(name) => {
+            setSelected(null);
+            setNotice({ kind: 'ok', text: `Đã xóa tài khoản ${name}.` });
+          }}
+        />
+      ) : null}
+
+      {creating ? (
+        <MemberForm
+          onClose={() => setCreating(false)}
+          onSaved={(id, text) => {
+            setNotice({ kind: 'ok', text });
+            setSelected({ id, lists: memberLists(null), ticketId: null });
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+interface MemberViewProps {
+  selection: Selection;
+  canDelete: boolean;
+  onDeleted: (name: string) => void;
+}
+
+function MemberView({ selection: { id, lists, ticketId }, canDelete, onDeleted }: MemberViewProps) {
+  const detail = useLive(`member|${id}`, () => api.memberDetail(id));
+  const bills = useLive(`bills|${id}`, () => api.memberBills(id));
+  const [status, setStatus] = useState<StatusMessage | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [modal, setModal] = useState<'edit' | 'password' | null>(null);
+  const [problems, setProblems] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function act(action: () => Promise<unknown>, done: string) {
+    setBusy(true);
     try {
-      const saved = await api.updateMember(full.detail.memberId, cleaned);
-      setEditOpen(false);
-      setDetailStatus({
-        kind: 'ok',
-        text: `Đã cập nhật hồ sơ ${saved.fullName}.${saved.cards.length > 0 ? ' Hồ sơ trên thẻ vật lý chỉ cập nhật được trên ứng dụng desktop.' : ''}`
-      });
-      if (results) {
-        const masked = saved.cccd ? `********${saved.cccd.slice(-4)}` : null;
-        setResults({
-          ...results,
-          items: results.items.map((item) =>
-            item.memberId === saved.memberId
-              ? {
-                  ...item,
-                  fullName: saved.fullName,
-                  email: saved.email,
-                  memberType: saved.memberType,
-                  status: saved.status,
-                  cccdMasked: masked,
-                  identityVerified: saved.identityVerified
-                }
-              : item
-          )
-        });
-      }
-      await loadMemberDetail(saved.memberId);
+      await action();
+      setStatus({ kind: 'ok', text: done });
+      refreshAll();
     } catch (err) {
-      setEditError(toUserErrorMessage(err));
+      setStatus({ kind: 'error', text: toUserErrorMessage(err) });
     } finally {
-      setEditBusy(false);
+      setBusy(false);
     }
   }
 
-  function handleToggleSuspend(d: MemberDetail) {
-    const suspend = d.status !== 'SUSPENDED';
-    const nextStatus = suspend ? 'SUSPENDED' : 'ACTIVE';
-    setConfirmState({
-      title: suspend ? 'Tạm khóa thành viên' : 'Mở khóa thành viên',
-      body: suspend
-        ? `Tạm khóa thành viên ${d.fullName}? Thành viên sẽ bị đăng xuất khỏi mọi thiết bị và không mượn, gia hạn hay đặt trước được.`
-        : `Mở khóa thành viên ${d.fullName}?`,
-      confirmLabel: suspend ? 'Tạm khóa' : 'Mở khóa',
-      danger: suspend,
-      onConfirm: async () => {
-        setDetailBusy(true);
-        try {
-          await api.setMemberStatus(d.memberId, nextStatus);
-          setDetailStatus({
-            kind: 'ok',
-            text: suspend ? `Đã tạm khóa ${d.fullName}.` : `Đã mở khóa ${d.fullName}.`
-          });
-          if (results) {
-            setResults({
-              ...results,
-              items: results.items.map((item) =>
-                item.memberId === d.memberId ? { ...item, status: nextStatus } : item
-              )
-            });
-          }
-          await loadMemberDetail(d.memberId);
-        } catch (err) {
-          setDetailStatus({ kind: 'error', text: toUserErrorMessage(err) });
-          setDetailBusy(false);
-        }
-      }
+  async function newTicket() {
+    setBusy(true);
+    try {
+      setProblems(await openNewTicket({ memberId: id }));
+    } catch (err) {
+      setStatus({ kind: 'error', text: toUserErrorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const member = detail.data;
+  if (!member) {
+    return detail.error ? <LoadError message={detail.error} onRetry={detail.reload} /> : <p className="muted">Đang tải hồ sơ…</p>;
+  }
+  const suspended = member.status === 'SUSPENDED';
+
+  function toggleSuspend(m: MemberDetail) {
+    setConfirm({
+      title: suspended ? 'Mở khóa thành viên' : 'Tạm khóa thành viên',
+      body: suspended
+        ? `Mở khóa thành viên ${m.fullName}?`
+        : `Tạm khóa thành viên ${m.fullName}? Thành viên bị đăng xuất khỏi mọi thiết bị và không mượn, gia hạn hay đặt trước được.`,
+      confirmLabel: suspended ? 'Mở khóa' : 'Tạm khóa',
+      danger: !suspended,
+      onConfirm: () =>
+        act(
+          () => api.setMemberStatus(id, suspended ? 'ACTIVE' : 'SUSPENDED'),
+          `Đã ${suspended ? 'mở khóa' : 'tạm khóa'} ${m.fullName}.`
+        )
     });
   }
 
-  async function handleSetPassword(e: FormEvent, d: MemberDetail) {
-    e.preventDefault();
-    const problem = validateAdminSetPassword(newPassword);
-    if (problem) {
-      setDetailStatus({ kind: 'error', text: problem });
-      return;
-    }
-    setDetailBusy(true);
-    try {
-      await api.setMemberPassword(d.memberId, newPassword);
-      setNewPassword('');
-      setDetailStatus({ kind: 'ok', text: `Đã đặt mật khẩu mới cho ${d.fullName}. Mọi phiên đăng nhập của thành viên đã kết thúc.` });
-    } catch (err) {
-      setDetailStatus({ kind: 'error', text: toUserErrorMessage(err) });
-    } finally {
-      setDetailBusy(false);
-    }
+  function markLost(cardId: string, name: string) {
+    setConfirm({
+      title: 'Báo mất thẻ',
+      body: `Báo mất thẻ ${cardId} của ${name}? Thẻ bị khóa vĩnh viễn và các phiên đăng nhập từ thẻ bị thu hồi.`,
+      confirmLabel: 'Báo mất thẻ',
+      danger: true,
+      onConfirm: () => act(() => api.setCardStatus(cardId, 'LOST'), `Đã báo mất thẻ ${cardId}.`)
+    });
   }
 
-  function handleDelete(d: MemberDetail) {
-    setConfirmState({
+  function remove(m: MemberDetail) {
+    setConfirm({
       title: 'Xóa tài khoản',
-      body: `Xóa vĩnh viễn tài khoản của ${d.fullName} (${d.email})? Thẻ, phiên đăng nhập và đặt trước bị xóa; lịch sử mượn đã trả được ẩn danh. Không hoàn tác được.`,
+      body: `Xóa vĩnh viễn tài khoản của ${m.fullName} (${m.email})? Thẻ, phiên đăng nhập và đặt trước bị xóa; lịch sử mượn đã trả được ẩn danh. Không hoàn tác được.`,
       confirmLabel: 'Xóa tài khoản',
       danger: true,
       onConfirm: async () => {
-        setDetailBusy(true);
+        setBusy(true);
         try {
-          await api.deleteMember(d.memberId);
-          if (results) {
-            setResults({ ...results, items: results.items.filter((item) => item.memberId !== d.memberId) });
+          await api.deleteMember(id);
+          onDeleted(m.fullName);
+          refreshAll();
+        } catch (err) {
+          setStatus({ kind: 'error', text: toUserErrorMessage(err) });
+          setBusy(false);
+        }
+      }
+    });
+  }
+
+  const card = member.card;
+  const info = (
+    <>
+      <h2 className="section-title">{member.fullName}</h2>
+      <div className="badges">
+        <span className={`badge ${suspended ? 'badge-danger' : 'badge-ok'}`}>{memberStatusLabel(member.status)}</span>
+        {member.discounts.map((d) => (
+          <span key={d} className="badge badge-neutral">
+            {discountLabel(d)}
+          </span>
+        ))}
+        <IdentityBadge verified={member.identityVerified} />
+      </div>
+      <div className="row">
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void newTicket()}>
+          Tạo phiếu mượn
+        </button>
+        <button type="button" className="btn" disabled={busy} onClick={() => setModal('edit')}>
+          Sửa hồ sơ
+        </button>
+        <button type="button" className="btn" disabled={busy} onClick={() => toggleSuspend(member)}>
+          {suspended ? 'Mở khóa' : 'Tạm khóa'}
+        </button>
+        {canDelete ? (
+          <>
+            <button type="button" className="btn" disabled={busy} onClick={() => setModal('password')}>
+              Đặt mật khẩu
+            </button>
+            <button type="button" className="btn btn-danger" disabled={busy} onClick={() => remove(member)}>
+              Xóa tài khoản
+            </button>
+          </>
+        ) : null}
+      </div>
+      <StatusBanner status={status} />
+      {detail.error ? <LoadError message={detail.error} onRetry={detail.reload} /> : null}
+      <dl className="kv-grid">
+        <dt>Email</dt>
+        <dd>{member.email}</dd>
+        <MemberProfileRows detail={member} />
+        <dt>Ngày tạo</dt>
+        <dd className="tabular">{formatDate(member.createdAt)}</dd>
+      </dl>
+
+      <h3 className="field-label">Còn phải trả</h3>
+      {bills.error ? <LoadError message={bills.error} onRetry={bills.reload} /> : null}
+      {bills.data ? <BillRows bills={bills.data} /> : bills.error ? null : <p className="muted">Đang tải…</p>}
+
+      <h3 className="field-label">Thẻ thành viên</h3>
+      {card ? (
+        <>
+          <dl className="kv-grid">
+            <dt>Số thẻ</dt>
+            <dd className="mono">{card.cardId}</dd>
+            <dt>Trạng thái</dt>
+            <dd>
+              <span className={`badge ${card.status === 'ACTIVE' ? 'badge-ok' : card.status === 'BLOCKED' ? 'badge-warn' : 'badge-danger'}`}>
+                {cardStatusLabel(card.status)}
+              </span>
+            </dd>
+            <dt>Phát hành</dt>
+            <dd className="tabular">{formatDateTime(card.issuedAt)}</dd>
+          </dl>
+          {card.status === 'ACTIVE' || card.status === 'BLOCKED' ? (
+            <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={() => markLost(card.cardId, member.fullName)}>
+              Báo mất thẻ
+            </button>
+          ) : null}
+        </>
+      ) : (
+        <p className="muted">Chưa có thẻ.</p>
+      )}
+      <p className="muted">Phát hành và đọc thẻ trên ứng dụng desktop.</p>
+    </>
+  );
+
+  return (
+    <>
+      <SplitView
+        info={info}
+        lists={LISTS}
+        initial={lists}
+        render={(list) => {
+          switch (list) {
+            case 'loans':
+              return (
+                <TicketListPanel
+                  title="Sách đang mượn"
+                  of={{ memberId: id }}
+                  statuses={['BORROWED']}
+                  highlightId={ticketId}
+                  empty="Không có sách đang mượn."
+                />
+              );
+            case 'reservations':
+              return (
+                <TicketListPanel
+                  title="Đặt trước"
+                  of={{ memberId: id }}
+                  statuses={['READY', 'WAITING']}
+                  highlightId={ticketId}
+                  empty="Không có đặt trước."
+                />
+              );
+            case 'sessions':
+              return <SessionsPanel memberId={id} memberName={member.fullName} />;
+            case 'fines':
+              return <FinesPanel memberId={id} memberName={member.fullName} />;
+            case 'payments':
+              return <PaymentsPanel memberId={id} memberName={member.fullName} />;
           }
-          onSelectMember(null);
-          setDetailStatus({ kind: 'ok', text: `Đã xóa tài khoản ${d.fullName}.` });
-        } catch (err) {
-          setDetailStatus({ kind: 'error', text: toUserErrorMessage(err) });
-        } finally {
-          setDetailBusy(false);
-        }
-      }
-    });
-  }
+        }}
+      />
+      {modal === 'edit' ? (
+        <MemberForm member={member} onClose={() => setModal(null)} onSaved={(_, text) => setStatus({ kind: 'ok', text })} />
+      ) : null}
+      {modal === 'password' ? (
+        <PasswordModal
+          member={member}
+          onClose={() => setModal(null)}
+          onDone={(text) => setStatus({ kind: 'ok', text })}
+        />
+      ) : null}
+      {problems ? <ProblemsModal problems={problems} onClose={() => setProblems(null)} /> : null}
+      <ConfirmDialog request={confirm} busy={busy} onClose={() => setConfirm(null)} />
+    </>
+  );
+}
 
-  function handleMarkCardLost(card: MemberCard) {
-    if (!full) return;
-    setConfirmState({
-      title: 'Báo mất thẻ',
-      body: `Báo mất thẻ ${card.cardId} của ${full.detail.fullName}? Thẻ sẽ bị khóa vĩnh viễn và các phiên đăng nhập từ thẻ bị thu hồi.`,
-      confirmLabel: 'Báo mất thẻ',
-      danger: true,
-      onConfirm: async () => {
-        setDetailBusy(true);
-        try {
-          await api.setCardStatus(card.cardId, 'LOST');
-          setDetailStatus({ kind: 'ok', text: `Đã báo mất thẻ ${card.cardId}.` });
-          await loadMemberDetail(full.detail.memberId);
-        } catch (err) {
-          setDetailStatus({ kind: 'error', text: toUserErrorMessage(err) });
-          setDetailBusy(false);
-        }
-      }
-    });
-  }
+function BillRows({ bills }: { bills: Bills }) {
+  return (
+    <>
+      {bills.items.length === 0 ? (
+        <p className="text-ok">Không còn khoản nào.</p>
+      ) : (
+        <dl className="kv-grid">
+          {bills.items.map((b, i) => (
+            <div key={b.refId ?? i} className="kv-row">
+              <dt>
+                {b.kind === 'ANNUAL_FEE' ? 'Phí thường niên' : `Phạt: ${b.title ?? 'sách đã trả'}`}
+                {b.discountPercent ? ` (giảm ${b.discountPercent}%)` : ''}
+              </dt>
+              <dd className="tabular">{formatVnd(b.amountVnd)}</dd>
+            </div>
+          ))}
+          <dt>Tổng</dt>
+          <dd className="tabular text-danger">{formatVnd(bills.totalVnd)}</dd>
+          {bills.shortfallVnd > 0 ? (
+            <>
+              <dt>Còn thiếu</dt>
+              <dd className="tabular text-danger">{formatVnd(bills.shortfallVnd)}</dd>
+            </>
+          ) : null}
+        </dl>
+      )}
+      <p className="muted">Số dư ví: {formatVnd(bills.balanceVnd)}</p>
+    </>
+  );
+}
 
-  function handleRevokeSessions(d: MemberDetail) {
-    setConfirmState({
+function SessionsPanel({ memberId, memberName }: { memberId: string; memberName: string }) {
+  const live = useLive(`sessions|${memberId}`, () => api.memberSessions(memberId));
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [status, setStatus] = useState<StatusMessage | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  function revoke() {
+    setConfirm({
       title: 'Đăng xuất mọi thiết bị',
-      body: `Thu hồi tất cả ${d.fullName ? `(${full?.sessions.length ?? 0}) ` : ''}phiên đăng nhập của ${d.fullName}?`,
+      body: `Thu hồi mọi phiên đăng nhập của ${memberName}?`,
       confirmLabel: 'Thu hồi tất cả phiên',
       danger: true,
       onConfirm: async () => {
-        setDetailBusy(true);
+        setBusy(true);
         try {
-          await api.revokeMemberSessions(d.memberId);
-          setDetailStatus({ kind: 'ok', text: `Đã thu hồi mọi phiên đăng nhập của ${d.fullName}.` });
-          await loadMemberDetail(d.memberId);
+          await api.revokeMemberSessions(memberId);
+          setStatus({ kind: 'ok', text: 'Đã thu hồi mọi phiên đăng nhập.' });
+          refreshAll();
         } catch (err) {
-          setDetailStatus({ kind: 'error', text: toUserErrorMessage(err) });
-          setDetailBusy(false);
+          setStatus({ kind: 'error', text: toUserErrorMessage(err) });
+        } finally {
+          setBusy(false);
         }
       }
     });
   }
-
-  function handlePayFine(fine: Fine) {
-    if (!full) return;
-    setConfirmState({
-      title: 'Ghi nhận thu tiền phạt',
-      body: `Ghi nhận đã thu khoản phạt ${formatVnd(fine.amountVnd)} của ${full.detail.fullName}?`,
-      confirmLabel: 'Xác nhận đã thu',
-      onConfirm: async () => {
-        setDetailBusy(true);
-        try {
-          const paid = await api.payFine(fine.fineId);
-          setDetailStatus({ kind: 'ok', text: `Đã ghi nhận thu tiền phạt ${formatVnd(paid.amountVnd)}.` });
-          await loadMemberDetail(full.detail.memberId);
-        } catch (err) {
-          setDetailStatus({ kind: 'error', text: toUserErrorMessage(err) });
-          setDetailBusy(false);
-        }
-      }
-    });
-  }
-
-  async function handleRegister(e: FormEvent) {
-    e.preventDefault();
-    const cleaned: NewMemberInput = {
-      ...regForm,
-      fullName: regForm.fullName.trim(),
-      email: regForm.email.trim(),
-      cccd: regForm.cccd.trim(),
-      phone: regForm.phone.trim(),
-      initialPassword: regPassword.value
-    };
-    const probs = validateNewMember(cleaned, todayIsoDate());
-    if (probs.length > 0) {
-      setRegStatus({ kind: 'error', text: probs.join(' ') });
-      return;
-    }
-    setRegBusy(true);
-    setRegStatus(null);
-    try {
-      const created = await api.createMember(cleaned);
-      setRegForm({
-        fullName: '',
-        email: '',
-        dateOfBirth: '',
-        cccd: '',
-        phone: '',
-        memberType: 'STUDENT',
-        initialPassword: ''
-      });
-      regPassword.reset();
-      setCreatedNotice({
-        fullName: cleaned.fullName,
-        memberId: created.memberId,
-        email: cleaned.email,
-        password: cleaned.initialPassword,
-        emailSent: created.emailSent
-      });
-      setRegStatus({ kind: 'ok', text: `Đã đăng ký thành viên ${cleaned.fullName} (mã ${created.memberId}).` });
-      await runSearch(cleaned.cccd, 0);
-    } catch (err) {
-      setRegStatus({ kind: 'error', text: toUserErrorMessage(err) });
-    } finally {
-      setRegBusy(false);
-    }
-  }
-
-  const totalPages = results ? Math.max(1, Math.ceil(results.total / PAGE_SIZE)) : 1;
-  const unpaidTotal = full
-    ? full.fines.filter((f) => !f.paidAt).reduce((sum, f) => sum + f.amountVnd, 0)
-    : 0;
 
   return (
-    <div className="split-grid">
-      <div className="stack-md">
-        <section className="panel stack-md">
-          <h1 className="page-title">Thành viên</h1>
-          <form className="row" onSubmit={handleSearchSubmit}>
-            <input
-              type="search"
-              aria-label="Tìm thành viên"
-              className="input grow"
-              placeholder="Họ tên, email, SĐT hoặc đủ 12 số CCCD (để trống để xem tất cả)"
-              value={query}
-              disabled={searchBusy}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <button type="submit" className="btn btn-primary" disabled={searchBusy}>
-              Tìm
-            </button>
-          </form>
-
-          <StatusBanner status={searchStatus} />
-
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Họ tên</th>
-                  <th>Email</th>
-                  <th>Loại</th>
-                  <th>Trạng thái</th>
-                  <th>CCCD</th>
-                </tr>
-              </thead>
-              <tbody>
-                {!results || results.items.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="muted">
-                      Bấm Tìm để xem danh sách thành viên.
-                    </td>
-                  </tr>
-                ) : (
-                  results.items.map((m) => (
-                    <tr
-                      key={m.memberId}
-                      className={`clickable ${selectedMember?.memberId === m.memberId ? 'selected' : ''}`}
-                      onClick={() => onSelectMember(m)}
-                    >
-                      <td>
-                        {m.fullName} <IdentityBadge verified={m.identityVerified} />
-                      </td>
-                      <td>{m.email}</td>
-                      <td>{memberTypeLabel(m.memberType)}</td>
-                      <td>
-                        <span className={`badge ${m.status === 'ACTIVE' ? 'badge-ok' : 'badge-danger'}`}>
-                          {memberStatusLabel(m.status)}
-                        </span>
-                      </td>
-                      <td className="mono">{orDash(m.cccdMasked)}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {results ? (
-            <div className="row-between">
-              <span className="muted tabular">
-                Trang {page + 1}/{totalPages} · {results.total} thành viên
-              </span>
-              <div className="row">
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={searchBusy || page <= 0}
-                  onClick={() => {
-                    const next = page - 1;
-                    setPage(next);
-                    void runSearch(query, next);
-                  }}
-                >
-                  Trang trước
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={searchBusy || page + 1 >= totalPages}
-                  onClick={() => {
-                    const next = page + 1;
-                    setPage(next);
-                    void runSearch(query, next);
-                  }}
-                >
-                  Trang sau
-                </button>
-              </div>
-            </div>
-          ) : null}
-        </section>
-
-        <details className="details-box">
-          <summary>Đăng ký thành viên mới</summary>
-          <form className="stack-md" onSubmit={handleRegister}>
-            <div className="form-grid">
-              <div className="field">
-                <label className="field-label" htmlFor="reg-name">
-                  Họ tên
-                </label>
-                <input
-                  id="reg-name"
-                  type="text"
-                  className="input"
-                  value={regForm.fullName}
-                  onChange={(e) => setRegForm({ ...regForm, fullName: e.target.value })}
-                />
-              </div>
-              <div className="field">
-                <label className="field-label" htmlFor="reg-email">
-                  Email
-                </label>
-                <input
-                  id="reg-email"
-                  type="email"
-                  className="input"
-                  value={regForm.email}
-                  onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
-                />
-              </div>
-              <div className="field">
-                <label className="field-label" htmlFor="reg-dob">
-                  Ngày sinh
-                </label>
-                <input
-                  id="reg-dob"
-                  type="date"
-                  className="input"
-                  value={regForm.dateOfBirth}
-                  onChange={(e) => setRegForm({ ...regForm, dateOfBirth: e.target.value })}
-                />
-              </div>
-              <div className="field">
-                <label className="field-label" htmlFor="reg-cccd">
-                  CCCD (12 số)
-                </label>
-                <input
-                  id="reg-cccd"
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={12}
-                  className="input"
-                  value={regForm.cccd}
-                  onChange={(e) => setRegForm({ ...regForm, cccd: e.target.value.replace(/\D/g, '') })}
-                />
-              </div>
-              <div className="field">
-                <label className="field-label" htmlFor="reg-phone">
-                  Số điện thoại
-                </label>
-                <input
-                  id="reg-phone"
-                  type="tel"
-                  className="input"
-                  value={regForm.phone}
-                  onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
-                />
-              </div>
-              <div className="field">
-                <label className="field-label" htmlFor="reg-type">
-                  Loại thành viên
-                </label>
-                <select
-                  id="reg-type"
-                  className="select"
-                  value={regForm.memberType}
-                  onChange={(e) => setRegForm({ ...regForm, memberType: e.target.value as MemberType })}
-                >
-                  <option value="STUDENT">Sinh viên</option>
-                  <option value="STAFF">Cán bộ</option>
-                  <option value="PUBLIC">Bạn đọc ngoài</option>
-                </select>
-              </div>
-            </div>
-
-            <GeneratedPasswordField
-              id="reg-pw"
-              label={`Mật khẩu ban đầu (${MEMBER_PASSWORD_MIN}–${MEMBER_PASSWORD_MAX} ký tự, gửi qua email cho thành viên)`}
-              field={regPassword}
-              disabled={regBusy}
-            />
-
-            <StatusBanner status={regStatus} />
-
-            {createdNotice ? (
-              <div className="stack-md">
-                <PasswordResult
-                  email={createdNotice.email}
-                  password={createdNotice.password}
-                  emailSent={createdNotice.emailSent}
-                />
-                <div>
-                  <button type="button" className="btn btn-sm" onClick={() => setCreatedNotice(null)}>
-                    Xong, ẩn mật khẩu
-                  </button>
-                </div>
-              </div>
-            ) : null}
-
+    <ListPanel title="Phiên đăng nhập" live={live}>
+      {(sessions) => (
+        <>
+          <DataTable head={['Thiết bị', 'Phương thức', 'Đăng nhập', 'Dùng gần nhất']} empty="Không có phiên đăng nhập nào.">
+            {sessions.map((s) => (
+              <tr key={s.sessionId}>
+                <td>{s.deviceName ?? '(không rõ)'}</td>
+                <td>{s.method === 'PWD' ? 'Mật khẩu' : s.method === 'CARD' ? 'Thẻ' : 'CCCD'}</td>
+                <td className="tabular">{formatDateTime(s.createdAt)}</td>
+                <td className="tabular">{formatDateTime(s.lastUsedAt)}</td>
+              </tr>
+            ))}
+          </DataTable>
+          {sessions.length > 0 ? (
             <div>
-              <button type="submit" className="btn btn-primary" disabled={regBusy} aria-busy={regBusy}>
-                {regBusy ? 'Đang đăng ký…' : 'Đăng ký thành viên'}
+              <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={revoke}>
+                Đăng xuất mọi thiết bị
               </button>
             </div>
-          </form>
-        </details>
-      </div>
-
-      <section className="panel stack-md">
-        <div className="row-between">
-          <h2 className="section-title">Chi tiết thành viên</h2>
-          {full ? (
-            <button type="button" className="btn btn-sm" onClick={() => navigateTo('circulation')}>
-              Mượn / trả cho thành viên này
-            </button>
           ) : null}
+          <StatusBanner status={status} />
+          <ConfirmDialog request={confirm} busy={busy} onClose={() => setConfirm(null)} />
+        </>
+      )}
+    </ListPanel>
+  );
+}
+
+function FinesPanel({ memberId, memberName }: { memberId: string; memberName: string }) {
+  const live = useLive(`fines|${memberId}`, () => api.memberFines(memberId));
+  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [status, setStatus] = useState<StatusMessage | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  function pay(fineId: string, amount: number) {
+    setConfirm({
+      title: 'Ghi nhận thu tiền phạt',
+      body: `Ghi nhận đã thu khoản phạt ${formatVnd(amount)} của ${memberName}?`,
+      confirmLabel: 'Xác nhận đã thu',
+      onConfirm: async () => {
+        setBusy(true);
+        try {
+          await api.payFine(fineId);
+          setStatus({ kind: 'ok', text: `Đã ghi nhận thu tiền phạt ${formatVnd(amount)}.` });
+          refreshAll();
+        } catch (err) {
+          setStatus({ kind: 'error', text: toUserErrorMessage(err) });
+        } finally {
+          setBusy(false);
+        }
+      }
+    });
+  }
+
+  return (
+    <ListPanel title="Tiền phạt" live={live}>
+      {(fines) => (
+        <>
+          <DataTable head={['Số tiền', 'Trạng thái', 'Thao tác']} empty="Không có khoản phạt nào.">
+            {fines.map((f) => (
+              <tr key={f.fineId}>
+                <td className="cell-num">{formatVnd(f.amountVnd)}</td>
+                <td>
+                  {f.paidAt ? (
+                    <span className="badge badge-ok">Đã thu ({formatDateTime(f.paidAt)})</span>
+                  ) : (
+                    <span className="badge badge-danger">Chưa thu</span>
+                  )}
+                </td>
+                <td>
+                  {f.paidAt ? null : (
+                    <button type="button" className="btn btn-sm" disabled={busy} onClick={() => pay(f.fineId, f.amountVnd)}>
+                      Ghi nhận đã thu
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </DataTable>
+          <StatusBanner status={status} />
+          <ConfirmDialog request={confirm} busy={busy} onClose={() => setConfirm(null)} />
+        </>
+      )}
+    </ListPanel>
+  );
+}
+
+function PasswordModal({ member, onClose, onDone }: { member: MemberDetail; onClose: () => void; onDone: (text: string) => void }) {
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    const problem = validateAdminSetPassword(password);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setBusy(true);
+    try {
+      await api.setMemberPassword(member.memberId, password);
+      onDone(`Đã đặt mật khẩu mới cho ${member.fullName}. Mọi phiên đăng nhập của thành viên đã kết thúc.`);
+      onClose();
+      refreshAll();
+    } catch (err) {
+      setError(toUserErrorMessage(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal title={`Đặt mật khẩu cho ${member.fullName}`} busy={busy} onClose={onClose}>
+      <form className="stack-md" onSubmit={handleSubmit}>
+        <div className="field">
+          <label className="field-label" htmlFor="member-new-password">
+            Mật khẩu mới
+          </label>
+          <input
+            id="member-new-password"
+            className="input"
+            autoComplete="off"
+            autoFocus
+            maxLength={ADMIN_SET_PASSWORD_MAX}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
         </div>
-
-        <StatusBanner status={detailStatus} />
-
-        {!full ? (
-          <p className="muted">{detailBusy ? 'Đang tải hồ sơ…' : 'Chọn một thành viên ở danh sách bên trái.'}</p>
-        ) : (
-          <>
-            <dl className="kv-grid">
-              <dt>Họ tên</dt>
-              <dd>{full.detail.fullName}</dd>
-              <dt>Email</dt>
-              <dd>{full.detail.email}</dd>
-              <MemberProfileRows detail={full.detail} />
-              <dt>Loại</dt>
-              <dd>{memberTypeLabel(full.detail.memberType)}</dd>
-              <dt>Trạng thái</dt>
-              <dd>
-                <span className={`badge ${full.detail.status === 'ACTIVE' ? 'badge-ok' : 'badge-danger'}`}>
-                  {memberStatusLabel(full.detail.status)}
-                </span>{' '}
-                <IdentityBadge verified={full.detail.identityVerified} />
-              </dd>
-              <dt>Mã thành viên</dt>
-              <dd className="mono">{full.detail.memberId}</dd>
-            </dl>
-
-            <div className="row">
-              <button type="button" className="btn" disabled={detailBusy} onClick={() => openEditModal(full.detail)}>
-                Sửa hồ sơ
-              </button>
-              <button
-                type="button"
-                className={`btn ${full.detail.status === 'SUSPENDED' ? '' : 'btn-danger'}`}
-                disabled={detailBusy}
-                onClick={() => handleToggleSuspend(full.detail)}
-              >
-                {full.detail.status === 'SUSPENDED' ? 'Mở khóa thành viên' : 'Tạm khóa thành viên'}
-              </button>
-              {canDelete ? (
-                <button type="button" className="btn btn-danger" disabled={detailBusy} onClick={() => handleDelete(full.detail)}>
-                  Xóa tài khoản
-                </button>
-              ) : null}
-            </div>
-
-            {canDelete ? (
-              <form className="row" onSubmit={(e) => void handleSetPassword(e, full.detail)}>
-                <label className="field-label" htmlFor="member-new-password">
-                  Mật khẩu mới
-                </label>
-                <input
-                  id="member-new-password"
-                  type="text"
-                  className="input"
-                  autoComplete="off"
-                  maxLength={ADMIN_SET_PASSWORD_MAX}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                />
-                <button type="submit" className="btn" disabled={detailBusy}>
-                  Đặt mật khẩu
-                </button>
-              </form>
-            ) : null}
-
-            <section className="stack-sm">
-              <h3 className="section-title">Thẻ đã phát hành</h3>
-              <div className="hardware-note">
-                Phát hành thẻ mới, đăng ký khóa công khai, mở khóa PIN và ghi hồ sơ lên thẻ cần đầu đọc thẻ — chỉ có trên ứng dụng desktop (desktop app only).
-              </div>
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Số thẻ</th>
-                      <th>Trạng thái</th>
-                      <th>Ngày phát hành</th>
-                      <th>Khóa công khai</th>
-                      <th>Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {full.detail.cards.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="muted">
-                          Chưa có thẻ.
-                        </td>
-                      </tr>
-                    ) : (
-                      full.detail.cards.map((c) => (
-                        <tr key={c.cardId}>
-                          <td className="mono">{c.cardId}</td>
-                          <td>
-                            <span
-                              className={`badge ${
-                                c.status === 'ACTIVE'
-                                  ? 'badge-ok'
-                                  : c.status === 'BLOCKED'
-                                    ? 'badge-warn'
-                                    : 'badge-danger'
-                              }`}
-                            >
-                              {cardStatusLabel(c.status)}
-                            </span>
-                          </td>
-                          <td className="tabular">{formatDateTime(c.issuedAt)}</td>
-                          <td>{c.keyRegistered ? 'Đã đăng ký' : 'Chưa'}</td>
-                          <td>
-                            {c.status === 'ACTIVE' || c.status === 'BLOCKED' ? (
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-danger"
-                                disabled={detailBusy}
-                                onClick={() => handleMarkCardLost(c)}
-                              >
-                                Báo mất
-                              </button>
-                            ) : null}
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            <section className="stack-sm">
-              <div className="row-between">
-                <h3 className="section-title">Phiên đăng nhập ({full.sessions.length})</h3>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-danger"
-                  disabled={detailBusy || full.sessions.length === 0}
-                  onClick={() => handleRevokeSessions(full.detail)}
-                >
-                  Đăng xuất mọi thiết bị
-                </button>
-              </div>
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Thiết bị</th>
-                      <th>Phương thức</th>
-                      <th>Đăng nhập</th>
-                      <th>Dùng gần nhất</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {full.sessions.length === 0 ? (
-                      <tr>
-                        <td colSpan={4} className="muted">
-                          Không có phiên đăng nhập nào.
-                        </td>
-                      </tr>
-                    ) : (
-                      full.sessions.map((s) => (
-                        <tr key={s.sessionId}>
-                          <td>{s.deviceName ?? '(không rõ)'}</td>
-                          <td>{s.method === 'CARD' ? 'Thẻ' : 'Mật khẩu'}</td>
-                          <td className="tabular">{formatDateTime(s.createdAt)}</td>
-                          <td className="tabular">{formatDateTime(s.lastUsedAt)}</td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            <section className="stack-sm">
-              <h3 className="section-title">Sách đang mượn ({full.loans.length})</h3>
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Tên sách</th>
-                      <th>Mã vạch</th>
-                      <th>Ngày mượn</th>
-                      <th>Hạn trả</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {full.loans.length === 0 ? (
-                      <tr>
-                        <td colSpan={4} className="muted">
-                          Không có sách đang mượn.
-                        </td>
-                      </tr>
-                    ) : (
-                      full.loans.map((l) => (
-                        <tr key={l.loanId} className={isOverdue(l.dueAt) ? 'row-overdue' : undefined}>
-                          <td>{l.title}</td>
-                          <td className="mono">{l.barcode}</td>
-                          <td className="tabular">{formatDate(l.outAt)}</td>
-                          <td className="tabular">
-                            {formatDate(l.dueAt)}
-                            {overdueNote(l) && <div className="overdue-note">{overdueNote(l)}</div>}
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            <section className="stack-sm">
-              <div className="row-between">
-                <h3 className="section-title">Tiền phạt</h3>
-                <span className={unpaidTotal > 0 ? 'text-danger' : 'text-ok'}>
-                  Tiền phạt chưa trả: {formatVnd(unpaidTotal)}
-                </span>
-              </div>
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th className="cell-num">Số tiền</th>
-                      <th>Trạng thái</th>
-                      <th>Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {full.fines.length === 0 ? (
-                      <tr>
-                        <td colSpan={3} className="muted">
-                          Không có khoản phạt nào.
-                        </td>
-                      </tr>
-                    ) : (
-                      full.fines.map((f) => (
-                        <tr key={f.fineId}>
-                          <td className="cell-num">{formatVnd(f.amountVnd)}</td>
-                          <td>
-                            {f.paidAt ? (
-                              <span className="badge badge-ok">Đã thu ({formatDateTime(f.paidAt)})</span>
-                            ) : (
-                              <span className="badge badge-danger">Chưa thu</span>
-                            )}
-                          </td>
-                          <td>
-                            {!f.paidAt ? (
-                              <button
-                                type="button"
-                                className="btn btn-sm"
-                                disabled={detailBusy}
-                                onClick={() => handlePayFine(f)}
-                              >
-                                Ghi nhận đã thu
-                              </button>
-                            ) : null}
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            <WalletPanel
-              memberId={full.detail.memberId}
-              memberName={full.detail.fullName}
-              wallet={full.wallet}
-              onWalletUpdated={(wallet) => setFull((prev) => (prev ? { ...prev, wallet } : prev))}
-            />
-          </>
-        )}
-      </section>
-
-      <dialog
-        ref={editDialogRef}
-        className="dialog"
-        onCancel={(e) => {
-          e.preventDefault();
-          if (!editBusy) setEditOpen(false);
-        }}
-      >
-        <form className="dialog-body stack-md" onSubmit={handleEditSubmit}>
-          <h2 className="dialog-title">Sửa hồ sơ thành viên</h2>
-          <div className="field">
-            <label className="field-label" htmlFor="edit-name">
-              Họ tên
-            </label>
-            <input
-              id="edit-name"
-              type="text"
-              className="input"
-              value={editForm.fullName}
-              onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })}
-            />
+        {error ? (
+          <div className="banner banner-error" role="alert">
+            {error}
           </div>
-          <div className="field">
-            <label className="field-label" htmlFor="edit-email">
-              Email
-            </label>
-            <input
-              id="edit-email"
-              type="email"
-              className="input"
-              value={editForm.email}
-              onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-            />
-          </div>
-          <div className="form-grid">
-            <div className="field">
-              <label className="field-label" htmlFor="edit-dob">
-                Ngày sinh
-              </label>
-              <input
-                id="edit-dob"
-                type="date"
-                className="input"
-                value={editForm.dateOfBirth}
-                onChange={(e) => setEditForm({ ...editForm, dateOfBirth: e.target.value })}
-              />
-            </div>
-            <div className="field">
-              <label className="field-label" htmlFor="edit-cccd">
-                CCCD (12 số)
-              </label>
-              <input
-                id="edit-cccd"
-                type="text"
-                inputMode="numeric"
-                maxLength={12}
-                className="input"
-                value={editForm.cccd}
-                onChange={(e) => setEditForm({ ...editForm, cccd: e.target.value.replace(/\D/g, '') })}
-              />
-            </div>
-            <div className="field">
-              <label className="field-label" htmlFor="edit-phone">
-                Số điện thoại
-              </label>
-              <input
-                id="edit-phone"
-                type="tel"
-                className="input"
-                value={editForm.phone}
-                onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
-              />
-            </div>
-            <div className="field">
-              <label className="field-label" htmlFor="edit-type">
-                Loại thành viên
-              </label>
-              <select
-                id="edit-type"
-                className="select"
-                value={editForm.memberType}
-                onChange={(e) => setEditForm({ ...editForm, memberType: e.target.value as MemberType })}
-              >
-                <option value="STUDENT">Sinh viên</option>
-                <option value="STAFF">Cán bộ</option>
-                <option value="PUBLIC">Bạn đọc ngoài</option>
-              </select>
-            </div>
-          </div>
-
-          {editError ? (
-            <div className="banner banner-error" role="alert">
-              {editError}
-            </div>
-          ) : null}
-
-          <div className="dialog-actions">
-            <button type="button" className="btn" disabled={editBusy} onClick={() => setEditOpen(false)}>
-              Hủy
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={editBusy} aria-busy={editBusy}>
-              {editBusy ? 'Đang lưu…' : 'Lưu thay đổi'}
-            </button>
-          </div>
-        </form>
-      </dialog>
-
-      <ConfirmDialog request={confirmState} busy={detailBusy} onClose={() => setConfirmState(null)} />
-    </div>
+        ) : null}
+        <div className="dialog-actions">
+          <button type="button" className="btn" disabled={busy} onClick={onClose}>
+            Hủy
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>
+            Đặt mật khẩu
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
