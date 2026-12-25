@@ -31,10 +31,10 @@ Build: Gradle 9.4.1 through the wrapper, one multi-project build rooted at `sett
 | Module | What | Status |
 |---|---|---|
 | `card/` | Java Card 2.2.2 applet `shelftap.card.LibraryCardApplet`, the wire contract in `smart-card/card-spec.md` | Built, 17 jCardSim tests |
-| `server/` | Spring Boot REST API + PostgreSQL. The wire contract is `server/API.md`, and run steps are in `server/README.md` | Staff cards, member & desk circulation, fines |
+| `server/` | Spring Boot REST API + PostgreSQL. The wire contract is `server/API.md`, and run steps are in `server/README.md` | Staff cards, member & desk circulation, borrowing tickets, staff search by any key, fines, bills and payments |
 | `android/` | Kotlin + Jetpack Compose member app, run steps in `android/README.md` | Member app: account + NFC card login + chip CCCD login (`smart-card/cccd-login.md`), offline catalog search, reserve, loans/renew, self-checkout, reading history, wallet + fine payment, due + reservation-ready notifications |
 | `desktop/` | JavaFX 21 librarian + kiosk app over `CardService` (jCardSim, PC/SC), `TagReader` (`SHELFTAP_TAG=sim\|pcsc`), `LibraryApi` and `MemberSession` (REST). Run steps in `lab/lab3/smart-card/README.md` (checkpoint 1 notes: `smart-card/checkpoint-1.md`) | Covers SPEC §4: librarian mode (members incl. edit, cards incl. mark lost + re-issue, circulation, catalog, fines, reports, Admin tab for ADMIN only) + ATM-style kiosk and wallet (`SHELFTAP_MODE=kiosk\|desk`) |
-| `web/` | Vite + React + TypeScript staff web portal served at `/staff/` by Caddy (same origin `/api`, cookie refresh mode, memory-only access token) | Built: librarian parity minus card/NFC hardware (members, catalog, circulation, fines, reports, Admin, password change) |
+| `web/` | Vite + React + TypeScript staff web portal served at `/staff/` by Caddy (same origin `/api`, cookie refresh mode, memory-only access token) | Built: Thành viên, Sách and Phiếu mượn pages (search by any key, ticket lend and return, fines, payments, cash top-up and refund); ADMIN also gets reports, Admin, the request log and the API page; password change. No card/NFC hardware |
 
 Deployment (one VPS, Docker Compose; a push to `main` only tests, and CI deploys `main` when someone starts the `CI` workflow by hand): `deploy/README.md`.
 

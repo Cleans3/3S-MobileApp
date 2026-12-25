@@ -26,7 +26,7 @@ changed it). Staff web `/staff/`: `librarian` with `SHELFTAP_DEV_LIBRARIAN_PASSW
 
 ## State after the script
 
-The member is type STUDENT (annual fee 50 000 VND, due since yesterday), identity not verified yet, active, reading history on.
+The member has the STUDENT add-on (annual fee 50 000 VND, due since yesterday), identity not verified yet, active, reading history on.
 The wallet is not touched.
 
 | Row | What | Book (barcode, tag) | Edge case it covers |
@@ -56,7 +56,9 @@ The wallet is not touched.
 
 Checkout refusals follow the server's order of checks: the copy first, then identity, annual fee, unpaid fine, overdue book, loan limit,
 and last a copy held for someone else. Each step clears one block, so the next try shows the next code. "Desk" is staff web
-`/staff/`, Circulation, with member Cường selected; the phone's self-checkout gives the same answers. Do part A before Cường signs
+`/staff/`. "Desk checkout" is **Phiếu mượn** → **Tạo phiếu mượn** with member Cường, then the tag typed or scanned as the book; the
+form lists every reason at once, the code in Expected among them, and keeps **Tạo phiếu** off. "Desk return" is **Phiếu mượn**:
+search the tag, open the ticket, **Nhận trả**. The phone's self-checkout answers with the one code in Expected. Do part A before Cường signs
 in to the app with the password: that sign-in collects the fee.
 
 | # | Function | Where | Steps | Expected |
@@ -66,7 +68,7 @@ in to the app with the password: that sign-in collects the fee.
 | 2 | Copy not lendable | Desk checkout | Tag `00000000000B04E0` (withdrawn Chí Phèo) | 409 `COPY_NOT_AVAILABLE` |
 | 3 | Copy already his | Desk checkout | Tag `00000000000C04E0` (Clean Code) | 409 `ALREADY_BORROWED_BY_YOU` |
 | 4 | Identity not verified | Desk checkout | Tag `8BF6048D992C64CD` (Outliers) | 403 `IDENTITY_NOT_VERIFIED` |
-| 5 | Verify identity | Staff web, Members, Cường, Edit | Check the ID, Save | Badge turns verified |
+| 5 | Verify identity | Staff web, **Thành viên**, Cường, **Sửa hồ sơ** | Check the ID, **Lưu thay đổi** | The "Chưa xác minh danh tính" badge is gone |
 | 6 | Annual fee due | Desk checkout | Outliers again | 409 `MEMBERSHIP_FEE_DUE` |
 | **B** | **Fines and loans** | | | |
 | 7 | Fee collected at sign-in | App, password login | Sign in, open Wallet | `ANNUAL_FEE` −50 000, fee paid for a year; Sapiens ready notice. (Wallet under 50 000: the fee stays due until a top-up, which collects it) |
@@ -76,16 +78,16 @@ in to the app with the password: that sign-in collects the fee.
 | 11 | Renew refused | App, My loans | Renew Refactoring, The Hobbit, Atomic Habits | Refused: overdue, no renewals left, another member waiting |
 | 12 | Balance too low | App, Fines | Pay The Count of Monte Cristo | 409 `INSUFFICIENT_BALANCE` |
 | 13 | Pay from the wallet | App, Fines | Pay The Alchemist (15 000) | Paid; `FINE_PAYMENT` row in the wallet |
-| 14 | Pay at the desk, then again | Staff web Fines, then the app | Leave the app on Fines; record payment for Cosmos at the desk; then tap Pay on Cosmos in the app | Desk: paid. App: 409 `CONFLICT` (already paid) |
-| 15 | Pay a big fine at the desk | Staff web, Fines | Record payment for The Count of Monte Cristo | Paid; no fine left |
+| 14 | Pay at the desk, then again | **Thành viên**, Cường, **Tiền phạt**, then the app | Leave the app on Fines; record payment for Cosmos at the desk (**Ghi nhận đã thu**); then tap Pay on Cosmos in the app | Desk: paid. App: 409 `CONFLICT` (already paid) |
+| 15 | Pay a big fine at the desk | **Thành viên**, Cường, **Tiền phạt** | Record payment for The Count of Monte Cristo | Paid; no fine left |
 | 16 | Borrow blocked by an overdue book | Desk checkout | Outliers again | 409 `OVERDUE_LOAN` |
-| 17 | Return late | Desk, Return | Tags `258BE88F50A7AA98` (Refactoring), `6B698EFB0DE372F6` (Mindset) | Fines 6 000 and 1 000, the amounts step 9 showed; 5 loans |
+| 17 | Return late | Desk return | Tags `258BE88F50A7AA98` (Refactoring), `6B698EFB0DE372F6` (Mindset) | Fines 6 000 and 1 000, the amounts step 9 showed; 5 loans |
 | 18 | The new fines block again | Desk checkout | Outliers again, then pay both fines (step 13 or 15) | 409 `UNPAID_FINE`, then paid |
 | 19 | Loan limit | Desk checkout | Outliers again | 409 `LOAN_LIMIT_REACHED` (5 loans) |
-| 20 | Return on time | Desk, Return | Tag `00000000000C04E0` (Clean Code) | No fine; 4 loans |
-| 21 | Return to a waiting member | Desk, Return | Tag `671BD8305C224A1A` (Cảm ơn người lớn) | Held for Bình: goes on the holds shelf (Holds list); 3 loans |
+| 20 | Return on time | Desk return | Tag `00000000000C04E0` (Clean Code) | No fine; 4 loans |
+| 21 | Return to a waiting member | Desk return | Tag `671BD8305C224A1A` (Cảm ơn người lớn) | Held for Bình: goes on the holds shelf (**Phiếu mượn**, "Chờ lấy"); 3 loans |
 | 22 | Copy held for another member | Desk checkout | Tag `F3425E1637FC964D` (The Little Prince, An's shelf hold, no other copy free) | 409 `RESERVED_BY_OTHER` |
-| 23 | Hold swap | Desk checkout | Tag `2B842BCF210A3F90` (Brave New World, An's shelf hold) | Loan created; Holds list shows An's hold on another Brave New World copy, same hold-until; 4 loans |
+| 23 | Hold swap | Desk checkout | Tag `2B842BCF210A3F90` (Brave New World, An's shelf hold) | Loan created; "Chờ lấy" shows An's hold on another Brave New World copy, same hold-until; 4 loans |
 | 24 | Pick up a reservation | App self-checkout or desk | Tag `6389DCF464E27CF2` (held Sapiens) | Loan created; the reservation is FULFILLED; 5 loans |
 | 25 | Plain borrow | Desk return, then checkout | Return `35BC03E4F2CD7AD1` (The Hobbit), check out Outliers | Loan due in 14 days; 5 loans |
 | **C** | **Reservations** | | | |
@@ -98,7 +100,7 @@ in to the app with the password: that sign-in collects the fee.
 | **D** | **Account** | | | |
 | 32 | Reading history | App, History (password login) | Open it | The returned books, including The Alchemist, Cosmos, The Count of Monte Cristo and the returns above |
 | 33 | My data export | App, My data | Export | Profile, loans, history, fines, wallet, sessions |
-| 34 | Suspend | Staff web, member page | Suspend; try a checkout, a renewal and a reservation; unsuspend | 403 `FORBIDDEN` for checkout and reservation, renewal refused; the app session ends |
+| 34 | Suspend | Staff web, **Thành viên**, Cường | **Tạm khóa**; try a checkout, a renewal and a reservation; **Mở khóa** | 403 `FORBIDDEN` for checkout and reservation, renewal refused; the app session ends |
 
 Card login and the kiosk need a card, and this member has none: issue one in the desktop app (jCardSim) first.
 Do not erase or delete this account (`DELETE /api/members/{id}`): that removes the seeded member. Then this script stops with an error.

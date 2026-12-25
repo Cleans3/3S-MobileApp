@@ -419,6 +419,7 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 - **Threat stopped / standard:** Double-borrow race (ASVS 4.0.3 V11.1.6), client deciding a loan (`CLAUDE.md` key rule: the app never decides whether a book may leave).
 - **Reason chosen (source):** Comment `LoanService.java:57`: "Locks the member row, then the copy row (always in that order, so no deadlock)"; schema comment `V1__schema.sql:69`: database backstop for the row lock.
 - **How it works:** The race tests fire 4 parallel taps on one tag (exactly one 201, three 409) and 9 parallel taps by one member against the limit. The app sends only a tag UID (SEC-60).
+- **Since addendum 7:** the checks are one eligibility function that also serves the desk tickets and `POST /api/desk/tickets/check`, which lists every reason instead of the first (`TicketTest#checkNamesEveryProblemAndTheCheckoutTheFirst`).
 
 ### SEC-23
 
@@ -465,6 +466,7 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 - **Reason chosen (source):** Schema comment `V1__schema.sql:133`: "No foreign keys: the log must outlive and never block the rows it describes." Comment `V1__schema.sql:148`: append-only through SQL row operations.
 - **How it works:** `LoanTest#everyCirculationActionAndDenialIsAudited` asserts outcome, actor, device ID, IP and that `X-Device-Integrity: root, emulator, <script>` is stored as `root,emulator`. `SecurityTest` asserts DELETE and UPDATE fail with "append-only".
 - **Note:** KNOWN LIMIT (audit finding): the trigger is `before update or delete ... for each row`; it does not stop `TRUNCATE`, a table owner dropping the trigger, or a superuser. Correction to the old README: the Android app sends `X-Device-Integrity` only on login, refresh and card-auth (`Apis.kt:15,18,30`), not on loan calls, so integrity flags appear on the auth audit rows, not on app-originated `LOAN_OUT` rows; the device ID comes from the token on every row.
+- **Since addendum 7:** a read repeated within 5 minutes is not written again (SEC-131). New actions: `TICKET_CREATE`, `TICKET_HANDOVER`, `TICKET_CANCEL`, `TICKETS_VIEW`, `MEMBER_BILLS_VIEW`, `MEMBER_PAYMENTS_VIEW`, `WALLET_REFUND`, and `BILLS_PAY` for a refusal. Those whose target is a member are in the retention scrub list (`Retention.java:63`).
 
 ### SEC-27
 
@@ -477,6 +479,7 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 - **Reason chosen (source):** Code comment `ShelfTapProperties.java:74`: "De-identification (Law 91/2025/QH15 Điều 2 khoản 11): returned loans lose their member link after this long." (It named Decree 13/2023, which expired on 2026-01-01; replaced under SEC-83.) Why 365 days: not documented.
 - **How it works:** `Retention.anonymise` sets `loan.member_id = null` for returned loans past the cutoff (hourly scheduled run `@Scheduled`, plus `run()` in tests) and detaches paid fines.
 - **Note:** LEGAL BASIS CHANGED (audit finding F-1): the earlier README, `CLAUDE.md` and `SPEC.md` cite Decree 13/2023. That decree expired on 2026-01-01 (NĐ 356/2025/NĐ-CP Điều 42 khoản 2). Current basis: Law 91/2025/QH15 and NĐ 356/2025/NĐ-CP. Reading history is assessed against NĐ 356/2025 Điều 4 khoản 1 (sensitive personal data) and protected under khoản 2; the clause-by-clause analysis is in `security/phan-tich-du-lieu-ma-hoa.md` §2. The stale citations in code, UI and spec were replaced (SEC-83).
+- **Since addendum 7:** a ticket loses its reservation time with the loan's member link (SEC-129). Closed reservations are not touched (Known limits).
 
 ### SEC-28
 
@@ -488,6 +491,7 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 - **Threat stopped / standard:** Staff enumerating national IDs or phone numbers; SQL wildcard abuse (Law 91/2025/QH15 Điều 3 khoản 2: scope and purpose; ASVS 4.0.3 V5.3.4).
 - **Reason chosen (source):** Repository comment `MemberRepository.java:28-29`: "the CCCD and the phone only match whole, so a partial national ID or phone number cannot be probed".
 - **How it works:** JPQL query with `escape '!'` on name and email, equality on phone and CCCD.
+- **Since addendum 7:** search also matches member id, card id, ticket code and the books of open loans and reservations (SEC-130), and the query moved to `member/MemberSearch.java`. The detail adds `card`, the one card that counts, and still no loans or history.
 
 ### SEC-29
 
@@ -611,6 +615,7 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 - **Threat stopped / standard:** Replay of a payment confirmation; unlimited credit (a real gateway adds SEC-78).
 - **Reason chosen (source):** Limits and TTL are constants in `TopupService.java:21-23`; why those values: not documented.
 - **How it works:** `confirm` locks the top-up row and only a PENDING, unexpired order credits; the second call returns the PAID order without a second credit.
+- **Since addendum 7:** a `settle` top-up is exactly the shortfall, so the 10.000 and 2.000.000 VND limits do not apply to it (SEC-132).
 
 ### SEC-40
 
@@ -623,16 +628,17 @@ The demo deployment (commits `6f28344` and `b243520`, `deploy/README.md`) runs t
 - **Reason chosen (source):** `SPEC.md` §6.2 and §8; time-zone reason in `application.yml:46` comment ("The server clock itself stays UTC").
 - **How it works:** Per-member transactions in the job so one failure does not stop the rest (`WalletTransactionUnitTest`).
 - **Note:** KNOWN LIMIT (README): the nightly job runs on one node, no refund flow.
+- **Since addendum 7:** staff can pay the balance back in cash (SEC-132); a paid fee still cannot be refunded.
 
 ### SEC-41
 
 **Pay a fine from the balance**: status **VERIFIED**
 
-- **Mechanism:** Member pays only their own unpaid fine: fine row locked first, then the member row inside `debit`; already paid answers 409 `CONFLICT`; insufficient balance leaves the fine unpaid; audited `FINE_PAY` (`OK_BALANCE`, denials included); the kiosk asks for confirmation first (client side)
+- **Mechanism:** Member pays only their own unpaid fine: member row locked first, then the fine row (since addendum 7, the order of every payment path, SEC-132); already paid answers 409 `CONFLICT`; insufficient balance leaves the fine unpaid; audited `FINE_PAY` (`OK_BALANCE`, denials included); the kiosk asks for confirmation first (client side)
 - **Code:** `server/src/main/java/shelftap/server/loan/FineService.java:47`, `server/src/main/java/shelftap/server/loan/FineService.java:66`, `server/src/main/java/shelftap/server/member/MeController.java:149`
 - **Tests (green in this audit):** `FineAndFeeCheckoutUnitTest#paysOwnFineFromBalance` (server); `FineAndFeeCheckoutUnitTest#rejectsAnotherMembersFine` (server); `FineAndFeeCheckoutUnitTest#rejectsAlreadyPaidFine` (server); `FineAndFeeCheckoutUnitTest#insufficientBalanceLeavesFineUnpaid` (server); `WalletFlowTest#payFineFromBalanceRulesAndAnnualFeeCollection` (server)
 - **Threat stopped / standard:** Paying another member's fine, double payment.
-- **Reason chosen (source):** Comment `FineService.java:45`: "Fine row is locked first, then the member row (inside debit)" (fixed lock order).
+- **Reason chosen (source):** Comment on `FineService.payFromBalance`: "Member row is locked first, then the fine row" (fixed lock order).
 - **How it works:** Server tests prove the server side. The confirmation dialog is client behaviour (`KioskMemberController.java:466-470`, SEC-76).
 
 ### SEC-42
@@ -1388,7 +1394,7 @@ Fresh runs in this branch: `./gradlew :card:test --rerun-tasks` 23/23, `./gradle
 
 **Staff step-up: 5-minute password login, POST /api/staff/reauth**: status **VERIFIED**
 
-- **Mechanism:** Staff create/edit, staff password reset, card issue, card key registration and cash top-up answer `STEP_UP_REQUIRED` unless the token's `auth_time` is at most 5 minutes old; `POST /api/staff/reauth` takes the password again and returns a fresh access token of the same session.
+- **Mechanism:** Staff create/edit, staff password reset, card issue, card key registration, cash top-up and, since addendum 7, cash refund (SEC-132) answer `STEP_UP_REQUIRED` unless the token's `auth_time` is at most 5 minutes old; `POST /api/staff/reauth` takes the password again and returns a fresh access token of the same session.
 - **Code:** `server/src/main/java/shelftap/server/security/StaffStepUpFilter.java:28`, `server/src/main/java/shelftap/server/auth/AuthService.java:96`
 - **Tests (green in addendum 3):** `StaffSessionTest#theDangerousActionsNeedALoginNoOlderThanFiveMinutes`, `#aTokenRefreshDoesNotRenewTheLoginTime`, `#aLibrarianNeedsItForCardsAndCashAndAMemberStaysForbidden`, `#aWrongPasswordAtReauthIsRefusedAndCountsTowardTheLockout`, `#reauthIsForStaffOnly`; `StaffStepUpFilterUnitTest#exactlyTheDangerousRoutesNeedAFreshLogin`
 - **Threat stopped / standard:** A stolen or left-open staff session creating an admin or moving money in one call (S3, ASVS 2.7.1, 3.7.1).
@@ -1653,6 +1659,58 @@ Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers) a
 - **How it works:** A filter outside the security chain queues one row per request; a writer inserts them in batches. `server/API.md` "Request log".
 - **Note:** The queue holds 10 000 rows; under a flood rows are dropped, and the server logs how many. `X-Device-Id` is a client claim.
 
+## Addendum 7 (2026-12-25): borrowing tickets, staff search, bills and payments
+
+Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers) at `3930033`: 427 tests, 0 failed, 4 skipped. `path:line` references are at that commit. The staff web that calls these routes is in `web/`; the Android and desktop screens for them are not built.
+
+### SEC-129
+
+**Borrowing tickets: staff only, and a closed ticket names nobody**: status **VERIFIED**
+
+- **Mechanism:** A ticket (`PM-000123`) is the record a reservation or a loan carries. The `ticket` table has no member column: the status and the member come from the reservation or the loan. Only `LIBRARIAN` and `ADMIN` reach `/api/desk/tickets/**`. A returned, cancelled or expired ticket answers with `memberId` and `memberName` null, is found only by its exact code, and never through the member filter. When a loan loses its member, `ticket.created_at` is overwritten with the loan's `out_at`, so a reservation time does not point back at the member.
+- **Code:** `server/src/main/java/shelftap/server/loan/TicketViews.java:85`, `server/src/main/java/shelftap/server/loan/TicketDesk.java`, `server/src/main/java/shelftap/server/loan/LoanService.java:316`, `server/src/main/java/shelftap/server/loan/Retention.java:117`, `server/src/main/java/shelftap/server/security/SecurityConfig.java:96`, `server/src/main/resources/db/migration/V21__ticket.sql`
+- **Tests (green in addendum 7):** `TicketTest#aReservationCarriesItsTicketIntoTheLoanAndOnlyTheCodeFindsItOnceClosed`, `TicketTest#aReturnedLoanCannotBeTracedThroughItsTicket`, `TicketTest#ticketsAreStaffOnlyAndAnUnknownFilterIsRefused`
+- **Threat stopped / standard:** Staff reading what a member used to borrow (Law 91/2025/QH15 Điều 3 khoản 2 and 3).
+- **Reason chosen (source):** `TODO.md` item 17: "staff never see reading history"; `server/API.md` "Tickets".
+- **How it works:** Ticket reads are audited `TICKETS_VIEW`; `TICKET_CREATE`, `TICKET_HANDOVER` and `TICKET_CANCEL` record changes. No test asserts these four audit rows.
+- **Note:** The new `created_at` is tested on a return with history off (`LoanService.java:316`). `Retention.anonymise` does the same for stored loans (`Retention.java:117`), and no test checks the ticket after that path.
+
+### SEC-130
+
+**Staff search by any key looks at open loans and reservations only**: status **VERIFIED**
+
+- **Mechanism:** `GET /api/members` also matches a member id, card id, ticket code, and the barcode, tag, ISBN or title (from 3 characters) of the member's open loans and reservations. `GET /api/desk/titles` also matches a copy, a ticket code, and a member through open tickets. A returned loan or a closed reservation never matches a member. A page that matched through a book or a member writes `TICKETS_VIEW`. The search text is bound, capped at 100 characters and not logged: the request log keeps route templates (SEC-128) and `deploy/Caddyfile` has no `log` directive.
+- **Code:** `server/src/main/java/shelftap/server/member/MemberSearch.java:67`, `server/src/main/java/shelftap/server/catalog/DeskTitles.java:63`, `server/src/main/java/shelftap/server/security/SecurityConfig.java:94`
+- **Tests (green in addendum 7):** `DeskSearchTest#membersAndTitlesAreFoundByABookOnlyWhileItIsOpen`, `DeskSearchTest#aHeldCopyAndTheOneCardThatCounts`
+- **Threat stopped / standard:** The desk search turning into a lookup of who has read a book.
+- **Reason chosen (source):** `TODO.md` item 18; `server/API.md` `GET /api/members`.
+- **How it works:** The first test returns the book and then finds no member by its barcode or ticket code, and no title by the member's CCCD.
+- **Note:** Staff do learn who has a given book now: that is the desk's job. That a closed reservation does not match is read from the query; it, the `TICKETS_VIEW` row of a search and the absence of the search text from logs have no test of their own.
+
+### SEC-131
+
+**A repeated read is audited once in five minutes**: status **VERIFIED**
+
+- **Mechanism:** An audit row whose action ends in `_VIEW` is not written when the same actor, action, target and outcome was written in the last 5 minutes. A row about a change is never skipped.
+- **Code:** `server/src/main/java/shelftap/server/audit/AuditService.java:81`, `server/src/main/resources/db/migration/V22__audit_view_index.sql`
+- **Tests (green in addendum 7):** `DeskSearchTest#aRepeatedViewIsLoggedOnceInFiveMinutesAndAChangeAlways`
+- **Threat stopped / standard:** Staff pages that refresh every 20 s burying the trail in identical rows.
+- **Reason chosen (source):** `server/API.md` (audit); `TODO.md` item 18.
+- **How it works:** The server looks for the earlier row, through the index of `V22`, before it writes.
+- **Note:** KNOWN LIMIT: a repeat leaves no audit row, so a second read from another device or address inside the window is not in `audit_log` (the request log, SEC-128, still records each request for 30 days). The row of a search names no member (`members` or `titles`), so different searches inside the window leave one row.
+
+### SEC-132
+
+**Paying what is owed, and cash back at the desk**: status **VERIFIED**
+
+- **Mechanism:** A member reads their own bills (annual fee and overdue fines) and pays all of them from the balance (`POST /api/me/bills/pay`, password or card-PIN session, all or nothing) or tops up exactly the shortfall (`settle`); confirming twice credits once. Staff read bills and payment history (audited) and pay part or all of the balance back in cash: the refund needs a password login at most 5 minutes old, cannot exceed the balance, and writes a `REFUND_CASH` ledger row and `WALLET_REFUND`. A payment from the balance locks the member row, then the fine. Card sessions are exempt from the password-change gate on the two member routes, as on the other wallet routes.
+- **Code:** `server/src/main/java/shelftap/server/wallet/BillService.java:110`, `server/src/main/java/shelftap/server/wallet/TopupService.java:73`, `server/src/main/java/shelftap/server/wallet/WalletService.java:102`, `server/src/main/java/shelftap/server/member/MeController.java:216`, `server/src/main/java/shelftap/server/security/StaffStepUpFilter.java`, `server/src/main/java/shelftap/server/security/PasswordChangeGateFilter.java`, `server/src/main/resources/db/migration/V23__bills.sql`
+- **Tests (green in addendum 7):** `BillTest#payingFromTheBalanceIsAllOrNothingAndTheRestCanBeTakenBackInCash`, `BillTest#settlingPaysExactlyWhatIsOwedAndConfirmingTwiceCreditsOnce`
+- **Threat stopped / standard:** Paying more than is owed, a double credit, cash leaving on a left-open staff session, a member refunding themselves.
+- **Reason chosen (source):** `TODO.md` item 19; `server/API.md` (bills, refund).
+- **How it works:** The tests cover all or nothing, the exact settle amount, confirming twice, a refund above the balance, a member token (403) and an old staff login (`STEP_UP_REQUIRED`).
+- **Note:** No test refuses a card-tap session on `bills/pay`, checks the gate exemption or the `WALLET_REFUND`, `MEMBER_BILLS_VIEW` and `MEMBER_PAYMENTS_VIEW` rows, or races two payments. No paid fee or fine can be refunded and nothing returns to a bank. One librarian refunds alone: no second approver and no daily cap (S12).
+
 ## Known limits and gaps
 
 | Limit | SEC | Source |
@@ -1669,7 +1727,8 @@ Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers) a
 | Backups are on the same VPS, no off-site copy, restore not rehearsed; the CI deploy user is root-equivalent through the `docker` group | SEC-103, SEC-102 | Addendum 2 |
 | Biometric lock never run on a phone with an enrolled fingerprint | SEC-55 | README |
 | A plain card login (the Android NFC login) proves possession only: history and privacy need a password login and it cannot spend. The kiosk's CARD_PIN login proves the PIN (SEC-109) as far as the card is honest | SEC-13, SEC-109, SEC-110 | README; addendum 3 |
-| Wallet is demo-grade: dev-only QR confirmation, nightly fee job on one node, no refund flow, only a per-request cap on librarian cash top-ups | SEC-42, SEC-40, SEC-43, SEC-78 | README |
+| Wallet is demo-grade: dev-only QR confirmation, nightly fee job on one node, the only refund is cash from the balance at the desk (no paid fee or fine can be reversed, nothing returns to a bank), only a per-request cap on librarian cash top-ups | SEC-42, SEC-40, SEC-43, SEC-78, SEC-132 | README; addendum 7 |
+| A closed reservation (fulfilled, cancelled or expired) keeps the member and the title after history is turned off. No staff route names the member, but the member's own `GET /api/me/reservations` (a card-tap session included) and data export list it, and only erasure deletes it. `idempotency_key` also links a member to a self-checkout loan for 48 hours | SEC-27, SEC-129 | Addendum 7; `Retention.java`, `LoanViews.java:135` |
 | The 60 s idle end and the fine-payment confirmation are desktop (client) behaviour; the server still checks every payment | SEC-76, SEC-41 | README |
 | Due-date reminders are re-set only when the app opens; after a reboot or a desk return one can be missing or fire once for a returned book | SEC-68 | README |
 | KEK = SHA-256(salt ‖ 6-digit PIN): someone who dumps the chip can brute-force 10^6 PINs offline; protection rests on chip tamper resistance and the 3-try limit | SEC-48 | `SPEC.md` §7; `card-spec.md:30` |

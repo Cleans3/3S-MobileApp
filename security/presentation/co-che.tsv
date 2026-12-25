@@ -127,3 +127,7 @@ SEC-125	Máy gửi thư ghi log in ra mã ở profile dev	S	AUTH
 SEC-126	Quên mật khẩu ở màn đăng nhập: cùng câu trả lời cho thành viên và người lạ, mã từ hộp thư	S	AUTH
 SEC-127	CAN của CCCD chỉ trả cho lần đăng nhập mật khẩu, lưu trên điện thoại tin cậy	S	AUTH
 SEC-128	Nhật ký yêu cầu cho quản trị viên, không chứa lịch sử đọc	S	PRIVACY
+SEC-129	Phiếu mượn: chỉ thủ thư, phiếu đã đóng không cho biết người mượn	S	PRIVACY
+SEC-130	Thủ thư tìm bằng khoá bất kỳ: chỉ xét phiếu mượn và đặt trước đang mở	S	PRIVACY
+SEC-131	Cùng một lượt xem chỉ ghi audit một lần trong 5 phút	S	CODE
+SEC-132	Trả đúng khoản còn nợ và hoàn tiền mặt tại quầy	S	CODE

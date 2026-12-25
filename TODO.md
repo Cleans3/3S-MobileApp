@@ -133,7 +133,7 @@ Goal: a member taps their chip CCCD to sign in without typing the CAN (the last 
 
 ## 16. Member add-ons
 
-**In progress 2026-12-25.**
+**Server and staff web done 2026-12-25, not deployed.** Left: Android shows no add-ons (it reads `memberType`); the desktop app still says "Bạn đọc ngoài", and its member edit sends only `memberType`, so saving drops a second add-on.
 
 - Today: three exclusive member types that only set the annual fee (`server/API.md` "Annual fees").
 - Work: one member kind. `STUDENT` and `STAFF` become discount add-ons, granted by staff. Base fee 100000 VND, `STUDENT` 50 % off, `STAFF` 100 % off. Both may be set; the bigger discount counts, they never add up.
@@ -143,7 +143,7 @@ Goal: a member taps their chip CCCD to sign in without typing the CAN (the last 
 
 ## 17. Borrowing tickets
 
-**In progress 2026-12-25.**
+**Server and staff web done 2026-12-25, not deployed.** Left: Android and desktop screens do not show tickets (loans made there get one on the server).
 
 - Today: a reservation holds a copy, but nothing ties it to the loan, and the desk types a tag by hand for each loan.
 - Work: a ticket (phiếu mượn, code `PM-000123`) is the borrowing record a reservation or a loan carries. Its status is derived from that reservation or loan, never stored twice.
@@ -153,7 +153,7 @@ Goal: a member taps their chip CCCD to sign in without typing the CAN (the last 
 
 ## 18. Staff web redesign and search with any key
 
-**In progress 2026-12-25.**
+**Staff web and server search done 2026-12-25, not deployed.** Left: the desktop app keeps its own screens and search box.
 
 - Three pages: **Thành viên**, **Sách**, **Phiếu mượn**. `ADMIN` also gets Báo cáo, Quản trị, Nhật ký and API.
 - Each page starts with a search bar and a create button. Choosing a result opens a split view below the list: a sticky info panel on the left, lists on the right that are switched on and off from the panel.
@@ -163,7 +163,7 @@ Goal: a member taps their chip CCCD to sign in without typing the CAN (the last 
 
 ## 19. Payments: pay what you owe
 
-**In progress 2026-12-25.**
+**Server and staff web done 2026-12-25, not deployed.** Left: Android and desktop screens for bills, "pay what is owed" and the settle top-up. SEC-42 "no refund" is closed only for cash from the balance (SEC-132).
 
 - What was wrong: money is topped up without saying what for, it cannot be taken back (SEC-42), and a fine paid in cash leaves no line in the payment history.
 - Work: money exists for two charges only, the annual fee and overdue fines. The member sees the bills and pays exactly what is short, or all of it from the balance. Staff can pay a balance back in cash. One payment history includes cash fines.
