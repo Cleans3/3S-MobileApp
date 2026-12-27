@@ -94,6 +94,9 @@ import shelftap.android.ui.icons.LucideIcons
 import shelftap.android.ui.theme.GlassSize
 import shelftap.android.session.LogoutReason
 import shelftap.android.session.SessionState
+import shelftap.android.ui.staff.StaffLoginScreen
+import shelftap.android.ui.staff.StaffPasswordScreen
+import shelftap.android.ui.staff.StaffShell
 import shelftap.android.ui.theme.AdaptiveSize
 import shelftap.android.ui.theme.EffectTier
 import shelftap.android.ui.theme.LocalEffectTier
@@ -156,7 +159,8 @@ fun AppRoot() {
         SessionState.Locked -> LockScreen()
         SessionState.PasswordChangeRequired -> ChangePasswordScreen(forced = true, onDone = {})
         SessionState.Active -> MainNav(guest = false, reason = null)
-        is SessionState.StaffActive, SessionState.StaffPasswordChangeRequired -> StartupScreen()
+        SessionState.StaffPasswordChangeRequired -> StaffPasswordScreen()
+        is SessionState.StaffActive -> StaffShell()
     }
     UpdateDialog(
         state = updateState,
@@ -194,7 +198,7 @@ private fun titleOf(route: String?): Int? = when (route) {
     "history" -> R.string.account_history
     "account" -> R.string.tab_account
     // Not "Đăng nhập": the button on the login has that name, and two controls named alike confuse TalkBack. Screen A and the login have no bar.
-    CARD_LOGIN, CCCD_LOGIN, REGISTER, FORGOT -> R.string.login_title
+    CARD_LOGIN, CCCD_LOGIN, REGISTER, FORGOT, STAFF_LOGIN -> R.string.login_title
     else -> null
 }
 
@@ -466,10 +470,12 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, offline: Boolean = fa
                                         onRegister = { nav.goTo(REGISTER) }, onCccd = if (trusted.isEmpty()) null else ({ nav.goTo(CCCD_LOGIN) }),
                                         initialEmail = forgotEmail, notice = if (recovered) R.string.forgot_done else null,
                                         onForgot = { typed -> if (typed.isNotBlank()) forgotEmail = typed.trim(); recovered = false; nav.goTo(FORGOT) },
+                                        onStaff = { nav.goTo(STAFF_LOGIN) },
                                         onDismiss = { nav.popBackStack() },
                                     )
                                 }
                             }
+                            composable(STAFF_LOGIN) { Screen { SignInFrame { StaffLoginScreen(onBack = { nav.goTo(LOGIN) }) } } }
                             composable(CARD_LOGIN) { Screen { SignInFrame { CardLoginScreen(onBack = { nav.goTo(LOGIN) }) } } }
                             composable(CCCD_LOGIN) { Screen { SignInFrame { CccdLoginScreen(trusted, onBack = { nav.goTo(LOGIN) }) } } }
                             composable(REGISTER) { Screen { SignInFrame { RegisterScreen(onBack = { nav.popBackStack() }, onLogin = { nav.goTo(LOGIN) }) } } }
@@ -540,7 +546,7 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, offline: Boolean = fa
  * the light tier. A separate function, because inside the navigation [Row] a bare AnimatedVisibility would take the row as its receiver.
  */
 @Composable
-private fun MenuLayer(
+internal fun MenuLayer(
     visible: Boolean, tier: EffectTier, items: List<MenuItem>, current: String?, backdrop: BackdropState?, onSelect: (String) -> Unit, onDismiss: () -> Unit,
 ) {
     // One value runs the panel and the dimming: up to 1 when the menu opens, back to 0 when it closes (at once on the

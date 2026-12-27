@@ -48,6 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import shelftap.android.R
 import shelftap.android.api.ApiException
+import shelftap.android.api.ErrorCode
 import shelftap.android.data.TrustedAccount
 import shelftap.android.data.Repository
 import shelftap.android.nfc.CardException
@@ -65,6 +66,11 @@ class AuthViewModel(private val session: SessionManager) : ViewModel() {
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     fun login(email: String, password: String) = launchOp { session.login(email.trim(), password) }
+
+    /** The member's words for a wrong login name the email; staff sign in with a username. */
+    fun staffLogin(username: String, password: String) = launchOp(
+        message = { if (it is ApiException.Http && it.code == ErrorCode.INVALID_CREDENTIALS) uiText(R.string.staff_err_login) else it.userMessage() },
+    ) { session.staffLogin(username.trim(), password) }
 
     fun forgetTrusted(memberId: String) {
         viewModelScope.launch { session.forgetTrusted(memberId) }
@@ -104,7 +110,7 @@ class AuthViewModel(private val session: SessionManager) : ViewModel() {
         _state.value = UiState(error = message)
     }
 
-    private fun launchOp(block: suspend () -> Unit) {
+    private fun launchOp(message: (Exception) -> UiText = { it.userMessage() }, block: suspend () -> Unit) {
         if (_state.value.busy) return
         _state.value = UiState(busy = true)
         viewModelScope.launch {
@@ -113,7 +119,7 @@ class AuthViewModel(private val session: SessionManager) : ViewModel() {
                 _state.value = UiState()
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                _state.value = UiState(error = e.userMessage())
+                _state.value = UiState(error = message(e))
             }
         }
     }
