@@ -122,8 +122,8 @@ Goal: a member taps their chip CCCD to sign in without typing the CAN (the last 
 
 - Today: `CLAUDE.md` says librarians take shelf inventory with a phone. Not built.
 - NFC reads one tag at a time at close range, so a full shelf is slow. Consider the barcode camera from item 9.
-- Update 2026-12-28: the server side of the librarian phone foundation (`GET /api/desk/lookup`, `POST /api/desk/exit-check`, holds shelf staging/clearing, barcode-based desk returns, optional `ST-000123` copy barcodes, `PUT /api/copies/{copyId}/tag`, and kiosk-only `POST /api/me/returns`) is built (`WORKFLOW.md`). Shelf inventory itself remains next.
-- Open: staff access inside the member app, or a separate app? (The 2026-12-28 workflow design puts staff mode inside the same app, gated by `/api/staff/login`.)
+- Update 2026-12-28: both the server (`GET /api/desk/lookup`, `POST /api/desk/exit-check`, holds shelf staging/clearing, barcode-based desk returns, optional `ST-000123` copy barcodes, `PUT /api/copies/{copyId}/tag`, kiosk-only `POST /api/me/returns`) and Android librarian mode (staff login, lookup, returns, holds shelf, add books and tag, exit check) are built inside the same app (`WORKFLOW.md`). Shelf inventory itself remains next.
+- Decided 2026-12-28: staff access lives inside the same Android app, gated by `/api/staff/login` into separate session states (`StaffActive`, `StaffPasswordChangeRequired`).
 
 ## 15. Checks owed on real devices
 

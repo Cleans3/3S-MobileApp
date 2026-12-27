@@ -8,7 +8,7 @@ ShelfTap runs one library both at the desk and online. A Java Card smart card is
 |---|---|---|
 | Guest | Android app | Searches the catalog |
 | Member | Desk, kiosk, Android app | Borrows, returns, renews, reserves, sees their loans and fines |
-| Librarian | Desktop app | Issues cards, checks books in and out, manages the catalog, members and fines, unblocks cards |
+| Librarian | Desktop app, staff web, Android app | Issues cards (desktop), checks books in and out, manages holds shelf, catalog, tags, exit checks, members and fines, unblocks cards |
 | Admin | Desktop app | Manages librarian accounts, loan policy and card keys |
 
 ## 2. System parts
@@ -16,9 +16,9 @@ ShelfTap runs one library both at the desk and online. A Java Card smart card is
 ```
  Java Card ──APDU── Desktop app (librarian desk + self-service kiosk) ──HTTPS──┐
  (library card)     JavaFX, javax.smartcardio, USB card reader                 │
-     └──NFC─────── Android member app (card login, C7)                          │
+     └──NFC─────── Android app (card login C7, librarian mode)                  │
                                                                                ├── Server ── PostgreSQL
- Book tag ──NFC──── Android member app ───────────────────────────────HTTPS──┘   REST API, source of truth
+ Book tag ──NFC──── Android app ──────────────────────────────────────HTTPS──┘   REST API, source of truth
  (ISO 15693)
 ```
 
@@ -103,8 +103,9 @@ One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on t
 - Fines & Wallet: see fines (overdue, lost, damaged), record cash payment, record cash wallet top-ups.
 - Reports: overdue loans, popular titles, active members.
 
-## 5. Android member app (online)
+## 5. Android app (member & librarian)
 
+Member mode:
 - Log in with an account, or by tapping the library card to the phone (card authentication C7 through the phone).
 - Catalog search that works offline (local index), title details with cover.
 - Reserve a title, cancel a reservation, get notified when it is ready. With a copy on the shelf the reservation holds one at once for pickup (§6.3); with none it queues.
@@ -112,6 +113,13 @@ One JavaFX app with two modes. By default (`SHELFTAP_MODE=kiosk`) it starts on t
 - Self-checkout: tap the book's tag, the app requests the loan, the server records it.
 - Reading history, with an option to turn it off.
 - Due-date and reservation notifications.
+
+Librarian mode (`POST /api/staff/login`, separate session state; no card, money, refund, staff-account or policy functions):
+- Quick lookup by NFC tag, barcode or ISBN (no member data).
+- Take returns by tag or barcode, showing shelf or holds shelf and any fine.
+- Holds shelf lists (to fetch, waiting, to put back), identifying books by ticket code and barcode.
+- Add titles/copies (auto-generated `ST-` barcode when blank) and enrol or replace NFC tags.
+- Exit check: green or red verdict with cover, title and barcode.
 
 ## 6. Server
 
