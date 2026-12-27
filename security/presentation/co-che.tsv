@@ -136,3 +136,4 @@ SEC-134	Sách tìm lại được hoàn tiền một lần, không lộ người
 SEC-135	Lượt đặt đã đóng được xoá cùng lịch sử đọc; chạm thẻ chỉ thấy lượt đang mở	S	PRIVACY
 SEC-136	Trả sách tự phục vụ chỉ cho phiên kiosk có PIN thẻ (amr=pin)	S	AUTH
 SEC-137	Kiểm tra cửa ra bằng token thủ thư, không mang khoá cổng, không lộ người mượn	S	CODE
+SEC-138	Phiên thủ thư trên điện thoại tách biệt khỏi bạn đọc, bỏ chức năng tiền và thẻ	A	AUTH
