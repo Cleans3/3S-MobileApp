@@ -28,6 +28,7 @@ import shelftap.android.api.ReservationRequest
 import shelftap.android.api.ReservationStatus
 import shelftap.android.api.SessionItem
 import shelftap.android.api.ShelfTapApi
+import shelftap.android.api.StaffLoginRequest
 import shelftap.android.api.TitleDetail
 import shelftap.android.api.TitleSummary
 import shelftap.android.api.TokenPair
@@ -46,6 +47,9 @@ import shelftap.android.api.WalletTxKind
  * same empty cover slot the app shows when a cover fails to load.
  */
 object AuditData {
+    /** Unsigned, with only what the app reads from it: the role that picks the librarian screens. */
+    val LIBRARIAN_TOKEN = "x." + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("""{"role":"LIBRARIAN"}""".toByteArray()) + ".x"
+
     const val EMAIL = "thanhvien.thu@example.vn"
 
     /** A few subjects, so the list shows a row of chips of different lengths (declared first: the titles below use it while the object is built). */
@@ -155,6 +159,7 @@ object AuditData {
     object AuthApiFake : AuthApi {
         override suspend fun login(body: LoginRequest, integrity: String) = TokenPair("at-audit", 900, "rt-audit", false)
         override suspend fun refresh(body: RefreshRequest, integrity: String) = TokenPair("at-audit", 900, "rt-audit", false)
+        override suspend fun staffLogin(body: StaffLoginRequest, integrity: String) = TokenPair(LIBRARIAN_TOKEN, 900, "rt-audit", false)
         override suspend fun logout(body: LogoutRequest) = Unit
         override suspend fun forgotPassword(body: ForgotPasswordRequest) = CodeSent()
         override suspend fun forgotPasswordComplete(body: ForgotPasswordCompleteRequest) = Unit
