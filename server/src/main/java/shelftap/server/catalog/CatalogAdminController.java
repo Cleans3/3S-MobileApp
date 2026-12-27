@@ -63,9 +63,12 @@ class CatalogAdminController {
         }
     }
 
-    record NewCopy(@NotBlank @Size(max = 40) String barcode,
+    record NewCopy(@Size(max = 40) String barcode,
                    @Pattern(regexp = "[0-9A-F]{14}|[0-9A-F]{16}") String tagId,
                    @Size(max = 30) String shelf) {
+    }
+
+    record TagEnrol(@NotBlank @Pattern(regexp = "[0-9A-F]{14}|[0-9A-F]{16}") String tagId, Boolean replace) {
     }
 
     record CopyEdit(@NotBlank @Size(max = 40) String barcode,
@@ -107,7 +110,12 @@ class CatalogAdminController {
     @PostMapping("/titles/{titleId}/copies")
     @ResponseStatus(HttpStatus.CREATED)
     CatalogAdmin.CopyItem addCopy(@PathVariable UUID titleId, @Valid @RequestBody NewCopy c) {
-        return admin.createCopy(titleId, c.barcode().strip(), c.tagId(), blankToNull(c.shelf()));
+        return admin.createCopy(titleId, blankToNull(c.barcode()), c.tagId(), blankToNull(c.shelf()));
+    }
+
+    @PutMapping("/copies/{copyId}/tag")
+    CatalogAdmin.CopyItem enrolTag(@PathVariable UUID copyId, @Valid @RequestBody TagEnrol t) {
+        return admin.enrolTag(copyId, t.tagId(), Boolean.TRUE.equals(t.replace()));
     }
 
     @PostMapping("/desk/copies/{copyId}/found")

@@ -117,12 +117,35 @@ public class CatalogAdmin {
     public CopyItem createCopy(UUID titleId, String barcode, String tagId, String shelf) {
         requireTitle(titleId);
         UUID id = UUID.randomUUID();
-        try {
-            jdbc.sql("insert into copy (id, title_id, barcode, tag_id, shelf, status) values (:id, :title, :barcode, :tag, :shelf, 'LENDABLE')")
-                    .param("id", id).param("title", titleId).param("barcode", barcode)
-                    .param("tag", tagId, Types.VARCHAR).param("shelf", shelf, Types.VARCHAR).update();
-        } catch (DuplicateKeyException e) {
-            throw new ApiException(ErrorCode.CONFLICT, "barcode or tagId: already used by another copy");
+        if (barcode != null && !barcode.isBlank()) {
+            try {
+                jdbc.sql("insert into copy (id, title_id, barcode, tag_id, shelf, status) values (:id, :title, :barcode, :tag, :shelf, 'LENDABLE')")
+                        .param("id", id).param("title", titleId).param("barcode", barcode)
+                        .param("tag", tagId, Types.VARCHAR).param("shelf", shelf, Types.VARCHAR).update();
+            } catch (DuplicateKeyException e) {
+                throw new ApiException(ErrorCode.CONFLICT, "barcode or tagId: already used by another copy");
+            }
+        } else {
+            boolean inserted = false;
+            for (int attempt = 0; attempt < 10_000; attempt++) {
+                long seq = jdbc.sql("select nextval('copy_barcode_seq')").query(Long.class).single();
+                String generated = String.format("ST-%06d", seq);
+                try {
+                    int rows = jdbc.sql("insert into copy (id, title_id, barcode, tag_id, shelf, status) "
+                                    + "values (:id, :title, :barcode, :tag, :shelf, 'LENDABLE') on conflict (barcode) do nothing")
+                            .param("id", id).param("title", titleId).param("barcode", generated)
+                            .param("tag", tagId, Types.VARCHAR).param("shelf", shelf, Types.VARCHAR).update();
+                    if (rows == 1) {
+                        inserted = true;
+                        break;
+                    }
+                } catch (DuplicateKeyException e) {
+                    throw new ApiException(ErrorCode.CONFLICT, "tagId: already used by another copy");
+                }
+            }
+            if (!inserted) {
+                throw new ApiException(ErrorCode.CONFLICT, "could not allocate a unique copy barcode");
+            }
         }
         audit.log("COPY_CREATE", id.toString(), "OK");
         reservations.holdFreeCopies(titleId); // a member waiting for the title gets the new copy at once
@@ -139,7 +162,10 @@ public class CatalogAdmin {
             throw new ApiException(ErrorCode.CONFLICT, "status: the copy is on loan");
         }
         try {
-            jdbc.sql("update copy set barcode = :barcode, tag_id = :tag, shelf = :shelf, status = :status where id = :id")
+            // Any status other than LENDABLE clears holds_shelf_at so it never lingers in to-clear or resurrects when found.
+            String holdsSql = status == Copy.Status.LENDABLE ? "holds_shelf_at" : "null";
+            jdbc.sql("update copy set barcode = :barcode, tag_id = :tag, shelf = :shelf, status = :status, holds_shelf_at = "
+                            + holdsSql + " where id = :id")
                     .param("id", copyId).param("barcode", barcode).param("tag", tagId, Types.VARCHAR)
                     .param("shelf", shelf, Types.VARCHAR).param("status", status.name()).update();
         } catch (DuplicateKeyException e) {
@@ -153,6 +179,34 @@ public class CatalogAdmin {
         return copy(copyId).orElseThrow();
     }
 
+    /** Enrol or replace a copy's NFC tag. Refuses changing a tag while on loan or without replace=true. */
+    @Transactional
+    public CopyItem enrolTag(UUID copyId, String tagId, boolean replace) {
+        record Locked(String tagId, boolean onLoan) {}
+        Locked state = jdbc.sql("select c.tag_id, exists (select 1 from loan l where l.copy_id = c.id and l.returned_at is null) as on_loan "
+                        + "from copy c where c.id = :id for update")
+                .param("id", copyId)
+                .query((rs, n) -> new Locked(rs.getString("tag_id"), rs.getBoolean("on_loan")))
+                .optional()
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "copy not found"));
+        if (tagId.equals(state.tagId())) {
+            return copy(copyId).orElseThrow();
+        }
+        if (state.tagId() != null && !replace) {
+            throw new ApiException(ErrorCode.CONFLICT, "copy already has a different tag; pass replace=true to replace it");
+        }
+        if (state.onLoan()) {
+            throw new ApiException(ErrorCode.CONFLICT, "cannot change tag while copy is on loan");
+        }
+        try {
+            jdbc.sql("update copy set tag_id = :tag where id = :id").param("id", copyId).param("tag", tagId).update();
+        } catch (DuplicateKeyException e) {
+            throw new ApiException(ErrorCode.CONFLICT, "tagId: already used by another copy");
+        }
+        audit.log("COPY_TAG", copyId.toString(), "OK");
+        return copy(copyId).orElseThrow();
+    }
+
     /** `Found` of API.md. */
     public record Found(CopyItem copy, long voidedVnd, long refundedVnd) {
     }
@@ -163,7 +217,7 @@ public class CatalogAdmin {
         if (!lockCopy(copyId).equals("LOST")) {
             throw new ApiException(ErrorCode.CONFLICT, "this copy is not lost");
         }
-        jdbc.sql("update copy set status = 'LENDABLE' where id = :id").param("id", copyId).update();
+        jdbc.sql("update copy set status = 'LENDABLE', holds_shelf_at = null where id = :id").param("id", copyId).update();
         LossService.Settled settled = losses.settleFound(copyId);
         reservations.copyChanged(copyId);
         return new Found(copy(copyId).orElseThrow(), settled.voidedVnd(), settled.refundedVnd());
