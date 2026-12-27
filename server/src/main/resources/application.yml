@@ -70,8 +70,11 @@ shelftap:
   web-origin: ${SHELFTAP_WEB_ORIGIN:}
   pii:
     key: ${SHELFTAP_PII_KEY:}
-  # Mail through Resend. RESEND_API_KEY is a secret: .env only. Without it mails are only logged (mail/LogMailer).
+  # Mail: Gmail SMTP (SHELFTAP_SMTP_USER + SHELFTAP_SMTP_PASSWORD) or Resend (RESEND_API_KEY). Secrets are .env only.
+  # Without SMTP values and RESEND_API_KEY mails are only logged (mail/LogMailer).
   mail:
+    smtp-user: ${SHELFTAP_SMTP_USER:}
+    smtp-password: ${SHELFTAP_SMTP_PASSWORD:}
     resend-api-key: ${RESEND_API_KEY:}
     from: ${SHELFTAP_MAIL_FROM:ShelfTap <onboarding@resend.dev>}
   # Base of the links in mails, for example https://library.example (no path). Empty = web-origin.

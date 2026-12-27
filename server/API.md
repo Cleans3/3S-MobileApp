@@ -213,7 +213,7 @@ For a member who cannot log in and has no link: the Android login screen asks fo
 
 ### Mail
 
-The server sends mail through Resend (`POST https://api.resend.com/emails`, 5 s timeout, no retry) with `RESEND_API_KEY`, from `SHELFTAP_MAIL_FROM` (default `ShelfTap <onboarding@resend.dev>`); links use `SHELFTAP_PUBLIC_URL` (default `SHELFTAP_WEB_ORIGIN`). Mails are Vietnamese with a short English line, plain text and HTML. Without `RESEND_API_KEY` a log mailer only logs recipient and subject, plus the body when profile `dev` is active (a demo-only convenience: codes are readable in the server log). A password or code is never logged otherwise.
+When both `SHELFTAP_SMTP_USER` and `SHELFTAP_SMTP_PASSWORD` (Google app password; requires 2-Step Verification, revoked when the Google password changes) are set, the server sends mail through Gmail SMTP (`smtp.gmail.com:587`, STARTTLS required, server identity verified, 5 s timeouts, no retry, 500 mails/day limit) from `ShelfTap <SHELFTAP_SMTP_USER>`. Otherwise, when `RESEND_API_KEY` is set, it sends through Resend (`POST https://api.resend.com/emails`, 5 s timeout, no retry) from `SHELFTAP_MAIL_FROM` (default `ShelfTap <onboarding@resend.dev>`, Resend-only). Links use `SHELFTAP_PUBLIC_URL` (default `SHELFTAP_WEB_ORIGIN`). Mails are Vietnamese with a short English line, plain text and HTML (UTF-8). Without SMTP values and `RESEND_API_KEY`, a log mailer only logs recipient and subject, plus the body when profile `dev` is active (a demo-only convenience: codes are readable in the server log). A password or code is never logged otherwise.
 
 ### Catalog (public)
 

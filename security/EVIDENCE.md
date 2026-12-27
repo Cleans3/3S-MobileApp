@@ -1569,7 +1569,7 @@ Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers). 
 - **Tests (green in addendum 5):** `RegistrationTest#theWholeFlowCreatesAnUnverifiedReaderAndLogsThemIn`, `RegistrationTest#fiveWrongCodesBurnItEvenForTheRightCode`, `RegistrationTest#aCodeExpiresAfterTenMinutes`, `RegistrationTest#aNewCodeReplacesTheOldOne`, `RegistrationTest#sendsAreThrottledPerEmailOneAMinuteAndFiveAnHour`, `PasswordFlowsTest#aRegistrationOrRecoveryCodeIsNotInterchangeableWithAPasswordChangeCode`
 - **Threat stopped / standard:** Guessing a code (10^6 values, 5 tries), mail bombing one address, a stolen database revealing live codes (T52). OWASP ASVS V6.6 (out-of-band verifier: random, hashed, 10-minute life, single use), NIST SP 800-63B-4 §3.1.3.
 - **Reason chosen (source):** Owner's request for email codes with full security, 2026-12-16.
-- **How it works:** Tables `email_code` (one live row per purpose and email) and `email_code_send` (the throttle's log). The mail goes out through Resend (`mail/ResendMailer.java`); a refused mail stores nothing and costs no throttle slot (503 `MAIL_UNAVAILABLE`).
+- **How it works:** Tables `email_code` (one live row per purpose and email) and `email_code_send` (the throttle's log). The mail goes out through Gmail SMTP (`mail/SmtpMailer.java`) or Resend (`mail/ResendMailer.java`); a refused mail stores nothing and costs no throttle slot (503 `MAIL_UNAVAILABLE`).
 - **Note:** The throttle and the per-address limits are per node in the database and in memory respectively; the code table is shared, the address bucket is not (see T4).
 
 ### SEC-122
@@ -1612,12 +1612,12 @@ Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers). 
 
 **The log mailer prints codes and initial passwords in profile dev**: status **KNOWN LIMIT**
 
-- **Mechanism:** Without `RESEND_API_KEY` the server only logs mails: recipient and subject always, the body (a code, an initial password) only when profile `dev` is active, so a demo can read a code from `docker compose logs server`. With a key the mail goes to Resend over TLS and is never logged.
+- **Mechanism:** Without SMTP values (`SHELFTAP_SMTP_USER`, `SHELFTAP_SMTP_PASSWORD`) and `RESEND_API_KEY` the server only logs mails: recipient and subject always, the body (a code, an initial password) only when profile `dev` is active, so a demo can read a code from `docker compose logs server`. With both SMTP values the mail goes through Gmail SMTP over required STARTTLS (server identity verified); else with a Resend key it goes to Resend over TLS; either way it is never logged.
 - **Code:** `server/src/main/java/shelftap/server/mail/LogMailer.java`, `server/src/main/java/shelftap/server/mail/MailConfig.java`
 - **Tests (green in addendum 5):** none (`ResendMailerTest#theLogMailerAcceptsEverything` only checks it does not fail)
 - **Threat stopped / standard:** None; this row records a gap. Anyone who can read the server log reads codes and initial passwords of the demo.
 - **Reason chosen (source):** Owner's choice for the course demo, 2026-12-16: a demo without a mail provider key still works. The public demo already runs profile dev (SEC-104).
-- **How it works:** Put the Resend key in `.env` (`deploy/README.md`); the log mailer is then not used.
+- **How it works:** Put `SHELFTAP_SMTP_USER` and `SHELFTAP_SMTP_PASSWORD` (Google app password) or `RESEND_API_KEY` in `.env` (`deploy/README.md`); the log mailer is then not used.
 
 ### SEC-126
 
@@ -1759,7 +1759,7 @@ Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers): 
 | Rate limiter is in memory on one node and keys on the socket address (behind a proxy all clients share one IP unless the two settings commented in `application.yml` are set; the deployment sets them, SEC-101); the per-caller limit (SEC-89) has the same single-node limit | SEC-05, SEC-89 | README; `RateLimiter.java:10` |
 | Lockout keys on account plus client address (5 in 15 minutes) with a per-account ceiling of 50 across addresses; the ceiling can still be used to lock an account for everybody, and there is no staff-lockout alert | SEC-04, SEC-113 | Addendum 3 |
 | The deferred findings of the 2026-12-15 audit: staff second factor (declined), column and backup encryption, SHA pins (database roles and the CI environment are done, SEC-117, SEC-118), insider card issue, desk money caps, JWT key rotation, device-bound refresh, cover host allow-list, desktop items | SEC-116, SEC-79, SEC-103 | Addendum 3 |
-| The log mailer prints codes and initial passwords while profile dev is active and no `RESEND_API_KEY` is set (demo only) | SEC-125, SEC-104 | Addendum 5 |
+| The log mailer prints codes and initial passwords while profile dev is active and SMTP values and `RESEND_API_KEY` are not set (demo only) | SEC-125, SEC-104 | Addendum 5 |
 | Member date of birth and phone are stored in clear in PostgreSQL (the CCCD is encrypted since migration V10, SEC-79); the DB connection has no TLS by default | SEC-79 | README (column encryption "a candidate next step"); `application.yml` datasource URL (audit) |
 | ~~There is no production server, so no release with real pins exists~~. Closed by addendum 2: CI builds pinned releases for the demo server. A release build without two pins still fails unless `-Pshelftap.allowUnpinnedRelease=true` is passed | SEC-65, SEC-82, SEC-97 | README; `android/app/build.gradle.kts:27` |
 | ~~Release builds pin the Let's Encrypt roots, not the server key, so any Let's Encrypt certificate for the host passes; a Let's Encrypt root change needs a new APK before the switch~~. Closed by SEC-120: the pins are the server's own key and an offline backup key. The cost is that the server key must not be lost (`deploy/README.md`, Certificate pins) | SEC-65, SEC-120 | Addendum 4 |

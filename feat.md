@@ -915,7 +915,7 @@ openssl s_client -connect 103-188-242-182.sslip.io:443 -servername 103-188-242-1
 
 ## Accounts, Email Codes & Recovery
 
-Mail goes through Resend (`RESEND_API_KEY`). Without a key (local demo, or the public demo before a key is added) the server only logs mails: in profile `dev` the log shows the body, so read the code or password from the server console (`./gradlew :server:bootRun`) or `docker compose logs server`, line `mail body (dev profile only)`. With a key the mail arrives in the inbox; Resend's test sender delivers only to the Resend account owner. API contract: `server/API.md` (Self-registration, Password recovery, Mail).
+Mail goes through Gmail SMTP (`SHELFTAP_SMTP_USER` + `SHELFTAP_SMTP_PASSWORD`, a Google app password requiring 2-Step Verification; revoked if the Google password changes; 500 mails/day limit; sender is the Gmail address) when both are set, else Resend (`RESEND_API_KEY`). Without SMTP values and `RESEND_API_KEY` (local demo, or the public demo before mail settings are added) the server only logs mails: in profile `dev` the log shows the body, so read the code or password from the server console (`./gradlew :server:bootRun`) or `docker compose logs server`, line `mail body (dev profile only)`. With Gmail SMTP set, any recipient gets the mail; Resend's test sender delivers only to the Resend account owner. API contract: `server/API.md` (Self-registration, Password recovery, Mail).
 
 ### F-66: Mobile self-registration (email → 6-digit code → password)
 

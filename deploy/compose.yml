@@ -52,7 +52,9 @@ services:
       SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES: 172\.30\.0\.10
       # The one origin of the staff web UI (cookie mode checks the Origin header against it).
       SHELFTAP_WEB_ORIGIN: https://${SHELFTAP_DOMAIN:?set SHELFTAP_DOMAIN in .env}
-      # Mail (Resend). RESEND_API_KEY is a secret: it lives in .env only. Empty = mails are only logged (demo: codes show in docker logs).
+      # Mail: Gmail SMTP (preferred) or Resend. Secrets live in .env only. Empty SMTP values and RESEND_API_KEY = mails are only logged (demo: codes show in docker logs).
+      SHELFTAP_SMTP_USER: ${SHELFTAP_SMTP_USER:-}
+      SHELFTAP_SMTP_PASSWORD: ${SHELFTAP_SMTP_PASSWORD:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       SHELFTAP_MAIL_FROM: ${SHELFTAP_MAIL_FROM:-ShelfTap <onboarding@resend.dev>}
       # Base of the links in mails (the "Not you? Change password now" link opens /account/recover on this host).

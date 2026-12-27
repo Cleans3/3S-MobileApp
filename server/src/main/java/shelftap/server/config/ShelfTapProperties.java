@@ -34,11 +34,28 @@ public record ShelfTapProperties(
         @DefaultValue("Asia/Ho_Chi_Minh") ZoneId libraryZone,
         @DefaultValue("16KB") DataSize maxRequestBody) {
 
-    /** The mail provider (Resend). An empty key selects the log mailer (see mail/LogMailer). */
+    /**
+     * The mail provider. Both SMTP values select Gmail SMTP (mail/SmtpMailer); else a non-blank {@code resendApiKey}
+     * selects Resend (mail/ResendMailer); else the log mailer (mail/LogMailer).
+     */
     public record Mail(@DefaultValue("") String resendApiKey,
-                       @DefaultValue("ShelfTap <onboarding@resend.dev>") String from) {
+                       @DefaultValue("ShelfTap <onboarding@resend.dev>") String from,
+                       @DefaultValue("") String smtpUser,
+                       @DefaultValue("") String smtpPassword) {
         public Mail {
+            resendApiKey = resendApiKey == null ? "" : resendApiKey;
             from = from == null || from.isBlank() ? "ShelfTap <onboarding@resend.dev>" : from;
+            smtpUser = smtpUser == null ? "" : smtpUser.strip();
+            // Google shows app passwords in groups of four separated by spaces.
+            smtpPassword = smtpPassword == null ? "" : smtpPassword.replaceAll("\\s+", "");
+        }
+
+        @Override
+        public String toString() {
+            return "Mail[resendApiKey=" + (resendApiKey.isEmpty() ? "" : "<set>")
+                    + ", from=" + from
+                    + ", smtpUser=" + (smtpUser.isEmpty() ? "" : "<set>")
+                    + ", smtpPassword=" + (smtpPassword.isEmpty() ? "" : "<set>") + "]";
         }
     }
 

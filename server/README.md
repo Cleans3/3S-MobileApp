@@ -57,8 +57,10 @@ Everything is an env var or a `shelftap.*` property (`config/ShelfTapProperties.
 | `SHELFTAP_JWT_KEY` | HS256 key that signs access tokens |
 | `SHELFTAP_MASTER_KEY` | `K_master`: derives each card's admin key (`card-spec.md` §2) |
 | `SHELFTAP_GATE_KEY` | Shared secret of the gate, sent as `X-Gate-Key` |
-| `RESEND_API_KEY` | Optional secret (.env only). Key of the Resend account that sends the codes, the initial passwords and the password-changed notices. Without it a log mailer only logs recipient and subject, and in profile `dev` the body too (a demo-only convenience: codes and initial passwords are readable in the server log) |
-| `SHELFTAP_MAIL_FROM` | Optional. Sender of those mails, default `ShelfTap <onboarding@resend.dev>` (Resend's test sender delivers only to the Resend account owner; verify a domain to mail others) |
+| `SHELFTAP_SMTP_USER` | Optional. Gmail address used to send mails through `smtp.gmail.com:587` (STARTTLS required, 500 mails/day limit). Sender address is this Gmail address as `ShelfTap <SHELFTAP_SMTP_USER>`. Must be set together with `SHELFTAP_SMTP_PASSWORD` |
+| `SHELFTAP_SMTP_PASSWORD` | Optional secret (.env only). Google app password for `SHELFTAP_SMTP_USER` (requires 2-Step Verification; changing the Google password revokes it). Whitespace is stripped. When both SMTP values are set, Gmail SMTP is used over Resend |
+| `RESEND_API_KEY` | Optional secret (.env only). Key of the Resend fallback used when SMTP values are not both set. Without SMTP values and `RESEND_API_KEY`, a log mailer only logs recipient and subject, and in profile `dev` the body too (a demo-only convenience: codes and initial passwords are readable in the server log) |
+| `SHELFTAP_MAIL_FROM` | Optional (Resend only). Sender of Resend mails, default `ShelfTap <onboarding@resend.dev>` (Resend's test sender delivers only to the Resend account owner; verify a domain to mail others). Ignored for Gmail SMTP |
 | `SHELFTAP_PUBLIC_URL` | Optional. Base URL of the links in mails (the `/account/recover` recovery link), default `SHELFTAP_WEB_ORIGIN` |
 | `SHELFTAP_WEB_ORIGIN` | Optional. The one origin the staff web UI is served from, for example `https://library.example`. Cookie-mode login (`X-ShelfTap-Client: web`) answers 403 without it |
 | `SHELFTAP_PII_KEY` | Encrypts each member's CCCD at rest and keys its blind index (`member/PiiCipher.java`). Back it up with the database: without it no stored CCCD can be read again, and changing it needs a re-encryption migration |
