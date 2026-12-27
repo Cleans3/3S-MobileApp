@@ -108,7 +108,7 @@ data class NewCopyRequest(val tagId: String, val shelf: String? = null)
 data class CopyTagRequest(val tagId: String, val replace: Boolean = false)
 
 @Serializable
-data class NewTitleRequest(val isbn: String, val title: String, val authors: List<String>, val subjects: List<String> = emptyList())
+data class NewTitleRequest(val isbn: String, val title: String, val authors: List<String>, val subjects: List<String>)
 
 @Serializable
 data class StaffPasswordRequest(val currentPassword: String, val newPassword: String) {

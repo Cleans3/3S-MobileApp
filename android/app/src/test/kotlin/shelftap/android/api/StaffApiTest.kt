@@ -31,6 +31,14 @@ class StaffApiTest {
                 assertEquals("""{"tagId":"E004","replace":true}""", it.body?.utf8())
             }
 
+            // The server requires `subjects` (TitleInput @NotNull): a book with none sends an empty list, never no field.
+            h.enqueue(201, """{"titleId":"t2","isbn":"9780441172719","title":"Dune","authors":["H"],"subjects":[],"coverUrl":null,"copiesAvailable":0,"copiesTotal":0}""")
+            api.createTitle(NewTitleRequest("9780441172719", "Dune", listOf("H"), emptyList()))
+            h.server.takeRequest().let {
+                assertEquals("/api/titles", it.url.encodedPath)
+                assertEquals("""{"isbn":"9780441172719","title":"Dune","authors":["H"],"subjects":[]}""", it.body?.utf8())
+            }
+
             h.enqueue(200, """{"copyId":"c1","title":"Dune","coverUrl":null,"barcode":"b","onLoan":true}""")
             api.exitCheck(CodeRequest("E004"))
             h.server.takeRequest().let {
