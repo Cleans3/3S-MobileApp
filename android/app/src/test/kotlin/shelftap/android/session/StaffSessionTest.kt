@@ -104,6 +104,8 @@ class StaffSessionTest {
     private class Ready : ReservationReadyStore {
         override val readyEnabled = MutableStateFlow(true)
         var ids = setOf("res-of-the-member")
+        override suspend fun notifiedStagedIds() = emptySet<String>()
+        override suspend fun setNotifiedStagedIds(ids: Set<String>) = Unit
         override suspend fun notifiedReadyIds() = ids
         override suspend fun setNotifiedReadyIds(ids: Set<String>) { this.ids = ids }
     }

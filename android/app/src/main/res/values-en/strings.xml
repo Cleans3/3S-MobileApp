@@ -553,6 +553,13 @@
     <string name="loans_reported_damaged">Reported damaged · Waiting for the librarian</string>
     <string name="loans_report_found">I found it</string>
 
+    <string name="notif_staged_one">%1$s is on the holds shelf</string>
+    <string name="notif_staged_body">Go to the holds shelf and tap the book to borrow it.</string>
+    <string name="res_on_holds_shelf">On the holds shelf</string>
+    <string name="res_fetching_or_shelf">Waiting for the librarian to fetch it, or take it yourself from shelf %1$s</string>
+    <string name="res_fetching">Waiting for the librarian to fetch it</string>
+    <string name="res_copy_barcode">Copy %1$s</string>
+    <string name="res_tap_to_borrow">Tap to borrow</string>
 
     <!-- Librarian screens -->
     <string name="staff_login_title">Librarian sign-in</string>

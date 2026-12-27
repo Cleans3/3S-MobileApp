@@ -553,6 +553,13 @@
     <string name="loans_reported_damaged">Đã báo hỏng · Chờ thủ thư xác nhận</string>
     <string name="loans_report_found">Tôi đã tìm thấy</string>
 
+    <string name="notif_staged_one">%1$s đã ở kệ đặt trước</string>
+    <string name="notif_staged_body">Đến kệ đặt trước, chạm thẻ để mượn.</string>
+    <string name="res_on_holds_shelf">Ở kệ đặt trước</string>
+    <string name="res_fetching_or_shelf">Đang chờ thủ thư lấy, hoặc tự lấy ở kệ %1$s</string>
+    <string name="res_fetching">Đang chờ thủ thư lấy</string>
+    <string name="res_copy_barcode">Mã bản: %1$s</string>
+    <string name="res_tap_to_borrow">Chạm để mượn</string>
 
     <!-- Librarian screens -->
     <string name="staff_login_title">Đăng nhập thủ thư</string>

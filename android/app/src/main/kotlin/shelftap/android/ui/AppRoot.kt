@@ -492,7 +492,7 @@ private fun MainNav(guest: Boolean, reason: LogoutReason?, offline: Boolean = fa
                             composable(RECOMMEND) { Screen { RecommendScreen(onOpen = { nav.navigate("title/$it") }, onCatalog = { nav.goTo(CATALOG) }, onAccount = { nav.goTo("account") }) } }
             composable("loans") { Screen { LoansScreen() } }
                             composable(CHECKOUT) { Screen { CheckoutScreen(onLoans = { nav.goTo("loans") }) } }
-                            composable("reservations") { Screen { ReservationsScreen() } }
+                            composable("reservations") { Screen { ReservationsScreen(onCheckout = { nav.goTo(CHECKOUT) }) } }
                             composable("wallet") { Screen { WalletScreen() } }
                             composable("account") { Screen { AccountScreen(onHistory = { nav.goTo("history") }, onChangePassword = { nav.navigate("password") }, onSessions = { nav.navigate("sessions") }, onMyData = { nav.navigate("mydata") }) } }
                             composable("history") { Screen { HistoryScreen(onAccount = { nav.goTo("account") }) } }

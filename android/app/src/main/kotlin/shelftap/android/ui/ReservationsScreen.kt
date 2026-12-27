@@ -191,7 +191,7 @@ private const val OUTLINE_ALPHA = 0.2f
  * because the API has no such data: the author, and a promise to notify.
  */
 @Composable
-fun ReservationsScreen() {
+fun ReservationsScreen(onCheckout: () -> Unit) {
     val vm = appViewModel { ReservationsViewModel(it.repository, offlineCovers = it.offlineCatalog::findCoverUrls) }
     val state by vm.state.collectAsStateWithLifecycle()
     val covers by vm.covers.collectAsStateWithLifecycle()
@@ -212,7 +212,7 @@ fun ReservationsScreen() {
                     r, coverUrl = covers[r.titleId],
                     asking = asking == r.reservationId, busy = state.busyId == r.reservationId, canTap = state.busyId == null,
                     onAsk = { asking = r.reservationId }, onKeep = { asking = null },
-                    onCancel = { vm.cancel(r); asking = null },
+                    onCancel = { vm.cancel(r); asking = null }, onCheckout = onCheckout,
                     modifier = mod,
                 )
             }
@@ -288,7 +288,7 @@ private fun CancelledNotice(title: String, modifier: Modifier = Modifier) {
 @Composable
 private fun ReservationCard(
     r: Reservation, coverUrl: String?, asking: Boolean, busy: Boolean, canTap: Boolean, onAsk: () -> Unit, onKeep: () -> Unit, onCancel: () -> Unit,
-    modifier: Modifier = Modifier,
+    onCheckout: () -> Unit, modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.shelfTap
     val ready = r.status == ReservationStatus.READY
@@ -337,6 +337,12 @@ private fun ReservationCard(
                 Text(stringResource(R.string.res_give_code), style = MaterialTheme.typography.bodyMedium, color = sub, textAlign = TextAlign.Center)
             }
         }
+        if (ready) {
+            // Where the held copy is, and the way to take it without waiting at the desk.
+            pickupPlace(r)?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = ink) }
+            r.barcode?.let { Text(stringResource(R.string.res_copy_barcode, it), style = MaterialTheme.typography.bodyMedium, color = sub) }
+            OutlinePill(stringResource(R.string.res_tap_to_borrow), onCheckout, Modifier.fillMaxWidth(), ink = readyFill, edge = Color.White, container = Color.White)
+        }
         if (open) {
             val cancelFor = stringResource(R.string.reservations_cancel_for, r.title)
             if (asking) {
@@ -359,6 +365,15 @@ private fun ReservationCard(
             }
         }
     }
+}
+
+/** Null when the server does not say which copy is held. */
+@Composable
+private fun pickupPlace(r: Reservation): String? = when {
+    r.onHoldsShelf -> stringResource(R.string.res_on_holds_shelf)
+    r.barcode == null -> null
+    r.shelf != null -> stringResource(R.string.res_fetching_or_shelf, r.shelf)
+    else -> stringResource(R.string.res_fetching)
 }
 
 @Composable

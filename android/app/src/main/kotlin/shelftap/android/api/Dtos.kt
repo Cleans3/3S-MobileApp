@@ -316,4 +316,9 @@ data class Reservation(
     val holdUntil: String? = null,
     /** The borrowing ticket the member gives the librarian; null once served, or from an older server. */
     val ticketCode: String? = null,
+    /** While READY: the librarian has put the copy on the holds shelf. */
+    val onHoldsShelf: Boolean = false,
+    /** While READY: which copy is held, and (until it is on the holds shelf) where it stands. */
+    val barcode: String? = null,
+    val shelf: String? = null,
 )

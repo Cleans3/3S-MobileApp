@@ -47,11 +47,18 @@ class ReminderPrefs(private val store: DataStore<Preferences>) : ReminderSetting
         store.edit { it[NOTIFIED_READY] = ids }
     }
 
+    override suspend fun notifiedStagedIds(): Set<String> = store.data.first()[NOTIFIED_STAGED] ?: emptySet()
+
+    override suspend fun setNotifiedStagedIds(ids: Set<String>) {
+        store.edit { it[NOTIFIED_STAGED] = ids }
+    }
+
     private companion object {
         val DUE_REMINDER = booleanPreferencesKey("notify_due_reminder")
         val READY_REMINDER = booleanPreferencesKey("notify_ready_reminder")
         val HIDE_TITLES = booleanPreferencesKey("notify_hide_titles")
         val SCHEDULED = stringSetPreferencesKey("notify_scheduled_days")
         val NOTIFIED_READY = stringSetPreferencesKey("notify_ready_reservation_ids")
+        val NOTIFIED_STAGED = stringSetPreferencesKey("notify_staged_reservation_ids")
     }
 }
