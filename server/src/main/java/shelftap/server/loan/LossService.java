@@ -146,9 +146,11 @@ public class LossService {
             Instant overdueUntil = outcome == Outcome.LOST && report != null && "MEMBER".equals(report.source()) ? report.reportedAt() : now;
             if (outcome == Outcome.LOST) {
                 copy.status = Copy.Status.LOST;
+                copy.holdsShelfAt = null;
                 loan.lost = true;
             } else if (outcome == Outcome.DAMAGED_MAJOR) {
                 copy.status = Copy.Status.WITHDRAWN;
+                copy.holdsShelfAt = null;
             }
             closed = loanService.close(loan, overdueUntil, outcome == Outcome.LOST ? Fine.Kind.LOST : Fine.Kind.DAMAGED, amount);
         }

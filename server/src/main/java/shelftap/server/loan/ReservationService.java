@@ -127,12 +127,16 @@ public class ReservationService {
      * A copy held from the shelf is no obstacle while the title has a free copy the hold can move to ({@link #swapShelfHold}).
      */
     public Optional<Instant> blockingHold(Copy copy, UUID takerId) {
-        return jdbc.sql("select member_id, from_shelf, ready_at from reservation where held_copy_id = :copy and status = 'READY'")
+        return jdbc.sql("""
+                        select r.member_id, r.from_shelf, r.ready_at, c.holds_shelf_at
+                        from reservation r join copy c on c.id = r.held_copy_id
+                        where r.held_copy_id = :copy and r.status = 'READY'""")
                 .param("copy", copy.id)
                 .query((rs, n) -> {
                     boolean shelf = rs.getBoolean("from_shelf");
+                    boolean staged = rs.getTimestamp("holds_shelf_at") != null;
                     if (rs.getObject("member_id", UUID.class).equals(takerId)
-                            || shelf && !jdbc.sql(FREE_COPIES_NOW).param("title", copy.titleId).query(UUID.class).list().isEmpty()) {
+                            || (shelf && !staged && !jdbc.sql(FREE_COPIES_NOW).param("title", copy.titleId).query(UUID.class).list().isEmpty())) {
                         return Optional.<Instant>empty();
                     }
                     Instant ready = rs.getTimestamp("ready_at").toInstant();
@@ -150,10 +154,14 @@ public class ReservationService {
     @Transactional
     public boolean swapShelfHold(Copy copy, UUID takerId) {
         // A plain read first: locking the reservation before the free copies would break the lock order.
-        var peek = jdbc.sql("select member_id, from_shelf from reservation where held_copy_id = :copy and status = 'READY'")
-                .param("copy", copy.id).query((rs, n) -> new Object[]{rs.getObject("member_id", UUID.class), rs.getBoolean("from_shelf")})
+        var peek = jdbc.sql("""
+                        select r.member_id, r.from_shelf, c.holds_shelf_at
+                        from reservation r join copy c on c.id = r.held_copy_id
+                        where r.held_copy_id = :copy and r.status = 'READY'""")
+                .param("copy", copy.id)
+                .query((rs, n) -> new Object[]{rs.getObject("member_id", UUID.class), rs.getBoolean("from_shelf"), rs.getTimestamp("holds_shelf_at") != null})
                 .optional().orElse(null);
-        if (peek == null || !(Boolean) peek[1] || takerId.equals(peek[0])) {
+        if (peek == null || !(Boolean) peek[1] || (Boolean) peek[2] || takerId.equals(peek[0])) {
             return false;
         }
         jdbc.sql(FREE_COPIES).param("title", copy.titleId).query(UUID.class).list(); // lock them; read again below
@@ -162,11 +170,12 @@ public class ReservationService {
             return false;
         }
         Reservation held = reservations.findByHeldCopyIdAndStatus(copy.id, READY).orElse(null);
-        if (held == null || !held.fromShelf || held.memberId.equals(takerId)) {
+        boolean stagedNow = jdbc.sql("select holds_shelf_at is not null from copy where id = :id").param("id", copy.id).query(Boolean.class).single();
+        if (held == null || !held.fromShelf || stagedNow || held.memberId.equals(takerId)) {
             return false; // it changed while we waited for the locks
         }
         held.heldCopyId = free.get(0);
-        reservations.save(held);
+        reservations.saveAndFlush(held);
         audit.log("RESERVE_SWAP", held.id.toString(), "OK");
         return true;
     }
@@ -185,7 +194,8 @@ public class ReservationService {
         UUID held = reservation.status == READY ? reservation.heldCopyId : null;
         reservation.status = CANCELLED;
         reservation.heldCopyId = null;
-        reservations.save(reservation);
+        // Flush release before promoteNext so the partial unique index never sees two READY rows for the same copy.
+        reservations.saveAndFlush(reservation);
         audit.log("RESERVE_CANCEL", reservationId.toString(), "OK");
         forgetIfHistoryOff(reservation);
         if (held != null) {
@@ -245,7 +255,7 @@ public class ReservationService {
                     held.status = WAITING; // a shelf hold becomes an ordinary queued reservation
                     held.fromShelf = false;
                 }
-                reservations.save(held);
+                reservations.saveAndFlush(held);
                 audit.log("RESERVE_RELEASE", held.id.toString(), "COPY_" + copy.status.name());
                 forgetIfHistoryOff(held);
             });
@@ -268,18 +278,37 @@ public class ReservationService {
     @Transactional
     public int expireHolds() {
         Instant now = clock.instant();
-        List<Reservation> due = new ArrayList<>(
-                reservations.findByStatusAndFromShelfAndReadyAtBefore(READY, false, now.minus(props.loan().reservationHold())));
-        due.addAll(reservations.findByStatusAndFromShelfAndReadyAtBefore(READY, true, now.minus(props.loan().shelfHold())));
+        Instant queuedCutoff = now.minus(props.loan().reservationHold());
+        Instant shelfCutoff = now.minus(props.loan().shelfHold());
+        List<UUID> dueIds = new ArrayList<>(jdbc.sql("""
+                        select id from reservation
+                        where status = 'READY'
+                          and ((from_shelf = false and ready_at < :queuedCutoff)
+                            or (from_shelf = true and ready_at < :shelfCutoff))
+                        order by seq asc""")
+                .param("queuedCutoff", LoanViews.odt(queuedCutoff))
+                .param("shelfCutoff", LoanViews.odt(shelfCutoff))
+                .query(UUID.class).list());
         int expired = 0;
-        for (Reservation reservation : due) {
+        for (UUID id : dueIds) {
+            Reservation reservation = reservations.lockById(id).orElse(null);
+            if (reservation == null || reservation.status != READY || reservation.readyAt == null) {
+                continue;
+            }
+            Instant cutoff = reservation.fromShelf ? shelfCutoff : queuedCutoff;
+            if (!reservation.readyAt.isBefore(cutoff)) {
+                continue; // changed while waiting for lock
+            }
             UUID held = reservation.heldCopyId;
             reservation.status = EXPIRED;
             reservation.heldCopyId = null;
-            reservations.save(reservation);
+            // Flush release before promoteNext so the partial unique index never sees two READY rows for the same copy.
+            reservations.saveAndFlush(reservation);
             audit.log(Actor.SYSTEM, null, "RESERVE_EXPIRE", reservation.id.toString(), "OK");
             forgetIfHistoryOff(reservation);
-            copies.findById(held).ifPresent(this::promoteNext);
+            if (held != null) {
+                copies.findById(held).ifPresent(this::promoteNext);
+            }
             expired++;
         }
         return expired;

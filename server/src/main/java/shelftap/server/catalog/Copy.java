@@ -6,6 +6,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.time.Instant;
 import java.util.UUID;
 
 /** One physical book. Titles are only read through {@link Catalog}, so they have no entity. */
@@ -23,4 +24,5 @@ public class Copy {
     public String shelf;
     @Enumerated(EnumType.STRING)
     public Status status;
+    public Instant holdsShelfAt;
 }

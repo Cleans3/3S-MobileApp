@@ -220,6 +220,10 @@ public class LoanService {
         }
 
         Instant now = clock.instant();
+        if (copy.holdsShelfAt != null) {
+            copy.holdsShelfAt = null;
+            copies.save(copy);
+        }
         Loan loan = new Loan();
         loan.copyId = copy.id;
         loan.memberId = memberId;
@@ -241,7 +245,8 @@ public class LoanService {
             UUID freedCopy = own.heldCopyId != null && !own.heldCopyId.equals(copy.id) ? own.heldCopyId : null;
             own.status = Reservation.Status.FULFILLED;
             own.heldCopyId = null;
-            reservations.save(own);
+            // Flush release before promoteNext so the partial unique index never sees two READY rows for the same copy.
+            reservations.saveAndFlush(own);
             if (freedCopy != null) {
                 copies.findById(freedCopy).ifPresent(reservationService::promoteNext);
             }
@@ -376,6 +381,22 @@ public class LoanService {
         Loan loan = loans.findFirstByCopyIdAndReturnedAtIsNull(copy.id)
                 .filter(l -> onlyMemberIdOrNull == null || onlyMemberIdOrNull.equals(l.memberId))
                 .orElseThrow(() -> deny("LOAN_RETURN", tagId, ErrorCode.NOT_FOUND, "no open loan for this tag"));
+        checkIn(loan.id);
+        Fine fine = fines.findByLoanIdAndKind(loan.id, Fine.Kind.OVERDUE).orElse(null);
+        return new ReturnedLoan(loan.id, fine);
+    }
+
+    /** Desk check-in by copy barcode. Never writes the barcode to the audit log. */
+    @Transactional(noRollbackFor = ApiException.class)
+    public ReturnedLoan returnByBarcode(String barcode) {
+        String trimmed = barcode == null ? "" : barcode.strip();
+        if (trimmed.isEmpty() || trimmed.length() > 40) {
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, "barcode must be 1 to 40 characters");
+        }
+        Copy copy = copies.lockByBarcode(trimmed)
+                .orElseThrow(() -> deny("LOAN_RETURN", "barcode", ErrorCode.NOT_FOUND, "no open loan for this barcode"));
+        Loan loan = loans.findFirstByCopyIdAndReturnedAtIsNull(copy.id)
+                .orElseThrow(() -> deny("LOAN_RETURN", copy.id.toString(), ErrorCode.NOT_FOUND, "no open loan for this barcode"));
         checkIn(loan.id);
         Fine fine = fines.findByLoanIdAndKind(loan.id, Fine.Kind.OVERDUE).orElse(null);
         return new ReturnedLoan(loan.id, fine);

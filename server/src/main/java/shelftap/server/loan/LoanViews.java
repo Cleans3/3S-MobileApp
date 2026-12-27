@@ -28,7 +28,7 @@ public class LoanViews {
 
     /** `holdUntil` is set only while READY: pick the copy up before it (a shelf hold has the shorter window). */
     public record ReservationDto(UUID reservationId, UUID titleId, String title, Instant placedAt, Instant readyAt, String status,
-                                 boolean fromShelf, Instant holdUntil, String ticketCode) {
+                                 boolean fromShelf, Instant holdUntil, String ticketCode, boolean onHoldsShelf, String barcode, String shelf) {
     }
 
     public record FineDto(UUID fineId, UUID loanId, int amountVnd, Instant paidAt, Fine.Kind kind) {
@@ -45,8 +45,13 @@ public class LoanViews {
     }
 
     /** `fromShelf`: a shelf hold, the copy is still on the open shelf at `shelf` until staff move it to the holds shelf. */
-    public record HoldRow(UUID reservationId, UUID titleId, String title, UUID copyId, String barcode, String shelf,
-                          UUID memberId, String fullName, Instant readyAt, Instant holdUntil, boolean fromShelf) {
+    public record HoldRow(UUID reservationId, UUID titleId, String title, UUID copyId, String barcode, String tagId, String coverUrl,
+                          String shelf, UUID memberId, String fullName, Instant readyAt, Instant holdUntil, boolean fromShelf,
+                          String ticketCode, boolean onHoldsShelf) {
+    }
+
+    /** `ToClearRow` of API.md: a LENDABLE copy still marked on the holds shelf with no READY hold and not on loan. No member data. */
+    public record ToClearRow(UUID copyId, UUID titleId, String title, String coverUrl, String barcode, String tagId, String shelf) {
     }
 
     /** `renewable` mirrors LoanService.renew: still out, renewal left, not overdue, no open report, nobody else waiting for the title (a shelf hold is not waiting). */
@@ -62,8 +67,20 @@ public class LoanViews {
 
     private static final String RESERVATION_SELECT = """
             select r.id, r.title_id, t.title, r.placed_at, r.ready_at, r.status, r.from_shelf,
+                   c.barcode, c.shelf, c.holds_shelf_at,
                    (select k.number from ticket k where k.reservation_id = r.id) as ticket_number
-            from reservation r join title t on t.id = r.title_id\s""";
+            from reservation r join title t on t.id = r.title_id left join copy c on c.id = r.held_copy_id\s""";
+
+    private static final String HOLD_SELECT = """
+            select r.id, r.title_id, t.title, c.id as copy_id, c.barcode, c.tag_id, t.cover_url, c.shelf,
+                   r.member_id, m.full_name, r.ready_at, r.from_shelf,
+                   (c.holds_shelf_at is not null) as on_holds_shelf,
+                   k.number as ticket_number
+            from reservation r
+                 join title t on t.id = r.title_id
+                 join copy c on c.id = r.held_copy_id
+                 join member m on m.id = r.member_id
+                 left join ticket k on k.reservation_id = r.id\s""";
 
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -97,20 +114,44 @@ public class LoanViews {
 
     /** The desk's holds shelf: copies held for a READY reservation, the hold ending first at the top. */
     public List<HoldRow> holds() {
-        return jdbc.sql("""
-                        select r.id, r.title_id, t.title, c.id as copy_id, c.barcode, c.shelf, r.member_id, m.full_name, r.ready_at,
-                               r.from_shelf
-                        from reservation r join title t on t.id = r.title_id join copy c on c.id = r.held_copy_id
-                             join member m on m.id = r.member_id
-                        where r.status = 'READY'
-                        order by r.ready_at, r.id limit 500""")
-                .query((rs, n) -> new HoldRow(rs.getObject("id", UUID.class), rs.getObject("title_id", UUID.class), rs.getString("title"),
-                        rs.getObject("copy_id", UUID.class), rs.getString("barcode"), rs.getString("shelf"),
-                        rs.getObject("member_id", UUID.class), rs.getString("full_name"),
-                        instant(rs, "ready_at"), holdUntil(rs), rs.getBoolean("from_shelf")))
+        return jdbc.sql(HOLD_SELECT + "where r.status = 'READY' order by r.ready_at, r.id limit 500")
+                .query(this::holdRow)
                 .list().stream()
                 .sorted(java.util.Comparator.comparing(HoldRow::holdUntil).thenComparing(HoldRow::readyAt)) // the hold ending first on top
                 .toList();
+    }
+
+    public Optional<HoldRow> hold(UUID reservationId) {
+        return jdbc.sql(HOLD_SELECT + "where r.id = :id and r.status = 'READY'")
+                .param("id", reservationId)
+                .query(this::holdRow)
+                .optional();
+    }
+
+    /** LENDABLE copies still marked on the holds shelf with no READY hold and not on loan. */
+    public List<ToClearRow> toClear() {
+        return jdbc.sql("""
+                        select c.id, c.title_id, t.title, t.cover_url, c.barcode, c.tag_id, c.shelf
+                        from copy c join title t on t.id = c.title_id
+                        where c.holds_shelf_at is not null
+                          and c.status = 'LENDABLE'
+                          and not exists (select 1 from reservation r where r.held_copy_id = c.id and r.status = 'READY')
+                          and not exists (select 1 from loan l where l.copy_id = c.id and l.returned_at is null)
+                        order by c.holds_shelf_at asc, c.barcode asc, c.id asc
+                        limit 500""")
+                .query((rs, n) -> new ToClearRow(rs.getObject("id", UUID.class), rs.getObject("title_id", UUID.class),
+                        rs.getString("title"), rs.getString("cover_url"), rs.getString("barcode"),
+                        rs.getString("tag_id"), rs.getString("shelf")))
+                .list();
+    }
+
+    private HoldRow holdRow(ResultSet rs, int n) throws SQLException {
+        return new HoldRow(rs.getObject("id", UUID.class), rs.getObject("title_id", UUID.class), rs.getString("title"),
+                rs.getObject("copy_id", UUID.class), rs.getString("barcode"), rs.getString("tag_id"),
+                rs.getString("cover_url"), rs.getString("shelf"),
+                rs.getObject("member_id", UUID.class), rs.getString("full_name"),
+                instant(rs, "ready_at"), holdUntil(rs), rs.getBoolean("from_shelf"),
+                ticketCode(rs), rs.getBoolean("on_holds_shelf"));
     }
 
     public List<LoanDto> current(UUID memberId) {
@@ -173,9 +214,13 @@ public class LoanViews {
 
     private ReservationDto reservationRow(ResultSet rs, int n) throws SQLException {
         String status = rs.getString("status");
+        boolean ready = "READY".equals(status);
+        boolean onHoldsShelf = ready && rs.getTimestamp("holds_shelf_at") != null;
         return new ReservationDto(rs.getObject("id", UUID.class), rs.getObject("title_id", UUID.class),
                 rs.getString("title"), instant(rs, "placed_at"), instant(rs, "ready_at"), status,
-                rs.getBoolean("from_shelf"), "READY".equals(status) ? holdUntil(rs) : null, ticketCode(rs));
+                rs.getBoolean("from_shelf"), ready ? holdUntil(rs) : null, ticketCode(rs),
+                onHoldsShelf, ready ? rs.getString("barcode") : null,
+                ready && !onHoldsShelf ? rs.getString("shelf") : null);
     }
 
     private static String ticketCode(ResultSet rs) throws SQLException {
