@@ -1751,6 +1751,30 @@ Fresh run in this branch: `./gradlew :server:test` (Docker for Testcontainers): 
 - **How it works:** The deletes run inside the same transaction as the switch, the close or the maintenance run.
 - **Note:** `idempotency_key` still links a member to a self-checkout loan for 48 hours.
 
+### SEC-136
+
+**Self-service return is kiosk-only (`amr=pin`)**: status **VERIFIED**
+
+- **Mechanism:** `POST /api/me/returns` requires an access token whose `amr` contains `pin` (`CARD_PIN` proved over a contact card session with PIN). Password, plain NFC card and CCCD sessions are refused with `403 STEP_UP_REQUIRED`. `PasswordChangeGateFilter` narrows its card-session exemption for `POST /api/me/returns` to `amr=pin` only, so a plain card session with `mustChangePassword` gets `403 PASSWORD_CHANGE_REQUIRED`.
+- **Code:** `server/src/main/java/shelftap/server/member/MeController.java:190`, `server/src/main/java/shelftap/server/security/PasswordChangeGateFilter.java:75`
+- **Tests (green in addendum 9):** `LibrarianWorkflowTest#memberReturnsRequiresCardPinKioskSession`, `LibrarianWorkflowTest#kioskReturnWorksWithMustChangePasswordOnlyWithPin`, `PasswordChangeGateFilterUnitTest#cardPinTokenBypassesPasswordChangeGateOnReturnRouteButPlainCardDoesNot`, `DeskCirculationTest#memberSelfReturnOnlyReturnsOwnLoan`
+- **Threat stopped / standard:** A member closing a loan remotely from home using a previously copied or photographed static NFC tag UID (accountability / ASVS V4.1).
+- **Reason chosen (source):** `WORKFLOW.md` §4–§6 and `server/API.md` `POST /api/me/returns`.
+- **How it works:** `MeController.returnBook` checks `caller.pinLogin()` before looking up the tag or loan. `PasswordChangeGateFilter.isCardExempt` takes `hasPinClaim(jwt)` and allows `/api/me/returns` only when true.
+- **Note:** KNOWN LIMIT: a cloned static UID still works at an unsupervised kiosk; physical deployment requires staff sightline or a return drop box (`WORKFLOW.md` §5–§6).
+
+### SEC-137
+
+**Staff exit check uses the staff token and exposes no member data**: status **VERIFIED**
+
+- **Mechanism:** `POST /api/desk/exit-check` requires `LIBRARIAN` or `ADMIN` and accepts `{ code }` in the JSON body (tag UID upper-cased or trimmed barcode), never in the URL path. It returns `{ copyId, title, coverUrl, barcode, onLoan }` with no member name or ID, and writes audit row `EXIT_CHECK` with `copyId` as target and `ON_LOAN` or `NOT_ON_LOAN` as outcome (never logging the tag or barcode). The separate gate key (`X-Gate-Key` on `GET /api/gate/{tagId}`) never enters the staff phone.
+- **Code:** `server/src/main/java/shelftap/server/loan/DeskLookupService.java:95`, `server/src/main/java/shelftap/server/loan/DeskController.java:81`, `server/src/main/java/shelftap/server/security/SecurityConfig.java:92`
+- **Tests (green in addendum 9):** `LibrarianWorkflowTest#exitCheckReportsLoanStatusWithoutMemberDataAndAuditsCopyId`
+- **Threat stopped / standard:** Embedding a shared static gate secret in a mobile APK; screenshots faking a valid loan; swapped stickers (visual cover/barcode check); leaking who borrowed a book (Law 91/2025/QH15 Điều 3 khoản 2, ASVS V4.1/V7.1).
+- **Reason chosen (source):** `WORKFLOW.md` §4–§5 and `server/API.md` `POST /api/desk/exit-check`.
+- **How it works:** The route runs under the staff JWT and looks up the copy and open loan in SQL, returning only book metadata and `onLoan`. `PUT /api/copies/{copyId}/tag` also refuses changing a tag while the copy is on loan (`409 CONFLICT`), so a loaned tag cannot be moved onto another book to pass the exit check.
+- **Note:** KNOWN LIMIT: without doorway HF/RFID gate antennas there is no passive walk-through detection; cheap static UIDs can still be cloned (`WORKFLOW.md` §6).
+
 ## Known limits and gaps
 
 | Limit | SEC | Source |

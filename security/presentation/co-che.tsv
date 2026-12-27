@@ -134,3 +134,5 @@ SEC-132	Trả đúng khoản còn nợ và hoàn tiền mặt tại quầy	S	COD
 SEC-133	Báo mất, hỏng sách không tự tính tiền; thủ thư quyết định một lần	S	CODE
 SEC-134	Sách tìm lại được hoàn tiền một lần, không lộ người mượn sau khi đã gỡ liên kết	S	PRIVACY
 SEC-135	Lượt đặt đã đóng được xoá cùng lịch sử đọc; chạm thẻ chỉ thấy lượt đang mở	S	PRIVACY
+SEC-136	Trả sách tự phục vụ chỉ cho phiên kiosk có PIN thẻ (amr=pin)	S	AUTH
+SEC-137	Kiểm tra cửa ra bằng token thủ thư, không mang khoá cổng, không lộ người mượn	S	CODE
