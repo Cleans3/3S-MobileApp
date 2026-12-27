@@ -12,10 +12,11 @@ internal const val CARD_LOGIN = "login/card"
 internal const val CCCD_LOGIN = "login/cccd"
 internal const val REGISTER = "register"
 internal const val FORGOT = "forgot"
+internal const val STAFF_LOGIN = "login/staff"
 internal const val RECOMMEND = "recommend"
 
 /** The sign-in screens: no side menu beside them. */
-internal val AUTH_ROUTES = setOf(WELCOME, LOGIN, CARD_LOGIN, CCCD_LOGIN, REGISTER, FORGOT)
+internal val AUTH_ROUTES = setOf(WELCOME, LOGIN, CARD_LOGIN, CCCD_LOGIN, REGISTER, FORGOT, STAFF_LOGIN)
 
 /** The two screens drawn over the same shelves, with no bar. */
 internal val GATE_ROUTES = setOf(WELCOME, LOGIN)

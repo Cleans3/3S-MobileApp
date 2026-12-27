@@ -59,6 +59,7 @@
         <!-- Compose pulls in androidx.profileinstaller, whose receiver is exported. Not needed here. -->
         <receiver
             android:name="androidx.profileinstaller.ProfileInstallReceiver"
-            tools:node="remove" />
+            tools:node="remove"
+            tools:ignore="MissingClass" />
     </application>
 </manifest>

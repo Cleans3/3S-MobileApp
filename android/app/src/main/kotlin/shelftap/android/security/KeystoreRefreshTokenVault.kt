@@ -201,7 +201,7 @@ class KeystoreRefreshTokenVault(private val store: DataStore<Preferences>) : Ref
                 @Suppress("DEPRECATION") builder.setUserAuthenticationValidityDurationSeconds(-1)
             }
         }
-        if (strongBox) setStrongBox(builder)
+        if (strongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) setStrongBox(builder)
         return builder.build()
     }
 

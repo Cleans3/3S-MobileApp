@@ -8,6 +8,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.annotation.StringRes
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.camera.core.CameraSelector
@@ -99,12 +100,15 @@ private sealed interface ScannerState {
 
 /**
  * Full-screen barcode/ISBN scanner opened from CatalogScreen (no nav route needed).
- * Lookup and reserve only — never borrows by barcode.
+ * Lookup and reserve only — never borrows by barcode. The librarian screens pass [onCode]: the code is handed over as read,
+ * with no catalog lookup.
  */
 @Composable
 fun BarcodeScannerDialog(
     onDismiss: () -> Unit,
     onOpenTitle: (String) -> Unit,
+    onCode: ((String) -> Unit)? = null,
+    @StringRes hint: Int = R.string.scanner_hint,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -144,7 +148,8 @@ fun BarcodeScannerDialog(
     }
 
     fun startLookup(code: String) {
-        state = ScannerState.LookingUp(code)
+        state = ScannerState.LookingUp(code) // no longer Scanning: a second frame of the same code is ignored
+        if (onCode != null) return onCode(code)
         scope.launch {
             when (val res = lookup.lookup(code)) {
                 is LookupResult.Found -> onOpenTitle(res.titleId)
@@ -195,6 +200,7 @@ fun BarcodeScannerDialog(
                     }
                     ScannerFrameOverlay(
                         state = state,
+                        hint = hint,
                         onRetryLookup = ::startLookup,
                         onScanAgain = {
                             if (state == ScannerState.CameraError) cameraAttempt++
@@ -274,6 +280,7 @@ private fun PermissionContent(
 @Composable
 private fun ScannerFrameOverlay(
     state: ScannerState,
+    @StringRes hint: Int,
     onRetryLookup: (String) -> Unit,
     onScanAgain: () -> Unit,
 ) {
@@ -299,7 +306,7 @@ private fun ScannerFrameOverlay(
         ) {
             when (state) {
                 ScannerState.Scanning -> {
-                    Text(stringResource(R.string.scanner_hint), style = MaterialTheme.typography.bodyMedium, color = c.ink, textAlign = TextAlign.Center)
+                    Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium, color = c.ink, textAlign = TextAlign.Center)
                 }
                 is ScannerState.LookingUp -> {
                     CircularProgressIndicator(modifier = Modifier.size(28.dp))

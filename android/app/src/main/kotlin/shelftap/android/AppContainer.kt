@@ -16,11 +16,13 @@ import shelftap.android.catalog.CatalogSync
 import shelftap.android.catalog.OfflineCatalog
 import shelftap.android.api.Net
 import shelftap.android.api.ShelfTapApi
+import shelftap.android.api.StaffApi
 import shelftap.android.data.ActivityStore
 import shelftap.android.data.DeviceIdStore
 import shelftap.android.data.RecommendPrefs
 import shelftap.android.data.Repository
 import shelftap.android.data.RepositoryRecommendSource
+import shelftap.android.data.StaffRepository
 import shelftap.android.data.ThemeStore
 import shelftap.android.data.TrustedAccountStore
 import shelftap.android.security.IntegrityChecker
@@ -33,8 +35,8 @@ import shelftap.android.reminder.ReminderPrefs
 import shelftap.android.reminder.ReminderService
 import shelftap.android.reminder.ReservationReadyMonitor
 import shelftap.android.reminder.ReservationReadyNotification
-import shelftap.android.reminder.SessionCue
 import shelftap.android.reminder.notificationsAllowed
+import shelftap.android.reminder.sessionCue
 import shelftap.android.security.RefreshTokenVault
 import shelftap.android.session.InactivityTracker
 import shelftap.android.session.SessionManager
@@ -79,6 +81,12 @@ class AppContainer(private val context: Context) {
         session,
     )
 
+    /** The librarian screens' calls, on the same authenticated client. */
+    val staff = StaffRepository(
+        Net.retrofit(Net.authedClient(baseClient, session), baseUrl).create(StaffApi::class.java),
+        session::requirePasswordChange,
+    )
+
     /** The catalog on the phone for searching offline, and the sync that fills it (public data, fetched without the token). */
     val offlineCatalog by lazy { OfflineCatalog(context) }
     val catalogSync by lazy { CatalogSync(Net.retrofit(baseClient, baseUrl).create(CatalogApi::class.java), offlineCatalog) }
@@ -99,17 +107,7 @@ class AppContainer(private val context: Context) {
      */
     val reminders: ReminderService by lazy {
         ReminderService(reminderPrefs, AndroidReminderAlarms(context.applicationContext), repository::loans, { notificationsAllowed(context) }).also { service ->
-            service.bind(appScope, session.state.map { state ->
-                when (state) {
-                    is shelftap.android.session.SessionState.Active -> SessionCue.ACTIVE
-                    // Signed out by the member, by the server (token reused) or by a lock key that no longer works: no reminder may outlive it.
-                    // A timeout or an expired session is the same member on the same phone, so their alarms stay.
-                    is shelftap.android.session.SessionState.LoggedOut ->
-                        if (state.reason == null || state.reason == shelftap.android.session.LogoutReason.TOKEN_REUSED ||
-                            state.reason == shelftap.android.session.LogoutReason.LOCK_KEY_INVALIDATED) SessionCue.ENDED else SessionCue.PAUSED
-                    else -> SessionCue.PAUSED
-                }
-            })
+            service.bind(appScope, session.state.map(::sessionCue))
         }
     }
 
@@ -128,15 +126,7 @@ class AppContainer(private val context: Context) {
                 )
             },
         ).also { monitor ->
-            monitor.bind(appScope, session.state.map { state ->
-                when (state) {
-                    is shelftap.android.session.SessionState.Active -> SessionCue.ACTIVE
-                    is shelftap.android.session.SessionState.LoggedOut ->
-                        if (state.reason == null || state.reason == shelftap.android.session.LogoutReason.TOKEN_REUSED ||
-                            state.reason == shelftap.android.session.LogoutReason.LOCK_KEY_INVALIDATED) SessionCue.ENDED else SessionCue.PAUSED
-                    else -> SessionCue.PAUSED
-                }
-            })
+            monitor.bind(appScope, session.state.map(::sessionCue))
         }
     }
 

@@ -10,7 +10,7 @@ import shelftap.android.R
 import shelftap.android.api.Reservation
 
 /**
- * Posts a notification when a reserved book becomes `READY`. Own channel (`reservation_ready`), honoring the same
+ * Posts a notification when a reserved book becomes `READY`, and when it reaches the holds shelf (the same notification, replaced). Own channel (`reservation_ready`), honoring the same
  * lock-screen title-hiding preference as [DueNotification].
  */
 object ReservationReadyNotification {
@@ -27,13 +27,14 @@ object ReservationReadyNotification {
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val body = context.getString(R.string.notif_ready_body)
+        val staged = reservation.onHoldsShelf
+        val body = context.getString(if (staged) R.string.notif_staged_body else R.string.notif_ready_body)
         fun builder() = android.app.Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentIntent(open)
             .setAutoCancel(true)
         val full = builder()
-            .setContentTitle(context.getString(R.string.notif_ready_one, reservation.title))
+            .setContentTitle(context.getString(if (staged) R.string.notif_staged_one else R.string.notif_ready_one, reservation.title))
             .setContentText(body)
         if (hideTitles) {
             val generic = builder()

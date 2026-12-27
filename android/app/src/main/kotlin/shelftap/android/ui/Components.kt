@@ -60,6 +60,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -284,6 +286,8 @@ fun LabeledField(
     label: String, value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier,
     keyboardType: KeyboardType = KeyboardType.Text, password: Boolean = false, enabled: Boolean = true, placeholder: String? = null,
     autofill: androidx.compose.ui.autofill.ContentType? = null,
+    /** Turns the keyboard's enter key into "done". */
+    onDone: (() -> Unit)? = null,
 ) {
     val c = MaterialTheme.shelfTap
     var shown by remember { mutableStateOf(false) }
@@ -296,7 +300,8 @@ fun LabeledField(
                 value = value, onValueChange = onValueChange, enabled = enabled, singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.ink), cursorBrush = SolidColor(c.ink),
                 visualTransformation = if (password && !shown) PasswordVisualTransformation() else VisualTransformation.None,
-                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Unspecified),
+                keyboardActions = KeyboardActions(onDone = onDone?.let { done -> { done() } }),
                 modifier = Modifier.fillMaxWidth().semantics {
                     contentDescription = label
                     if (autofill != null) contentType = autofill // e.g. SmsOtpCode: the keyboard offers the code from the SMS or the mail

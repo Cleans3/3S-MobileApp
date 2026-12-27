@@ -2,7 +2,27 @@
 
 Kotlin + Jetpack Compose member app with Glass UI and hardware-backed security. Wire contract: `../server/API.md`. Card contract: `../smart-card/card-spec.md` §8 ("Android card login").
 
-Screens: password login, card login (NFC), forced password change, biometric unlock, catalog search and title detail (reserve), personalized suggestions, my loans (renew, ticket code, report a book lost or damaged and withdraw that report, pay unpaid fines from wallet balance), self-checkout (tap a book tag), reservations (ticket code, shown large once a copy is ready), wallet (what you owe now with "pay all from balance" or a top-up of exactly the shortfall, balance, recent transactions, simulated QR top-up with 3 s status polling), reading history, my data (JSON export and erasure), account (privacy toggle, due-date and reservation-ready notifications, biometric lock, change password, signed-in devices with sign-out, logout).
+This is the member app, and the same install is the librarian's desk tool: the login decides which one opens (see "Librarian mode").
+
+Screens: password login, card login (NFC), forced password change, biometric unlock, catalog search and title detail (reserve), personalized suggestions, my loans (renew, ticket code, report a book lost or damaged and withdraw that report, pay unpaid fines from wallet balance), self-checkout (tap a book tag), reservations (ticket code, shown large once a copy is ready, with the copy, where it is and a "tap to borrow" button), wallet (what you owe now with "pay all from balance" or a top-up of exactly the shortfall, balance, recent transactions, simulated QR top-up with 3 s status polling), reading history, my data (JSON export and erasure), account (privacy toggle, due-date and reservation-ready notifications, biometric lock, change password, signed-in devices with sign-out, logout).
+
+## Librarian mode
+
+"Đăng nhập thủ thư" on the login page takes a staff username and password (`POST /api/staff/login`). An account with role `LIBRARIAN` or `ADMIN` gets five screens instead of the member app; a new account changes its password first. The role in the token only picks the screens, and the server decides every call.
+
+| Screen | What it does |
+|---|---|
+| Quét | Tap or scan any book: what it is, where it belongs, and the one next action |
+| Nhận trả | Return tap after tap; each result says the shelf or the holds shelf, with a fine if there is one |
+| Kệ đặt trước | To fetch, waiting for the reader, to put back; a tap does the move of the list the book is in. Ticket codes, no names |
+| Thêm sách, gắn thẻ | Scan the ISBN or a copy barcode once, then hold the phone on sticker after sticker. An unknown ISBN opens a short form |
+| Kiểm tra cửa ra | Full-screen green (on loan) or red, with icon and words |
+
+Every scan screen reads tags by NFC while it is shown, takes a printed code by camera, and takes it typed by hand ("Nhập mã": a worn barcode, or a phone without NFC). A sticker left on the phone is read once. Member cards are refused.
+
+Tagging when the connection drops: a tag can be on one copy only, so tapping the same sticker again never makes a second copy. Until that save is settled (or skipped), nothing else is saved. After tagging a copy chosen by its barcode, the screen waits for the next barcode instead of guessing which copy the next sticker is for.
+
+Not on the phone: member cards, cash and refunds, staff accounts, loan policy, shelf inventory, and the gate's keyed exit check.
 
 ## Build
 
@@ -73,12 +93,15 @@ The signing certificate digest: `apksigner verify --print-certs app-release.apk`
 | Passwords are never saved to instance state | `ui/AuthScreens.kt` |
 | Per-install random `deviceId`, bound to the refresh token server-side | `data/DeviceIdStore.kt` |
 | The app never holds a tag password and never decides whether a book may leave: self-checkout sends the tag ID and shows the server's answer; no tag write, no AFI/EAS | `nfc/TagId.kt`, `ui/MemberScreens.kt` (`CheckoutViewModel.tagTapped`), `data/Repository.checkout` |
+| Staff session is its own state: same token vault, device binding and idle logout; signing in cancels the previous member's alarms and notified ids, and no member call or worker runs | `session/SessionManager.kt`, `session/SessionState.kt`, `reminder/SessionCues.kt` |
+| Staff screens never read a member's name (the response classes have no such field) and write no tag: they send tag IDs | `api/StaffApi.kt`, `ui/staff/` |
 | Card login sends no PIN and reads no profile: SELECT, GET STATUS, AUTHENTICATE x2 only | `nfc/Apdu.kt`, `SessionManager.cardLogin` |
 | Covers load through the same pinned, TLS-only client, without the bearer token | `ShelfTapApp.newImageLoader` |
 
 ## Tests
 
-- JVM (`testDebugUnitTest`): the API client against MockWebServer (refresh and rotation, one retry, `TOKEN_REUSED`, error-code mapping, integrity header, wallet/top-up/pay-from-balance endpoints), session and biometric-lock states against a fake vault, the card flow against a scripted card, APDU bytes, step-up login, tag ID formatting, AES-GCM format, integrity decisions, inactivity clock, the catalog download (chunks, 304, a catalog that changes mid-download), text folding for search, the catalog's fallback to the copy on the phone, due-date reminder planning, reservation-ready notification deduplication/pruning, top-up QR polling stop conditions, fine payment from wallet balance, paying the bills (balance covers it, short, nothing owed, double tap) and reporting a loan lost or damaged.
+- JVM (`testDebugUnitTest`): the API client against MockWebServer (refresh and rotation, one retry, `TOKEN_REUSED`, error-code mapping, integrity header, wallet/top-up/pay-from-balance endpoints), session and biometric-lock states against a fake vault, the card flow against a scripted card, APDU bytes, step-up login, tag ID formatting, AES-GCM format, integrity decisions, inactivity clock, the catalog download (chunks, 304, a catalog that changes mid-download), text folding for search, the catalog's fallback to the copy on the phone, due-date reminder planning, reservation-ready notification deduplication/pruning, top-up QR polling stop conditions, fine payment from wallet balance, paying the bills (balance covers it, short, nothing owed, double tap) and reporting a loan lost or damaged; for staff, which session each role opens (and that no member work runs in it), the desk API's paths and bodies, the tagging loop (new copy, untagged copy, tag in use, lost answer), the repeated-tag gate, the holds-shelf moves, returns, the exit verdict, and the second notification when a held book reaches the holds shelf.
+- Screenshots of the librarian screens with fake data (`androidTest/uiaudit/StaffShotsTest.kt`, skipped unless asked): install both debug APKs, then `adb shell am instrument -w -e class shelftap.android.uiaudit.StaffShotsTest -e staffShots 1 shelftap.android.test/androidx.test.runner.AndroidJUnitRunner` and pull `/sdcard/Android/data/shelftap.android/files/staff-shots/`. Theme, font scale and language are the device's.
 - Device (`connectedDebugAndroidTest`): the real Keystore vault, covering round trip, no plaintext on disk, non-exportable key, tampered blob, clear. The lock-key test is skipped unless a strong biometric is enrolled. Also the offline catalog's search and staged swap (`OfflineCatalogTest`) and the 100k-book search benchmark (`OfflineSearchBenchmark`, logcat tag `OfflineSearchBench`).
 
 By hand, with a biometric enrolled: turn on Biometric lock in Account, send the app to the background and reopen it (the unlock prompt must appear), then enrol another fingerprint (the app must ask for a fresh login).
@@ -90,5 +113,5 @@ By hand, with a biometric enrolled: turn on Biometric lock in Account, send the 
 ## Limits
 
 - Offline search covers the catalog list only. A book's page and availability still need the server (`optimization/offline-search.md`).
-- Local notifications cover due-date reminders (AlarmManager) and ready reservations (WorkManager 15-minute poll while signed in and enabled); no remote push (FCM) channel is configured.
+- Local notifications cover due-date reminders (AlarmManager) and ready reservations (again when the copy is put on the holds shelf) (WorkManager 15-minute poll while signed in and enabled); no remote push (FCM) channel is configured.
 - The refresh token is replaced on the server before it is stored here; killing the process in that window leaves a stale token, and the next start ends in `TOKEN_REUSED` and a fresh login.

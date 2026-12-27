@@ -238,6 +238,7 @@ internal class PullDownConnection(private val offset: () -> Float, private val m
 fun LoginScreen(reason: LogoutReason?, onCard: () -> Unit, split: Boolean = false, onGuest: (() -> Unit)? = null, onRegister: (() -> Unit)? = null,
     onCccd: (() -> Unit)? = null,
     initialEmail: String = "", @StringRes notice: Int? = null, onForgot: ((String) -> Unit)? = null, onDismiss: () -> Unit = {},
+    onStaff: (() -> Unit)? = null,
 ) {
     val vm = appViewModel { AuthViewModel(it.session) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -342,6 +343,7 @@ fun LoginScreen(reason: LogoutReason?, onCard: () -> Unit, split: Boolean = fals
                 CardSplitButton(onCard, onCccd, enabled = !state.busy)
                 // Self-registration: email, a mailed code, then a password. The desk later checks the ID, which borrowing needs.
                 if (onRegister != null) RegisterLine(onRegister)
+                if (onStaff != null) TextAction(stringResource(R.string.staff_login_title), onClick = onStaff, modifier = Modifier.align(Alignment.CenterHorizontally))
                 // With no menu beside the screen (a wide window), the way back to the catalog is here.
                 if (split && onGuest != null) TextAction(stringResource(R.string.welcome_guest), onClick = onGuest, modifier = Modifier.align(Alignment.CenterHorizontally))
             }

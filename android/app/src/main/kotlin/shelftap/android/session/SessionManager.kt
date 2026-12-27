@@ -13,6 +13,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import shelftap.android.api.ApiException
 import shelftap.android.api.AuthApi
 import shelftap.android.api.CardAuthRequest
@@ -21,6 +23,7 @@ import shelftap.android.api.ErrorCode
 import shelftap.android.api.LoginRequest
 import shelftap.android.api.LogoutRequest
 import shelftap.android.api.Me
+import shelftap.android.api.Net
 import shelftap.android.api.ForgotPasswordCompleteRequest
 import shelftap.android.api.ForgotPasswordRequest
 import shelftap.android.api.CodeSent
@@ -28,6 +31,7 @@ import shelftap.android.api.RegisterCompleteRequest
 import shelftap.android.api.RegisterEmailRequest
 import shelftap.android.api.RegisterVerifyRequest
 import shelftap.android.api.RefreshRequest
+import shelftap.android.api.StaffLoginRequest
 import shelftap.android.api.TokenPair
 import shelftap.android.api.TokenSource
 import shelftap.android.api.apiCall
@@ -104,12 +108,24 @@ class SessionManager(
             return
         }
         restore()
-        if (_state.value is SessionState.Active || _state.value is SessionState.PasswordChangeRequired) onSignedIn()
+        if (_state.value.signedIn) onSignedIn()
     }
 
     suspend fun login(email: String, password: String) {
         val pair = apiCall { authApi.login(LoginRequest(email, password, deviceIds.get(), deviceName()), integrity.header()) }
         trustAfterPassword(email, pair) // before [adopt]: the new state takes the sign-in screen, and this call's scope, away
+        adopt(pair)
+        onSignedIn()
+    }
+
+    /**
+     * Librarian login (API.md "Staff"). The role in the server's access token picks the screens; a token without a staff role is
+     * not taken as a session. Trusts no account and collects nothing about the member who used the phone before.
+     */
+    suspend fun staffLogin(username: String, password: String) {
+        val pair = apiCall { authApi.staffLogin(StaffLoginRequest(username, password, deviceIds.get()), integrity.header()) }
+        if (staffRole(pair.accessToken) == null) throw ApiException.Http(403, ErrorCode.FORBIDDEN, null)
+        quietly { signedIn(null) } // so that a revoked staff session deletes no member's trusted account
         adopt(pair)
         onSignedIn()
     }
@@ -228,8 +244,7 @@ class SessionManager(
 
     /** Drops the access token and the unlock secret; with a biometric lock the next use needs the biometric. No-op without a lock. */
     suspend fun lockIfEnabled() {
-        val s = _state.value
-        if ((s is SessionState.Active || s is SessionState.PasswordChangeRequired) && vault.isLockEnabled()) {
+        if (_state.value.signedIn && vault.isLockEnabled()) {
             access = null
             vault.lock()
             _state.value = SessionState.Locked
@@ -237,12 +252,20 @@ class SessionManager(
     }
 
     fun requirePasswordChange() {
-        if (_state.value is SessionState.Active) _state.value = SessionState.PasswordChangeRequired
+        _state.value = when (_state.value) {
+            SessionState.Active -> SessionState.PasswordChangeRequired
+            is SessionState.StaffActive -> SessionState.StaffPasswordChangeRequired
+            else -> return
+        }
     }
 
     suspend fun passwordChanged() {
         quietly { forgetSession() }
-        if (_state.value is SessionState.PasswordChangeRequired) _state.value = SessionState.Active
+        _state.value = when (_state.value) {
+            SessionState.PasswordChangeRequired -> SessionState.Active
+            SessionState.StaffPasswordChangeRequired -> SessionState.StaffActive(staffRole(access) ?: return)
+            else -> return
+        }
     }
 
     /** 401 TOKEN_INVALID path, on an OkHttp thread. Skips the refresh when another call already renewed the token. */
@@ -288,7 +311,27 @@ class SessionManager(
     private suspend fun adopt(pair: TokenPair) {
         vault.save(pair.refreshToken)
         access = pair.accessToken
-        _state.value = if (pair.mustChangePassword) SessionState.PasswordChangeRequired else SessionState.Active
+        val role = staffRole(pair.accessToken)
+        _state.value = when {
+            role == null -> if (pair.mustChangePassword) SessionState.PasswordChangeRequired else SessionState.Active
+            pair.mustChangePassword -> SessionState.StaffPasswordChangeRequired
+            else -> SessionState.StaffActive(role)
+        }
+    }
+
+    /**
+     * The staff role of the server's access token (JWT claim "role"), or null for a member. Read, not verified: it only picks
+     * screens, and the server checks the token on every request.
+     */
+    private fun staffRole(accessToken: String?): StaffRole? {
+        val payload = accessToken?.split('.')?.getOrNull(1) ?: return null
+        val role = try {
+            val json = Net.json.parseToJsonElement(Base64.getUrlDecoder().decode(payload).decodeToString())
+            ((json as? JsonObject)?.get("role") as? JsonPrimitive)?.content
+        } catch (_: IllegalArgumentException) { // not Base64, or not JSON (SerializationException)
+            return null
+        }
+        return StaffRole.entries.firstOrNull { it.name == role }
     }
 
     /** Caller holds [refreshLock]. True when a fresh access token is in place. */

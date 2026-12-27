@@ -19,6 +19,9 @@ class ReservationReadyMonitorTest {
         override val readyEnabled get() = enabledFlow
         override suspend fun notifiedReadyIds() = ids
         override suspend fun setNotifiedReadyIds(ids: Set<String>) { this.ids = ids }
+        var staged: Set<String> = emptySet()
+        override suspend fun notifiedStagedIds() = staged
+        override suspend fun setNotifiedStagedIds(ids: Set<String>) { staged = ids }
     }
 
     private class FakeScheduler : ReservationReadyScheduler {
@@ -86,6 +89,55 @@ class ReservationReadyMonitorTest {
         assertTrue(after.isEmpty())
         assertTrue(store.ids.isEmpty())
         assertEquals(listOf("r1", "r2"), notified)
+    }
+
+    @Test
+    fun aHoldAlreadySeenAsReadyIsNotifiedAgainOnceItIsStaged() = runBlocking {
+        val store = FakeStore()
+        store.ids = setOf("r1") // an install from before staging: the ready id is stored, no staged ids
+        val notified = mutableListOf<String>()
+        var current = listOf(res("r1", ReservationStatus.READY))
+        val monitor = ReservationReadyMonitor(store, FakeScheduler(), { current }, { true }) { notified += it.reservationId }
+
+        assertTrue(monitor.checkOnce().isEmpty())
+        current = listOf(res("r1", ReservationStatus.READY).copy(onHoldsShelf = true))
+        monitor.checkOnce()
+        monitor.checkOnce()
+        assertEquals(listOf("r1"), notified)
+        assertEquals(setOf("r1"), store.staged)
+
+        current = listOf(res("r1", ReservationStatus.FULFILLED))
+        monitor.checkOnce()
+        assertTrue(store.ids.isEmpty() && store.staged.isEmpty())
+    }
+
+    @Test
+    fun aShelfHoldIsNotifiedOnlyWhenStagedAndBothNewsAtOnceAreOneNotification() = runBlocking {
+        val store = FakeStore()
+        val notified = mutableListOf<String>()
+        var current = listOf(res("shelf", ReservationStatus.READY).copy(fromShelf = true))
+        val monitor = ReservationReadyMonitor(store, FakeScheduler(), { current }, { true }) { notified += it.reservationId }
+
+        assertTrue(monitor.checkOnce().isEmpty())
+        current = listOf(res("shelf", ReservationStatus.READY).copy(fromShelf = true, onHoldsShelf = true), res("queued", ReservationStatus.READY).copy(onHoldsShelf = true))
+        monitor.checkOnce()
+        assertEquals(listOf("shelf", "queued"), notified)
+        assertTrue(monitor.checkOnce().isEmpty())
+    }
+
+    @Test
+    fun endingTheSessionClearsBothSetsEvenWithTheSettingOff() = runBlocking {
+        val store = FakeStore(enabled = false)
+        store.ids = setOf("r-old")
+        store.staged = setOf("r-old")
+        val cue = MutableStateFlow(SessionCue.PAUSED)
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        ReservationReadyMonitor(store, FakeScheduler(), { emptyList() }, { true }) {}.bind(scope, cue)
+
+        cue.value = SessionCue.ENDED
+        assertTrue(store.ids.isEmpty() && store.staged.isEmpty())
+        scope.coroutineContext[Job]?.cancel()
+        Unit
     }
 
     @Test

@@ -29,6 +29,10 @@ interface ReservationReadyStore {
     val readyEnabled: Flow<Boolean>
     suspend fun notifiedReadyIds(): Set<String>
     suspend fun setNotifiedReadyIds(ids: Set<String>)
+
+    /** Kept apart from the ready ids: a hold already announced as READY is announced again once its copy is on the holds shelf. */
+    suspend fun notifiedStagedIds(): Set<String>
+    suspend fun setNotifiedStagedIds(ids: Set<String>)
 }
 
 /** WorkManager scheduler abstraction so binding/login tests run without Android WorkManager. */
@@ -45,6 +49,9 @@ fun interface ReservationNotifier {
 /**
  * Tracks which `READY` reservations have already been notified, schedules periodic background checks while signed in
  * and enabled, and drops IDs that are no longer `READY` so stale state never accumulates.
+ *
+ * A queued hold is announced when a copy is held for it, and again when the copy reaches the holds shelf. A shelf hold is
+ * placed by a member who saw the book on the shelf, so it is announced only when staged.
  */
 class ReservationReadyMonitor(
     private val store: ReservationReadyStore,
@@ -56,7 +63,7 @@ class ReservationReadyMonitor(
     private val lock = Mutex()
 
     /**
-     * Fetches reservations and notifies each `READY` reservation not yet in [ReservationReadyStore.notifiedReadyIds].
+     * Fetches reservations and notifies each `READY` one that is newly held or newly on the holds shelf, once for both.
      * Always prunes IDs that are no longer `READY`. Returns newly notified reservations.
      */
     suspend fun checkOnce(): List<Reservation> = lock.withLock {
@@ -65,22 +72,25 @@ class ReservationReadyMonitor(
         val ready = reservations.filter { it.status == ReservationStatus.READY }
         val readyIds = ready.map { it.reservationId }.toSet()
         val previouslyNotified = store.notifiedReadyIds()
-        val toNotify = ready.filter { it.reservationId !in previouslyNotified }
-        toNotify.forEach { notifier.notify(it) }
-        val updatedIds = readyIds
-        if (updatedIds != previouslyNotified) {
-            store.setNotifiedReadyIds(updatedIds)
+        val previouslyStaged = store.notifiedStagedIds()
+        val toNotify = ready.filter {
+            (!it.fromShelf && it.reservationId !in previouslyNotified) || (it.onHoldsShelf && it.reservationId !in previouslyStaged)
         }
+        toNotify.forEach { notifier.notify(it) }
+        if (readyIds != previouslyNotified) store.setNotifiedReadyIds(readyIds)
+        val stagedIds = ready.filter { it.onHoldsShelf }.map { it.reservationId }.toSet()
+        if (stagedIds != previouslyStaged) store.setNotifiedStagedIds(stagedIds)
         toNotify
     }
 
     /** Schedules periodic polling when signed in + enabled, cancels on toggle-off or sign-out (clearing stored IDs). */
     fun bind(scope: CoroutineScope, session: Flow<SessionCue>) {
         combine(session, store.readyEnabled) { cue, enabled ->
-            if (!enabled) Action.CANCEL else when (cue) {
-                SessionCue.ACTIVE -> Action.SCHEDULE
-                SessionCue.ENDED -> Action.END_SESSION
-                SessionCue.PAUSED -> Action.NONE
+            when {
+                cue == SessionCue.ENDED -> Action.END_SESSION // the ids are the member's: cleared even with the setting off
+                !enabled -> Action.CANCEL
+                cue == SessionCue.ACTIVE -> Action.SCHEDULE
+                else -> Action.NONE
             }
         }
             .distinctUntilChanged()
@@ -90,7 +100,10 @@ class ReservationReadyMonitor(
                     Action.CANCEL -> scheduler.cancel()
                     Action.END_SESSION -> {
                         scheduler.cancel()
-                        lock.withLock { store.setNotifiedReadyIds(emptySet()) }
+                        lock.withLock {
+                            store.setNotifiedReadyIds(emptySet())
+                            store.setNotifiedStagedIds(emptySet())
+                        }
                     }
                     Action.NONE -> Unit
                 }
