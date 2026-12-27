@@ -248,6 +248,33 @@ abstract class IntegrationTest {
         return new Session(res.body().get("accessToken").asString(), res.body().get("refreshToken").asString(), device, res.body());
     }
 
+    Session cardPinSession(Account member, Session librarian) throws Exception {
+        Res issued = post("/api/cards", Map.of("memberId", member.id().toString()), librarian.access());
+        if (issued.status() != 201) {
+            throw new AssertionError("issue card failed: " + issued.status() + " " + issued.body());
+        }
+        String cardId = issued.body().get("cardId").asString();
+        byte[] adminKey = Base64.getDecoder().decode(issued.body().get("adminKey").asString());
+        JCardSimCard applet = new JCardSimCard(cardId, adminKey);
+        byte[][] key = applet.publicKey();
+        Res keyRes = put("/api/cards/" + cardId + "/public-key",
+                Map.of("modulus", Base64.getEncoder().encodeToString(key[0]),
+                        "exponent", Base64.getEncoder().encodeToString(key[1])), librarian.access());
+        if (keyRes.status() != 204) {
+            throw new AssertionError("register card key failed: " + keyRes.status() + " " + keyRes.body());
+        }
+        String nonce = post("/api/cards/" + cardId + "/challenge", null, null).body().get("nonce").asString();
+        byte[] sig = applet.signPin(Base64.getDecoder().decode(nonce));
+        UUID kiosk = UUID.randomUUID();
+        Res auth = post("/api/cards/" + cardId + "/auth", Map.of(
+                "nonce", nonce, "signature", Base64.getEncoder().encodeToString(sig),
+                "deviceId", kiosk.toString(), "mode", "CARD_PIN"), null);
+        if (auth.status() != 200) {
+            throw new AssertionError("card PIN auth failed: " + auth.status() + " " + auth.body());
+        }
+        return new Session(auth.body().get("accessToken").asString(), auth.body().get("refreshToken").asString(), kiosk, auth.body());
+    }
+
     record TitleFixture(UUID titleId, String title, List<String> tagIds, List<UUID> copyIds) {
     }
 

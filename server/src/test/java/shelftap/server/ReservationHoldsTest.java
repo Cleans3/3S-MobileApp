@@ -97,7 +97,8 @@ class ReservationHoldsTest extends IntegrationTest {
 
     @Test
     void aMemberReturningAHeldCopyLearnsItIsHeldButNotForWhom() throws Exception {
-        Session reader = login(newMember());
+        Account readerAccount = newMember();
+        Session reader = cardPinSession(readerAccount, librarian);
         TitleFixture book = newTitle(1);
         String tag = book.tagIds().get(0);
         assertEquals(201, borrow(reader, tag).status());

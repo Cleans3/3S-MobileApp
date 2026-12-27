@@ -92,8 +92,10 @@ class DeskCirculationTest extends IntegrationTest {
 
     @Test
     void memberSelfReturnOnlyReturnsOwnLoan() throws Exception {
-        Session owner = login(newMember());
-        Session other = login(newMember());
+        Account ownerAccount = newMember();
+        Account otherAccount = newMember();
+        Session owner = cardPinSession(ownerAccount, librarian);
+        Session other = cardPinSession(otherAccount, librarian);
         TitleFixture book = newTitle(1);
         String tag = book.tagIds().get(0);
 
@@ -101,6 +103,10 @@ class DeskCirculationTest extends IntegrationTest {
         Res stolen = post("/api/me/returns", Map.of("tagId", tag), other.access());
         assertEquals(404, stolen.status());
         assertEquals("NOT_FOUND", stolen.code());
+
+        Res fromPwd = post("/api/me/returns", Map.of("tagId", tag), login(ownerAccount).access());
+        assertEquals(403, fromPwd.status());
+        assertEquals("STEP_UP_REQUIRED", fromPwd.code());
 
         Res ok = post("/api/me/returns", Map.of("tagId", tag), owner.access());
         assertEquals(200, ok.status());
@@ -149,7 +155,15 @@ class DeskCirculationTest extends IntegrationTest {
         Res loan = post("/api/loans", Map.of("tagId", tag), token);
         assertEquals(201, loan.status());
         assertEquals(200, post("/api/loans/" + loan.body().get("loanId").asString() + "/renew", null, token).status());
-        assertEquals(200, post("/api/me/returns", Map.of("tagId", tag), token).status());
+        assertEquals("PASSWORD_CHANGE_REQUIRED", post("/api/me/returns", Map.of("tagId", tag), token).code());
+
+        String pinNonce = post("/api/cards/" + cardId + "/challenge", null, null).body().get("nonce").asString();
+        byte[] pinSig = applet.signPin(Base64.getDecoder().decode(pinNonce));
+        Res pinAuth = post("/api/cards/" + cardId + "/auth",
+                Map.of("nonce", pinNonce, "signature", Base64.getEncoder().encodeToString(pinSig),
+                        "deviceId", UUID.randomUUID().toString(), "mode", "CARD_PIN"), null);
+        assertEquals(200, pinAuth.status());
+        assertEquals(200, post("/api/me/returns", Map.of("tagId", tag), pinAuth.body().get("accessToken").asString()).status());
 
         assertEquals("STEP_UP_REQUIRED", get("/api/me/history", token).code());
         assertEquals("STEP_UP_REQUIRED", put("/api/me/privacy", Map.of("historyEnabled", false), token).code());

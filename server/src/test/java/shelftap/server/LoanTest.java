@@ -89,7 +89,8 @@ class LoanTest extends IntegrationTest {
         Res loaned = checkout(member, tag);
         assertEquals(201, loaned.status());
         assertTrue(gate(tag, GATE_KEY).body().get("onLoan").asBoolean());
-        assertEquals(200, post("/api/me/returns", Map.of("tagId", tag), member.access()).status());
+        Session desk = staffLogin(newStaff(shelftap.server.member.Staff.Role.LIBRARIAN));
+        assertEquals(200, post("/api/desk/returns", Map.of("tagId", tag), desk.access()).status());
         assertFalse(gate(tag, GATE_KEY).body().get("onLoan").asBoolean());
     }
 

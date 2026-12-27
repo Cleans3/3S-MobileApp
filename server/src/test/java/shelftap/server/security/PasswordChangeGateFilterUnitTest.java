@@ -74,7 +74,6 @@ class PasswordChangeGateFilterUnitTest {
                 {"GET", "/api/me/fines"},
                 {"POST", "/api/loans"},
                 {"POST", "/api/loans/" + UUID.randomUUID() + "/renew"},
-                {"POST", "/api/me/returns"},
                 {"GET", "/api/me/wallet"},
                 {"POST", "/api/me/topups"},
                 {"GET", "/api/me/topups/" + UUID.randomUUID()},
@@ -92,6 +91,34 @@ class PasswordChangeGateFilterUnitTest {
             verify(chain).doFilter(req, res);
             assertEquals(200, res.getStatus(), route[0] + " " + route[1]);
         }
+    }
+
+    @Test
+    void cardPinTokenBypassesPasswordChangeGateOnReturnRouteButPlainCardDoesNot() throws Exception {
+        authenticate("card");
+        MockHttpServletRequest plainReq = req("POST", "/api/me/returns");
+        MockHttpServletResponse plainRes = new MockHttpServletResponse();
+        FilterChain plainChain = mock(FilterChain.class);
+        filter.doFilter(plainReq, plainRes, plainChain);
+        verify(plainChain, never()).doFilter(plainReq, plainRes);
+        assertEquals(403, plainRes.getStatus());
+        assertTrue(plainRes.getContentAsString().contains("PASSWORD_CHANGE_REQUIRED"));
+
+        Jwt pinJwt = Jwt.withTokenValue("tok")
+                .header("alg", "HS256")
+                .subject(memberId.toString())
+                .claim("role", "MEMBER")
+                .claim("amr", List.of("card", "pin"))
+                .issuedAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(600))
+                .build();
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(pinJwt));
+        MockHttpServletRequest pinReq = req("POST", "/api/me/returns");
+        MockHttpServletResponse pinRes = new MockHttpServletResponse();
+        FilterChain pinChain = mock(FilterChain.class);
+        filter.doFilter(pinReq, pinRes, pinChain);
+        verify(pinChain).doFilter(pinReq, pinRes);
+        assertEquals(200, pinRes.getStatus());
     }
 
     @Test
