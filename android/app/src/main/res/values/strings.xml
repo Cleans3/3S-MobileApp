@@ -560,6 +560,7 @@
     <string name="res_fetching">Đang chờ thủ thư lấy</string>
     <string name="res_copy_barcode">Mã bản: %1$s</string>
     <string name="res_tap_to_borrow">Chạm để mượn</string>
+    <string name="res_tap_to_borrow_for">Chạm để mượn %1$s</string>
 
     <!-- Librarian screens -->
     <string name="staff_login_title">Đăng nhập thủ thư</string>
@@ -614,7 +615,7 @@
     <string name="staff_enrol_scan_book">Quét mã ISBN hoặc mã bản trên sách.</string>
     <string name="staff_enrol_tap">Chạm điện thoại vào thẻ dán. Lưu xong chạm thẻ tiếp theo.</string>
     <string name="staff_enrol_saving">Đang lưu…</string>
-    <string name="staff_enrol_saved">Đã lưu: %1$s, mã bản %2$s</string>
+    <string name="staff_enrol_saved">Đã lưu bản %1$s</string>
     <string name="staff_enrol_next_new">Chạm tiếp theo: bản mới</string>
     <string name="staff_enrol_next_copy">Chạm tiếp theo: bản %1$s</string>
     <string name="staff_enrol_next_scan">Quét mã bản của cuốn tiếp theo</string>

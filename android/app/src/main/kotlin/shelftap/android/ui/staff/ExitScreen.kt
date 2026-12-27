@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -51,12 +52,14 @@ fun ExitScreen() {
     val vm = appViewModel { ExitViewModel(it.staff) }
     val state by vm.state.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
+    val scroll = rememberScrollState()
     var buzzed by remember { mutableIntStateOf(vm.taps) }
     LaunchedEffect(state) {
         if (state != ExitState.Idle && state != ExitState.Checking && vm.taps > buzzed) {
             buzzed = vm.taps
             val green = (state as? ExitState.Checked)?.check?.onLoan == true
             haptics.performHapticFeedback(if (green) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
+            scroll.animateScrollTo(0) // the verdict is at the top
         }
     }
     val s = state
@@ -67,7 +70,7 @@ fun ExitScreen() {
     }
     val ink = if (fill == okFill || fill == dangerSolid) Color.White else MaterialTheme.colorScheme.onBackground
     Column(
-        Modifier.fillMaxSize().background(fill).verticalScroll(rememberScrollState()).padding(Spacing.l),
+        Modifier.fillMaxSize().background(fill).verticalScroll(scroll).imePadding().padding(Spacing.l),
         verticalArrangement = Arrangement.spacedBy(Spacing.l),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

@@ -63,7 +63,6 @@ data class EnrolState(
     val busy: Boolean = false,
     /** The last sticker that was saved, and how many were; the count drives the buzz. */
     val saved: CopyItem? = null,
-    val savedTitle: String = "",
     val savedCount: Int = 0,
     val unconfirmed: Unconfirmed? = null,
     val problem: EnrolProblem? = null,
@@ -265,7 +264,7 @@ class EnrolViewModel(private val desk: StaffRepository) : ViewModel() {
             is EnrolTarget.Existing -> if (target.scanned) null else defaultTarget(copies)
         }
         s.copy(
-            copies = copies.sortedBy { it.barcode }, target = next, saved = copy, savedTitle = s.title?.title.orEmpty(),
+            copies = copies.sortedBy { it.barcode }, target = next, saved = copy,
             savedCount = s.savedCount + 1, unconfirmed = null, problem = null,
         )
     }

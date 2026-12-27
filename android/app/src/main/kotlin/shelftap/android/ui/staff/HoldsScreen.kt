@@ -38,14 +38,16 @@ fun HoldsScreen() {
         vm.refresh()
         onPauseOrDispose { }
     }
+    val nfc = rememberBookReader(vm::scanned, vm::notABook)
     Column(Modifier.fillMaxSize()) {
-        ScanInput(R.string.staff_holds_hint, onCode = vm::scanned, onNotBook = vm::notABook, modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s))
+        // What the last tap did stays put; the rest, the scan buttons too, scrolls (at a large font they fill half the screen).
         state.message?.let {
             Notice(it.asString(), if (state.failed) Tone.BAD else Tone.OK, Modifier.padding(horizontal = Spacing.l))
         }
         RefreshBox(refreshing, onRefresh = { vm.refresh(pulled = true) }, modifier = Modifier.weight(1f).fillMaxWidth()) {
             LoadView(state.lists, onRetry = vm::load) { lists ->
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                    item(key = "input") { ScanControls(R.string.staff_holds_hint, nfc, onCode = vm::scanned) }
                     section(R.string.staff_holds_fetch, lists.fetch.size)
                     items(lists.fetch, key = { "fetch-" + it.reservationId }) { row ->
                         BookCard(

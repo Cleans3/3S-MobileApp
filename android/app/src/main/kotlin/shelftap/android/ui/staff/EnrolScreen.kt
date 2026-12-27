@@ -59,15 +59,25 @@ fun EnrolScreen(openCode: String? = null, onOpened: () -> Unit = {}) {
         }
     }
     val haptics = LocalHapticFeedback.current
+    val scroll = rememberScrollState() // what a tap did shows at the top, so the page goes there
     var buzzed by remember { mutableIntStateOf(state.savedCount) }
     LaunchedEffect(state.savedCount) {
-        if (state.savedCount > buzzed) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        val saved = state.savedCount > buzzed
         buzzed = state.savedCount
+        if (saved) {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            scroll.animateScrollTo(0)
+        }
     }
-    LaunchedEffect(state.problem) { if (state.problem != null) haptics.performHapticFeedback(HapticFeedbackType.Reject) }
+    LaunchedEffect(state.problem) {
+        if (state.problem != null) {
+            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            scroll.animateScrollTo(0)
+        }
+    }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(Spacing.l),
+        Modifier.fillMaxSize().verticalScroll(scroll).imePadding().padding(Spacing.l),
         verticalArrangement = Arrangement.spacedBy(Spacing.l),
     ) {
         val title = state.title
@@ -78,17 +88,19 @@ fun EnrolScreen(openCode: String? = null, onOpened: () -> Unit = {}) {
                 Text(stringResource(R.string.staff_enrol_saving))
             }
         }
-        state.problem?.let { EnrolProblemNotice(it, busy = state.busy, onReplace = vm::replaceTag) }
+        // While a save is unconfirmed, the notice below says what went wrong and what to do; one red box is enough.
+        state.problem?.takeUnless { it is EnrolProblem.Failed && state.unconfirmed != null }?.let {
+            EnrolProblemNotice(it, busy = state.busy, onReplace = vm::replaceTag)
+        }
         state.unconfirmed?.let {
             Notice(stringResource(R.string.staff_enrol_unconfirmed), Tone.BAD) {
-                SecondaryButton(onClick = vm::skipUnconfirmed, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.staff_enrol_skip), color = Color.White)
-                }
+                NoticeButton(stringResource(R.string.staff_enrol_skip), vm::skipUnconfirmed, enabled = !state.busy)
             }
         }
-        state.saved?.let { saved ->
+        // Only the last tap's news: after a refused or unanswered one, an older "saved" would read as this one's.
+        state.saved?.takeIf { state.problem == null && state.unconfirmed == null }?.let { saved ->
             val shelf = saved.shelf?.let { stringResource(R.string.staff_place_shelf, it) }
-            Notice(listOfNotNull(stringResource(R.string.staff_enrol_saved, state.savedTitle, saved.barcode), shelf).joinToString(" · "), Tone.OK)
+            Notice(listOfNotNull(stringResource(R.string.staff_enrol_saved, saved.barcode), shelf).joinToString(" · "), Tone.OK)
         }
         if (state.newIsbn != null) NewTitleForm(state.newIsbn.orEmpty(), busy = state.busy, onSave = vm::createTitle, onCancel = vm::otherBook)
         if (title != null) {
@@ -151,9 +163,7 @@ private fun EnrolProblemNotice(problem: EnrolProblem, busy: Boolean, onReplace: 
             BookCard(at.title, at.coverUrl, lines = { at.copy?.let { Fact(stringResource(R.string.staff_barcode, it.barcode)) } })
         }
         is EnrolProblem.CopyHasTag -> Notice(stringResource(R.string.staff_enrol_has_tag, problem.copy.barcode), Tone.BAD) {
-            SecondaryButton(onClick = onReplace, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.staff_enrol_replace), color = Color.White)
-            }
+            NoticeButton(stringResource(R.string.staff_enrol_replace), onReplace, enabled = !busy)
         }
         is EnrolProblem.CopyOnLoan -> Notice(stringResource(R.string.staff_enrol_on_loan, problem.barcode), Tone.BAD)
         is EnrolProblem.UnknownCode -> Notice(stringResource(R.string.staff_unknown_code, problem.code), Tone.BAD)

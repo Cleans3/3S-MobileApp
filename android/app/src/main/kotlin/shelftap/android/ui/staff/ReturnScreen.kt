@@ -4,8 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -16,7 +18,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -26,7 +27,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import shelftap.android.R
 import shelftap.android.ui.PrimaryButton
-import shelftap.android.ui.SecondaryButton
 import shelftap.android.ui.appViewModel
 import shelftap.android.ui.formatVnd
 import shelftap.android.ui.theme.Spacing
@@ -46,8 +46,11 @@ fun ReturnScreen() {
         }
         buzzed = answered
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        item(key = "input") { ScanInput(R.string.staff_return_hint, onCode = vm::scanned, onNotBook = vm::notABook) }
+    val nfc = rememberBookReader(vm::scanned, vm::notABook)
+    val list = rememberLazyListState()
+    LaunchedEffect(state.items.firstOrNull()?.id) { list.animateScrollToItem(0) } // the newest tap's answer is at the top
+    LazyColumn(Modifier.fillMaxSize().imePadding(), list, contentPadding = PaddingValues(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        item(key = "input") { ScanControls(R.string.staff_return_hint, nfc, onCode = vm::scanned) }
         if (state.notABook) item(key = "not-a-book") { Notice(stringResource(R.string.err_not_book_tag), Tone.BAD) }
         items(state.items, key = { it.id }) { ReturnRow(it, onShelve = { vm.shelve(it.id) }, onRetry = { vm.retry(it.id) }) }
     }
@@ -59,7 +62,7 @@ private fun ReturnRow(item: ReturnItem, onShelve: () -> Unit, onRetry: () -> Uni
         ReturnStatus.SENDING -> BookCard(item.code.value, null) { CircularProgressIndicator() }
         ReturnStatus.UNKNOWN -> Notice(stringResource(R.string.staff_unknown_code, item.code.value), Tone.BAD)
         ReturnStatus.FAILED -> Notice(listOfNotNull(item.code.value, item.error?.asString()).joinToString(" · "), Tone.BAD) {
-            SecondaryButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_retry), color = Color.White) }
+            NoticeButton(stringResource(R.string.action_retry), onRetry)
         }
         ReturnStatus.RETURNED, ReturnStatus.NOT_ON_LOAN -> {
             val copy = item.found?.copy

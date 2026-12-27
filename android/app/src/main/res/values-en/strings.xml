@@ -560,6 +560,7 @@
     <string name="res_fetching">Waiting for the librarian to fetch it</string>
     <string name="res_copy_barcode">Copy %1$s</string>
     <string name="res_tap_to_borrow">Tap to borrow</string>
+    <string name="res_tap_to_borrow_for">Tap to borrow %1$s</string>
 
     <!-- Librarian screens -->
     <string name="staff_login_title">Librarian sign-in</string>
@@ -614,7 +615,7 @@
     <string name="staff_enrol_scan_book">Scan the ISBN or the copy barcode on the book.</string>
     <string name="staff_enrol_tap">Hold the phone on the sticker. When it is saved, tap the next one.</string>
     <string name="staff_enrol_saving">Saving…</string>
-    <string name="staff_enrol_saved">Saved: %1$s, copy %2$s</string>
+    <string name="staff_enrol_saved">Saved copy %1$s</string>
     <string name="staff_enrol_next_new">Next tap: a new copy</string>
     <string name="staff_enrol_next_copy">Next tap: copy %1$s</string>
     <string name="staff_enrol_next_scan">Scan the next book\'s barcode</string>

@@ -341,7 +341,11 @@ private fun ReservationCard(
             // Where the held copy is, and the way to take it without waiting at the desk.
             pickupPlace(r)?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = ink) }
             r.barcode?.let { Text(stringResource(R.string.res_copy_barcode, it), style = MaterialTheme.typography.bodyMedium, color = sub) }
-            OutlinePill(stringResource(R.string.res_tap_to_borrow), onCheckout, Modifier.fillMaxWidth(), ink = readyFill, edge = Color.White, container = Color.White)
+            val borrowFor = stringResource(R.string.res_tap_to_borrow_for, r.title) // two ready books, two buttons told apart
+            OutlinePill(
+                stringResource(R.string.res_tap_to_borrow), onCheckout, Modifier.fillMaxWidth().semantics { contentDescription = borrowFor },
+                ink = readyFill, edge = Color.White, container = Color.White,
+            )
         }
         if (open) {
             val cancelFor = stringResource(R.string.reservations_cancel_for, r.title)
