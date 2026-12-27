@@ -189,7 +189,11 @@ class MeController {
 
     @PostMapping("/returns")
     LoanViews.ReturnResultDto returnBook(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ReturnRequest request) {
-        LoanService.ReturnedLoan returned = loans.returnByTag(request.tagId(), Caller.from(jwt).id());
+        Caller caller = Caller.from(jwt);
+        if (!caller.pinLogin()) {
+            throw new ApiException(ErrorCode.STEP_UP_REQUIRED, "returns require a kiosk card session with PIN");
+        }
+        LoanService.ReturnedLoan returned = loans.returnByTag(request.tagId(), caller.id());
         LoanViews.LoanDto loan = views.loan(returned.loanId()).orElseThrow();
         // The member learns only that the copy is held (leave it at the desk), never for whom.
         boolean held = views.heldFor(loan.copyId()).isPresent();

@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 /**
  * While a member must change their password, every member endpoint except GET /api/me, POST /api/me/password/code and POST /api/me/password answers 403
  * for password-login tokens (amr=pwd). For card-login tokens (amr=card, or amr=cccd: a chip ID card, held to the same rules), kiosk circulation routes are exempt because the app
- * password is separate from the card PIN and the card session verified C7 + PIN; /api/me/history and /api/me/privacy also
+ * password is separate from the card PIN; POST /api/me/returns is exempt only when amr also contains pin (CARD_PIN). /api/me/history and /api/me/privacy also
  * pass through so MeController answers STEP_UP_REQUIRED.
  * The flag is read from the database on each call, not from the token, so the gate lifts the moment the password changes.
  */
@@ -54,7 +54,7 @@ public class PasswordChangeGateFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.getPrincipal() instanceof Jwt jwt && "MEMBER".equals(jwt.getClaimAsString("role"))) {
-            if (isCardToken(jwt) && isCardExempt(request.getMethod(), Paths.of(request))) {
+            if (isCardToken(jwt) && isCardExempt(request.getMethod(), Paths.of(request), hasPinClaim(jwt))) {
                 chain.doFilter(request, response);
                 return;
             }
@@ -72,14 +72,22 @@ public class PasswordChangeGateFilter extends OncePerRequestFilter {
         return amr != null && (amr.contains("card") || amr.contains("cccd")) && !amr.contains("pwd");
     }
 
-    static boolean isCardExempt(String method, String path) {
+    static boolean hasPinClaim(Jwt jwt) {
+        List<String> amr = jwt.getClaimAsStringList("amr");
+        return amr != null && amr.contains("pin");
+    }
+
+    static boolean isCardExempt(String method, String path, boolean hasPin) {
         if ("GET".equals(method)) {
             return path.equals("/api/me") || path.equals("/api/me/loans")
                     || path.equals("/api/me/fines") || path.equals("/api/me/history")
                       || path.equals("/api/me/wallet") || path.equals("/api/me/bills") || TOPUP_PATH.matcher(path).matches();
         }
         if ("POST".equals(method)) {
-            return path.equals("/api/loans") || path.equals("/api/me/returns")
+            if (path.equals("/api/me/returns")) {
+                return hasPin;
+            }
+            return path.equals("/api/loans")
                       || path.equals("/api/me/topups") || path.equals("/api/me/bills/pay") || path.equals("/api/me/card/blocked")
                       || PAY_BALANCE_PATH.matcher(path).matches()
                     || RENEW_PATH.matcher(path).matches() || REPORT_PATH.matcher(path).matches();
