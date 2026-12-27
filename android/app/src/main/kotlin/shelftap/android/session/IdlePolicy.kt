@@ -5,4 +5,4 @@ package shelftap.android.session
  * biometric, a logged-out one has nothing to end. Kept here so it can be tested without an Activity.
  */
 fun idleLogoutDue(tracker: InactivityTracker, state: SessionState): Boolean =
-    tracker.expired() && (state is SessionState.Active || state is SessionState.PasswordChangeRequired)
+    tracker.expired() && state.signedIn

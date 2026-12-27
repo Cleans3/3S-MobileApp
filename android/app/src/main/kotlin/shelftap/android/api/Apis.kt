@@ -14,6 +14,10 @@ interface AuthApi {
     @POST("api/auth/login")
     suspend fun login(@Body body: LoginRequest, @Header(Net.INTEGRITY_HEADER) integrity: String): TokenPair
 
+    /** Librarians and admins; refresh and logout are then the member's routes. */
+    @POST("api/staff/login")
+    suspend fun staffLogin(@Body body: StaffLoginRequest, @Header(Net.INTEGRITY_HEADER) integrity: String): TokenPair
+
     @POST("api/auth/refresh")
     suspend fun refresh(@Body body: RefreshRequest, @Header(Net.INTEGRITY_HEADER) integrity: String): TokenPair
 

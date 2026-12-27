@@ -156,6 +156,7 @@ fun AppRoot() {
         SessionState.Locked -> LockScreen()
         SessionState.PasswordChangeRequired -> ChangePasswordScreen(forced = true, onDone = {})
         SessionState.Active -> MainNav(guest = false, reason = null)
+        is SessionState.StaffActive, SessionState.StaffPasswordChangeRequired -> StartupScreen()
     }
     UpdateDialog(
         state = updateState,

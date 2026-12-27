@@ -10,6 +10,11 @@ data class LoginRequest(val email: String, val password: String, val deviceId: S
 }
 
 @Serializable
+data class StaffLoginRequest(val username: String, val password: String, val deviceId: String) {
+    override fun toString() = "StaffLoginRequest(***)"
+}
+
+@Serializable
 data class RefreshRequest(val refreshToken: String, val deviceId: String) {
     override fun toString() = "RefreshRequest(***)"
 }
