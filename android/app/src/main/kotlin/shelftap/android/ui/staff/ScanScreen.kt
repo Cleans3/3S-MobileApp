@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -29,7 +30,7 @@ fun ScanScreen(onTag: (String?) -> Unit) {
     val vm = appViewModel { ScanViewModel(it.staff) }
     val state by vm.state.collectAsStateWithLifecycle()
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.l),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(Spacing.l),
         verticalArrangement = Arrangement.spacedBy(Spacing.l),
     ) {
         ScanInput(R.string.staff_scan_hint, onCode = vm::scanned, onNotBook = vm::notABook)

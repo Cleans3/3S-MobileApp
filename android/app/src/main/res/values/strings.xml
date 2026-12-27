@@ -642,4 +642,8 @@
     <string name="staff_exit_red">Chưa mượn: giữ lại</string>
     <string name="staff_exit_unknown">Thẻ lạ: giữ lại</string>
     <string name="staff_exit_failed">Chưa kiểm tra được, đừng cho qua</string>
+    <string name="staff_type_code">Nhập mã</string>
+    <string name="staff_code_field">Mã bản hoặc ISBN</string>
+    <string name="staff_code_confirm">Xác nhận</string>
+    <string name="staff_scan_camera">Quét mã</string>
 </resources>

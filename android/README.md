@@ -18,7 +18,7 @@ Screens: password login, card login (NFC), forced password change, biometric unl
 | Thêm sách, gắn thẻ | Scan the ISBN or a copy barcode once, then hold the phone on sticker after sticker. An unknown ISBN opens a short form |
 | Kiểm tra cửa ra | Full-screen green (on loan) or red, with icon and words |
 
-Every scan screen reads tags by NFC while it is shown, and takes a printed code by camera. A sticker left on the phone is read once. Member cards are refused.
+Every scan screen reads tags by NFC while it is shown, takes a printed code by camera, and takes it typed by hand ("Nhập mã": a worn barcode, or a phone without NFC). A sticker left on the phone is read once. Member cards are refused.
 
 Tagging when the connection drops: a tag can be on one copy only, so tapping the same sticker again never makes a second copy. Until that save is settled (or skipped), nothing else is saved. After tagging a copy chosen by its barcode, the screen waits for the next barcode instead of guessing which copy the next sticker is for.
 

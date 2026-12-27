@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,12 +27,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.launch
 import shelftap.android.R
@@ -41,8 +46,11 @@ import shelftap.android.nfc.NfcAvailability
 import shelftap.android.nfc.TagReader
 import shelftap.android.ui.BarcodeScannerDialog
 import shelftap.android.ui.Cover
+import shelftap.android.ui.LabeledField
+import shelftap.android.ui.PrimaryButton
 import shelftap.android.ui.LocalContainer
 import shelftap.android.ui.NfcReaderEffect
+import shelftap.android.ui.OutlinePill
 import shelftap.android.ui.SecondaryButton
 import shelftap.android.ui.formatDay
 import shelftap.android.ui.icons.LucideIcon
@@ -54,17 +62,27 @@ import shelftap.android.ui.theme.dangerSolid
 import shelftap.android.ui.theme.okFill
 import shelftap.android.ui.theme.shelfTap
 
+private const val MAX_CODE = 64
+
 /**
- * The two ways to name a book, on every scan screen: the NFC reader, on while the screen is, and the camera for a printed code.
+ * The ways to name a book, on every scan screen: the NFC reader, on while the screen is, and the camera or the keyboard for a printed code.
+ * A screen with a lazy list calls [rememberBookReader] itself and puts only [ScanControls] in the list: a list item that is
+ * scrolled away is disposed, and the reader must not go off with it.
+ */
+@Composable
+internal fun ScanInput(@StringRes hint: Int, onCode: (BookCode) -> Unit, onNotBook: () -> Unit, modifier: Modifier = Modifier) =
+    ScanControls(hint, rememberBookReader(onCode, onNotBook), onCode, modifier)
+
+/**
+ * The NFC reader, on while the caller is composed and resumed; the answer is whether there is one to use.
  * A tap counts as use of the app (the idle limit), since a librarian can tag for minutes without touching the screen.
  */
 @Composable
-internal fun ScanInput(@StringRes hint: Int, onCode: (BookCode) -> Unit, onNotBook: () -> Unit, modifier: Modifier = Modifier) {
+internal fun rememberBookReader(onCode: (BookCode) -> Unit, onNotBook: () -> Unit): NfcAvailability {
     val container = LocalContainer.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val gate = remember { TapGate(SystemClock::elapsedRealtime) }
-    var camera by rememberSaveable { mutableStateOf(false) }
     var nfc by remember { mutableStateOf(TagReader.availability(context)) }
     LifecycleResumeEffect(Unit) {
         nfc = TagReader.availability(context)
@@ -81,6 +99,21 @@ internal fun ScanInput(@StringRes hint: Int, onCode: (BookCode) -> Unit, onNotBo
             }
         }
     }
+    return nfc
+}
+
+@Composable
+internal fun ScanControls(@StringRes hint: Int, nfc: NfcAvailability, onCode: (BookCode) -> Unit, modifier: Modifier = Modifier) {
+    val container = LocalContainer.current
+    val context = LocalContext.current
+    var camera by rememberSaveable { mutableStateOf(false) }
+    var typing by rememberSaveable { mutableStateOf(false) }
+    var typed by rememberSaveable { mutableStateOf("") }
+    // A code read from print, by the camera or by eye: a worn barcode or a phone without NFC must not stop the desk.
+    fun printed(code: String) {
+        container.inactivity.touch()
+        onCode(BookCode(code.trim(), isTag = false))
+    }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         Text(stringResource(hint), style = MaterialTheme.typography.bodyLarge)
         if (nfc != NfcAvailability.READY) {
@@ -92,9 +125,31 @@ internal fun ScanInput(@StringRes hint: Int, onCode: (BookCode) -> Unit, onNotBo
                 SecondaryButton(onClick = { context.startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }) { Text(stringResource(R.string.nfc_open_settings)) }
             }
         }
-        SecondaryButton(onClick = { camera = true }, modifier = Modifier.fillMaxWidth()) {
-            LucideIcon(LucideIcons.ScanBarcode, tint = MaterialTheme.shelfTap.primary, size = Spacing.l + Spacing.xs)
-            Text(stringResource(R.string.scanner_open), modifier = Modifier.padding(start = Spacing.s))
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            SecondaryButton(onClick = { camera = true }, modifier = Modifier.weight(1f)) {
+                LucideIcon(LucideIcons.ScanBarcode, tint = MaterialTheme.shelfTap.primary, size = Spacing.l + Spacing.xs)
+                Text(stringResource(R.string.staff_scan_camera), modifier = Modifier.padding(start = Spacing.s))
+            }
+            SecondaryButton(onClick = { typing = !typing }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.staff_type_code)) }
+        }
+        if (typing) {
+            val focus = remember { FocusRequester() }
+            val submit = {
+                if (typed.isNotBlank()) {
+                    val code = typed
+                    typed = ""
+                    typing = false
+                    printed(code)
+                }
+            }
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            LabeledField(
+                stringResource(R.string.staff_code_field), typed, { typed = it.take(MAX_CODE) }, Modifier.focusRequester(focus),
+                keyboardType = KeyboardType.Ascii, onDone = submit,
+            )
+            PrimaryButton(onClick = submit, enabled = typed.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.staff_code_confirm))
+            }
         }
     }
     if (camera) {
@@ -102,8 +157,7 @@ internal fun ScanInput(@StringRes hint: Int, onCode: (BookCode) -> Unit, onNotBo
             onDismiss = { camera = false }, onOpenTitle = {}, hint = R.string.staff_scanner_hint,
             onCode = { code ->
                 camera = false
-                container.inactivity.touch()
-                onCode(BookCode(code.trim(), isTag = false))
+                printed(code)
             },
         )
     }
@@ -156,6 +210,11 @@ internal fun Notice(text: String, tone: Tone, modifier: Modifier = Modifier, act
         actions()
     }
 }
+
+/** A button on a coloured [Notice]: solid white, so that it reads as a button on red in both themes. */
+@Composable
+internal fun NoticeButton(text: String, onClick: () -> Unit, enabled: Boolean = true) =
+    OutlinePill(text, onClick, Modifier.fillMaxWidth(), enabled, ink = dangerSolid, edge = Color.White, container = Color.White)
 
 /** A line of facts under a title. */
 @Composable

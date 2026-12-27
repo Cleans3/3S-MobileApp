@@ -642,4 +642,8 @@
     <string name="staff_exit_red">Not on loan: keep it</string>
     <string name="staff_exit_unknown">Unknown tag: keep it</string>
     <string name="staff_exit_failed">Could not check: do not let it pass</string>
+    <string name="staff_type_code">Type the code</string>
+    <string name="staff_code_field">Copy barcode or ISBN</string>
+    <string name="staff_code_confirm">Confirm</string>
+    <string name="staff_scan_camera">Scan</string>
 </resources>
