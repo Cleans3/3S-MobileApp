@@ -1,0 +1,108 @@
+package shelftap.server.member;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Past;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import shelftap.server.loan.FineRepository;
+import shelftap.server.loan.LoanViews;
+import shelftap.server.web.ApiException;
+import shelftap.server.web.ErrorCode;
+import shelftap.server.web.PageDto;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+/** Staff-only (role check is in SecurityConfig). */
+@RestController
+@RequestMapping("/api/members")
+class MemberController {
+    private static final int MAX_SIZE = 50;
+    private static final int MAX_QUERY = 100;
+
+    record RegisterRequest(@NotBlank @Size(max = 100) String fullName,
+                           @NotBlank @Email @Size(max = 254) String email,
+                           @NotNull @Past LocalDate dateOfBirth,
+                           @NotBlank @Pattern(regexp = "\\d{12}") String cccd,
+                           @NotBlank @Pattern(regexp = "\\+?\\d{8,15}") String phone,
+                           @NotNull Member.Type memberType,
+                           @NotBlank @Size(min = 10, max = 128) String initialPassword) {
+    }
+
+    record Registered(UUID memberId) {
+    }
+
+    record UpdateRequest(@NotBlank @Size(max = 100) String fullName,
+                         @NotBlank @Email @Size(max = 254) String email,
+                         @NotNull @Past LocalDate dateOfBirth,
+                         @NotBlank @Pattern(regexp = "\\d{12}") String cccd,
+                         @NotBlank @Pattern(regexp = "\\+?\\d{8,15}") String phone,
+                         @NotNull Member.Type memberType,
+                         @NotNull Member.Status status) {
+    }
+
+    private final MemberService members;
+    private final LoanViews views;
+    private final FineRepository fines;
+
+    MemberController(MemberService members, LoanViews views, FineRepository fines) {
+        this.members = members;
+        this.views = views;
+        this.fines = fines;
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    Registered register(@Valid @RequestBody RegisterRequest r) {
+        return new Registered(members.register(r.fullName(), r.email(), r.dateOfBirth(), r.cccd(), r.phone(),
+                r.memberType(), r.initialPassword()));
+    }
+
+    @GetMapping
+    PageDto<MemberService.MemberSummary> search(@RequestParam(defaultValue = "") String q,
+                                                @RequestParam(defaultValue = "0") int page,
+                                                @RequestParam(defaultValue = "20") int size) {
+        int capped = Math.min(size, MAX_SIZE);
+        // JPA takes the offset as an int: a larger one would fail in Spring Data as a 500, so it is a 400 here.
+        if (page < 0 || size < 1 || q.length() > MAX_QUERY || (long) page * capped > Integer.MAX_VALUE) {
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, "page, size or q out of range");
+        }
+        return members.search(q.strip(), page, capped);
+    }
+
+    @GetMapping("/{memberId}")
+    MemberService.MemberDetail detail(@PathVariable UUID memberId) {
+        return members.detail(memberId);
+    }
+
+    @PutMapping("/{memberId}")
+    MemberService.MemberDetail update(@PathVariable UUID memberId, @Valid @RequestBody UpdateRequest r) {
+        return members.update(memberId, r.fullName(), r.email(), r.dateOfBirth(), r.cccd(), r.phone(), r.memberType(), r.status());
+    }
+
+    @GetMapping("/{memberId}/loans")
+    List<LoanViews.LoanDto> loans(@PathVariable UUID memberId) {
+        members.auditView(memberId, "MEMBER_LOANS_VIEW");
+        return views.current(memberId);
+    }
+
+    @GetMapping("/{memberId}/fines")
+    List<LoanViews.FineDto> fines(@PathVariable UUID memberId) {
+        members.auditView(memberId, "MEMBER_FINES_VIEW");
+        return fines.findByMemberIdOrderByAssessedAtDesc(memberId).stream().map(LoanViews.FineDto::of).toList();
+    }
+}

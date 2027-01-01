@@ -1,0 +1,139 @@
+package shelftap.desktop.api;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class FakeLibraryApiTest {
+    private FakeLibraryApi api;
+
+    @BeforeEach
+    void setUp() {
+        api = new FakeLibraryApi();
+    }
+
+    private void login() {
+        api.login(FakeLibraryApi.LIBRARIAN_USERNAME, FakeLibraryApi.LIBRARIAN_PASSWORD);
+    }
+
+    private static String code(Runnable call) {
+        return assertThrows(ApiException.class, call::run).code();
+    }
+
+    @Test
+    void loginIsRequiredAndFailuresAreIndistinguishable() {
+        assertEquals(ApiException.NOT_LOGGED_IN, code(() -> api.searchMembers("")));
+        ApiException wrongUser = assertThrows(ApiException.class, () -> api.login("nobody", FakeLibraryApi.LIBRARIAN_PASSWORD));
+        ApiException wrongPass = assertThrows(ApiException.class, () -> api.login(FakeLibraryApi.LIBRARIAN_USERNAME, "nope-nope-nope"));
+        assertEquals("INVALID_CREDENTIALS", wrongUser.code());
+        assertEquals(wrongUser.code(), wrongPass.code());
+        assertEquals(wrongUser.getMessage(), wrongPass.getMessage());
+
+        login();
+        assertEquals("librarian", api.currentStaff().orElseThrow().username());
+        assertEquals("LIBRARIAN", api.currentStaff().orElseThrow().role());
+        api.logout();
+        assertTrue(api.currentStaff().isEmpty());
+        assertEquals(ApiException.NOT_LOGGED_IN, code(() -> api.member(FakeLibraryApi.LIBRARIAN_ID)));
+    }
+
+    @Test
+    void searchFollowsTheServerRules() {
+        login();
+        assertEquals(5, api.searchMembers("").size());
+        List<MemberSummary> an = api.searchMembers("văn an");
+        assertEquals(1, an.size());
+        assertEquals("********0101", an.get(0).cccdMasked());
+        assertEquals(1, api.searchMembers("079303000102").size());     // full CCCD matches exactly
+        assertEquals(0, api.searchMembers("07930300010").size());      // partial CCCD does not
+        assertEquals(1, api.searchMembers("0912000104").size());       // phone fragment
+        assertEquals(5, api.searchMembers("@shelftap.test").size());   // email fragment
+
+        Page<MemberSummary> p = api.searchMembers("", 1, 2);
+        assertEquals(2, p.items().size());
+        assertEquals(5, p.total());
+        List<String> names = api.searchMembers("").stream().map(MemberSummary::fullName).toList();
+        assertEquals(names.stream().sorted().toList(), names);
+    }
+
+    @Test
+    void registerThenIssueThenUnlock() {
+        login();
+        String id = api.createMember(new NewMember("Hoàng Mai", "mai@x.test", LocalDate.of(2001, 2, 3),
+                "079201009999", "0912009999", "PUBLIC", "initial-pass-1"));
+        MemberDetail d = api.member(id);
+        assertTrue(d.mustChangePassword());
+        assertEquals("079201009999", d.cccd());
+        assertTrue(d.cards().isEmpty());
+
+        IssuedCard first = api.createCard(id);
+        assertEquals(16, first.adminKey().length);
+        assertTrue(first.cardId().matches("[0-9A-F]{16}"));
+        assertArrayEquals(FakeLibraryApi.deriveAdminKey(first.cardId()), first.adminKey());
+
+        api.setCardStatus(first.cardId(), LibraryApi.CARD_BLOCKED);
+        byte[] challenge = new byte[16];
+        challenge[0] = 7;
+        assertArrayEquals(shelftap.desktop.card.ApduCardService.adminResponse(first.adminKey(), challenge),
+                api.adminResponse(first.cardId(), challenge));                // blocked cards can be unlocked
+        api.setCardStatus(first.cardId(), LibraryApi.CARD_ACTIVE);
+
+        IssuedCard second = api.createCard(id);                              // revokes the first
+        assertNotEquals(first.cardId(), second.cardId());
+        assertFalse(java.util.Arrays.equals(first.adminKey(), second.adminKey()));
+        List<MemberCard> cards = api.member(id).cards();
+        assertEquals(second.cardId(), cards.get(0).cardId());
+        assertEquals(LibraryApi.CARD_REVOKED, cards.get(1).status());
+        assertEquals("CARD_NOT_ACTIVE", code(() -> api.adminResponse(first.cardId(), challenge)));
+        assertEquals("CARD_NOT_ACTIVE", code(() -> api.setCardStatus(first.cardId(), LibraryApi.CARD_ACTIVE)));
+
+        assertTrue(api.auditLog().contains("CARD_ADMIN_AUTH " + first.cardId() + " CARD_REVOKED"));
+        assertTrue(api.auditLog().contains("MEMBER_VIEW " + id + " OK"));
+    }
+
+    @Test
+    void validationAndNotFoundUseTheContractCodes() {
+        login();
+        NewMember badCccd = new NewMember("X", "x@x.test", LocalDate.of(2000, 1, 1), "123", "0912000000", "STUDENT", "initial-pass-1");
+        assertEquals("VALIDATION_FAILED", code(() -> api.createMember(badCccd)));
+        NewMember dupEmail = new NewMember("X", "an.nguyen@shelftap.test", LocalDate.of(2000, 1, 1), "079200001234",
+                "0912000000", "STUDENT", "initial-pass-1");
+        assertEquals("VALIDATION_FAILED", code(() -> api.createMember(dupEmail)));
+        assertEquals("NOT_FOUND", code(() -> api.member("00000000-0000-4000-8000-00000000ffff")));
+        assertEquals("VALIDATION_FAILED", code(() -> api.member("not-a-uuid")));
+        assertEquals("NOT_FOUND", code(() -> api.adminResponse("FFFFFFFFFFFFFFFF", new byte[16])));
+        assertEquals("VALIDATION_FAILED", code(() -> api.adminResponse("XYZ", new byte[16])));
+        assertEquals("VALIDATION_FAILED", code(() -> api.adminResponse("FFFFFFFFFFFFFFFF", new byte[15])));
+        assertEquals("VALIDATION_FAILED", code(() -> api.setCardStatus("FFFFFFFFFFFFFFFF", "GONE")));
+    }
+
+    @Test
+    void secretsStayOutOfToString() {
+        NewMember m = new NewMember("X", "x@x.test", LocalDate.of(2000, 1, 1), "079200001234", "0912000000", "STUDENT", "initial-pass-1");
+        assertFalse(m.toString().contains("initial-pass-1"));
+        login();
+        IssuedCard c = api.createCard(api.searchMembers("").get(0).memberId());
+        assertFalse(c.toString().contains(java.util.HexFormat.of().formatHex(c.adminKey())));
+        c.wipe();
+        assertArrayEquals(new byte[16], c.adminKey());
+    }
+
+    @Test
+    void factoryPicksTheFake() {
+        System.setProperty("shelftap.api", "fake");
+        try {
+            assertTrue(LibraryApis.create() instanceof FakeLibraryApi);
+        } finally {
+            System.clearProperty("shelftap.api");
+        }
+    }
+}

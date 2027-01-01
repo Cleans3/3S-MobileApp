@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import shelftap.desktop.ui.MessageLabel?>
+
+<BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+            fx:controller="shelftap.desktop.ui.UnlockController" styleClass="page">
+    <top>
+        <VBox spacing="2" styleClass="page-header">
+            <Label text="Khóa / mở khóa thẻ" styleClass="page-title"/>
+            <Label text="Thao tác trên thẻ đang đặt ở đầu đọc." styleClass="hint"/>
+        </VBox>
+    </top>
+    <center>
+        <ScrollPane fitToWidth="true">
+            <VBox spacing="16">
+                <padding><Insets top="0" right="20" bottom="16" left="20"/></padding>
+                <MessageLabel fx:id="message"/>
+
+                <HBox spacing="16" fillHeight="false">
+                    <!-- Left: what the card and the server say -->
+                    <VBox spacing="12" styleClass="card" HBox.hgrow="ALWAYS" prefWidth="460">
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <Label text="Thẻ trên đầu đọc" styleClass="section"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button fx:id="readButton" text="Đọc lại thẻ" onAction="#onRead" styleClass="secondary-button, small-button"/>
+                        </HBox>
+                        <GridPane hgap="12" vgap="10">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="150"/>
+                                <ColumnConstraints hgrow="ALWAYS"/>
+                            </columnConstraints>
+                            <Label text="Mã thẻ" styleClass="field-label" GridPane.rowIndex="0"/>
+                            <Label fx:id="cardIdLabel" text="–" styleClass="mono" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+                            <Label text="Chủ thẻ" styleClass="field-label" GridPane.rowIndex="1"/>
+                            <Label fx:id="ownerLabel" text="–" wrapText="true" styleClass="strong" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                            <Label text="Trên con chip" styleClass="field-label" GridPane.rowIndex="2"/>
+                            <Label fx:id="chipStatusLabel" text="–" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                            <Label text="Trên máy chủ" styleClass="field-label" GridPane.rowIndex="3"/>
+                            <Label fx:id="serverStatusLabel" text="–" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+                            <Label text="Lần thử PIN còn lại" styleClass="field-label" GridPane.rowIndex="4"/>
+                            <Label fx:id="triesLabel" text="–" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+                        </GridPane>
+                        <Label fx:id="cardInfo" styleClass="hint" wrapText="true" visible="false" managed="false"/>
+                    </VBox>
+
+                    <!-- Right: actions -->
+                    <VBox spacing="16" HBox.hgrow="ALWAYS" prefWidth="460">
+                        <VBox spacing="10" styleClass="card">
+                            <Label text="Khóa hoặc mở khóa" styleClass="section"/>
+                            <Label fx:id="lockHint" styleClass="hint" wrapText="true" minHeight="-Infinity"/>
+                            <HBox spacing="10">
+                                <Button fx:id="lockButton" text="Khóa thẻ" onAction="#onLock" styleClass="danger-button"
+                                        maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                                <Button fx:id="unlockCardButton" text="Mở khóa thẻ" onAction="#onUnlockCard" styleClass="primary-button"
+                                        maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                            </HBox>
+                        </VBox>
+
+                        <VBox fx:id="resetBox" spacing="10" styleClass="card">
+                            <HBox spacing="8" alignment="CENTER_LEFT">
+                                <Label text="Cấp lại PIN khi quên" styleClass="section"/>
+                                <Label text="Quản trị viên" styleClass="role-chip"/>
+                            </HBox>
+                            <Label styleClass="hint" wrapText="true" minHeight="-Infinity"
+                                   text="Kiểm tra CCCD trước. Thẻ nhận PIN mặc định mới, lần dùng tới phải đổi."/>
+                            <Label text="PIN mặc định mới" styleClass="field-label"/>
+                            <Label fx:id="resetPinLabel" text="––––––" styleClass="pin-display"/>
+                            <Button fx:id="unlockButton" text="Cấp lại PIN" onAction="#onUnlock" styleClass="secondary-button"/>
+                        </VBox>
+                        <Label fx:id="roleHint" styleClass="hint" wrapText="true" minHeight="-Infinity"/>
+                    </VBox>
+                </HBox>
+            </VBox>
+        </ScrollPane>
+    </center>
+</BorderPane>

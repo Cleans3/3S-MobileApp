@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+            fx:controller="shelftap.desktop.ui.MainController">
+    <top>
+        <HBox styleClass="top-bar" spacing="12" alignment="CENTER_LEFT">
+            <Label text="ShelfTap" styleClass="brand"/>
+            <Label text="Quản trị thư viện" styleClass="hint"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <ProgressIndicator fx:id="busyIndicator" prefWidth="18" prefHeight="18"/>
+            <Label fx:id="staffLabel" styleClass="staff-label"/>
+            <Button fx:id="logoutButton" text="Đăng xuất" onAction="#onLogout" styleClass="secondary-button"/>
+        </HBox>
+    </top>
+    <left>
+        <ScrollPane styleClass="fit-scroll" fitToWidth="true" fitToHeight="true" hbarPolicy="NEVER">
+        <VBox fx:id="sidebar" styleClass="sidebar" spacing="2">
+            <Label text="QUẦY THƯ VIỆN" styleClass="nav-caption"/>
+            <ToggleButton fx:id="navMembers" text="Thành viên" maxWidth="Infinity" styleClass="nav-button"/>
+            <ToggleButton fx:id="navCirculation" text="Mượn / trả sách" maxWidth="Infinity" styleClass="nav-button"/>
+            <ToggleButton fx:id="navTickets" text="Phiếu mượn" maxWidth="Infinity" styleClass="nav-button"/>
+
+            <ToggleButton fx:id="navCatalog" text="Danh mục sách" maxWidth="Infinity" styleClass="nav-button"/>
+            <ToggleButton fx:id="navReports" text="Báo cáo" maxWidth="Infinity" styleClass="nav-button"/>
+
+            <Label text="THẺ THƯ VIỆN" styleClass="nav-caption"/>
+            <ToggleButton fx:id="navIssue" text="Phát hành thẻ" maxWidth="Infinity" styleClass="nav-button"/>
+            <ToggleButton fx:id="navUnlock" text="Khóa / mở thẻ" maxWidth="Infinity" styleClass="nav-button"/>
+            <ToggleButton fx:id="navProfile" text="Đối chiếu hồ sơ thẻ" maxWidth="Infinity" styleClass="nav-button"/>
+
+
+            <Label fx:id="adminCaption" text="QUẢN TRỊ" styleClass="nav-caption"/>
+            <ToggleButton fx:id="navStaff" text="Quản lý thủ thư" maxWidth="Infinity" styleClass="nav-button"/>
+            <ToggleButton fx:id="navAdmin" text="Hệ thống" maxWidth="Infinity" styleClass="nav-button"/>
+
+            <Region VBox.vgrow="ALWAYS"/>
+
+            <VBox styleClass="reader-box" spacing="6">
+                <Label text="THẺ TRÊN ĐẦU ĐỌC" styleClass="nav-caption-inline"/>
+                <Label fx:id="cardLabel" wrapText="true" styleClass="reader-card"/>
+                <Label fx:id="sessionLabel" wrapText="true" styleClass="hint"/>
+                <Button fx:id="reinsertButton" text="Rút thẻ / cắm lại" onAction="#onReinsert"
+                        styleClass="secondary-button, small-button" maxWidth="Infinity"/>
+            </VBox>
+            <Label fx:id="backendLabel" styleClass="hint" wrapText="true">
+                <VBox.margin><Insets top="8" left="6"/></VBox.margin>
+            </Label>
+        </VBox>
+        </ScrollPane>
+    </left>
+    <center>
+        <!-- A window too small for a page scrolls it instead of cutting it off. -->
+        <ScrollPane styleClass="fit-scroll" fitToWidth="true" fitToHeight="true">
+        <StackPane fx:id="contentStack">
+            <fx:include fx:id="paneMembers" source="members.fxml"/>
+            <fx:include fx:id="paneIssue" source="issue.fxml"/>
+            <fx:include fx:id="paneUnlock" source="unlock.fxml"/>
+            <fx:include fx:id="paneProfile" source="profile.fxml"/>
+            <fx:include fx:id="paneCirculation" source="circulation.fxml"/>
+            <fx:include fx:id="paneTickets" source="tickets.fxml"/>
+            <fx:include fx:id="paneStaff" source="staff.fxml"/>
+            <fx:include fx:id="paneCatalog" source="catalog.fxml"/>
+            <fx:include fx:id="paneReports" source="reports.fxml"/>
+            <fx:include fx:id="paneAdmin" source="admin.fxml"/>
+        </StackPane>
+        </ScrollPane>
+    </center>
+    <bottom>
+        <fx:include source="simbar.fxml"/>
+    </bottom>
+</BorderPane>

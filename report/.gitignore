@@ -1,0 +1,8 @@
+*.aux
+*.log
+*.toc
+*.lof
+*.lot
+*.out
+build.txt
+__pycache__/

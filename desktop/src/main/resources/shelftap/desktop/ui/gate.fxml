@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+            fx:id="root" fx:controller="shelftap.desktop.ui.GateController" styleClass="kiosk-home">
+    <top>
+        <HBox styleClass="top-bar" alignment="CENTER_LEFT" spacing="12">
+            <Label text="ShelfTap" styleClass="brand"/>
+            <Label text="Cổng sách" styleClass="hint"/>
+        </HBox>
+    </top>
+    <center>
+        <StackPane>
+            <padding><Insets top="24" right="24" bottom="24" left="24"/></padding>
+            <VBox alignment="CENTER" spacing="18" maxWidth="640" maxHeight="-Infinity" minWidth="480" styleClass="kiosk-card">
+                <Label text="CỔNG SÁCH" styleClass="kiosk-brand"/>
+                <Label text="Quét sách mang ra cửa" styleClass="kiosk-prompt" wrapText="true" textAlignment="CENTER"/>
+                <Label fx:id="bookResult"/>
+                <Label fx:id="bookDetail" wrapText="true" styleClass="kiosk-message" textAlignment="CENTER" maxWidth="560"/>
+                <Button fx:id="bookButton" text="Quét sách ra cửa" onAction="#onCheckBook" styleClass="primary-button, big-button"/>
+                <Label text="Chỉ sách thủ thư đã giao mới được qua." styleClass="hint"/>
+            </VBox>
+        </StackPane>
+    </center>
+    <bottom>
+        <fx:include source="simbar.fxml"/>
+    </bottom>
+</BorderPane>

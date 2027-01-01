@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import shelftap.desktop.ui.MessageLabel?>
+
+<BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+            fx:controller="shelftap.desktop.ui.IssueController" styleClass="page">
+    <top>
+        <VBox spacing="2" styleClass="page-header">
+            <Label text="Phát hành thẻ" styleClass="page-title"/>
+            <Label text="Đặt thẻ trắng, chọn thành viên rồi bấm Phát hành." styleClass="hint"/>
+        </VBox>
+    </top>
+    <center>
+        <ScrollPane fitToWidth="true">
+            <VBox spacing="16">
+                <padding><Insets top="0" right="20" bottom="16" left="20"/></padding>
+                <MessageLabel fx:id="cardInfo"/>
+
+                <VBox spacing="10" styleClass="card">
+                    <Label text="1. Chọn thành viên" styleClass="section"/>
+                    <HBox spacing="8">
+                        <TextField fx:id="searchField" promptText="Họ tên, email, SĐT hoặc đủ 12 số CCCD" HBox.hgrow="ALWAYS"
+                                   onAction="#onSearch"/>
+                        <Button fx:id="searchButton" text="Tìm" styleClass="primary-button" onAction="#onSearch"/>
+                    </HBox>
+                    <ListView fx:id="memberList" prefHeight="150"/>
+                    <MessageLabel fx:id="selectedLabel"/>
+                </VBox>
+
+                <HBox spacing="16">
+                    <VBox spacing="10" styleClass="card" HBox.hgrow="ALWAYS" prefWidth="400">
+                        <Label text="2. Ảnh thành viên" styleClass="section"/>
+                        <HBox spacing="16" alignment="CENTER_LEFT">
+                            <StackPane styleClass="photo-frame" prefWidth="130" prefHeight="170" minWidth="130" minHeight="170">
+                                <ImageView fx:id="photoView" fitWidth="120" fitHeight="160" preserveRatio="true"/>
+                            </StackPane>
+                            <VBox spacing="8">
+                                <Button fx:id="photoButton" text="Chọn ảnh..." styleClass="secondary-button" onAction="#onChoosePhoto"/>
+                                <Label fx:id="photoInfo" wrapText="true" styleClass="hint"
+                                       text="Không bắt buộc. Tự nén còn ≤ 8 KB."/>
+                            </VBox>
+                        </HBox>
+                    </VBox>
+
+                    <VBox spacing="10" styleClass="card" HBox.hgrow="ALWAYS" prefWidth="400">
+                        <Label text="3. PIN mặc định" styleClass="section"/>
+                        <Label styleClass="hint" wrapText="true"
+                               text="Đưa PIN này cho thành viên. Lần đầu dùng phải đổi PIN."/>
+                        <Label text="PIN mặc định của thẻ vừa phát hành" styleClass="field-label"/>
+                        <Label fx:id="defaultPinLabel" text="––––––" styleClass="pin-display"/>
+                        <Label styleClass="hint" wrapText="true"
+                               text="Chỉ hiện một lần."/>
+                    </VBox>
+                </HBox>
+
+                <HBox spacing="12" alignment="CENTER_LEFT" styleClass="action-bar">
+                    <Button fx:id="issueButton" text="Phát hành thẻ" defaultButton="false"
+                            styleClass="primary-button, big-button" onAction="#onIssue"/>
+                    <MessageLabel fx:id="message" HBox.hgrow="ALWAYS"/>
+                </HBox>
+            </VBox>
+        </ScrollPane>
+    </center>
+</BorderPane>

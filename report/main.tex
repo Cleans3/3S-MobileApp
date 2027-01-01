@@ -1,0 +1,556 @@
+% Bien dich: xelatex main.tex (chay 2 lan de co muc luc va so hinh)
+\documentclass[12pt,a4paper]{report}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setmonofont{Consolas}[Scale=0.9]
+\usepackage[left=3cm,right=2cm,top=2cm,bottom=2.5cm]{geometry}
+\usepackage{graphicx,float,booktabs,longtable,tabularx,array,xcolor,fancyvrb,indentfirst,multirow}
+\usepackage[hidelinks]{hyperref}
+% co chu 13, gian dong 1.15 (nhu Word)
+\makeatletter
+\renewcommand\normalsize{\@setfontsize\normalsize{13}{17.2}%
+  \abovedisplayskip 10pt \belowdisplayskip 10pt}
+\normalsize
+% De muc theo mau: "CHUONG 2:", "2.1.", "2.1.1."
+\def\@makechapterhead#1{{\parindent\z@\fontsize{14}{18}\selectfont
+  CHƯƠNG \thechapter:\hspace{1.2em}\bfseries #1\par\vskip 16pt}}
+\def\@makeschapterhead#1{{\parindent\z@\centering\fontsize{14}{18}\selectfont\bfseries #1\par\vskip 18pt}}
+\def\@seccntformat#1{\csname the#1\endcsname.\hspace{0.45em}}
+\renewcommand\section{\@startsection{section}{1}{\z@}{10pt}{6pt}{\normalsize\bfseries}}
+\renewcommand\subsection{\@startsection{subsection}{2}{1cm}{8pt}{5pt}{\normalsize\itshape}}
+% Muc luc
+\renewcommand\@dotsep{1}
+\renewcommand*\l@chapter[2]{\begingroup\bfseries\vskip 3pt
+  \def\numberline##1{CHƯƠNG ##1:\hspace{0.8em}}\@dottedtocline{0}{0pt}{0pt}{#1}{#2}\endgroup}
+\renewcommand*\l@section[2]{\begingroup\bfseries
+  \def\numberline##1{##1.\ }\@dottedtocline{1}{0.4cm}{0pt}{#1}{#2}\endgroup}
+\renewcommand*\l@subsection[2]{\begingroup\itshape\small
+  \def\numberline##1{##1.\ }\@dottedtocline{2}{0.9cm}{0pt}{#1}{#2}\endgroup}
+\renewcommand*\l@figure[2]{\begingroup\def\numberline##1{Hình ##1: }\@dottedtocline{1}{0pt}{0pt}{#1}{#2}\endgroup}
+\renewcommand*\l@table[2]{\begingroup\def\numberline##1{Bảng ##1: }\@dottedtocline{1}{0pt}{0pt}{#1}{#2}\endgroup}
+% Chu thich hinh, bang: in nghieng
+\long\def\@makecaption#1#2{\vskip 6pt{\centering\itshape #1: #2\par}\vskip 4pt}
+\AtBeginDocument{\def\LT@makecaption#1#2#3{\LT@mcol\LT@cols c{\hbox to\z@{\hss
+  \parbox[t]\LTcapwidth{\centering\itshape #1{#2: }#3\endgraf\vskip 6pt}\hss}}}}
+\makeatother
+\renewcommand{\thetable}{\thechapter-\arabic{table}}
+\setlength{\parindent}{1cm}
+\setlength{\parskip}{4pt}
+\setlength{\emergencystretch}{3em}
+\renewcommand{\arraystretch}{1.15}
+\renewcommand{\contentsname}{MỤC LỤC CHƯƠNG}
+\renewcommand{\listfigurename}{MỤC LỤC HÌNH ẢNH}
+\renewcommand{\listtablename}{MỤC LỤC BẢNG BIỂU}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\chaptername}{Chương}
+\renewcommand{\bibname}{TÀI LIỆU THAM KHẢO}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\DefineVerbatimEnvironment{code}{Verbatim}{fontsize=\footnotesize,frame=single,framesep=2mm,baselinestretch=1}
+\newcommand{\sodo}[3][0.98]{\begin{figure}[H]\centering\includegraphics[width=#1\textwidth,height=0.42\textheight,keepaspectratio]{fig/#2}\caption{#3}\end{figure}}
+\newcommand{\anh}[2]{\begin{figure}[H]\centering\fbox{\includegraphics[width=0.84\textwidth,height=0.37\textheight,keepaspectratio]{img/#1}}\caption{#2}\end{figure}}
+
+% ====== THONG TIN CAN DIEN ======
+\newcommand{\tenTruong}{HỌC VIỆN KỸ THUẬT MẬT MÃ}
+\newcommand{\noiLam}{Hà Nội}
+\newcommand{\tenKhoa}{KHOA CÔNG NGHỆ THÔNG TIN}
+\newcommand{\tenGV}{[HỌ TÊN GIẢNG VIÊN]}
+\newcommand{\tenNhom}{[SỐ NHÓM]}
+\newcommand{\svMot}{Trần Hoàng Dũng -- CT070115}
+\newcommand{\svHai}{Trần Mạnh Cường -- CT070109}
+\newcommand{\svBa}{Đỗ Ngọc Huy -- CT070132}
+
+\begin{document}
+\newgeometry{left=3cm,right=1.5cm,top=2cm,bottom=2.6cm}
+\begin{titlepage}
+\setlength{\fboxrule}{2.5pt}\setlength{\fboxsep}{1.5pt}%
+\noindent\fbox{\setlength{\fboxrule}{0.8pt}\setlength{\fboxsep}{0pt}%
+\fbox{\begin{minipage}[t][\dimexpr\textheight-1cm\relax][t]{\dimexpr\textwidth-10pt\relax}
+\setlength{\parindent}{0pt}\setlength{\parskip}{0pt}\centering
+\vspace*{0.7cm}
+{\bfseries \tenTruong\par\vspace{0.8cm}\tenKhoa\par}
+\vspace{0.8cm}
+\includegraphics[width=5cm]{img/logo.png}\par
+\vspace{0.8cm}
+BÁO CÁO MÔN HỌC\par\vspace{0.7cm}
+{\bfseries PHÁT TRIỂN ỨNG DỤNG THẺ THÔNG MINH\par}
+\vspace{0.7cm}
+{\bfseries\hspace*{2cm}Đề tài:\hfill\par\vspace{0.7cm}
+XÂY DỰNG HỆ THỐNG THƯ VIỆN SHELFTAP\\ SỬ DỤNG THẺ THÔNG MINH JAVA CARD\par
+\vspace{0.9cm}
+\hspace*{3.6cm}\begin{tabular}[t]{@{}l@{\hspace{0.5cm}}l@{}}
+Sinh viên thực hiện: & Nhóm \tenNhom\\[10pt]
+ & \svMot.\\[10pt]
+ & \svHai.\\[10pt]
+ & \svBa.\\
+\end{tabular}\hfill\par\vspace{0.6cm}
+\hspace*{3.6cm}Giảng viên hướng dẫn: \tenGV\hfill\par}
+\vfill
+\noiLam, 12-2026\par
+\vspace{1.8cm}
+\end{minipage}}}
+\end{titlepage}
+\restoregeometry
+
+\pagenumbering{arabic}
+\addcontentsline{toc}{chapter}{MỤC LỤC CHƯƠNG}
+\tableofcontents
+\clearpage\phantomsection\addcontentsline{toc}{chapter}{MỤC LỤC HÌNH ẢNH}
+\listoffigures
+\clearpage\phantomsection\addcontentsline{toc}{chapter}{MỤC LỤC BẢNG BIỂU}
+\listoftables
+\chapter*{LỜI NÓI ĐẦU}
+\addcontentsline{toc}{chapter}{LỜI NÓI ĐẦU}
+Thư viện truyền thống quản lý bạn đọc bằng thẻ giấy hoặc mã vạch: ai cầm thẻ cũng mượn được sách, thông tin cá nhân in lộ trên thẻ, và thủ thư phải đối chiếu bằng mắt. Đề tài \textbf{ShelfTap} thay thẻ đó bằng \textbf{thẻ thông minh Java Card}: thẻ tự giữ khóa bí mật, mã hóa dữ liệu của chủ thẻ, khóa lại khi nhập sai PIN và ký số để chứng minh mình là thẻ thật.
+
+Sản phẩm gồm bốn phần: applet \texttt{LibraryCardApplet} trên thẻ; ứng dụng desktop JavaFX cho kiosk tự phục vụ, quầy thủ thư và cổng sách; máy chủ REST (Spring Boot) và cơ sở dữ liệu PostgreSQL. Báo cáo bỏ qua phần tổng quan về thẻ thông minh theo yêu cầu môn học và tập trung vào hai nội dung: \textbf{Chương 2} phân tích, thiết kế hệ thống và \textbf{Chương 3} triển khai, thực nghiệm. Phần cuối là bảng phân công công việc.
+
+\setcounter{chapter}{1}
+
+% =====================================================================
+\chapter{PHÂN TÍCH THIẾT KẾ HỆ THỐNG}
+\section{Bài toán và yêu cầu}
+\subsection{Phát biểu bài toán}
+Một thư viện cần: nhận diện đúng bạn đọc; cho mượn và nhận trả sách có kiểm soát; thu tiền cọc, phí thường niên và tiền phạt; ngăn sách bị mang ra khi chưa được giao; bảo vệ dữ liệu cá nhân và lịch sử đọc (Nghị định 13/2023/NĐ-CP). ShelfTap đặt ra nguyên tắc: \textbf{máy chủ là nơi duy nhất ra quyết định nghiệp vụ}; thẻ chỉ chứng minh danh tính và giữ dữ liệu cá nhân đã mã hóa. Thẻ \textbf{không lưu tiền} và không lưu khoản mượn, vì số dư trên thẻ sẽ là một sổ cái thứ hai phải chống sao chép và quay lui.
+
+\subsection{Tác nhân}
+\begin{table}[H]\centering\caption{Các tác nhân của hệ thống}
+\begin{tabularx}{\textwidth}{L{3cm}YL{4cm}}
+\toprule Tác nhân & Công việc & Xác thực bằng\\\midrule
+Thành viên & Mượn, gia hạn, xem sách và phạt, nạp ví, trả phạt, đổi PIN tại kiosk & Thẻ (RSA) và PIN\\
+Thủ thư & Đăng ký thành viên, phát hành và khóa thẻ, giao và nhận sách, thu tiền, quản lý danh mục, xem báo cáo & Tài khoản nhân viên\\
+Quản trị viên & Mọi việc của thủ thư; cấp lại PIN, quản lý thủ thư, chính sách mượn, thẻ, nhật ký & Tài khoản quản trị\\
+Cổng sách & Hỏi máy chủ một cuốn sách đã được giao chưa & Khóa thiết bị\\
+\bottomrule
+\end{tabularx}\end{table}
+
+\subsection{Yêu cầu chức năng}
+\begin{longtable}{L{1.2cm}L{9.3cm}L{4cm}}
+\caption{Yêu cầu chức năng}\\\toprule Mã & Chức năng & Người dùng\\\midrule\endfirsthead
+\toprule Mã & Chức năng & Người dùng\\\midrule\endhead
+F01 & Đăng nhập kiosk: đặt thẻ, xác thực thẻ bằng RSA, nhập PIN & Thành viên\\
+F02 & Quét mã sách vào danh sách chờ, xác nhận mượn, đặt cọc & Thành viên\\
+F03 & Gia hạn, xem sách đang mượn và tiền phạt & Thành viên\\
+F04 & Xem số dư, lịch sử ví, nạp QR (giả lập), trả phạt bằng ví & Thành viên\\
+F05 & Đổi PIN; bắt buộc đổi PIN mặc định ở lần dùng đầu & Thành viên\\
+F06 & Đăng ký, sửa, tạm ngưng, tìm thành viên; nạp tiền mặt & Thủ thư\\
+F07 & Phát hành thẻ (hồ sơ, ảnh, khóa công khai), khóa, mở, báo mất & Thủ thư\\
+F08 & Đối chiếu hồ sơ trên thẻ với cơ sở dữ liệu & Thủ thư\\
+F09 & Phiếu mượn: giao sách, hủy, nhận trả, tính phạt, phí hư hỏng & Thủ thư\\
+F10 & Danh mục: thêm, sửa đầu sách và bản sách, đổi trạng thái & Thủ thư\\
+F11 & Báo cáo: quá hạn, tiền phạt, sách mượn nhiều, thành viên tích cực & Thủ thư\\
+F12 & Cổng sách: cho qua hoặc báo động & Cổng\\
+F13 & Cấp lại PIN khi thành viên quên & Quản trị viên\\
+F14 & Tạo, khóa, đổi mật khẩu tài khoản thủ thư & Quản trị viên\\
+F15 & Đặt chính sách mượn (số ngày, số cuốn, gia hạn, mức phạt) & Quản trị viên\\
+F16 & Xem thẻ đã phát hành, thu hồi thẻ; xem nhật ký kiểm toán & Quản trị viên\\
+\bottomrule
+\end{longtable}
+
+\subsection{Yêu cầu phi chức năng và yêu cầu của môn học}
+\begin{itemize}
+\item \textbf{Bảo mật:} dữ liệu trên thẻ mã hóa AES; thẻ xác thực bằng RSA; PIN sai 3 lần thì khóa; mật khẩu băm Argon2id; kênh tới máy chủ dùng HTTPS; phân quyền mặc định từ chối.
+\item \textbf{Riêng tư:} nhân viên không xem được lịch sử đọc; khoản mượn đã trả được gỡ liên kết với thành viên khi hết hạn lưu hoặc khi thành viên tắt lịch sử.
+\item \textbf{Ổn định:} rút thẻ giữa lệnh không làm thẻ rơi vào trạng thái nửa vời; đầu đọc và mạng chạy trên luồng nền để giao diện không treo.
+\item \textbf{Theo ba lần kiểm tra:} (1) giao diện, PIN, lưu thông tin lên thẻ; (2) mã hóa AES và xác thực RSA; (3) phần mềm có CSDL, đầy đủ chức năng và báo cáo.
+\end{itemize}
+
+\section{Biểu đồ ca sử dụng và phân quyền}
+\sodo[0.93]{usecase}{Biểu đồ ca sử dụng tổng quát}
+Phân quyền được kiểm tra ở máy chủ, không chỉ ẩn nút trên giao diện. Với việc cấp lại PIN còn có thêm lớp thứ ba là chính tấm thẻ (mục \ref{sec:caplai}).
+\begin{table}[H]\centering\caption{Ma trận phân quyền}
+\begin{tabular}{L{6.4cm}cccc}
+\toprule Chức năng & Thành viên & Thủ thư & Quản trị & Cổng\\\midrule
+Xem hồ sơ, ảnh trên thẻ & sau PIN & sau PIN & sau PIN & --\\
+Mượn, gia hạn, trả phạt bằng ví & có & quầy & quầy & --\\
+Đăng ký thành viên, phát hành thẻ & -- & có & có & --\\
+Danh mục sách, báo cáo & -- & có & có & --\\
+Khóa, mở thẻ & -- & có & có & --\\
+Cấp lại PIN khi quên & -- & \textbf{không} & có & --\\
+Quản lý thủ thư, chính sách, nhật ký & -- & \textbf{không} & có & --\\
+Kiểm tra sách ra cửa & -- & -- & -- & có\\
+\bottomrule
+\end{tabular}\end{table}
+
+\section{Kiến trúc hệ thống}
+\sodo{kientruc}{Kiến trúc tổng thể}
+\begin{table}[H]\centering\caption{Công nghệ và lý do chọn}
+\begin{tabularx}{\textwidth}{L{2.6cm}L{4.4cm}Y}
+\toprule Thành phần & Công nghệ & Lý do\\\midrule
+Thẻ & Java Card 2.2.2, jCardSim & Ngôn ngữ duy nhất thẻ Java hỗ trợ; mô phỏng được khi chưa có thẻ thật\\
+Desktop & Java 21, JavaFX, \texttt{javax.smartcardio} & Thư viện PC/SC có sẵn trong JDK; cùng ngôn ngữ với applet\\
+Máy chủ & Spring Boot 4, Spring Security & Xác thực, phân quyền, kiểm tra dữ liệu có sẵn\\
+CSDL & PostgreSQL, Flyway & Ràng buộc chặt, quản lý phiên bản lược đồ\\
+Build & Gradle đa dự án & Một lệnh build cả \texttt{card}, \texttt{server}, \texttt{desktop}\\
+\bottomrule
+\end{tabularx}\end{table}
+
+Ba phần giao tiếp qua hai hợp đồng được viết trước khi lập trình: \nolinkurl{smart-card/card-spec.md} quy định từng lệnh APDU giữa thẻ và máy tính; \texttt{server/API.md} quy định từng lời gọi REST. Đổi giao tiếp thì sửa tài liệu trước, rồi mới sửa mã ở hai phía.
+
+Ứng dụng desktop có ba chế độ, chọn bằng biến \texttt{SHELFTAP\_MODE}: \texttt{kiosk} (mặc định, chờ thẻ), \texttt{desk} (đăng nhập nhân viên) và \texttt{gate} (cổng sách).
+
+\section{Thiết kế thẻ thông minh}
+\subsection{Dữ liệu trên thẻ}
+\begin{table}[H]\centering\caption{Dữ liệu lưu trên thẻ}
+\begin{tabularx}{\textwidth}{YL{4.6cm}L{4cm}}
+\toprule Dữ liệu & Cách lưu & Điều kiện đọc\\\midrule
+Số thẻ (8 byte) & Rõ & Luôn đọc được\\
+Mã thành viên, họ tên, ngày sinh, CCCD, điện thoại, loại, hạn thẻ (TLV, tối đa 192 byte) & AES-128-CBC & Sau PIN đúng\\
+Ảnh chân dung JPEG (tối đa 8 KB) & AES-128-CBC & Sau PIN đúng\\
+Khóa riêng RSA-2048 & Sinh trên thẻ & Không bao giờ rời thẻ\\
+Khóa công khai RSA & Rõ & Luôn đọc được\\
+PIN 6 số & \texttt{OwnerPIN}, 3 lần thử & Không đọc được\\
+Khóa dữ liệu DK & Bọc hai lần & Không đọc được\\
+\bottomrule
+\end{tabularx}\end{table}
+
+Hồ sơ được mã hóa theo dạng TLV (\textit{tag -- length -- value}) với các tag \texttt{01}..\texttt{07}; máy tính đệm byte \texttt{00} tới bội số 16 trước khi gửi, thẻ không cần phân tích nội dung.
+
+\subsection{Thiết kế khóa và mật mã}
+\sodo{khoa}{Sơ đồ khóa trên thẻ}
+\begin{itemize}
+\item \textbf{DK} là 16 byte ngẫu nhiên sinh trên thẻ lúc phát hành, dùng mã hóa hồ sơ và ảnh. DK không bao giờ rời thẻ.
+\item DK chỉ được lưu dưới dạng bọc: \texttt{wrapPin} = AES-ECB(KEK\_pin, DK) và \texttt{wrapAdmin} = AES-ECB(K\_admin, DK). DK là một khối ngẫu nhiên nên chế độ ECB không làm lộ cấu trúc.
+\item \textbf{KEK\_pin} = 16 byte đầu của PBKDF2-HMAC-SHA256(PIN, salt 16 byte, 100 vòng). Java Card 2.2.2 không có HMAC nên nhóm tự cài HMAC từ \texttt{MessageDigest}. Argon2 cần nhiều MB RAM nên không chạy được trên thẻ.
+\item \textbf{K\_admin} riêng cho từng thẻ = HMAC-SHA256(K\_master, "ShelfTap-admin" $\Vert$ cardId). Chỉ máy chủ giữ K\_master; lộ một thẻ không làm lộ thẻ khác.
+\item Đổi PIN chỉ bọc lại DK, không mã hóa lại dữ liệu. Quên PIN thì mở \texttt{wrapAdmin} để lấy lại DK, dữ liệu không mất.
+\item Hồ sơ và ảnh dùng IV cố định toàn \texttt{00}; mỗi thẻ có DK khác nhau nên hai thẻ cùng hồ sơ cho bản mã khác nhau.
+\end{itemize}
+
+\subsection{Trạng thái thẻ và quản lý PIN}
+\sodo{trangthai-the}{Các trạng thái của thẻ}
+\begin{itemize}
+\item PIN đúng 6 chữ số; bộ đếm lần thử của \texttt{OwnerPIN} được trừ \textit{trước} khi so sánh nên rút thẻ giữa chừng không được thử miễn phí.
+\item Thẻ mới phát hành (và thẻ vừa cấp lại) mang PIN mặc định \texttt{000000} cùng cờ \texttt{mustChangePin}. Khi cờ còn bật, mọi lệnh đọc dữ liệu trả \texttt{6984}: PIN mặc định chỉ dùng được để đổi PIN.
+\item Kiosk không cho chọn PIN dễ đoán (sáu số giống nhau, dãy liên tiếp).
+\item Thủ thư có thể khóa chủ động (\texttt{SET LOCK}); thẻ bị khóa vẫn xác thực RSA được để quầy nhận ra thẻ.
+\item Đổi và cấp lại PIN được bọc trong một giao dịch \texttt{JCSystem}: PIN và \texttt{wrapPin} không thể lệch nhau.
+\end{itemize}
+
+\subsection{Tập lệnh APDU}
+AID của applet là \texttt{F0 53 48 45 4C 46 54 41 50 01}; mọi lệnh dùng CLA \texttt{80} và APDU ngắn. Ký hiệu: P = cần PIN đúng, A = cần đăng nhập quản trị.
+\begin{longtable}{L{3.4cm}L{2.1cm}L{4.2cm}L{2.4cm}c}
+\caption{Tập lệnh của applet}\\\toprule Lệnh & INS P1 P2 & Dữ liệu vào & Ra & Cần\\\midrule\endfirsthead
+\toprule Lệnh & INS P1 P2 & Dữ liệu vào & Ra & Cần\\\midrule\endhead
+GET STATUS & \texttt{50 00 00} & -- & 13 byte trạng thái & --\\
+ISSUE & \texttt{10 00 00} & cardId(8), PIN(6), K\_admin(16) & -- & thẻ trắng\\
+VERIFY PIN & \texttt{20 00 00} & PIN & -- & --\\
+CHANGE PIN & \texttt{22 00 00} & PIN cũ, PIN mới & -- & PIN cũ\\
+GET CHALLENGE & \texttt{24 P1 00} & -- & 16 byte & --\\
+ADMIN AUTH & \texttt{26 00 00} & AES(K\_admin, thử thách) & -- & --\\
+RESET PIN & \texttt{28 00 00} & PIN mới & -- & A (01)\\
+SET LOCK & \texttt{2A P1 00} & -- & -- & A\\
+READ PROFILE & \texttt{30 00 00} & -- & hồ sơ & P\\
+UPDATE PROFILE & \texttt{32 00 00} & 16..192 byte & -- & P, A\\
+PHOTO BEGIN & \texttt{40 00 00} & độ dài ảnh & -- & P, A\\
+PHOTO WRITE & \texttt{42 offset} & khối $\leq$ 240 byte & -- & P, A\\
+PHOTO READ & \texttt{44 offset} & -- & khối $\leq$ 240 byte & P\\
+AUTHENTICATE & \texttt{60 00/01 00} & nonce 32 byte & chữ ký (2 phần) & --\\
+GET PUBLIC KEY & \texttt{62 P1 00} & -- & modulus, số mũ & --\\
+\bottomrule
+\end{longtable}
+\begin{table}[H]\centering\caption{Mã trạng thái (status word)}
+\begin{tabular}{ll@{\hspace{1cm}}ll}
+\toprule SW & Ý nghĩa & SW & Ý nghĩa\\\midrule
+\texttt{9000} & Thành công & \texttt{6985} & Sai trạng thái\\
+\texttt{63Cx} & Sai PIN, còn $x$ lần & \texttt{6986} & Cấm qua NFC\\
+\texttt{6700} & Sai độ dài & \texttt{6A80} & Dữ liệu sai\\
+\texttt{6982} & Chưa đủ quyền & \texttt{6A84} & Quá kích thước\\
+\texttt{6983} & Thẻ bị khóa & \texttt{6A88} & Chưa có hồ sơ\\
+\texttt{6984} & Còn PIN mặc định & \texttt{6D00} & Lệnh không biết\\
+\bottomrule
+\end{tabular}\end{table}
+Qua giao tiếp không tiếp xúc, applet chỉ nhận SELECT, GET STATUS, GET PUBLIC KEY và AUTHENTICATE, để điện thoại không thể thử PIN hay ghi thẻ.
+
+\subsection{Xác thực thẻ bằng RSA}
+Thẻ ký RSASSA-PKCS1-v1\_5 với SHA-256 trên \texttt{cardId} $\Vert$ nonce. Nonce do máy chủ sinh, 32 byte, dùng một lần, hết hạn sau 60 giây. Máy chủ kiểm chữ ký bằng khóa công khai đã đăng ký lúc phát hành và kiểm tra thẻ còn hoạt động. Với giao dịch có tiền, thẻ ký \texttt{cardId} $\Vert$ SHA-256(nonce $\Vert$ nội dung giao dịch), nên chữ ký gắn với đúng khoản đó và không phát lại được.
+\begin{table}[H]\centering\caption{Các điểm xác thực thẻ}
+\begin{tabularx}{\textwidth}{Y L{6.5cm}}
+\toprule Thời điểm & Nội dung được ký\\\midrule
+Đặt thẻ ở kiosk & nonce\\
+Trả phạt bằng ví & \texttt{FINE\_PAY|<mã phạt>}\\
+Tạo lệnh nạp QR & \texttt{TOPUP|<số tiền>}\\
+Xác nhận mượn & \texttt{LOAN|<các mã tag đã sắp>|<tổng cọc>}\\
+\bottomrule
+\end{tabularx}\end{table}
+
+\section{Thiết kế cơ sở dữ liệu}
+\sodo{erd}{Sơ đồ quan hệ các bảng chính}
+\begin{longtable}{L{3.6cm}L{11cm}}
+\caption{Ý nghĩa các bảng}\\\toprule Bảng & Nội dung và ràng buộc đáng chú ý\\\midrule\endfirsthead
+\toprule Bảng & Nội dung và ràng buộc đáng chú ý\\\midrule\endhead
+\texttt{member} & Hồ sơ gốc, loại, trạng thái, số dư ví, hạn phí thường niên\\
+\texttt{card} & Số thẻ, chủ thẻ, khóa công khai (ghi một lần), trạng thái ACTIVE, BLOCKED, LOST, REVOKED\\
+\texttt{staff} & Tài khoản thủ thư, quản trị; mật khẩu băm Argon2id\\
+\texttt{title}, \texttt{copy} & Đầu sách (giá, tiền cọc) và bản sách (mã sách, mã tag duy nhất)\\
+\texttt{loan} & Phiếu mượn và trạng thái; \texttt{member\_id} để trống khi ẩn danh hóa\\
+\texttt{reservation} & Lượt đặt trước\\
+\texttt{fine} & Tiền phạt, thời điểm thu\\
+\texttt{wallet\_tx}, \texttt{topup} & Sổ ví chỉ ghi thêm; lệnh nạp QR có hạn\\
+\texttt{loan\_policy} & Một dòng duy nhất: chính sách quản trị viên đã đặt\\
+\texttt{card\_challenge} & Nonce đã cấp, dùng một lần\\
+\texttt{refresh\_token} & Chỉ lưu mã băm của token; phát hiện dùng lại\\
+\texttt{audit\_log} & Nhật ký chỉ thêm, trigger chặn sửa và xóa\\
+\bottomrule
+\end{longtable}
+Dữ liệu trên thẻ chỉ là \textit{bản sao} của hồ sơ trong CSDL; khi hai bên khác nhau, máy chủ đúng và quầy ghi lại thẻ.
+
+\section{Thiết kế máy chủ}
+\begin{table}[H]\centering\caption{Các nhóm API}
+\begin{tabularx}{\textwidth}{L{5.2cm}YL{2.8cm}}
+\toprule Đường dẫn & Chức năng & Quyền\\\midrule
+\texttt{/api/staff/login}, \texttt{/api/auth/*} & Đăng nhập, làm mới, đăng xuất & công khai\\
+\texttt{/api/cards/*} & Thử thách, xác thực, phát hành, trạng thái & theo lệnh\\
+\texttt{/api/me/*} & Hồ sơ, ví, phạt, phiếu mượn của chính mình & thành viên\\
+\texttt{/api/members}, \texttt{/api/desk/*} & Thành viên, giao và trả sách & nhân viên\\
+\texttt{/api/catalog/*}, \texttt{/api/reports/*} & Danh mục, báo cáo & nhân viên\\
+\texttt{/api/admin/*} & Thủ thư, chính sách, thẻ, nhật ký & quản trị\\
+\texttt{/api/gate/*} & Sách đã được giao chưa & khóa thiết bị\\
+\bottomrule
+\end{tabularx}\end{table}
+Các biện pháp chính: token truy cập JWT sống 15 phút; token làm mới xoay vòng, dùng lại thì hủy cả chuỗi; khóa tạm sau 5 lần đăng nhập sai; giới hạn tần suất; giới hạn kích thước yêu cầu 16 KB; mọi câu SQL dùng tham số; đường dẫn không khai báo bị từ chối (\texttt{denyAll}); khóa bí mật đọc từ biến môi trường, thiếu thì máy chủ không khởi động.
+
+\section{Thiết kế các luồng nghiệp vụ}
+\subsection{Phát hành thẻ}
+\sodo{seq-phathanh}{Luồng phát hành thẻ}
+K\_admin chỉ đi qua bộ nhớ máy tính đúng một lần này; về sau máy chủ suy lại từ K\_master và không bao giờ trả ra.
+\subsection{Đăng nhập kiosk}
+\sodo{seq-dangnhap}{Luồng đăng nhập kiosk bằng thẻ}
+Thẻ được xác thực \textit{trước} khi hỏi PIN, nên thành viên không bao giờ gõ PIN cho một thẻ giả. Phiên tự kết thúc khi rút thẻ, bấm ``Kết thúc'' hoặc không thao tác 60 giây.
+\subsection{Mượn và trả sách}
+\sodo{seq-muon}{Luồng mượn sách: xác nhận ở kiosk, giao tại quầy}
+\sodo[0.9]{trangthai-phieu}{Vòng đời của phiếu mượn}
+Mỗi cuốn đặt cọc 50.000 đ hoặc 100.000 đ theo đầu sách; ví phải đủ tổng cọc thì mới xác nhận được. Khi trả, cọc được hoàn đủ rồi mới trừ phạt quá hạn và phí hư hỏng; phần ví không đủ thành khoản phạt chưa trả và chặn lượt mượn mới. Cổng chỉ cho qua sách ở trạng thái \texttt{BORROWED}. Mặc định: mượn 14 ngày, tối đa 5 cuốn, gia hạn 1 lần, phạt 1.000 đ mỗi ngày (quản trị viên đổi được).
+\subsection{Cấp lại PIN khi quên}\label{sec:caplai}
+\sodo{seq-caplai}{Luồng cấp lại PIN}
+Ba lớp cùng chặn thủ thư thường: giao diện khóa nút; máy chủ từ chối trả lời thử thách có byte đầu \texttt{01}; thẻ chỉ nhận \texttt{RESET PIN} sau một lần đăng nhập quản trị với đúng mục đích đó. Byte mục đích do thẻ tự ghi nên máy tính không đổi nhãn được.
+
+\section{Thiết kế ứng dụng desktop}
+\sodo[0.88]{phanlop}{Phân lớp của ứng dụng desktop}
+Phần thẻ, máy chủ và đầu đọc sách đều nằm sau một giao diện hẹp, mỗi giao diện có một bản thật và một bản giả lập. Nhờ vậy toàn bộ ứng dụng chạy và kiểm thử được khi chưa có thẻ, đầu đọc hay máy chủ. Mọi thao tác thẻ và mạng chạy trên một luồng nền duy nhất nên APDU không bao giờ chen nhau, còn giao diện không bị treo. Đầu đọc mã sách được mô phỏng bằng hộp chọn mã sách.
+
+% =====================================================================
+\chapter{TRIỂN KHAI VÀ THỰC NGHIỆM}
+\section{Môi trường thực nghiệm}
+\begin{table}[H]\centering\caption{Môi trường}
+\begin{tabularx}{\textwidth}{L{4cm}Y}
+\toprule Thành phần & Phiên bản, cấu hình\\\midrule
+Hệ điều hành & Windows 11\\
+JDK, build & JDK 21, Gradle 9.4.1 (wrapper)\\
+Thẻ & jCardSim 2.2.2 (mô phỏng), Java Card API 2.2.2\\
+Máy chủ, CSDL & Spring Boot 4, PostgreSQL 18, HTTPS chứng chỉ tự ký\\
+Giao diện & JavaFX 21\\
+\bottomrule
+\end{tabularx}\end{table}
+
+\section{Tổ chức mã nguồn}
+\begin{table}[H]\centering\caption{Quy mô mã nguồn Java}
+\begin{tabular}{lrrrr}
+\toprule Mô-đun & Tệp mã & Dòng mã & Tệp kiểm thử & Dòng kiểm thử\\\midrule
+\texttt{card} (applet) & 1 & 668 & 2 & 611\\
+\texttt{server} & 84 & 5\,447 & 26 & 3\,726\\
+\texttt{desktop} & 78 & 11\,254 & 24 & 3\,405\\
+\bottomrule
+\end{tabular}\end{table}
+Chạy hệ thống trên máy cá nhân (Windows):
+\begin{code}
+server\scripts\setup-db.ps1                 (tạo CSDL, chạy một lần)
+server\scripts\run-server.ps1               (máy chủ, cổng 8443)
+server\scripts\run-desktop.ps1 -Mode desk   (quầy thủ thư)
+server\scripts\run-desktop.ps1 -Mode kiosk  (kiosk thành viên)
+server\scripts\run-desktop.ps1 -Mode gate   (cổng sách)
+\end{code}
+
+\section{Cài đặt các phần quan trọng của applet}
+Applet chỉ dùng tập con Java Card (\texttt{byte}, \texttt{short}, \texttt{boolean}) và không cấp phát bộ nhớ ngoài hàm khởi tạo.
+\subsection{Kiểm tra PIN và mở khóa dữ liệu}
+\begin{code}
+private void checkPin(byte[] buf, short off) {
+    checkPinFormat(buf, off);
+    if (locked != 0 || pin.getTriesRemaining() == 0)
+        ISOException.throwIt(SW_PIN_BLOCKED);                  // 6983
+    if (!pin.check(buf, off, PIN_LEN))
+        ISOException.throwIt((short) (SW_WRONG_PIN | pin.getTriesRemaining()));
+    deriveKek(buf, off);                                       // PBKDF2
+    aesEcb.init(kek, Cipher.MODE_DECRYPT);
+    aesEcb.doFinal(wrapPin, (short) 0, BLOCK, scratch, S_KEY); // mở DK
+    dataKey.setKey(scratch, S_KEY);                            // khóa tạm trong RAM
+    Util.arrayFillNonAtomic(scratch, S_KEY, BLOCK, (byte) 0);
+    kek.clearKey();
+}
+\end{code}
+\subsection{PBKDF2 với HMAC-SHA256 tự cài}
+\begin{code}
+// U1 = HMAC(PIN, salt || 00000001);  Ui = HMAC(PIN, Ui-1);  KEK = U1 ^ ... ^ U100
+hmac(buf, pinOff, kdf, u, (short) (BLOCK + 4), u);
+Util.arrayCopyNonAtomic(kdf, u, kdf, t, SHA_LEN);
+for (short i = 1; i < PBKDF2_ITERATIONS; i++) {
+    hmac(buf, pinOff, kdf, u, SHA_LEN, u);
+    for (short j = 0; j < SHA_LEN; j++)
+        kdf[(short) (t + j)] ^= kdf[(short) (u + j)];
+}
+kek.setKey(kdf, t);                        // 16 byte đầu
+\end{code}
+Kết quả được kiểm thử so khớp với \texttt{PBKDF2WithHmacSHA256} của JDK.
+\subsection{Ký xác thực}
+Java Card 2.2.2 không có \texttt{ALG\_RSA\_SHA\_256\_PKCS1}, nên applet tự dựng khối \texttt{00 01 FF..FF 00 || DigestInfo || hash} dài 256 byte rồi áp phép toán khóa riêng.
+\begin{code}
+sha256.update(cardId, (short) 0, ID_LEN);
+sha256.doFinal(buf, ISO7816.OFFSET_CDATA, NONCE_LEN, scratch, hashOff);
+// chép DigestInfo, điền 00 01 FF..FF 00 vào phần đầu khối
+rsaRaw.init(rsaKeys.getPrivate(), Cipher.MODE_ENCRYPT);
+rsaRaw.doFinal(scratch, (short) 0, RSA_LEN, buf, (short) 0);
+\end{code}
+Chữ ký dài 256 byte được trả thành hai APDU 128 byte vì jCardSim lỗi với phản hồi đúng 256 byte.
+\subsection{Vấn đề gặp phải với jCardSim}
+\begin{table}[H]\centering\caption{Một số khác biệt của jCardSim và cách xử lý}
+\begin{tabularx}{\textwidth}{YY}
+\toprule Hiện tượng & Cách xử lý\\\midrule
+Phản hồi 256 byte trả lỗi \texttt{0003} & Chia đầu ra RSA thành hai phần\\
+\texttt{getModulus} ghi 257 byte & Ghi vào bộ đệm rồi giữ 256 byte cuối\\
+\texttt{ALG\_RSA\_PKCS1} tạo khối đệm sai & Tự dựng khối PKCS\#1 v1.5\\
+Chọn lại applet không xóa khóa tạm & \texttt{select()} tự xóa phiên\\
+\texttt{getProtocol} luôn báo tiếp xúc & Luật NFC chỉ kiểm được trên thẻ thật\\
+\bottomrule
+\end{tabularx}\end{table}
+
+\section{Kết quả thực hiện giao diện}
+Các ảnh dưới đây chụp từ ứng dụng chạy với thẻ jCardSim và máy chủ giả lập trong bộ nhớ, dữ liệu mẫu.
+\subsection{Kiosk thành viên}
+\anh{kiosk-home}{Màn hình chờ đặt thẻ}
+\anh{kiosk-pin}{Nhập PIN sau khi thẻ đã được xác thực RSA}
+\anh{kiosk-member}{Thẻ ``Mượn sách'' của thành viên}
+\anh{kiosk-member-1}{Sách đang mượn và chờ nhận}
+\anh{kiosk-member-2}{Ví và tiền phạt}
+\anh{kiosk-member-3}{Thông tin đọc từ thẻ và đổi PIN}
+\subsection{Quầy thủ thư}
+\anh{login}{Đăng nhập nhân viên}
+\anh{members}{Quản lý thành viên}
+\anh{issue}{Phát hành thẻ}
+\anh{unlock}{Khóa, mở thẻ và cấp lại PIN}
+\anh{circulation}{Mượn và trả sách tại quầy}
+\anh{tickets}{Danh sách phiếu mượn}
+\anh{catalog}{Quản lý danh mục sách}
+\anh{reports}{Báo cáo sách quá hạn}
+\subsection{Quản trị viên}
+\anh{staff}{Quản lý tài khoản thủ thư}
+\anh{admin}{Chính sách mượn}
+\anh{admin-cards}{Thẻ đã phát hành và khóa công khai đã đăng ký}
+\anh{admin-audit}{Nhật ký kiểm toán}
+
+\section{Thực nghiệm giao tiếp APDU}
+Một kịch bản được chạy trên applet trong jCardSim: phát hành, dùng lần đầu, nhập sai ba lần, quản trị viên cấp lại PIN và ký xác thực. Bảng ghi đúng byte gửi và nhận (chuỗi dài được rút gọn).
+{\footnotesize
+\begin{longtable}{L{3.4cm}L{6.6cm}L{2.9cm}c}
+\caption{Nhật ký APDU thực nghiệm}\\\toprule Bước & Lệnh gửi & Dữ liệu trả & SW\\\midrule\endfirsthead
+\toprule Bước & Lệnh gửi & Dữ liệu trả & SW\\\midrule\endhead
+Trạng thái thẻ trắng & \texttt{80500000 0D} & \texttt{00..00 00 03 0000} & \texttt{9000}\\
+Phát hành (ISSUE) & \texttt{80100000 1E 5E00000000000001 303030303030 0011..EEFF} & -- & \texttt{9000}\\
+Ghi hồ sơ & \texttt{80320000 10 01044D30..0000} & -- & \texttt{9000}\\
+Nhập PIN mặc định & \texttt{80200000 06 303030303030} & -- & \texttt{9000}\\
+Đọc hồ sơ khi chưa đổi PIN & \texttt{80300000 C0} & -- & \texttt{6984}\\
+Đổi PIN lần đầu & \texttt{80220000 0C 303030303030 343832393135} & -- & \texttt{9000}\\
+Đọc hồ sơ & \texttt{80300000 C0} & \texttt{01044D303031 0202416E 0000..} & \texttt{9000}\\
+PIN sai lần 1 & \texttt{80200000 06 313131313131} & -- & \texttt{63C2}\\
+PIN sai lần 2 & \texttt{80200000 06 313131313131} & -- & \texttt{63C1}\\
+PIN sai lần 3 & \texttt{80200000 06 313131313131} & -- & \texttt{63C0}\\
+PIN đúng sau khi khóa & \texttt{80200000 06 343832393135} & -- & \texttt{6983}\\
+Trạng thái khi bị khóa & \texttt{80500000 0D} & \texttt{5E..01 02 00 04 0000} & \texttt{9000}\\
+Thử thách cấp lại PIN & \texttt{80240100 10} & \texttt{01373E8B..13D2CA} & \texttt{9000}\\
+Đăng nhập quản trị & \texttt{80260000 10 16FBD271..318F1C} & -- & \texttt{9000}\\
+Cấp lại PIN & \texttt{80280000 06 303030303030} & -- & \texttt{9000}\\
+Ký, phần 1 & \texttt{80600000 20 5A5A..5A5A 80} & 128 byte chữ ký & \texttt{9000}\\
+Ký, phần 2 & \texttt{80600100 80} & 128 byte chữ ký & \texttt{9000}\\
+\bottomrule
+\end{longtable}}
+Nhận xét: PIN mặc định đúng nhưng không đọc được dữ liệu; sau ba lần sai, PIN đúng cũng bị từ chối; byte đầu của thử thách đúng bằng mục đích \texttt{01}. Trên mô phỏng, lệnh ISSUE mất khoảng 0,4 giây (chủ yếu sinh khóa RSA-2048), các lệnh còn lại vài mili giây. \textbf{Số đo này không đại diện cho thẻ thật}, vốn chậm hơn nhiều, đặc biệt khi sinh khóa và chạy PBKDF2.
+
+\section{Kiểm thử}
+\subsection{Kiểm thử tự động}
+\begin{table}[H]\centering\caption{Kết quả kiểm thử tự động (tất cả đạt)}
+\begin{tabularx}{\textwidth}{lrY}
+\toprule Mô-đun & Số ca & Phạm vi\\\midrule
+Applet (jCardSim) & 28 & PIN, khóa và mở, PIN mặc định, PBKDF2, thử thách quản trị, hồ sơ, ảnh 8 KB, chữ ký RSA\\
+Máy chủ (PostgreSQL thật) & 131 & Đăng nhập, phân quyền, mượn trả, ví, riêng tư, giới hạn tần suất, danh mục, báo cáo, quản trị\\
+Desktop & 192 & Luồng thẻ, API, kiosk và giao diện, đầu đọc giả lập\\
+\bottomrule
+\end{tabularx}\end{table}
+\begin{code}
+.\gradlew :card:test :desktop:test
+.\gradlew :server:test     (cần PostgreSQL: biến SHELFTAP_TEST_DB_URL hoặc Docker)
+\end{code}
+Ngoài ra, các chức năng danh mục, báo cáo, chính sách, thẻ và nhật ký đã được gọi thử từ lớp giao tiếp của ứng dụng desktop tới máy chủ thật chạy trên CSDL tạm.
+
+\subsection{Thử nghiệm các tình huống tấn công}
+\begin{longtable}{L{6.2cm}L{8.4cm}}
+\caption{Tình huống tấn công và kết quả}\\\toprule Tình huống & Kết quả\\\midrule\endfirsthead
+\toprule Tình huống & Kết quả\\\midrule\endhead
+Dò PIN & Sai 3 lần thì thẻ khóa (\texttt{6983}), kể cả nhập đúng sau đó\\
+Nhặt được thẻ mới, biết PIN \texttt{000000} & Không đọc được dữ liệu trước khi đổi PIN\\
+Thẻ giả mang số thẻ của người khác & Không có khóa riêng nên chữ ký sai, máy chủ từ chối\\
+Phát lại chữ ký cũ & Nonce dùng một lần, hết hạn sau 60 giây\\
+Sửa số tiền sau khi thẻ đã ký & Chữ ký không khớp nội dung giao dịch\\
+Thẻ đã báo mất hoặc thu hồi & Máy chủ từ chối khi xác thực; thu hồi không đảo ngược\\
+Thủ thư tự cấp lại PIN & Máy chủ trả 403 và ghi nhật ký\\
+Mang sách chưa được giao ra cổng & Cổng báo động\\
+Đăng nhập sai liên tiếp & Tài khoản bị khóa tạm\\
+Sửa nhật ký trong CSDL & Trigger chặn cập nhật và xóa\\
+\bottomrule
+\end{longtable}
+
+\section{Đánh giá}
+\subsection{Kết quả đạt được}
+\begin{itemize}
+\item Đáp ứng yêu cầu ba lần kiểm tra: giao diện và PIN; mã hóa AES và xác thực RSA; phần mềm có CSDL với đủ chức năng F01--F16.
+\item Khóa dữ liệu được bảo vệ bằng khóa dẫn xuất từ PIN, có đường khôi phục cho quản trị viên mà không mất dữ liệu.
+\item Xác thực thẻ tại mọi điểm có giao dịch; phân quyền nhiều lớp.
+\end{itemize}
+\subsection{Hạn chế}
+\begin{itemize}
+\item Chưa chạy trên thẻ thật: chưa đóng gói tệp CAP, chưa thử đầu đọc PC/SC; thời gian sinh khóa và PBKDF2 cần đo lại.
+\item PIN chỉ có $10^6$ khả năng: nếu trích được bộ nhớ chip thì vẫn dò được; an toàn dựa vào khả năng chống can thiệp của chip.
+\item PIN truyền rõ giữa máy tính và thẻ qua đầu đọc tiếp xúc (chưa có kênh bảo mật).
+\item PIN mặc định giống nhau cho mọi thẻ: người cầm thẻ mới có thể đặt PIN trước chủ thẻ, nên phải trao thẻ tận tay.
+\item AES-CBC với IV cố định và không kèm mã xác thực thông điệp: chưa phát hiện được việc sửa bản mã.
+\item Đầu đọc mã sách, cổng và thanh toán QR được mô phỏng.
+\end{itemize}
+\subsection{Hướng phát triển}
+Đưa applet lên thẻ J3R180 và tăng số vòng PBKDF2 sau khi đo; dùng kênh bảo mật (SCP) giữa máy tính và thẻ; thêm MAC cho dữ liệu trên thẻ; tích hợp đầu đọc mã vạch, cổng từ và cổng thanh toán thật.
+
+\chapter*{KẾT LUẬN}
+\addcontentsline{toc}{chapter}{KẾT LUẬN}
+Nhóm đã xây dựng một hệ thống thư viện trong đó thẻ thông minh giữ vai trò thật sự: lưu dữ liệu cá nhân đã mã hóa, tự bảo vệ bằng PIN và chứng minh danh tính bằng chữ ký RSA, còn mọi quyết định nghiệp vụ thuộc về máy chủ. Việc tách hợp đồng APDU và REST khỏi mã nguồn, cùng các bản giả lập cho thẻ, máy chủ và đầu đọc, giúp kiểm thử tự động toàn hệ thống khi chưa có phần cứng. Phần việc còn lại chủ yếu là đưa applet lên thẻ thật và đánh giá hiệu năng trên đó.
+
+\chapter*{PHÂN CÔNG CÔNG VIỆC VÀ ĐÁNH GIÁ}
+\addcontentsline{toc}{chapter}{PHÂN CÔNG CÔNG VIỆC VÀ ĐÁNH GIÁ}
+\begin{table}[H]\centering\caption{Phân công công việc}
+\begin{tabularx}{\textwidth}{cL{3.3cm}YL{3cm}}
+\toprule STT & Hạng mục & Nội dung & Người thực hiện\\\midrule
+1 & Applet thẻ & PIN, mật mã, APDU, kiểm thử jCardSim & \\
+2 & Máy chủ, CSDL & API, phân quyền, nghiệp vụ, kiểm thử & \\
+3 & Desktop: kiosk & Xác thực thẻ, mượn sách, ví, đổi PIN & \\
+4 & Desktop: quầy, quản trị & Thành viên, phát hành thẻ, phiếu mượn, danh mục, báo cáo & \\
+5 & Tài liệu & Phân tích thiết kế, báo cáo, slide, kịch bản demo & \\
+\bottomrule
+\end{tabularx}\end{table}
+\begin{table}[H]\centering\caption{Tỷ lệ đóng góp và điểm dự kiến}
+\begin{tabularx}{\textwidth}{cYcc}
+\toprule STT & Họ tên -- mã sinh viên & Đóng góp (\%) & Điểm dự kiến\\\midrule
+1 & \svMot & & \\[4pt]
+2 & \svHai & & \\[4pt]
+3 & \svBa & & \\\midrule
+ & \textbf{Tổng} & \textbf{100} & \\
+\bottomrule
+\end{tabularx}\end{table}
+
+\begin{thebibliography}{9}
+\addcontentsline{toc}{chapter}{TÀI LIỆU THAM KHẢO}
+\bibitem{jc} Oracle, \textit{Java Card Platform, Classic Edition 2.2.2: Application Programming Interface}.
+\bibitem{iso} ISO/IEC 7816-4, \textit{Identification cards -- Integrated circuit cards -- Organization, security and commands for interchange}.
+\bibitem{pkcs} K. Moriarty và cộng sự, RFC 8017 (PKCS \#1 v2.2) và RFC 8018 (PKCS \#5 v2.1), IETF.
+\bibitem{hmac} H. Krawczyk, M. Bellare, R. Canetti, RFC 2104: \textit{HMAC: Keyed-Hashing for Message Authentication}, IETF.
+\bibitem{sim} Licel, \textit{jCardSim: Java Card Runtime Environment Simulator}, https://jcardsim.org.
+\bibitem{nd13} Chính phủ Việt Nam, Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân.
+\end{thebibliography}
+\end{document}

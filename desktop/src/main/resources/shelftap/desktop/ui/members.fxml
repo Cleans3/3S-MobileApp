@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import shelftap.desktop.ui.MessageLabel?>
+
+<BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+            fx:controller="shelftap.desktop.ui.MembersController" styleClass="page">
+    <top>
+        <HBox spacing="12" alignment="CENTER_LEFT" styleClass="page-header">
+            <VBox spacing="2">
+                <Label text="Thành viên" styleClass="page-title"/>
+                <Label text="Tìm và chọn một thành viên." styleClass="hint"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <ToggleButton fx:id="newMemberToggle" text="+ Thành viên mới" styleClass="primary-toggle"/>
+        </HBox>
+    </top>
+    <center>
+        <HBox spacing="16">
+            <padding><Insets top="0" right="20" bottom="16" left="20"/></padding>
+
+            <!-- Left: search list, and the registration form when "+ Thành viên mới" is on -->
+            <ScrollPane fitToWidth="true" fitToHeight="true" minWidth="350" prefWidth="390" maxWidth="450" styleClass="column-scroll">
+            <VBox spacing="14">
+                <VBox spacing="10" styleClass="card" VBox.vgrow="ALWAYS">
+                    <HBox spacing="8">
+                        <TextField fx:id="searchField" promptText="Họ tên, email, SĐT hoặc đủ 12 số CCCD"
+                                   HBox.hgrow="ALWAYS" onAction="#onSearch"/>
+                        <Button fx:id="searchButton" text="Tìm" styleClass="primary-button" onAction="#onSearch"/>
+                    </HBox>
+                    <TableView fx:id="table" VBox.vgrow="ALWAYS" minHeight="230">
+                        <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                        <columns>
+                            <TableColumn fx:id="nameCol" text="Họ tên" prefWidth="140"/>
+                            <TableColumn fx:id="emailCol" text="Email" prefWidth="150" visible="false"/>
+                            <TableColumn fx:id="typeCol" text="Loại" prefWidth="100"/>
+                            <TableColumn fx:id="statusCol" text="Trạng thái" prefWidth="95"/>
+                            <TableColumn fx:id="cccdCol" text="CCCD" prefWidth="100" visible="false"/>
+                        </columns>
+                        <placeholder><Label text="Bấm Tìm để xem tất cả." styleClass="hint"/></placeholder>
+                    </TableView>
+                    <MessageLabel fx:id="searchMessage"/>
+                </VBox>
+
+                <VBox spacing="10" styleClass="card" visible="${newMemberToggle.selected}" managed="${newMemberToggle.selected}">
+                    <Label text="Đăng ký thành viên mới" styleClass="section"/>
+                    <GridPane hgap="10" vgap="8">
+                        <columnConstraints>
+                            <ColumnConstraints minWidth="120"/>
+                            <ColumnConstraints hgrow="ALWAYS"/>
+                        </columnConstraints>
+                        <Label text="Họ tên" styleClass="field-label" GridPane.rowIndex="0"/>
+                        <TextField fx:id="fName" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+                        <Label text="Email" styleClass="field-label" GridPane.rowIndex="1"/>
+                        <TextField fx:id="fEmail" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                        <Label text="Ngày sinh" styleClass="field-label" GridPane.rowIndex="2"/>
+                        <DatePicker fx:id="fDob" promptText="dd/MM/yyyy" maxWidth="Infinity" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                        <Label text="CCCD (12 số)" styleClass="field-label" GridPane.rowIndex="3"/>
+                        <TextField fx:id="fCccd" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+                        <Label text="Số điện thoại" styleClass="field-label" GridPane.rowIndex="4"/>
+                        <TextField fx:id="fPhone" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+                        <Label text="Loại thành viên" styleClass="field-label" GridPane.rowIndex="5"/>
+                        <ComboBox fx:id="fType" maxWidth="Infinity" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+                        <Label text="Mật khẩu ban đầu" styleClass="field-label" GridPane.rowIndex="6"/>
+                        <PasswordField fx:id="fPassword" promptText="10 đến 128 ký tự" GridPane.rowIndex="6"
+                                       GridPane.columnIndex="1"/>
+                    </GridPane>
+                    <HBox spacing="8">
+                        <Button fx:id="registerButton" text="Đăng ký" styleClass="primary-button" onAction="#onRegister"/>
+                    </HBox>
+                    <MessageLabel fx:id="formMessage"/>
+                </VBox>
+            </VBox>
+            </ScrollPane>
+
+            <!-- Right: the selected member -->
+            <VBox spacing="10" HBox.hgrow="ALWAYS">
+                <VBox spacing="12" styleClass="card">
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Label fx:id="dName" text="Chưa chọn thành viên" styleClass="section-lg"/>
+                        <Label fx:id="dStatus" text=""/>
+                    </HBox>
+                    <HBox spacing="10">
+                        <Button fx:id="goCirculationButton" text="Mượn / trả" styleClass="secondary-button" onAction="#onGoCirculation"/>
+                        <Button fx:id="goIssueButton" text="Phát hành thẻ" styleClass="secondary-button" onAction="#onGoIssue"/>
+                        <Button fx:id="editButton" text="Sửa thông tin" styleClass="secondary-button" onAction="#onEdit"/>
+                    </HBox>
+                    <GridPane hgap="14" vgap="6">
+                        <columnConstraints>
+                            <ColumnConstraints minWidth="100"/>
+                            <ColumnConstraints hgrow="ALWAYS" percentWidth="38"/>
+                            <ColumnConstraints minWidth="100"/>
+                            <ColumnConstraints hgrow="ALWAYS"/>
+                        </columnConstraints>
+                        <Label text="Email" styleClass="field-label" GridPane.rowIndex="0"/>
+                        <Label fx:id="dEmail" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+                        <Label text="Số điện thoại" styleClass="field-label" GridPane.rowIndex="0" GridPane.columnIndex="2"/>
+                        <Label fx:id="dPhone" GridPane.rowIndex="0" GridPane.columnIndex="3"/>
+                        <Label text="Ngày sinh" styleClass="field-label" GridPane.rowIndex="1"/>
+                        <Label fx:id="dDob" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                        <Label text="CCCD" styleClass="field-label" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
+                        <Label fx:id="dCccd" GridPane.rowIndex="1" GridPane.columnIndex="3"/>
+                        <Label text="Loại" styleClass="field-label" GridPane.rowIndex="2"/>
+                        <Label fx:id="dType" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                        <Label text="Mã thành viên" styleClass="field-label" GridPane.rowIndex="3"/>
+                        <Label fx:id="dId" styleClass="mono" GridPane.rowIndex="3" GridPane.columnIndex="1" GridPane.columnSpan="3"/>
+                    </GridPane>
+                </VBox>
+
+                <TabPane tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS" styleClass="flat-tabs">
+                    <Tab text="Thẻ thư viện">
+                        <VBox spacing="10" styleClass="tab-body">
+                            <TableView fx:id="cardsTable" VBox.vgrow="ALWAYS">
+                                <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                                <columns>
+                                    <TableColumn fx:id="cardIdCol" text="Số thẻ" prefWidth="150"/>
+                                    <TableColumn fx:id="cardStatusCol" text="Trạng thái" prefWidth="115"/>
+                                    <TableColumn fx:id="cardIssuedCol" text="Phát hành" prefWidth="135"/>
+                                    <TableColumn fx:id="cardKeyCol" text="Khóa công khai" prefWidth="105" visible="false"/>
+                                    <TableColumn fx:id="cardActionCol" text="Đổi trạng thái" prefWidth="170"/>
+                                </columns>
+                                <placeholder><Label text="Thành viên chưa có thẻ." styleClass="hint"/></placeholder>
+                            </TableView>
+                            <HBox spacing="10" alignment="CENTER_LEFT">
+                                <Label styleClass="hint" wrapText="true" minHeight="-Infinity" HBox.hgrow="ALWAYS" maxWidth="Infinity"
+                                       text="Nút trong bảng chỉ đổi trên máy chủ (khi không mang thẻ)."/>
+                                <Button text="Khóa / mở thẻ trên đầu đọc" onAction="#onGoCardLock" styleClass="secondary-button, small-button"/>
+                            </HBox>
+                        </VBox>
+                    </Tab>
+                    <Tab text="Sách đang mượn">
+                        <VBox styleClass="tab-body">
+                            <TableView fx:id="loansTable" VBox.vgrow="ALWAYS">
+                                <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                                <columns>
+                                    <TableColumn fx:id="loanTitleCol" text="Tên sách" prefWidth="230"/>
+                                    <TableColumn fx:id="loanBarcodeCol" text="Mã vạch" prefWidth="100"/>
+                                    <TableColumn fx:id="loanOutCol" text="Ngày mượn" prefWidth="100"/>
+                                    <TableColumn fx:id="loanDueCol" text="Hạn trả" prefWidth="100"/>
+                                </columns>
+                                <placeholder><Label text="Không có sách đang mượn." styleClass="hint"/></placeholder>
+                            </TableView>
+                        </VBox>
+                    </Tab>
+                    <Tab text="Tiền phạt">
+                        <VBox spacing="10" styleClass="tab-body">
+                            <Label fx:id="fineTotalLabel" text="Tiền phạt chưa trả: 0 đ" styleClass="fine-clear"/>
+                            <TableView fx:id="finesTable" VBox.vgrow="ALWAYS">
+                                <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                                <columns>
+                                    <TableColumn fx:id="fineAmountCol" text="Số tiền" prefWidth="110"/>
+                                    <TableColumn fx:id="fineStatusCol" text="Trạng thái" prefWidth="200"/>
+                                    <TableColumn fx:id="fineActionCol" text="Thao tác" prefWidth="160"/>
+                                </columns>
+                                <placeholder><Label text="Không có khoản phạt." styleClass="hint"/></placeholder>
+                            </TableView>
+                        </VBox>
+                    </Tab>
+                    <Tab text="Ví">
+                        <ScrollPane fitToWidth="true" styleClass="tab-scroll">
+                            <VBox styleClass="tab-body">
+                                <fx:include fx:id="walletPane" source="wallet-pane.fxml"/>
+                            </VBox>
+                        </ScrollPane>
+                    </Tab>
+                </TabPane>
+
+                <MessageLabel fx:id="detailMessage"/>
+            </VBox>
+        </HBox>
+    </center>
+</BorderPane>
